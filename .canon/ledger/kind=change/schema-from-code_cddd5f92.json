@@ -1,0 +1,15 @@
+{
+  "actor": {
+    "agent_id": "canon-plan-import-canon"
+  },
+  "at": "2026-12-14T14:20:47.295318Z",
+  "change_id": "schema-from-code",
+  "kind": "change",
+  "schema": 2,
+  "status": "proposed",
+  "subject_ids": [
+    "schema-from-code"
+  ],
+  "summary": "The contract's JSON Schemas are generated from code",
+  "title": "schema-from-code"
+}
