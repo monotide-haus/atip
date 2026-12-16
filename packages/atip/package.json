@@ -1,6 +1,6 @@
 {
   "name": "@monotide/atip",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "The atip/2 contract for TypeScript tools on Effect 4, with operations in zod 4 or Effect Schema: defineOperation, defineTool, one transport-free core, and the CLI, HTTP and MCP adapters",
   "keywords": [
     "agents",
@@ -57,13 +57,13 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@effect/tsgo": "^0.74.2",
-    "@types/bun": "^1.4.4",
+    "@effect/tsgo": "^0.78.0",
+    "@types/bun": "^1.4.5",
     "@types/node": "^24.19.2",
     "effect": "^4.2.0",
-    "oxfmt": "^0.82.0",
+    "oxfmt": "^0.83.0",
     "oxlint": "^1.97.0",
-    "typescript": "^7.0.2"
+    "typescript": "7.1.1-rc"
   },
   "peerDependencies": {
     "effect": "^4.2.0"
