@@ -35,6 +35,7 @@ No SSE `retry:` field is used. When an operation supports resumption and the cli
 expired beyond the retention window, the server MUST refuse before opening the stream with `CURSOR_INVALID` (HTTP `422`,
 ATIP-0028 1.2, ATIP-0014 Table T3). Operations that do not emit `event.id` do not support resumption, and a stream that
 disconnects before the `end` event is treated as a cut stream (ATIP-0045 1.2).
+
 1.2. **Outcome and pre-stream refusal.** Once the HTTP `200 OK` header and `start` event are sent, the HTTP status code
 is already fixed at `200`; the operation's final outcome (`ok: true` or `ok: false`) is carried by the `result` envelope
 inside the `end` event. If the operation refuses before the stream begins (`error.refused: true`), the server MUST NOT

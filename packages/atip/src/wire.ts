@@ -522,11 +522,12 @@ const start = extensible({
 /** stream-line.schema.json `event`: one event of a stream; its `data` follows the output's eventRef. */
 const event = extensible({
   type: z.literal("event"),
-  id: z
-    .string()
-    .min(1)
-    .regex(/^[^\r\n\0]+$/)
-    .optional(),
+  id: z.exactOptional(
+    z
+      .string()
+      .min(1)
+      .regex(/^[^\r\n\0]+$/),
+  ),
   data: json,
 });
 /** stream-line.schema.json `end`: the last line of a stream, carrying the answer's envelope. */
