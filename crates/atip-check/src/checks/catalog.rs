@@ -160,7 +160,8 @@ pub fn discover_static(ctx: &mut Ctx<'_>, from_tree: bool) -> Res<()> {
     Ok(())
 }
 
-/// Loads a catalog directly from a checked-in `<tool>.cli.json` spec file (`[{"arguments": ..., "data": ...}]`)
+/// Loads a catalog directly from a checked-in ATIP self-description spec file
+/// (`{"answers": [{"arguments": ..., "data": ...}, ...]}` as in `docs/atip.cli.json`)
 /// without spawning the target tool.
 pub fn load_spec(
     ctx: &mut Ctx<'_>,
@@ -169,18 +170,23 @@ pub fn load_spec(
 ) -> Result<(), String> {
     let raw = std::fs::read_to_string(spec_path)
         .map_err(|err| format!("cannot read spec {}: {err}", spec_path.display()))?;
-    let entries: Vec<Value> = serde_json::from_str(&raw).map_err(|err| {
-        format!(
-            "spec {} is not a JSON array of schema answers: {err}",
-            spec_path.display()
-        )
-    })?;
+    let doc: Value = serde_json::from_str(&raw)
+        .map_err(|err| format!("spec {} is not valid JSON: {err}", spec_path.display()))?;
+    let entries = doc
+        .get("answers")
+        .and_then(Value::as_array)
+        .ok_or_else(|| {
+            format!(
+                "spec {} must be an object with an \"answers\" array of schema answers (ATIP self-description format)",
+                spec_path.display()
+            )
+        })?;
     let mut catalog = Catalog {
         stdio: ctx.binding == atip::Binding::Mcp,
         ..Catalog::default()
     };
     let mut has_tree = false;
-    for entry in &entries {
+    for entry in entries {
         let Some(data) = entry.get("data") else {
             continue;
         };

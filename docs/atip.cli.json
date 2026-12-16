@@ -50,8 +50,7 @@
               "valueName": "BINARY"
             },
             "help": "The binary to check: a path, or a name found on PATH",
-            "name": "bin",
-            "required": true
+            "name": "bin"
           },
           {
             "cli": {
@@ -124,6 +123,13 @@
               "static"
             ],
             "rule": "atMostOne"
+          },
+          {
+            "names": [
+              "bin",
+              "spec"
+            ],
+            "rule": "atLeastOne"
           }
         ],
         "effect": "read",
@@ -360,7 +366,6 @@
               }
             },
             "required": [
-              "bin",
               "fixture"
             ],
             "type": "object"

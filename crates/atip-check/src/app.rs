@@ -228,10 +228,27 @@ fn check(arguments: &Map<String, Value>) -> Answer {
 }
 
 /// Runs the checks `args` asks for against the binary.
-///
-/// # Errors
-/// A refusal of the binary, the fixture or the scratch space, before or while the checks run.
 pub fn check_binary(args: &CheckArgs) -> Result<Report, Error> {
+    if let Some(spec_path) = args.spec.as_deref() {
+        let fixture = crate::fixture::Fixture::read(&args.fixture)?;
+        return match args.bindings.as_slice() {
+            [binding] => {
+                crate::checks::run_static_spec(spec_path, &fixture, *binding, args.level.as_deref())
+            }
+            [one, two] if one != two => Err(output::error(
+                "INPUT_INVALID",
+                "static mode checks one binding at a time, not a parity pair",
+            )
+            .reason("CONSTRAINT")
+            .field("/static")),
+            _ => Err(output::error(
+                "INPUT_INVALID",
+                "binding names one binding, or two different ones for the parity checks",
+            )
+            .reason("INVALID_VALUE")
+            .field("/binding")),
+        };
+    }
     let bin = resolve_binary(&args.bin)
         .map_err(|message| output::error("BINARY_INVALID", message).field("/bin"))?;
     let fixture = crate::fixture::Fixture::read(&args.fixture)?;
@@ -242,7 +259,7 @@ pub fn check_binary(args: &CheckArgs) -> Result<Report, Error> {
             *binding,
             args.level.as_deref(),
             args.mode,
-            args.spec.as_deref(),
+            None,
             args.jobs,
         ),
         [one, two] if one != two => {
