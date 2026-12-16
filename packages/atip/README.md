@@ -18,7 +18,7 @@ bun add @journeykit/atip effect      # with Effect Schema
 bun add @journeykit/atip effect zod  # with zod
 ```
 
-`effect` (^4.1.1) is a peer dependency: your tool and this package share one copy of Effect, and handlers return an
+`effect` (^4.2.0) is a peer dependency: your tool and this package share one copy of Effect, and handlers return an
 `Effect` whose error channel is typed to the operation's declared errors and the twelve core codes (`CoreErrors`). `zod`
 (^4.6.7) is a dependency of the package, which writes its own wire shapes in zod; add it to your tool when you declare
 operations in zod. Both libraries take the same path through the package: Standard Schema to decode an input and JSON
