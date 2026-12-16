@@ -10,13 +10,13 @@
     "agent"
   ],
   "license": "MIT",
-  "homepage": "https://github.com/journeyWorker/atip",
+  "homepage": "https://github.com/monotide-haus/atip",
   "publishConfig": {
     "access": "public"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/journeyWorker/atip.git",
+    "url": "git+https://github.com/monotide-haus/atip.git",
     "directory": "npm/atip-check"
   },
   "type": "module",

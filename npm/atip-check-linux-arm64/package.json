@@ -3,13 +3,13 @@
   "version": "0.0.0",
   "description": "The atip binary (atip check, the ATIP conformance checker) for Linux arm64, static (any libc). Installed by @monotide/atip-check.",
   "license": "MIT",
-  "homepage": "https://github.com/journeyWorker/atip",
+  "homepage": "https://github.com/monotide-haus/atip",
   "publishConfig": {
     "access": "public"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/journeyWorker/atip.git",
+    "url": "git+https://github.com/monotide-haus/atip.git",
     "directory": "npm/atip-check-linux-arm64"
   },
   "os": [
