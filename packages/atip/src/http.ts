@@ -295,7 +295,7 @@ export const fetchHandler = (
         ...(scope.defects.length === 0 ? {} : { error: scope.defects[0] }),
       });
     } catch (thrown) {
-      console.error("@journeykit/atip: observe threw; the response is unchanged", thrown);
+      console.error("@monotide/atip: observe threw; the response is unchanged", thrown);
     }
   };
 

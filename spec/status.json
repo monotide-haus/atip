@@ -2284,7 +2284,7 @@
           {
             "kind": "package",
             "id": "packages/atip",
-            "title": "@journeykit/atip",
+            "title": "@monotide/atip",
             "status": null,
             "x-version": "0.5.0",
             "x-manifest": "packages/atip/package.json"

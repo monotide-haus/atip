@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// `@journeykit/atip-check`: runs the `atip` binary of the platform package installed next to it (an optional dependency,
+// `@monotide/atip-check`: runs the `atip` binary of the platform package installed next to it (an optional dependency,
 // one per platform), with this process's arguments and stdio, and ends with the binary's exit status, or as close to
 // its signal as Node allows. The checker's own output, exit statuses and refusals are the binary's; this file only
 // finds it.

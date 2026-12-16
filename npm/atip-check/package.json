@@ -1,5 +1,5 @@
 {
-  "name": "@journeykit/atip-check",
+  "name": "@monotide/atip-check",
   "version": "0.0.0",
   "description": "atip check: the conformance checker of ATIP (atip/2), the Agent Transport-Independent Protocol. It drives a built tool through the driver of a binding (CLI) and checks the contract from outside.",
   "keywords": [
@@ -34,8 +34,8 @@
     "node": ">=18"
   },
   "optionalDependencies": {
-    "@journeykit/atip-check-darwin-arm64": "0.0.0",
-    "@journeykit/atip-check-linux-x64": "0.0.0",
-    "@journeykit/atip-check-linux-arm64": "0.0.0"
+    "@monotide/atip-check-darwin-arm64": "0.0.0",
+    "@monotide/atip-check-linux-x64": "0.0.0",
+    "@monotide/atip-check-linux-arm64": "0.0.0"
   }
 }

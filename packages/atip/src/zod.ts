@@ -1,5 +1,5 @@
 /**
- * `@journeykit/atip/zod`: zod 4 as an operation's schema library. The adapter reads a zod schema through Standard
+ * `@monotide/atip/zod`: zod 4 as an operation's schema library. The adapter reads a zod schema through Standard
  * Schema and `z.toJSONSchema`; the argument helpers give the reserved arguments in their fixed shapes, `path` and `json`
  * arguments, and shared arguments, as zod schemas. Metadata is `.meta({ description, cli, defaultNote })` or
  * `.describe(...)`.

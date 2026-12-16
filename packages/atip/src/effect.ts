@@ -1,5 +1,5 @@
 /**
- * `@journeykit/atip/effect`: Effect Schema (Effect 4) as an operation's schema library. The adapter decodes through
+ * `@monotide/atip/effect`: Effect Schema (Effect 4) as an operation's schema library. The adapter decodes through
  * `Schema.toStandardSchemaV1` and publishes `Schema.toJsonSchemaDocument` (draft 2020-12, objects closed with
  * `onExcessProperty: "error"`, the metadata keys kept); the argument helpers give the reserved arguments in their fixed
  * shapes, `path` and `json` arguments, and shared arguments, as Effect schemas. Metadata is
