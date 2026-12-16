@@ -94,6 +94,11 @@
             "valueType": "boolean"
           },
           {
+            "help": "Check fixture coverage against the tool's schema without running requests",
+            "name": "static",
+            "valueType": "boolean"
+          },
+          {
             "defaultNote": "half the processors atip may use, at most 4 and at least 1",
             "domain": {
               "maximum": 9007199254740991,
@@ -102,6 +107,15 @@
             "help": "How many requests of a deep run may run at once, each in its own copy of the state",
             "name": "jobs",
             "valueType": "integer"
+          }
+        ],
+        "constraints": [
+          {
+            "names": [
+              "deep",
+              "static"
+            ],
+            "rule": "atMostOne"
           }
         ],
         "effect": "read",
@@ -327,6 +341,10 @@
                   "L2"
                 ],
                 "type": "string"
+              },
+              "static": {
+                "description": "Check fixture coverage against the tool's schema without running requests",
+                "type": "boolean"
               }
             },
             "required": [
@@ -339,7 +357,8 @@
             "description": "How much of the contract a run checks (approaches/checker.md 3.1). `Interface` is the default: the checks that judge\nwhat the tool answers to ordinary requests, a few requests on one shared copy of the fixture state. `Deep` (`--deep`)\nruns every check of the level, each request in a fresh copy of the state.",
             "enum": [
               "interface",
-              "deep"
+              "deep",
+              "static"
             ],
             "type": "string"
           },
@@ -361,7 +380,7 @@
                 "type": "string"
               },
               "deepChecks": {
-                "description": "The checks of the level that this run did not run, because only `--deep` does (interface mode only).",
+                "description": "The checks of the level that this run did not run, because only `--deep` does (interface and static modes).",
                 "items": {
                   "type": "string"
                 },
@@ -373,10 +392,10 @@
               },
               "mode": {
                 "$ref": "#/schemas/Mode",
-                "description": "`interface` (the default) or `deep` (`--deep`)."
+                "description": "`interface` (the default), `deep` (`--deep`) or `static` (`--static`)."
               },
               "passed": {
-                "description": "Whether no MUST check of the checks run failed or is unprovided. In interface mode that is a verdict on those\nchecks only, not on the level.",
+                "description": "Whether no MUST check of the checks run failed or is unprovided. In interface or static mode that is a verdict on\nthose checks only, not on the level.",
                 "type": "boolean"
               },
               "prepare": {

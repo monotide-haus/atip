@@ -558,6 +558,129 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
     Ok(())
 }
 
+/// Static fixture-coverage checks for exchange MUSTs: reports every `unprovided` gap from the
+/// catalog and fixture alone without sending operation requests (issue #180).
+pub(crate) fn check_static(ctx: &mut Ctx<'_>) {
+    if ctx.runs("L2.destructive-preview") {
+        const IDS: [&str; 4] = [
+            "L2.destructive-preview",
+            "L2.destructive-stale",
+            "L2.destructive-half",
+            "L2.destructive-commit",
+        ];
+        let ops = operations_where(ctx, |op, _| op["effect"] == "destructive");
+        if ops.is_empty() {
+            for id in IDS {
+                ctx.set(id, CheckResult::Unsupported);
+            }
+        } else {
+            for op in ops {
+                if ctx.fixture.entries(&op).preview.is_empty() {
+                    for id in IDS {
+                        missing(
+                            ctx,
+                            id,
+                            format!("{op} is destructive and the fixture lists no preview of it"),
+                        );
+                    }
+                }
+            }
+        }
+    }
+    if ctx.runs("L2.dry-run") {
+        const ID: &str = "L2.dry-run";
+        let ops = operations_where(ctx, |_, arguments| takes(arguments, "dryRun"));
+        if ops.is_empty() {
+            ctx.set(ID, CheckResult::Unsupported);
+        } else {
+            for op in ops {
+                if ctx.fixture.entries(&op).ok.is_empty() {
+                    missing(
+                        ctx,
+                        ID,
+                        format!("{op} takes dryRun and the fixture lists no ok request of it"),
+                    );
+                }
+            }
+        }
+    }
+    if ctx.runs("L2.idempotency-key") {
+        const ID: &str = "L2.idempotency-key";
+        let ops = operations_where(ctx, |_, arguments| takes(arguments, "idempotencyKey"));
+        if ops.is_empty() {
+            ctx.set(ID, CheckResult::Unsupported);
+        } else {
+            for op in ops {
+                let entries = ctx.fixture.entries(&op);
+                if entries.asynchronous.is_none() && entries.ok.is_empty() {
+                    missing(
+                        ctx,
+                        ID,
+                        format!("{op} takes idempotencyKey and the fixture lists no request of it"),
+                    );
+                }
+            }
+        }
+    }
+    if ctx.runs("L2.work") {
+        const ID: &str = "L2.work";
+        let ops = operations_where(ctx, |op, _| op["async"]["monitor"].is_string());
+        if ops.is_empty() {
+            ctx.set(ID, CheckResult::Unsupported);
+        } else {
+            for op in ops {
+                let Some(asynchronous) = ctx.fixture.entries(&op).asynchronous.clone() else {
+                    missing(
+                        ctx,
+                        ID,
+                        format!("{op} accepts work and the fixture lists no async entry of it"),
+                    );
+                    continue;
+                };
+                for outcome in ["done", "failed", "timeout"] {
+                    if !asynchronous.outcomes.iter().any(|listed| listed == outcome) {
+                        missing(
+                            ctx,
+                            ID,
+                            format!(
+                                "{op}: the fixture's worker does not support the outcome {outcome}"
+                            ),
+                        );
+                    }
+                }
+            }
+        }
+    }
+    if ctx.runs("L2.stream") {
+        const ID: &str = "L2.stream";
+        let ops = operations_where(ctx, |op, _| {
+            op["outputs"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|output| output["kind"] == "stream")
+        });
+        if ops.is_empty() {
+            ctx.set(ID, CheckResult::Unsupported);
+        } else {
+            let covered = ctx.covered();
+            for op in ops {
+                if ctx.fixture.is_not_run(&op) {
+                    ctx.skip(ID, format!("{op}: stream: notRun"));
+                    continue;
+                }
+                if !covered.iter().any(|(id, _)| *id == op) {
+                    missing(
+                        ctx,
+                        ID,
+                        format!("{op} streams and the fixture lists no request of it"),
+                    );
+                }
+            }
+        }
+    }
+}
+
 /// `L2.dry-run`: a request with `dryRun: true` succeeds and changes nothing (ATIP-0042 1, ATIP-0008 2).
 fn dry_run(ctx: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L2.dry-run";

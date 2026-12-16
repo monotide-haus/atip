@@ -157,6 +157,8 @@ impl CheckArgs {
             },
             mode: if arguments.get("deep") == Some(&Value::Bool(true)) {
                 Mode::Deep
+            } else if arguments.get("static") == Some(&Value::Bool(true)) {
+                Mode::Static
             } else {
                 Mode::Interface
             },
@@ -239,14 +241,24 @@ pub fn check_binary(args: &CheckArgs) -> Result<Report, Error> {
             args.mode,
             args.jobs,
         ),
-        [one, two] if one != two => crate::checks::run_parity(
-            &bin,
-            &fixture,
-            [*one, *two],
-            args.level.as_deref(),
-            args.mode,
-            args.jobs,
-        ),
+        [one, two] if one != two => {
+            if args.mode == Mode::Static {
+                return Err(output::error(
+                    "INPUT_INVALID",
+                    "static mode checks one binding at a time, not a parity pair",
+                )
+                .reason("CONSTRAINT")
+                .field("/static"));
+            }
+            crate::checks::run_parity(
+                &bin,
+                &fixture,
+                [*one, *two],
+                args.level.as_deref(),
+                args.mode,
+                args.jobs,
+            )
+        }
         _ => Err(output::error(
             "INPUT_INVALID",
             "binding names one binding, or two different ones for the parity checks",

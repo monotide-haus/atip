@@ -1066,10 +1066,29 @@ pub fn run(
     jobs: usize,
 ) -> Result<Report, Error> {
     let driver = driver(bin, fixture, binding, jobs)?;
-    let mut ctx = context(driver, binding, On::One(binding), bin, fixture, level, mode);
+    let mut ctx = context(
+        driver,
+        binding,
+        On::One(binding),
+        bin,
+        fixture,
+        level,
+        if mode == Mode::Static {
+            Mode::Deep
+        } else {
+            mode
+        },
+    );
     let checked = (|| -> Res<()> {
         catalog::discover(&mut ctx, level.is_none())?;
         validate_fixture(&ctx).map_err(RunError::Fixture)?;
+        if mode == Mode::Static {
+            exchange::check_static(&mut ctx);
+            if ctx.binding == atip::Binding::Cli {
+                cli::check_static(&mut ctx);
+            }
+            return Ok(());
+        }
         catalog::run(&mut ctx)?;
         match ctx.binding {
             atip::Binding::Cli => cli::run(&mut ctx)?,
@@ -1199,7 +1218,20 @@ fn report(ctx: Ctx<'_>, mode: Mode, binding: &'static str) -> Report {
         if def.level > level || !def.runs_in(ctx.on) {
             continue;
         }
-        if mode == Mode::Interface && !def.interface {
+        const STATIC_IDS: &[&str] = &[
+            "L2.destructive-preview",
+            "L2.destructive-stale",
+            "L2.destructive-half",
+            "L2.destructive-commit",
+            "L2.dry-run",
+            "L2.idempotency-key",
+            "L2.work",
+            "L2.stream",
+            "L2.batch",
+        ];
+        if (mode == Mode::Interface && !def.interface)
+            || (mode == Mode::Static && !STATIC_IDS.contains(&def.id))
+        {
             deep_checks.push(def.id);
             continue;
         }
