@@ -1,5 +1,5 @@
 {
-  "name": "@journeykit/atip",
+  "name": "@monotide/atip",
   "version": "0.5.0",
   "description": "The atip/2 contract for TypeScript tools on Effect 4, with operations in zod 4 or Effect Schema: defineOperation, defineTool, one transport-free core, and the CLI, HTTP and MCP adapters",
   "keywords": [
@@ -12,11 +12,11 @@
     "mcp",
     "zod"
   ],
-  "homepage": "https://github.com/journeyWorker/atip/tree/main/packages/atip#readme",
+  "homepage": "https://github.com/monotide-haus/atip/tree/main/packages/atip#readme",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/journeyWorker/atip.git",
+    "url": "git+https://github.com/monotide-haus/atip.git",
     "directory": "packages/atip"
   },
   "files": [

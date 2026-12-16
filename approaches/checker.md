@@ -21,12 +21,12 @@ nothing about the tool's source, its argument parser or its framework. Every too
 checker against it, so all tools are held to one implementation of the rules.
 
 The reference checker is a Rust binary named `atip`, built from the crate `atip-check` of this repository and
-published on its own: on npm as `@journeykit/atip-check` (prebuilt for macOS arm64, Linux x64 and Linux arm64) and on
+published on its own: on npm as `@monotide/atip-check` (prebuilt for macOS arm64, Linux x64 and Linux arm64) and on
 crates.io as `atip-check`. A tool's CI installs a released checker, pinned to a version, and runs it on the tool's
 built binary:
 
 ```
-bunx @journeykit/atip-check@0.9.0 check --bin target/release/<tool> --fixture atip.fixture.json --level L2
+bunx @monotide/atip-check@0.9.0 check --bin target/release/<tool> --fixture atip.fixture.json --level L2
 cargo install atip-check --version 0.9.0 --locked   # then: atip check ...
 ```
 

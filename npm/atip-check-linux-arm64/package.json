@@ -1,7 +1,7 @@
 {
-  "name": "@journeykit/atip-check-linux-arm64",
+  "name": "@monotide/atip-check-linux-arm64",
   "version": "0.0.0",
-  "description": "The atip binary (atip check, the ATIP conformance checker) for Linux arm64, static (any libc). Installed by @journeykit/atip-check.",
+  "description": "The atip binary (atip check, the ATIP conformance checker) for Linux arm64, static (any libc). Installed by @monotide/atip-check.",
   "license": "MIT",
   "homepage": "https://github.com/journeyWorker/atip",
   "publishConfig": {

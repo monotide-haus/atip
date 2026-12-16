@@ -32,7 +32,7 @@ Three bindings fold each declaration onto a transport:
 The core says what an answer is; a binding says how it travels.
 
 `atip/1` lives at the tag `v1.6.2` and in the published crate `atip` 0.3, checker `atip-check` 0.4 and TypeScript package
-`@journeykit/atip` 0.1.
+`@monotide/atip` 0.1.
 
 ## Status
 
@@ -100,8 +100,8 @@ A tool's CI installs a released checker and runs it on the tool's built binary
 pseudo-terminal and process groups.
 
 ```sh
-bunx @journeykit/atip-check check --bin target/release/<tool> --fixture atip.fixture.json --level L2
-bun add -g @journeykit/atip-check   # installs the command `atip`: atip check ...
+bunx @monotide/atip-check check --bin target/release/<tool> --fixture atip.fixture.json --level L2
+bun add -g @monotide/atip-check   # installs the command `atip`: atip check ...
 cargo install atip-check           # the same binary from source: atip check ...
 ```
 
@@ -144,17 +144,17 @@ rules of the core and bindings. See [crates/atip/README.md](crates/atip/README.m
 For tools on Effect 4, with schemas in zod 4 or Effect Schema:
 
 ```sh
-bun add @journeykit/atip effect      # with Effect Schema
-bun add @journeykit/atip effect zod  # with zod
+bun add @monotide/atip effect      # with Effect Schema
+bun add @monotide/atip effect zod  # with zod
 ```
 
-`@journeykit/atip` 0.3 speaks `atip/2` (`spec/`). `defineCollection` declares a collection (with an optional query
+`@monotide/atip` 0.3 speaks `atip/2` (`spec/`). `defineCollection` declares a collection (with an optional query
 registry) and `defineOperation` declares an operation (`[collection "."] verb`) with a zod object or Effect Schema
 struct as its input; `defineTool` derives the catalog, the registries, each `Input` schema and the OpenAPI 3.2.1
 document from the declarations and answers every request through one transport-free core, which `runCli`, `fetchHandler`
 and `mcpHandler` serve on the CLI, HTTP and MCP bindings (MCP `2026-07-28` as three tools named by effect: `read`,
 `write`, `destructive`, plus the Tasks and Skills extensions). The `atip/2` wire shapes are in zod, and
-`@journeykit/atip/validate` checks documents against them in a tool's tests. See
+`@monotide/atip/validate` checks documents against them in a tool's tests. See
 [packages/atip/README.md](packages/atip/README.md) and [approaches/typescript.md](approaches/typescript.md).
 
 ## Documents
@@ -180,8 +180,8 @@ and `mcpHandler` serve on the CLI, HTTP and MCP bindings (MCP `2026-07-28` as th
 | `crates/atip/` | The Rust crate `atip` (`atip/2`). It embeds `crates/atip/schema/`, a copy of `schema/` that `scripts/validate.sh` keeps byte-identical (`diff -r schema crates/atip/schema`). |
 | `crates/atip-check/` | The checker `atip check` (`atip/2`; it builds on the workspace crate `atip` with its feature `validate`), with its drivers (CLI, HTTP and MCP) and the parity checks, and its test subject, a fake tool whose violations are seeds planted one per check and which serves its HTTP binding with `fake serve` and its MCP binding over stdio with `FAKE_MCP` set (`fake-tool/`). |
 | `crates/atip-probe/` | Unpublished. The smallest tool that depends on `atip` with default features; `scripts/check_no_jsonschema.sh` proves with `cargo tree` that such a tool does not link `jsonschema`, which only the feature `validate` brings in. |
-| `packages/atip/` | The TypeScript package `@journeykit/atip` (`atip/2`), with its own lockfile. |
-| `npm/` | The checker's npm packages: `atip-check` (`@journeykit/atip-check`, the launcher of the command `atip`) and `atip-check-<platform>` (the binaries, staged by the release workflow). |
+| `packages/atip/` | The TypeScript package `@monotide/atip` (`atip/2`), with its own lockfile. |
+| `npm/` | The checker's npm packages: `atip-check` (`@monotide/atip-check`, the launcher of the command `atip`) and `atip-check-<platform>` (the binaries, staged by the release workflow). |
 | `site/` | The static site served at `https://atip.chorok.dev` (`/2/<name>.schema.json` and `/spec/<file>.md`), built by `scripts/site.sh` ([site/README.md](site/README.md)). |
 | `scripts/` | `validate.sh` and `check.ts` (validation of the examples), `plan-digest.ts`, `regex-cases.json` (the cross-engine regex record, whose Rust column `crates/regex-parity` checks), `check_visibility.sh`, `check_no_jsonschema.sh`, `site.sh`. |
 | `docs/` | `MAP.md` (the product map in Korean: architecture and service flow, with a link to the generated status), `atip.cli.json` (the checker's generated spec), `atip-vocabulary.tsv` (its value names), `rust-coding-rules.md` (the Rust rules of this workspace). |
@@ -259,7 +259,7 @@ A release is a version bump on main and a tag. Each tag must name its package's 
 |---|---|---|
 | `atip-crate-vX.Y.Z` | crate `atip` | `crates/atip/Cargo.toml` |
 | `atip-check-vX.Y.Z` | binaries for each platform, the npm packages, crate `atip-check` | `crates/atip-check/Cargo.toml` |
-| `atip-ts-vX.Y.Z` | `@journeykit/atip` | `packages/atip/package.json` |
+| `atip-ts-vX.Y.Z` | `@monotide/atip` | `packages/atip/package.json` |
 
 A checker release that needs a new `atip` waits for it on crates.io, so push the crate tag first or together. The
 TypeScript workflow checks, tests, builds and runs `npm publish --provenance --access public`; a version with a hyphen
@@ -286,7 +286,7 @@ What changed for callers of `atip` between versions is in [CHANGELOG.md](CHANGEL
 
 ## Related
 
-ATIP was written for [canon](https://github.com/journeyWorker/canon) (npm `@journeykit/canon`) and
+ATIP was written for [canon](https://github.com/monotide-haus/canon) (npm `@journeykit/canon`) and
 [lute](https://github.com/journeyWorker/lute), both Rust and clap; [approaches/rust.md](approaches/rust.md) shows how a
 clap tool speaks it.
 

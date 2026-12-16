@@ -13,10 +13,10 @@ import {
   mcpHandler,
   report,
   runCli,
-} from "@journeykit/atip";
-import { reserved as effectReserved } from "@journeykit/atip/effect";
-import { envelopeProblems, schemaAnswerProblems } from "@journeykit/atip/validate";
-import { reserved as zodReserved } from "@journeykit/atip/zod";
+} from "@monotide/atip";
+import { reserved as effectReserved } from "@monotide/atip/effect";
+import { envelopeProblems, schemaAnswerProblems } from "@monotide/atip/validate";
+import { reserved as zodReserved } from "@monotide/atip/zod";
 
 const MemberNotFound = defineError({
   code: "MEMBER_NOT_FOUND",
@@ -103,7 +103,7 @@ console.log(
   `smoke: ${typeof Bun === "undefined" ? `node ${process.version}` : `bun ${Bun.version}`} ok`,
 );
 
-// The same tool in Effect Schema, with reserved arguments from @journeykit/atip/effect: the same answers.
+// The same tool in Effect Schema, with reserved arguments from @monotide/atip/effect: the same answers.
 const effectAcme = defineTool({
   name: "acme",
   version: "1.0.0",

@@ -17,8 +17,8 @@ Tools that still speak `atip/1` stay on `atip-check` 0.4.
 The binary is `atip`. It runs on macOS and Linux (it needs a pseudo-terminal and process groups).
 
 ```sh
-bunx @journeykit/atip-check check --help   # npm: prebuilt for macOS arm64, Linux x64 and arm64 (static, any libc)
-bun add -g @journeykit/atip-check          # npm, installed: the command atip
+bunx @monotide/atip-check check --help   # npm: prebuilt for macOS arm64, Linux x64 and arm64 (static, any libc)
+bun add -g @monotide/atip-check          # npm, installed: the command atip
 cargo install atip-check                   # from source, any unix
 ```
 

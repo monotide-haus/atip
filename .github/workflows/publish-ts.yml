@@ -1,7 +1,7 @@
-name: Publish @journeykit/atip
-run-name: "publish @journeykit/atip ${{ inputs.version || github.ref_name }}"
+name: Publish @monotide/atip
+run-name: "publish @monotide/atip ${{ inputs.version || github.ref_name }}"
 
-# Publishes the TypeScript package `@journeykit/atip` (packages/atip) to npm.
+# Publishes the TypeScript package `@monotide/atip` (packages/atip) to npm.
 #
 # A release bumps `version` in packages/atip/package.json in a normal commit on main, then pushes the tag
 # `atip-ts-vX.Y.Z` on it. The tag must name the version of packages/atip/package.json at that commit, or nothing is
@@ -28,7 +28,7 @@ permissions:
 
 jobs:
   publish:
-    name: Publish @journeykit/atip to npm
+    name: Publish @monotide/atip to npm
     runs-on: ubuntu-26.04
     permissions:
       contents: read
