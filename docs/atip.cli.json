@@ -99,6 +99,14 @@
             "valueType": "boolean"
           },
           {
+            "cli": {
+              "valueName": "FILE"
+            },
+            "help": "Read the tool's checked-in schema spec (<tool>.cli.json) instead of spawning the binary (requires --static)",
+            "name": "spec",
+            "valueType": "path"
+          },
+          {
             "defaultNote": "half the processors atip may use, at most 4 and at least 1",
             "domain": {
               "maximum": 9007199254740991,
@@ -340,6 +348,10 @@
                   "L1",
                   "L2"
                 ],
+                "type": "string"
+              },
+              "spec": {
+                "description": "Read the tool's checked-in schema spec (<tool>.cli.json) instead of spawning the binary (requires --static)",
                 "type": "string"
               },
               "static": {

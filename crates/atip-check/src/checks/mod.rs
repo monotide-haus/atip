@@ -1013,10 +1013,14 @@ fn driver<'a>(
     bin: &Path,
     fixture: &Fixture,
     binding: atip::Binding,
+    mode: Mode,
     jobs: usize,
 ) -> Result<Box<dyn Driver + 'a>, Error> {
     let preparing = |error| run_failure(error, Stage::Preparing);
     Ok(match binding {
+        atip::Binding::Cli if mode == Mode::Static => {
+            Box::new(CliDriver::new_static(bin, fixture, jobs).map_err(preparing)?)
+        }
         atip::Binding::Cli => Box::new(CliDriver::new(bin, fixture, jobs).map_err(preparing)?),
         atip::Binding::Http => Box::new(HttpDriver::new(bin, fixture, jobs).map_err(preparing)?),
         atip::Binding::Mcp => Box::new(McpDriver::new(bin, fixture, jobs).map_err(preparing)?),
@@ -1063,9 +1067,10 @@ pub fn run(
     binding: atip::Binding,
     level: Option<&str>,
     mode: Mode,
+    spec: Option<&Path>,
     jobs: usize,
 ) -> Result<Report, Error> {
-    let driver = driver(bin, fixture, binding, jobs)?;
+    let driver = driver(bin, fixture, binding, mode, jobs)?;
     let mut ctx = context(
         driver,
         binding,
@@ -1080,15 +1085,22 @@ pub fn run(
         },
     );
     let checked = (|| -> Res<()> {
-        catalog::discover(&mut ctx, level.is_none())?;
-        validate_fixture(&ctx).map_err(RunError::Fixture)?;
         if mode == Mode::Static {
+            if let Some(spec_path) = spec {
+                catalog::load_spec(&mut ctx, spec_path, level.is_none())
+                    .map_err(RunError::Fixture)?;
+            } else {
+                catalog::discover_static(&mut ctx, level.is_none())?;
+            }
+            validate_fixture(&ctx).map_err(RunError::Fixture)?;
             exchange::check_static(&mut ctx);
             if ctx.binding == atip::Binding::Cli {
                 cli::check_static(&mut ctx);
             }
             return Ok(());
         }
+        catalog::discover(&mut ctx, level.is_none())?;
+        validate_fixture(&ctx).map_err(RunError::Fixture)?;
         catalog::run(&mut ctx)?;
         match ctx.binding {
             atip::Binding::Cli => cli::run(&mut ctx)?,
@@ -1126,8 +1138,8 @@ pub fn run_parity(
 ) -> Result<Report, Error> {
     let [one, two] = bindings;
     let drivers = [
-        driver(bin, fixture, one, jobs)?,
-        driver(bin, fixture, two, jobs)?,
+        driver(bin, fixture, one, mode, jobs)?,
+        driver(bin, fixture, two, mode, jobs)?,
     ];
     let [first, second] = drivers;
     // The catalogs are read whole in either mode: the documents are what the catalog check compares, and `schema` reads.

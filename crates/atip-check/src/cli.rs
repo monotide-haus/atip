@@ -71,6 +71,14 @@ pub fn command() -> Command {
                 .help("Check fixture coverage against the tool's schema without running requests"),
         )
         .arg(
+            Arg::new("spec")
+                .long("spec")
+                .value_name("FILE")
+                .value_parser(value_parser!(PathBuf))
+                .requires("static")
+                .help("Read the tool's checked-in schema spec (<tool>.cli.json) instead of spawning the binary (requires --static)"),
+        )
+        .arg(
             Arg::new("jobs")
                 .long("jobs")
                 .value_parser(value_parser!(u64).range(1..=MAX_JOBS))

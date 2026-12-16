@@ -127,6 +127,8 @@ fn execute(args: &[OsString]) -> Outcome {
 pub struct CheckArgs {
     pub bin: String,
     pub fixture: PathBuf,
+    /// Optional checked-in `<tool>.cli.json` spec file for `--static` (skips spawning the binary).
+    pub spec: Option<PathBuf>,
     /// The claimed level; `None` takes the level the tool's own `schema` tree declares, and L0 when it answers none.
     pub level: Option<String>,
     /// The bindings to drive the tool through: one, or two for the parity checks of the pair.
@@ -147,6 +149,7 @@ impl CheckArgs {
         Self {
             bin: text("bin").unwrap_or_default(),
             fixture: PathBuf::from(text("fixture").unwrap_or_default()),
+            spec: text("spec").map(PathBuf::from),
             level: text("level"),
             bindings: match arguments.get("binding").and_then(Value::as_array) {
                 Some(names) => names
@@ -239,6 +242,7 @@ pub fn check_binary(args: &CheckArgs) -> Result<Report, Error> {
             *binding,
             args.level.as_deref(),
             args.mode,
+            args.spec.as_deref(),
             args.jobs,
         ),
         [one, two] if one != two => {
