@@ -22,6 +22,7 @@ pub enum Strength {
 pub enum Mode {
     Interface,
     Deep,
+    Static,
 }
 
 /// The five results of a check (approaches/checker.md 2).
@@ -286,6 +287,8 @@ impl Report {
             (Mode::Deep, false) => "not met",
             (Mode::Interface, true) => "interface checks passed (--deep for the rest)",
             (Mode::Interface, false) => "interface checks failed",
+            (Mode::Static, true) => "static fixture checks passed (--deep for runtime checks)",
+            (Mode::Static, false) => "static fixture checks failed",
         };
         // a run of two bindings judges their parity, not a level of either
         let parity = if self.binding.contains('+') {

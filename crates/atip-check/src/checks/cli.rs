@@ -1045,6 +1045,34 @@ fn item(arguments: &Map<String, Value>) -> Value {
     )
 }
 
+/// Static fixture-coverage check for CLI-only `L2.batch` (issue #180).
+pub(crate) fn check_static(ctx: &mut Ctx<'_>) {
+    if !ctx.runs("L2.batch") {
+        return;
+    }
+    const ID: &str = "L2.batch";
+    let ops: Vec<String> = ctx
+        .operation_ids()
+        .into_iter()
+        .filter(|id| ctx.op(id).is_some_and(|op| op["input"]["batch"] == true))
+        .collect();
+    if ops.is_empty() {
+        ctx.set(ID, CheckResult::Unsupported);
+        return;
+    }
+    for id in ops {
+        if ctx.fixture.entries(&id).ok.is_empty() {
+            ctx.unprovided(
+                ID,
+                Detail::new(
+                    "missing-fixture-entry",
+                    format!("{id} takes a batch and the fixture lists no ok request of it"),
+                ),
+            );
+        }
+    }
+}
+
 /// `L2.batch`: a batch of one `ok` request succeeds with its item written or unchanged (the same request twice would
 /// ask a create to succeed twice); a batch whose last item breaks a
 /// stateless check is refused at `/<index>/…` with no `data`; a batch whose last element is not an object is refused

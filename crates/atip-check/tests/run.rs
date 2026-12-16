@@ -164,3 +164,84 @@ fn a_binary_or_a_fixture_that_cannot_be_used_is_refused_with_its_reason() {
         assert_eq!(output.code, Some(2), "{words:?}");
     }
 }
+
+#[test]
+fn static_mode_reports_unprovided_l2_gaps_without_running_requests() {
+    let dir = scratch();
+    let bin = seeded_fake(dir.path(), &[]);
+    let bin = bin.to_str().expect("a UTF-8 path");
+
+    // 1. Complete fixture passes static L2 checks.
+    let ok = check(
+        dir.path(),
+        &[
+            "check",
+            "--bin",
+            bin,
+            "--fixture",
+            fixture().to_str().expect("a UTF-8 path"),
+            "--level",
+            "L2",
+            "--static",
+            "--json",
+        ],
+    );
+    assert_eq!(ok.code, Some(0), "{}", ok.stdout);
+    let ok_env = ok.envelope();
+    assert_eq!(ok_env["data"]["mode"], "static");
+    assert_eq!(ok_env["data"]["passed"], true);
+
+    // 2. Fixture missing `ok` requests for dryRun/batch operations fails with LEVEL_FAILED.
+    let mut stripped: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(fixture()).expect("read fixture"))
+            .expect("parse fixture");
+    if let Some(ops) = stripped["operations"].as_object_mut() {
+        for entry in ops.values_mut() {
+            if let Some(obj) = entry.as_object_mut() {
+                obj.remove("ok");
+            }
+        }
+    }
+    let stripped_path = dir.path().join("stripped.fixture.json");
+    std::fs::write(
+        &stripped_path,
+        serde_json::to_string_pretty(&stripped).expect("serialize fixture"),
+    )
+    .expect("write stripped fixture");
+
+    let fail = check(
+        dir.path(),
+        &[
+            "check",
+            "--bin",
+            bin,
+            "--fixture",
+            stripped_path.to_str().expect("a UTF-8 path"),
+            "--level",
+            "L2",
+            "--static",
+            "--json",
+        ],
+    );
+    assert_eq!(fail.code, Some(1), "{}", fail.stdout);
+    let fail_env = fail.envelope();
+    assert_eq!(fail_env["error"]["code"], "LEVEL_FAILED");
+    assert_eq!(fail.check("L2.dry-run")["result"], "unprovided");
+    assert_eq!(fail.check("L2.batch")["result"], "unprovided");
+
+    // 3. --deep and --static are mutually exclusive.
+    let conflict = check(
+        dir.path(),
+        &[
+            "check",
+            "--bin",
+            bin,
+            "--fixture",
+            fixture().to_str().expect("a UTF-8 path"),
+            "--deep",
+            "--static",
+            "--json",
+        ],
+    );
+    assert_eq!(conflict.code, Some(2), "{}", conflict.stdout);
+}

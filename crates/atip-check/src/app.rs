@@ -157,6 +157,8 @@ impl CheckArgs {
             },
             mode: if arguments.get("deep") == Some(&Value::Bool(true)) {
                 Mode::Deep
+            } else if arguments.get("static") == Some(&Value::Bool(true)) {
+                Mode::Static
             } else {
                 Mode::Interface
             },
