@@ -2270,7 +2270,7 @@
             "id": "crates/atip-check",
             "title": "atip-check",
             "status": "passed",
-            "x-version": "0.9.0",
+            "x-version": "0.10.0",
             "x-manifest": "crates/atip-check/Cargo.toml",
             "x-verification": {
               "checks": 68,
