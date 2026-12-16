@@ -129,7 +129,16 @@
               "bin",
               "spec"
             ],
-            "rule": "atLeastOne"
+            "rule": "exactlyOne"
+          },
+          {
+            "if": {
+              "name": "spec"
+            },
+            "require": [
+              "static"
+            ],
+            "rule": "requires"
           }
         ],
         "effect": "read",

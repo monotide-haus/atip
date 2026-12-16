@@ -47,7 +47,8 @@ fn table() -> Table {
         .schemas(report)
         .argument("bin", ArgRow::new())
         .argument("fixture", ArgRow::new().required(true))
-        .constraint(Constraint::at_least_one(["bin", "spec"]))
+        .constraint(Constraint::exactly_one(["bin", "spec"]))
+        .constraint(Constraint::requires("spec", Vec::new(), ["static"]))
         .argument(
             "level",
             ArgRow::new().default_note(

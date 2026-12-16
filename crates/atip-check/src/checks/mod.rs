@@ -1143,7 +1143,6 @@ pub fn run(
     binding: atip::Binding,
     level: Option<&str>,
     mode: Mode,
-    spec: Option<&Path>,
     jobs: usize,
 ) -> Result<Report, Error> {
     let driver = driver(bin, fixture, binding, mode, jobs)?;
@@ -1162,12 +1161,7 @@ pub fn run(
     );
     let checked = (|| -> Res<()> {
         if mode == Mode::Static {
-            if let Some(spec_path) = spec {
-                catalog::load_spec(&mut ctx, spec_path, level.is_none())
-                    .map_err(RunError::Fixture)?;
-            } else {
-                catalog::discover_static(&mut ctx, level.is_none())?;
-            }
+            catalog::discover_static(&mut ctx, level.is_none())?;
             validate_fixture(&ctx).map_err(RunError::Fixture)?;
             exchange::check_static(&mut ctx);
             if ctx.binding == atip::Binding::Cli {

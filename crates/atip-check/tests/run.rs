@@ -363,4 +363,23 @@ fn static_spec_mode_checks_real_spec_without_spawning_binary() {
     );
     assert_eq!(refused.code, Some(2), "{}", refused.stdout);
     assert_eq!(refused.envelope()["error"]["code"], "FIXTURE_INVALID");
+
+    // 3. --input with spec + deep:true (without static) is refused by CONSTRAINT.
+    let bad_input = check(
+        dir.path(),
+        &[
+            "check",
+            "--input",
+            &json!({
+                "spec": spec.to_str().expect("a UTF-8 path"),
+                "fixture": atip_fixture.to_str().expect("a UTF-8 path"),
+                "deep": true
+            })
+            .to_string(),
+            "--json",
+        ],
+    );
+    assert_eq!(bad_input.code, Some(2), "{}", bad_input.stdout);
+    assert_eq!(bad_input.envelope()["error"]["code"], "INPUT_INVALID");
+    assert_eq!(bad_input.envelope()["error"]["reason"], "CONSTRAINT");
 }

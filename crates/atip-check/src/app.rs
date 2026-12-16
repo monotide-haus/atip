@@ -259,7 +259,6 @@ pub fn check_binary(args: &CheckArgs) -> Result<Report, Error> {
             *binding,
             args.level.as_deref(),
             args.mode,
-            None,
             args.jobs,
         ),
         [one, two] if one != two => {
