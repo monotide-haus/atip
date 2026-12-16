@@ -9,6 +9,7 @@ depends: [ATIP-0022@1.0]
 x-level: L2
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how an operation answers with a sequence of items that ends in one envelope, moved from the core without a change of rule"}
+  - {rev: "1.1", date: "2026-12-17", class: minor, author: atip-COL, reviewer: PendingReview, summary: "add optional single-line `id` on `event` items for resumable streams"}
 ---
 
 # ATIP-0045: Streams
@@ -26,8 +27,8 @@ Shape: `schema/stream-line.schema.json`.
 1. One **`start`** item first:
    `{type: "start", contract: "atip/2", contractVersion: "2.0", tool, toolVersion, operation, schemaVersion, output?}`,
    where `output` names the stream output when the operation declares more than one output.
-2. Zero or more **`event`** items: `{type: "event", data}`, where `data` validates against the stream output's
-   `eventRef` schema.
+2. Zero or more **`event`** items: `{type: "event", id?, data}`, where `data` validates against the stream output's
+   `eventRef` schema. When present, `id` MUST be a non-empty single-line string containing no CR (`\r`), LF (`\n`), or NUL (`\0`) characters, identifying the event's resume position within the stream.
 3. One **`end`** item last: `{type: "end", result}`, where `result` is a complete response envelope (ATIP-0001) that agrees with
    the `start` item on `contract`, `contractVersion`, `tool`, `toolVersion`, `operation`, `output` and `schemaVersion`.
    When `result.ok` is `true`, `result.data` validates against the stream output's `schemaRef`.

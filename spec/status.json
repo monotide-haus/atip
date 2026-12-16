@@ -1377,7 +1377,7 @@
             "status": "uncovered",
             "level": "L2",
             "requirement": "optional",
-            "revision": "1.0",
+            "revision": "1.1",
             "part": "Core",
             "file": "ATIP-0045-streams.md",
             "binds": [
@@ -1920,7 +1920,7 @@
             "status": "uncovered",
             "level": "L2",
             "requirement": "optional",
-            "revision": "1.0",
+            "revision": "1.1",
             "part": "HTTP binding",
             "file": "ATIP-0050-http-streams.md",
             "binds": [
