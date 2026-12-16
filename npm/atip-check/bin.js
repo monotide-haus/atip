@@ -10,7 +10,7 @@ import { constants } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const SCOPE = "@journeykit/";
+const SCOPE = "@monotide/";
 // `${process.platform}-${process.arch}` → the package that carries the binary for it (npm/atip-check-<platform>/).
 const PLATFORMS = {
   "darwin-arm64": `${SCOPE}atip-check-darwin-arm64`,
