@@ -195,15 +195,15 @@ pub struct Report {
     pub binding: &'static str,
     /// The minor of `atip/2` the checks judge by.
     pub contract_version: &'static str,
-    /// `interface` (the default) or `deep` (`--deep`).
+    /// `interface` (the default), `deep` (`--deep`) or `static` (`--static`).
     pub mode: Mode,
-    /// Whether no MUST check of the checks run failed or is unprovided. In interface mode that is a verdict on those
-    /// checks only, not on the level.
+    /// Whether no MUST check of the checks run failed or is unprovided. In interface or static mode that is a verdict on
+    /// those checks only, not on the level.
     pub passed: bool,
     /// The programs the fixture's `prepare` ran before `setup`, each as its argv: what was made outside the tool.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub prepare: Vec<Vec<String>>,
-    /// The checks of the level that this run did not run, because only `--deep` does (interface mode only).
+    /// The checks of the level that this run did not run, because only `--deep` does (interface and static modes).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub deep_checks: Vec<&'static str>,
     pub checks: Vec<Check>,

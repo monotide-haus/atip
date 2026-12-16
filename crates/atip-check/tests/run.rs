@@ -229,7 +229,42 @@ fn static_mode_reports_unprovided_l2_gaps_without_running_requests() {
     assert_eq!(fail.check("L2.dry-run")["result"], "unprovided");
     assert_eq!(fail.check("L2.batch")["result"], "unprovided");
 
-    // 3. --deep and --static are mutually exclusive.
+    // 3. Equivalence with --deep on the same stripped fixture: every L2 static unprovided MUST matches --deep.
+    let deep = check(
+        dir.path(),
+        &[
+            "check",
+            "--bin",
+            bin,
+            "--fixture",
+            stripped_path.to_str().expect("a UTF-8 path"),
+            "--level",
+            "L2",
+            "--deep",
+            "--json",
+        ],
+    );
+    assert_eq!(deep.code, Some(1), "{}", deep.stdout);
+    let unprovided_l2 = |out: &support::Output| -> std::collections::BTreeSet<String> {
+        out.envelope()["data"]["checks"]
+            .as_array()
+            .expect("checks array")
+            .iter()
+            .filter(|c| {
+                c["strength"] == "MUST"
+                    && c["result"] == "unprovided"
+                    && c["id"].as_str().is_some_and(|id| id.starts_with("L2."))
+            })
+            .map(|c| c["id"].as_str().expect("id").to_string())
+            .collect()
+    };
+    assert_eq!(
+        unprovided_l2(&fail),
+        unprovided_l2(&deep),
+        "static and deep L2 unprovided MUST sets must match"
+    );
+
+    // 4. --deep and --static are mutually exclusive (CLI flags and --input JSON).
     let conflict = check(
         dir.path(),
         &[
@@ -244,4 +279,42 @@ fn static_mode_reports_unprovided_l2_gaps_without_running_requests() {
         ],
     );
     assert_eq!(conflict.code, Some(2), "{}", conflict.stdout);
+
+    let input_conflict = check(
+        dir.path(),
+        &[
+            "check",
+            "--input",
+            &json!({
+                "bin": bin,
+                "fixture": fixture().to_str().expect("a UTF-8 path"),
+                "deep": true,
+                "static": true
+            })
+            .to_string(),
+            "--json",
+        ],
+    );
+    assert_eq!(input_conflict.code, Some(2), "{}", input_conflict.stdout);
+    assert_eq!(input_conflict.envelope()["error"]["code"], "INPUT_INVALID");
+    assert_eq!(input_conflict.envelope()["error"]["reason"], "CONSTRAINT");
+
+    // 5. --binding parity pair with --static is refused.
+    let parity_static = check(
+        dir.path(),
+        &[
+            "check",
+            "--bin",
+            bin,
+            "--fixture",
+            fixture().to_str().expect("a UTF-8 path"),
+            "--binding",
+            "cli,http",
+            "--static",
+            "--json",
+        ],
+    );
+    assert_eq!(parity_static.code, Some(2), "{}", parity_static.stdout);
+    assert_eq!(parity_static.envelope()["error"]["code"], "INPUT_INVALID");
+    assert_eq!(parity_static.envelope()["error"]["reason"], "CONSTRAINT");
 }

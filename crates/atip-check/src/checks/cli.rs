@@ -1061,12 +1061,22 @@ pub(crate) fn check_static(ctx: &mut Ctx<'_>) {
         return;
     }
     for id in ops {
-        if ctx.fixture.entries(&id).ok.is_empty() {
+        let entries = ctx.fixture.entries(&id);
+        if entries.ok.is_empty() {
             ctx.unprovided(
                 ID,
                 Detail::new(
                     "missing-fixture-entry",
                     format!("{id} takes a batch and the fixture lists no ok request of it"),
+                ),
+            );
+        }
+        if entries.batch_fails_at.is_empty() {
+            ctx.unprovided(
+                ID,
+                Detail::new(
+                    "missing-fixture-entry",
+                    format!("{id}: the fixture lists no batchFailsAt"),
                 ),
             );
         }
