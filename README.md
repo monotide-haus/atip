@@ -286,7 +286,7 @@ What changed for callers of `atip` between versions is in [CHANGELOG.md](CHANGEL
 
 ## Related
 
-ATIP was written for [canon](https://github.com/monotide-haus/canon) (npm `@journeykit/canon`) and
+ATIP was written for [canon](https://github.com/monotide-haus/canon) (npm `@monotide/canon`) and
 [lute](https://github.com/journeyWorker/lute), both Rust and clap; [approaches/rust.md](approaches/rust.md) shows how a
 clap tool speaks it.
 

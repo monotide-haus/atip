@@ -32,7 +32,7 @@ const npmFile = "packages/atip/package.json"
 const fixtureFile = "crates/atip-check/tests/self/atip.fixture.json"
 const generatedBy = { name: "atip-status", version: "3.0.0" }
 // The canon this repository is on, and the `statusVersion` of its `canon status --json` that this collector reads.
-const canonVersion = "0.49.0"
+const canonVersion = "0.57.0"
 const canonStatusVersion = 4
 const regenerate = "run bun scripts/status.ts --write"
 const refreshRun = "run bun scripts/status.ts --run"
@@ -205,7 +205,7 @@ function canonDigest(): string {
 
 /** The canon section, from the pinned canon. Only a repository without subjects and scenarios is read: atip has none. */
 function askCanon(digest: string): Canon {
-  const run = Bun.spawnSync([process.execPath, "x", `@journeykit/canon@${canonVersion}`, "status", "--json"], { cwd: repo, stdout: "pipe", stderr: "pipe" })
+  const run = Bun.spawnSync([process.execPath, "x", `@monotide/canon@${canonVersion}`, "status", "--json"], { cwd: repo, stdout: "pipe", stderr: "pipe" })
   if (!run.success) return fail(`canon ${canonVersion} status --json failed: ${run.stderr.toString().trim()}`)
   const { data, meta } = JSON.parse(run.stdout.toString()) as { data: { statusVersion: number; canonVersion: string; subjects: unknown[] }; meta: { coverage?: { scenarios?: number } } }
   if (data.canonVersion !== canonVersion) fail(`canon says ${data.canonVersion}; this collector is on canon ${canonVersion}`)
