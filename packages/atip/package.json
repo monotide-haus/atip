@@ -45,8 +45,8 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json",
+    "build": "rm -rf dist && effect-tsgo tsc -p tsconfig.build.json",
+    "typecheck": "effect-tsgo tsc -p tsconfig.json",
     "fmt": "oxfmt --check .",
     "lint": "oxlint .",
     "test": "bun test",
