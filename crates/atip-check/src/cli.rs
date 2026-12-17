@@ -381,7 +381,7 @@ mod tests {
                 vec!["check", "--json"],
                 "INPUT_INVALID",
                 Some("MISSING_ARGUMENT"),
-                Some("/bin"),
+                Some("/fixture"),
             ),
             (vec!["nosuch", "--json"], "OPERATION_NOT_FOUND", None, None),
             (vec!["skills", "--json"], "OPERATION_REQUIRED", None, None),
