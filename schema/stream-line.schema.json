@@ -33,6 +33,12 @@
       "required": ["type", "data"],
       "properties": {
         "type": { "const": "event" },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^\\r\\n\\u0000]+$",
+          "description": "Optional single-line event identifier for resumable streams (ATIP-0045 1.1, ATIP-0050 1.1)."
+        },
         "data": {}
       },
       "patternProperties": { "^x-[a-z][a-z0-9-]*$": true },

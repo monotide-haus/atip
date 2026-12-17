@@ -1,3 +1,4 @@
+import { streamLineProblems } from "../src/validate.ts";
 /**
  * The schemas `defineTool` refuses, whatever their library (D51): an argument check its JSON Schema leaves out (before
  * or after a transformation), an argument that is no value type, a default a caller could not send or that changes
@@ -379,5 +380,22 @@ describe("published schemas (ATIP-0022 7 rule 17)", () => {
         }),
       ),
     ).not.toThrow();
+  });
+});
+
+describe("stream event.id (ATIP-0045 1.1, ATIP-0050 1.1)", () => {
+  test("accepts valid single-line event.id and rejects empty or control characters", () => {
+    expect(streamLineProblems({ type: "event", id: "evt-42", data: { n: 1 } })).toEqual([]);
+    expect(streamLineProblems({ type: "event", data: { n: 1 } })).toEqual([]);
+    expect(streamLineProblems({ type: "event", id: "", data: { n: 1 } }).length).toBeGreaterThan(0);
+    expect(
+      streamLineProblems({ type: "event", id: "bad\nid", data: { n: 1 } }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      streamLineProblems({ type: "event", id: "bad\rid", data: { n: 1 } }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      streamLineProblems({ type: "event", id: "bad\0id", data: { n: 1 } }).length,
+    ).toBeGreaterThan(0);
   });
 });

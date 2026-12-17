@@ -487,8 +487,15 @@ export const fetchHandler = (
                 const failure = isJsonObject(sent["result"]) ? sent["result"]["error"] : undefined;
                 if (isJsonObject(failure) && typeof failure["code"] === "string")
                   scope.code = failure["code"];
+                const rawId = sent["type"] === "event" ? sent["id"] : undefined;
+                const idLine =
+                  typeof rawId === "string" && rawId.length > 0 && !/[\r\n\0]/.test(rawId)
+                    ? `id: ${rawId}\n`
+                    : "";
                 controller.enqueue(
-                  encoder.encode(`event: ${String(sent["type"])}\ndata: ${compact(sent)}\n\n`),
+                  encoder.encode(
+                    `${idLine}event: ${String(sent["type"])}\ndata: ${compact(sent)}\n\n`,
+                  ),
                 );
               }
               if (!ended) controller.close();

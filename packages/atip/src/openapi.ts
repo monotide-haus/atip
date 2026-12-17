@@ -150,7 +150,11 @@ const streamItem = (eventRef: string, resultRef: string): JsonObject => ({
       title: "Event",
       type: "object",
       required: ["type", "data"],
-      properties: { type: { const: "event" }, data: { $ref: eventRef } },
+      properties: {
+        type: { const: "event" },
+        id: { type: "string", minLength: 1, pattern: "^[^\\r\\n\\u0000]+$" },
+        data: { $ref: eventRef },
+      },
     },
     {
       title: "End",

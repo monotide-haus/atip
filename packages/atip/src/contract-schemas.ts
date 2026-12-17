@@ -2070,6 +2070,13 @@ export const CONTRACT_SCHEMAS: Readonly<Record<string, JsonObject>> = {
           type: {
             const: "event",
           },
+          id: {
+            type: "string",
+            minLength: 1,
+            pattern: "^[^\\r\\n\\u0000]+$",
+            description:
+              "Optional single-line event identifier for resumable streams (ATIP-0045 1.1, ATIP-0050 1.1).",
+          },
           data: {},
         },
         patternProperties: {

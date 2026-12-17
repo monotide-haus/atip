@@ -50,7 +50,7 @@ Generated from `spec/status.json` by `bun scripts/status.ts --write`. Do not edi
 | [ATIP-0042](ATIP-0042-dry-run.md) | Dry run | uncovered | 0/1, 1 not run | L2 | draft | optional | 1.0 |
 | [ATIP-0043](ATIP-0043-idempotency-keys.md) | Idempotency keys | uncovered | 0/1, 1 not run | L2 | draft | optional | 2.0 |
 | [ATIP-0044](ATIP-0044-accepted-work.md) | Accepted work | uncovered | 0/1, 1 not run | L2 | draft | optional | 1.0 |
-| [ATIP-0045](ATIP-0045-streams.md) | Streams | uncovered | 0/1, 1 not run | L2 | draft | optional | 1.0 |
+| [ATIP-0045](ATIP-0045-streams.md) | Streams | uncovered | 0/1, 1 not run | L2 | draft | optional | 1.1 |
 | [ATIP-0046](ATIP-0046-guides.md) | Guides | passed | 2/2 | L2 | draft | mandatory | 1.0 |
 
 ## CLI binding
@@ -77,7 +77,7 @@ Generated from `spec/status.json` by `bun scripts/status.ts --write`. Do not edi
 | [ATIP-0037](ATIP-0037-http-request.md) | HTTP request | uncovered | not cited | L1 | draft | mandatory | 4.0 |
 | [ATIP-0038](ATIP-0038-http-request-order.md) | HTTP request order | uncovered | not cited | L0 | draft | mandatory | 3.3 |
 | [ATIP-0049](ATIP-0049-http-idempotency-key.md) | HTTP Idempotency-Key header | uncovered | not cited | L2 | draft | optional | 1.0 |
-| [ATIP-0050](ATIP-0050-http-streams.md) | HTTP streams | uncovered | not cited | L2 | draft | optional | 1.0 |
+| [ATIP-0050](ATIP-0050-http-streams.md) | HTTP streams | uncovered | not cited | L2 | draft | optional | 1.1 |
 | [ATIP-0051](ATIP-0051-http-accepted-work.md) | HTTP accepted work | uncovered | not cited | L2 | draft | optional | 1.0 |
 | [ATIP-0052](ATIP-0052-http-openapi.md) | Derived OpenAPI document | uncovered | not cited | L1 | draft | mandatory | 3.1 |
 

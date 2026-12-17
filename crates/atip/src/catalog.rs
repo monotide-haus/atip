@@ -1638,7 +1638,16 @@ fn stream_item(event_ref: &str, result_ref: &str) -> Value {
             "properties": {"type": {"const": "start"}, "contract": {"const": CONTRACT}, "contractVersion": {"type": "string"},
                 "tool": {"type": "string"}, "toolVersion": {"type": "string"}, "operation": {"type": "string"},
                 "schemaVersion": {"type": "string"}, "output": {"type": "string"}}},
-        {"title": "Event", "type": "object", "required": ["type", "data"], "properties": {"type": {"const": "event"}, "data": {"$ref": event_ref}}},
+        {
+            "title": "Event",
+            "type": "object",
+            "required": ["type", "data"],
+            "properties": {
+                "type": {"const": "event"},
+                "id": {"type": "string", "minLength": 1, "pattern": "^[^\\r\\n\\u0000]+$"},
+                "data": {"$ref": event_ref}
+            }
+        },
         {"title": "End", "type": "object", "required": ["type", "result"], "properties": {"type": {"const": "end"},
             "result": {"type": "object", "required": ["ok", "meta"], "properties": {"ok": {"type": "boolean"},
                 "data": {"$ref": result_ref}, "error": error_fragment(), "meta": meta_fragment()}}}},
