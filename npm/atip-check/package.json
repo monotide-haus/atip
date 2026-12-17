@@ -34,7 +34,7 @@
     "node": ">=18"
   },
   "optionalDependencies": {
-    "@monotide/atip-check-darwin-arm64": "0.0.0",
+    "@monotide/atip-check-darwin-arm64": "0.10.1",
     "@monotide/atip-check-linux-x64": "0.0.0",
     "@monotide/atip-check-linux-arm64": "0.0.0"
   }
