@@ -50,8 +50,7 @@
               "valueName": "BINARY"
             },
             "help": "The binary to check: a path, or a name found on PATH",
-            "name": "bin",
-            "required": true
+            "name": "bin"
           },
           {
             "cli": {
@@ -99,6 +98,14 @@
             "valueType": "boolean"
           },
           {
+            "cli": {
+              "valueName": "FILE"
+            },
+            "help": "Read the tool's checked-in schema spec (<tool>.cli.json) instead of spawning the binary (requires --static)",
+            "name": "spec",
+            "valueType": "path"
+          },
+          {
             "defaultNote": "half the processors atip may use, at most 4 and at least 1",
             "domain": {
               "maximum": 9007199254740991,
@@ -116,6 +123,22 @@
               "static"
             ],
             "rule": "atMostOne"
+          },
+          {
+            "names": [
+              "bin",
+              "spec"
+            ],
+            "rule": "exactlyOne"
+          },
+          {
+            "if": {
+              "name": "spec"
+            },
+            "require": [
+              "static"
+            ],
+            "rule": "requires"
           }
         ],
         "effect": "read",
@@ -342,13 +365,16 @@
                 ],
                 "type": "string"
               },
+              "spec": {
+                "description": "Read the tool's checked-in schema spec (<tool>.cli.json) instead of spawning the binary (requires --static)",
+                "type": "string"
+              },
               "static": {
                 "description": "Check fixture coverage against the tool's schema without running requests",
                 "type": "boolean"
               }
             },
             "required": [
-              "bin",
               "fixture"
             ],
             "type": "object"

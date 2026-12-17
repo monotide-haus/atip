@@ -318,3 +318,68 @@ fn static_mode_reports_unprovided_l2_gaps_without_running_requests() {
     assert_eq!(parity_static.envelope()["error"]["code"], "INPUT_INVALID");
     assert_eq!(parity_static.envelope()["error"]["reason"], "CONSTRAINT");
 }
+
+#[test]
+fn static_spec_mode_checks_real_spec_without_spawning_binary() {
+    let dir = scratch();
+    let spec = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/atip.cli.json");
+    let atip_fixture = dir.path().join("atip.fixture.json");
+    std::fs::write(&atip_fixture, r#"{"operations":{}}"#).expect("write atip fixture");
+    // 1. Real checked-in docs/atip.cli.json with no --bin passes.
+    let ok = check(
+        dir.path(),
+        &[
+            "check",
+            "--spec",
+            spec.to_str().expect("a UTF-8 path"),
+            "--fixture",
+            atip_fixture.to_str().expect("a UTF-8 path"),
+            "--level",
+            "L2",
+            "--static",
+            "--json",
+        ],
+    );
+    assert_eq!(ok.code, Some(0), "{}", ok.stdout);
+    assert_eq!(ok.envelope()["data"]["mode"], "static");
+    assert_eq!(ok.envelope()["data"]["passed"], true);
+
+    // 2. Non-standard spec format (without "answers") is refused cleanly.
+    let bad_spec = dir.path().join("bad.cli.json");
+    std::fs::write(&bad_spec, r#"{"tree":{},"operations":{}}"#).expect("write bad spec");
+    let refused = check(
+        dir.path(),
+        &[
+            "check",
+            "--spec",
+            bad_spec.to_str().expect("a UTF-8 path"),
+            "--fixture",
+            atip_fixture.to_str().expect("a UTF-8 path"),
+            "--level",
+            "L2",
+            "--static",
+            "--json",
+        ],
+    );
+    assert_eq!(refused.code, Some(2), "{}", refused.stdout);
+    assert_eq!(refused.envelope()["error"]["code"], "FIXTURE_INVALID");
+
+    // 3. --input with spec + deep:true (without static) is refused by CONSTRAINT.
+    let bad_input = check(
+        dir.path(),
+        &[
+            "check",
+            "--input",
+            &json!({
+                "spec": spec.to_str().expect("a UTF-8 path"),
+                "fixture": atip_fixture.to_str().expect("a UTF-8 path"),
+                "deep": true
+            })
+            .to_string(),
+            "--json",
+        ],
+    );
+    assert_eq!(bad_input.code, Some(2), "{}", bad_input.stdout);
+    assert_eq!(bad_input.envelope()["error"]["code"], "INPUT_INVALID");
+    assert_eq!(bad_input.envelope()["error"]["reason"], "CONSTRAINT");
+}

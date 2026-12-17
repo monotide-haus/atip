@@ -74,6 +74,25 @@ impl CliDriver {
         })
     }
 
+    /// A lightweight CLI driver for `--static`: skips `prepare`, `setup`, and `probe` so discovery
+    /// runs in an empty scratch directory without building fixture state.
+    ///
+    /// # Errors
+    /// When the scratch space cannot be made.
+    pub fn new_static(bin: &Path, fixture: &Fixture, jobs: usize) -> Result<Self, RunError> {
+        let setting = Setting {
+            env: fixture.env.clone(),
+            timeout: fixture.timeout,
+            prepare: Vec::new(),
+            setup: Vec::new(),
+            probe: None,
+        };
+        Ok(Self {
+            runner: Runner::new(bin, &setting)?.with_jobs(jobs),
+            catalog: None,
+        })
+    }
+
     /// The fixture's time limit of one request.
     pub fn timeout(&self) -> Duration {
         self.runner.timeout()

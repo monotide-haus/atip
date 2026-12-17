@@ -117,6 +117,98 @@ pub fn discover(ctx: &mut Ctx<'_>, from_tree: bool) -> Res<()> {
     Ok(())
 }
 
+/// Lightweight discovery for `--static`: reads only the tree and each operation document (skipping
+/// `errors`, `warnings`, `schemas: true`, and `collection` documents).
+pub fn discover_static(ctx: &mut Ctx<'_>, from_tree: bool) -> Res<()> {
+    let tree_req = plain(ctx, Request::new("schema", Map::new()));
+    let tree = ctx.send(&tree_req)?;
+    let has_tree = tree.succeeded() && tree.data().is_some_and(|data| data["kind"] == "tree");
+    if from_tree {
+        ctx.level = if has_tree {
+            rank(
+                tree.data()
+                    .and_then(|data| data["level"].as_str())
+                    .unwrap_or_default(),
+            )
+        } else {
+            0
+        };
+    }
+    if has_tree {
+        let mut catalog = Catalog::from_answers(tree.envelope());
+        catalog.stdio = ctx.binding == atip::Binding::Mcp;
+        if ctx.level >= 1 {
+            let requests: Vec<Request> = catalog
+                .operation_ids()
+                .into_iter()
+                .map(|id| Request::new("schema", arguments(json!({"operation": id}))))
+                .collect();
+            if !requests.is_empty() {
+                let found = ctx.send_many(&requests)?;
+                for answer in &found {
+                    if let Some(envelope) =
+                        answer.envelope().filter(|envelope| envelope["ok"] == true)
+                    {
+                        catalog.insert(envelope["data"].clone());
+                    }
+                }
+            }
+        }
+        ctx.set_catalog(&catalog);
+        ctx.catalog = Some(catalog);
+    }
+    Ok(())
+}
+
+/// Loads a catalog directly from a checked-in ATIP self-description spec file
+/// (`{"answers": [{"arguments": ..., "data": ...}, ...]}` as in `docs/atip.cli.json`)
+/// without spawning the target tool.
+pub fn load_spec(
+    ctx: &mut Ctx<'_>,
+    spec_path: &std::path::Path,
+    from_tree: bool,
+) -> Result<(), String> {
+    let raw = std::fs::read_to_string(spec_path)
+        .map_err(|err| format!("cannot read spec {}: {err}", spec_path.display()))?;
+    let doc: Value = serde_json::from_str(&raw)
+        .map_err(|err| format!("spec {} is not valid JSON: {err}", spec_path.display()))?;
+    let entries = doc
+        .get("answers")
+        .and_then(Value::as_array)
+        .ok_or_else(|| {
+            format!(
+                "spec {} must be an object with an \"answers\" array of schema answers (ATIP self-description format)",
+                spec_path.display()
+            )
+        })?;
+    let mut catalog = Catalog {
+        stdio: ctx.binding == atip::Binding::Mcp,
+        ..Catalog::default()
+    };
+    let mut has_tree = false;
+    for entry in entries {
+        let Some(data) = entry.get("data") else {
+            continue;
+        };
+        if data["kind"] == "tree" {
+            has_tree = true;
+            if from_tree {
+                ctx.level = rank(data["level"].as_str().unwrap_or_default());
+            }
+        }
+        catalog.insert(data.clone());
+    }
+    if !has_tree {
+        return Err(format!(
+            "spec {} contains no tree schema answer",
+            spec_path.display()
+        ));
+    }
+    ctx.set_catalog(&catalog);
+    ctx.catalog = Some(catalog);
+    Ok(())
+}
+
 /// The checks of this module, in the order of the report.
 pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
     unknown_operation(ctx)?;
