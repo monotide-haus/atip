@@ -2286,7 +2286,7 @@
             "id": "packages/atip",
             "title": "@monotide/atip",
             "status": null,
-            "x-version": "0.5.1",
+            "x-version": "0.5.2",
             "x-manifest": "packages/atip/package.json"
           }
         ]
