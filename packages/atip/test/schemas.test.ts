@@ -11,9 +11,12 @@ import { z } from "zod";
 import {
   defineOperation,
   defineTool,
+  fetchHandler,
+  forbids,
   type InputSchema,
   type OutputSchema,
   report,
+  stream,
 } from "../src/index.ts";
 import { sharedArgument as effectShared } from "../src/effect.ts";
 import { sharedArgument as zodShared } from "../src/zod.ts";
@@ -397,5 +400,68 @@ describe("stream event.id (ATIP-0045 1.1, ATIP-0050 1.1)", () => {
     expect(
       streamLineProblems({ type: "event", id: "bad\0id", data: { n: 1 } }).length,
     ).toBeGreaterThan(0);
+  });
+
+  test("context.emit rejects invalid event.id and index re-exports forbids", async () => {
+    expect(typeof forbids).toBe("function");
+    let badId = "";
+    const streamTool = defineTool({
+      name: "probe",
+      version: "1.0.0",
+      level: "L1",
+      surface: "v1",
+      operations: [
+        defineOperation(
+          {
+            operation: "tail",
+            summary: "Stream events",
+            effect: "read",
+            input: z.strictObject({}),
+            examples: [{}],
+            outputs: [
+              stream(
+                "TailEnd",
+                {
+                  type: "object",
+                  properties: { done: { type: "boolean" } },
+                  required: ["done"],
+                },
+                "TailEvent",
+                {
+                  type: "object",
+                  properties: { n: { type: "integer" } },
+                  required: ["n"],
+                },
+              ),
+            ],
+          },
+          (_args, ctx) =>
+            Effect.gen(function* () {
+              yield* Effect.tryPromise(() => ctx.emit({ n: 1 }, { id: badId }));
+              return { done: true };
+            }).pipe(Effect.orDie),
+        ),
+      ],
+    });
+    const defects: unknown[] = [];
+    const handler = fetchHandler(streamTool, {
+      observe: (event) => {
+        if (event.error !== undefined) defects.push(event.error);
+      },
+    });
+    for (const candidate of ["", "bad\nid", "bad\rid", "bad\0id"]) {
+      badId = candidate;
+      defects.length = 0;
+      const response = await handler(
+        new Request("https://probe.example/v1/tail", { method: "GET" }),
+      );
+      let readError: unknown;
+      try {
+        await response.text();
+      } catch (thrown) {
+        readError = thrown;
+      }
+      expect(readError !== undefined || defects.length > 0).toBe(true);
+    }
   });
 });

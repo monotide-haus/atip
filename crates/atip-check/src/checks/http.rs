@@ -1547,8 +1547,10 @@ mod tests {
 
         for invalid in [
             "invalid/sse-event-with-id.json",
+            "invalid/sse-event-id-empty.json",
             "invalid/sse-event-id-missing.json",
             "invalid/sse-event-id-mismatch.json",
+            "invalid/sse-event-id-nul.json",
             "invalid/sse-event-id-spurious.json",
             "invalid/sse-event-id-duplicate.json",
             "invalid/sse-event-id-on-end.json",

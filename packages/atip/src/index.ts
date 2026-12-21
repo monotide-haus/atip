@@ -48,6 +48,7 @@ export {
   defineOperation,
   type EmitOptions,
   exactlyOne,
+  forbids,
   type Handler,
   type Idempotency,
   type Operation,
