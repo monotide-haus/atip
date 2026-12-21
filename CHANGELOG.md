@@ -25,6 +25,10 @@ versions are at the top.
 - **An error never carries an empty `expected` or `suggestions` (ATIP-0002 2).** An operation that takes no arguments refused an unknown one with `expected: []`, which the envelope schema rejects (it requires at least one item); every deep `L0.envelope` check of such an operation failed. Now an empty list is left out, in the error and in each of its details.
 - **A handler's `401` drops `Accept-Query` (ATIP-0037 2.2, revision 4.0).** A handler that failed with `AUTHENTICATION_REQUIRED` on a route that takes `QUERY` answered `401` with `Accept-Query: application/json`; the `401`s of `authenticate` already had none. Now no `401` carries it.
 
+## Checker atip-check 0.10.3 (2026-12-22)
+
+- **Exempt built-in `schema` operation `examples` from `L1.parity-catalog` (ATIP-0025 1.1; issue #200).** When two bindings of one tool expose different subsets of operations (such as `valueType: "path"` omission under ATIP-0025 2.1, authorization filtering under ATIP-0022 2.1, or a binding allowlist), each binding's `schema` examples honestly name operations and collections reachable on that binding. `L1.parity-catalog` now omits `examples` when comparing `schema` while continuing to compare all other fields of `schema` and `examples` of every other shared operation.
+
 ## Crate atip 0.8.1 (2026-12-21)
 
 - **Resumable stream `event.id` and SSE `id:` framing (ATIP-0045 1.1, ATIP-0050 1.1; issue #193).** `Catalog::openapi` includes optional single-line `id` on `<operation>.StreamItem` `Event` arms, `atip::http::sse_event` emits `id: <item.id>` on `event` items carrying a valid single-line `id`, and `atip::http::{is_valid_stream_event_id, sse_event_id_problem}` expose the shared validation rule used by `atip::check::http_exchange` and `atip-check`.

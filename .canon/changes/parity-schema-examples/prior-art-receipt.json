@@ -1,0 +1,47 @@
+{
+  "schema": "prior-art-receipt/1",
+  "subsystemKind": "conformance-checker",
+  "resolution": "internal-reuse",
+  "createdAt": "2026-12-21T22:29:49.69669Z",
+  "createdBySession": "ses_889c004f47f6208d269f86f4",
+  "canonBriefPath": ".canon/changes/parity-schema-examples/brief.md",
+  "canonBriefSha256": "e1ecd7231fa0953295b0894de6e205d4c1c89fee016fba874db04e06741f3d68",
+  "vaultSearches": [
+    {
+      "query": "ATIP-0025 parity-catalog schema examples",
+      "hitsCount": 2,
+      "decision": "adopted",
+      "reason": "Confirmed ATIP-0025 1.1 parity rule and ATIP-0022 2.1 binding-specific catalog projection semantics; reused atip::catalog::project_operation."
+    }
+  ],
+  "memorySearches": [
+    {
+      "query": "ATIP-0025 parity-catalog",
+      "hitsCount": 1,
+      "takeaway": "No prior relaxation decision on schema.examples in L1.parity-catalog; reusing existing parity check normalization path in crates/atip-check."
+    }
+  ],
+  "siblingDocsChecked": [
+    {
+      "repo": "monotide-haus/atip",
+      "path": "spec/ATIP-0025-binding-projection.md",
+      "sha256": "991f2cb2904345b2a671fb274593f52f5512bb79508fdc123ce0cec45f3ba513",
+      "decision": "adopted",
+      "reason": "Authoritative binding projection and parity specification (ATIP-0025 1.1 and 2.1)."
+    },
+    {
+      "repo": "monotide-haus/atip",
+      "path": "approaches/checker.md",
+      "sha256": "6c8dfdfcd5674eed5df248e64d27b0a3a0f4b20c72d07020129921b7a52f64e5",
+      "decision": "referenced",
+      "reason": "Documents L1.parity-catalog design and ATIP-0025 2.1 projection removals."
+    }
+  ],
+  "adoptedInternalRefs": [
+    {
+      "repo": "monotide-haus/atip",
+      "path": "crates/atip/src/catalog.rs",
+      "note": "Reuses atip::catalog::project_operation unchanged and strips examples only for id == \"schema\" in parity comparison."
+    }
+  ]
+}

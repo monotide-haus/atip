@@ -1,0 +1,29 @@
+{
+  "activity": "plan-review",
+  "actor": {
+    "agent_id": "parity-brief-reviewer",
+    "role": "reviewer",
+    "session_id": "rev-parity-200-r1"
+  },
+  "at": "2026-12-21T22:27:38.837550Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "parity-schema-examples",
+  "digest": "sha256:1abb2465f4162138484503e2afb82ed868907a01fbd540046d481cd1e8d1c99f",
+  "kind": "review",
+  "pin": "8b5d60faa813adfbb2ad6b470b5ef651d5613b1f",
+  "plan": {
+    "digest": "sha256:620df566c2aa73187112e19185b0048d51e7271efe16b85dd8bf1e7f09306aa0",
+    "round": 1,
+    "verdict": "approve"
+  },
+  "project_id": "root",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/parity-schema-examples/brief.md"
+  },
+  "review_id": "01MADBFBPNKZE3H3QGW7KSE891",
+  "reviewer": "parity-brief-reviewer",
+  "reviewer_harness": "omp",
+  "reviewer_model": "claude-sonnet-5-5",
+  "reviewer_provider": "anthropic",
+  "schema": 3
+}

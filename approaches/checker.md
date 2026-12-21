@@ -265,12 +265,13 @@ atip check --bin target/release/<tool> --binding mcp --fixture atip.fixture.json
 binding is its own run. Each binding's catalog is read whole (every `schema` answer, in either mode), then:
 
 ATIP-0025 1.1 makes parity a rule: equal operation documents for every operation reachable on both bindings once the removals
-of ATIP-0025 2.1 are made, and the same envelope to the same request apart from what differs between two runs.
+of ATIP-0025 2.1 are made (apart from the `examples` of the built-in `schema` operation, which name operations and
+collections reachable on that binding), and the same envelope to the same request apart from what differs between two runs.
 
 - `L1.parity-catalog` compares the operation documents both catalogs hold, each read with the removals of ATIP-0025 2.1
-  made (no argument's `cli`, no `input.batch` or `input.maxItems`, no batch or artifact output). An
-  operation one catalog leaves out (one with a `path` argument over a remote transport) is not compared; the report
-  notes it.
+  made (no argument's `cli`, no `input.batch` or `input.maxItems`, no batch or artifact output) and with `examples` omitted
+  on `schema` alone. An operation one catalog leaves out (such as one with a `path` argument over a remote transport or
+  outside a binding's allowlist) is not compared; the report notes it.
 - `L1.parity-answers` sends each request the fixture lists to succeed (`ok`, `paged`, `preview`, the `async` start) of
   an operation both hold, once on each binding, each in a fresh copy. Two envelopes that differ are compared again
   without the places where a second run of the same request on the first binding answers otherwise (an id, a time).
@@ -456,7 +457,7 @@ only".
 | L1.mcp-discover | M | I | MCP only | the result of `server/discover` has the `tools` capability, and the first line of its `instructions` names `read` with `{"operation":"schema"}` | ATIP-0040 3.1, ATIP-0012 3.1 |
 | L1.mcp-resolution | M | D | MCP only | a missing `operation` is `MISSING_ARGUMENT` and a number `INVALID_VALUE` at `/operation`; every operation through either other tool is `WRONG_TOOL` at `/operation`, `meta.operation` the operation, the hint the step of the operation alone naming the right tool, with no arguments; `arguments` `[]`, `"x"` and `null` are `NOT_OBJECT` at `/arguments` without `received`, an omitted one is `{}`; `arguments` longer than `input.maxBytes`, an object or a string, is `INPUT_TOO_LARGE` at `""`; two faults are answered for the earlier step of ATIP-0039 1.1 (the tool name, the operation, the effect, then `arguments`) | ATIP-0039 1.1, ATIP-0040 1.4, ATIP-0039 2.1; ATIP-0024 1.1, ATIP-0019 6.1 |
 | L1.idempotency | M | D | Idempotency | a repeated `ok` write: `replay-safe` and `content-keyed` change nothing more, `once` is refused | ATIP-0008 3.1 |
-| L1.parity-catalog | M | I | Parity | the operation documents both catalogs hold are equal once the removals of ATIP-0025 2.1 are made | ATIP-0025 1.1, 2.1 |
+| L1.parity-catalog | M | I | Parity | the operation documents both catalogs hold are equal once the removals of ATIP-0025 2.1 are made, apart from `examples` of `schema` | ATIP-0025 1.1, 2.1 |
 | L1.parity-answers | M | D | Parity | each request the fixture lists to succeed answers the same envelope on both bindings, apart from what varies between two runs | ATIP-0025 1.1 |
 | L1.http-openapi | M | D | HTTP only | `GET {base}/{surface}/openapi.json` (with or without a query string) is `200`, `application/json`, and equals `atip::catalog::Catalog::openapi` of the catalog the `schema` answers make; `HEAD` answers the same status and headers with no body | ATIP-0052 1.1, 1.2 |
 | L1.generator-schemas | S | D | HTTP only | the schemas of the operations the catalog holds have no `not`, `patternProperties`, `propertyNames` inside a union, `type` array of several types or `enum` of objects or arrays: each one is an advisory naming the operation and the JSON Pointer of the keyword in its `schemas` answer (`atip::check::generator_advisories`) | ATIP-0052 1.1 item 5 |

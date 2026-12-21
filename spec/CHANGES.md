@@ -97,6 +97,7 @@
 
 ## Minor changes
 
+- 2026-12-22 · ATIP-0025@1.1 · exempt built-in `schema` operation `examples` from cross-binding catalog parity because each binding's examples name operations and collections reachable on that binding (issue #200) (author atip-COL; reviewer PendingReview)
 - 2026-12-17 · ATIP-0045@1.1 · add optional single-line `id` on `event` items for resumable streams (author atip-COL; reviewer PendingReview)
 - 2026-12-17 · ATIP-0050@1.1 · emit SSE `id:` when `event.id` is set and define `Last-Event-ID` resumption with `CURSOR_INVALID` pre-stream refusal (author atip-COL; reviewer PendingReview)
 - 2026-12-11 · ATIP-0015@2.1 · 2.1 says why an unknown CODE is 422 and not 404 (the route is the schema call); the title row asks for a meaning of one short sentence (author atip-COL; reviewer Issue167Review)
