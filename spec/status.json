@@ -1084,7 +1084,7 @@
             "status": "uncovered",
             "level": "L1",
             "requirement": "mandatory",
-            "revision": "1.0",
+            "revision": "1.1",
             "part": "Core",
             "file": "ATIP-0025-binding-projection.md",
             "binds": [
@@ -2270,7 +2270,7 @@
             "id": "crates/atip-check",
             "title": "atip-check",
             "status": "passed",
-            "x-version": "0.10.2",
+            "x-version": "0.10.3",
             "x-manifest": "crates/atip-check/Cargo.toml",
             "x-verification": {
               "checks": 68,

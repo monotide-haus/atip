@@ -38,7 +38,7 @@ Generated from `spec/status.json` by `bun scripts/status.ts --write`. Do not edi
 | [ATIP-0022](ATIP-0022-catalog.md) | Catalog | passed | 7/8, 1 not run | L1 | draft | mandatory | 1.0 |
 | [ATIP-0023](ATIP-0023-argument-constraints.md) | Argument constraints | passed | 2/3, 1 not run | L1 | draft | mandatory | 1.0 |
 | [ATIP-0024](ATIP-0024-request-processing.md) | Request processing | passed | 7/7 | L1 | draft | mandatory | 1.1 |
-| [ATIP-0025](ATIP-0025-binding-projection.md) | Binding projection | uncovered | not cited | L1 | draft | mandatory | 1.0 |
+| [ATIP-0025](ATIP-0025-binding-projection.md) | Binding projection | uncovered | not cited | L1 | draft | mandatory | 1.1 |
 | [ATIP-0026](ATIP-0026-catalog-search.md) | Catalog search | passed | 1/1 | L1 | draft | optional | 1.0 |
 | [ATIP-0027](ATIP-0027-operation-design.md) | Operation design | uncovered | not cited | L1 | draft | mandatory | 2.0 |
 | [ATIP-0028](ATIP-0028-paging.md) | Paging | passed | 1/1 | L1 | draft | mandatory | 2.1 |
@@ -104,7 +104,7 @@ Generated from `spec/status.json` by `bun scripts/status.ts --write`. Do not edi
 | Package | Version | State | Checks | Manifest |
 | --- | --- | --- | --- | --- |
 | `atip` | 0.8.1 | — | — | [`crates/atip/Cargo.toml`](../crates/atip/Cargo.toml) |
-| `atip-check` | 0.10.2 | passed | 56/68, 12 not run | [`crates/atip-check/Cargo.toml`](../crates/atip-check/Cargo.toml) |
+| `atip-check` | 0.10.3 | passed | 56/68, 12 not run | [`crates/atip-check/Cargo.toml`](../crates/atip-check/Cargo.toml) |
 | `@monotide/atip` | 0.5.3 | — | — | [`packages/atip/package.json`](../packages/atip/package.json) |
 
 ## Open minors

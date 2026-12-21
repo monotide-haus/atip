@@ -32,7 +32,7 @@ The working list of each wire contract's open minor, generated from the headers 
 | `ATIP-0022` | 1.0 | draft | Catalog |
 | `ATIP-0023` | 1.0 | draft | Argument constraints |
 | `ATIP-0024` | 1.1 | draft | Request processing |
-| `ATIP-0025` | 1.0 | draft | Binding projection |
+| `ATIP-0025` | 1.1 | draft | Binding projection |
 | `ATIP-0026` | 1.0 | draft | Catalog search |
 | `ATIP-0027` | 2.0 | draft | Operation design |
 | `ATIP-0028` | 2.1 | draft | Paging |

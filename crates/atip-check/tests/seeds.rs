@@ -286,6 +286,33 @@ fn every_parity_seed_fails_exactly_its_own_check() {
     each_seed("cli,mcp", &PARITY_SEEDS);
 }
 
+/// Built-in `schema` examples may differ across bindings because each binding names operations and collections reachable
+/// on that binding (ATIP-0025 1.1, issue #200); other fields of `schema` and `examples` of other operations still fail
+/// `L1.parity-catalog` when they differ.
+#[test]
+fn schema_examples_may_differ_across_bindings_in_parity_catalog() {
+    let failed = |seed: &str| -> Vec<String> {
+        let dir = scratch();
+        let bin = seeded_fake(dir.path(), &[seed]);
+        let output = check_deep_on(dir.path(), &bin, "L1", "cli,mcp");
+        output
+            .results()
+            .into_iter()
+            .filter(|(_, _, result)| result == "fail")
+            .map(|(id, _, _)| id)
+            .collect()
+    };
+    assert_eq!(failed("paritySchemaExamplesDiffer"), Vec::<String>::new());
+    assert_eq!(
+        failed("paritySchemaSummaryDiffers"),
+        vec!["L1.parity-catalog"]
+    );
+    assert_eq!(
+        failed("parityNonSchemaExamplesDiffer"),
+        vec!["L1.parity-catalog"]
+    );
+}
+
 /// A tool that answers no tree is an L0 tool: the L0 halves that need no catalog judge it (approaches/checker.md 6).
 #[test]
 fn a_tool_that_serves_no_tree_is_judged_at_l0_without_a_catalog() {
