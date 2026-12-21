@@ -43,6 +43,7 @@ import { limitFailure, maxLimitFailure, queryFailure, relationSelectable } from 
 import { violation, type Violation } from "./schema-check.ts";
 import { decodeInput } from "./schemas.ts";
 import { suggest } from "./suggest.ts";
+import { isValidStreamEventId } from "./wire.ts";
 
 export const CONTRACT = "atip/2";
 export const CONTRACT_VERSION = "2.0";
@@ -1546,15 +1547,24 @@ export const handle = async (
         // a report the binding could not deliver is dropped, as the CLI and HTTP drop every one
       }
     },
-    emit: async (event) => {
+    emit: async (event, options) => {
       if (streamOutput === undefined)
         throw new Error(`${id} has no stream output to emit an event on`);
+      if (options?.id !== undefined && !isValidStreamEventId(options.id)) {
+        throw new Error(
+          `stream event id must be a non-empty single-line string without CR, LF, or NUL`,
+        );
+      }
       if (!started) {
         started = true;
         lines.push(startLine);
         firstEvent.resolve("event");
       }
-      lines.push({ type: "event", data: event as Json });
+      lines.push(
+        options?.id !== undefined
+          ? { type: "event", id: options.id, data: event as Json }
+          : { type: "event", data: event as Json },
+      );
     },
   };
   if (context.defect !== undefined) defects.set(handlerContext, context.defect);

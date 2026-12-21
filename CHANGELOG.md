@@ -25,6 +25,18 @@ versions are at the top.
 - **An error never carries an empty `expected` or `suggestions` (ATIP-0002 2).** An operation that takes no arguments refused an unknown one with `expected: []`, which the envelope schema rejects (it requires at least one item); every deep `L0.envelope` check of such an operation failed. Now an empty list is left out, in the error and in each of its details.
 - **A handler's `401` drops `Accept-Query` (ATIP-0037 2.2, revision 4.0).** A handler that failed with `AUTHENTICATION_REQUIRED` on a route that takes `QUERY` answered `401` with `Accept-Query: application/json`; the `401`s of `authenticate` already had none. Now no `401` carries it.
 
+## Crate atip 0.8.1 (2026-12-21)
+
+- **Resumable stream `event.id` and SSE `id:` framing (ATIP-0045 1.1, ATIP-0050 1.1; issue #193).** `Catalog::openapi` includes optional single-line `id` on `<operation>.StreamItem` `Event` arms, `atip::http::sse_event` emits `id: <item.id>` on `event` items carrying a valid single-line `id`, and `atip::http::{is_valid_stream_event_id, sse_event_id_problem}` expose the shared validation rule used by `atip::check::http_exchange` and `atip-check`.
+
+## Checker atip-check 0.10.2 (2026-12-21)
+
+- **Aligned with `atip` 0.8.1 and ATIP-0045/0050 1.1 (issue #193).** `L1.http-openapi` derives `<operation>.StreamItem` `Event` with optional `id`, and `L2.http-sse` delegates SSE `id:` validation to `atip::http::sse_event_id_problem`, accepting matching `id:` lines on `event` items while rejecting missing, mismatched, duplicate, or non-`event` `id:` lines.
+
+## TypeScript 0.5.3 (2026-12-21)
+
+- **Handler `context.emit(event, { id })` for resumable streams (ATIP-0045 1.1, ATIP-0050 1.1).** `OperationContext.emit` now accepts optional `{ id }` (validated with `isValidStreamEventId`), emitting `{ type: "event", id, data }` and matching SSE `id:` framing end-to-end.
+
 ## TypeScript 0.5.0 (2026-12-06)
 
 - **A stream is observed exactly once, however it ends.** `observe` was told only when the loop that sends a stream's events

@@ -377,6 +377,10 @@ stream-acme-build-end-operation-differs.ndjson	stream.start-end-differ	data.sche
 stream-acme-build-end-output-differs.ndjson	stream.start-end-differ	data.output-unknown	the end result names an output the operation lacks
 stream-acme-build-end-version-differs.ndjson	stream.start-end-differ	meta.tool-version	the end result carries another tool version than the catalog
 stream-acme-build-event-after-end.ndjson	stream.line-after-end
+stream-acme-build-event-id-cr.ndjson	shape.stream-line
+stream-acme-build-event-id-empty.ndjson	shape.stream-line
+stream-acme-build-event-id-lf.ndjson	shape.stream-line
+stream-acme-build-event-id-nul.ndjson	shape.stream-line
 stream-acme-build-event-wrong.ndjson	stream.event-schema
 stream-acme-build-failed-refused-with-data.ndjson	error.refused-differs-from-registry	error.refusal-with-data	a failure that is a refusal carries no data, and this one carries the report
 stream-acme-build-no-end.ndjson	stream.cut-off

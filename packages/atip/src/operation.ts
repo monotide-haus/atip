@@ -321,6 +321,12 @@ export const answer = <D>(data: D, extras: AnswerExtras = {}): Answer<D> =>
 
 // ---------------------------------------------------------------------------------------------------- handlers
 
+/** Optional metadata passed alongside a streamed `event` item (ATIP-0045 1.1). */
+export interface EmitOptions {
+  /** Optional single-line event identifier for resumable streams (emitted as SSE `id:` on HTTP). */
+  readonly id?: string | undefined;
+}
+
 /** What a handler is given besides its arguments. */
 export interface OperationContext<Event = never> {
   readonly operation: string;
@@ -337,7 +343,7 @@ export interface OperationContext<Event = never> {
    */
   readonly progress: (message: string) => void;
   /** Emits one stream `event` (ATIP-0045 1); only on an operation with a stream output. */
-  readonly emit: (event: Event) => Promise<void>;
+  readonly emit: (event: Event, options?: EmitOptions) => Promise<void>;
 }
 
 /** What a `context` resolver is given besides the arguments: the request, before the handler runs. */

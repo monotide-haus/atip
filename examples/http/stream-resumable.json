@@ -1,0 +1,40 @@
+{
+  "binding": "http",
+  "tool": "acme",
+  "title": "A resumable streamed operation emits SSE id: lines matching event.id (ATIP-0050 1.1)",
+  "base": "/api",
+  "authentication": {
+    "credentials": [
+      "Bearer example-token"
+    ],
+    "open": [
+      "schema",
+      "skills.list",
+      "skills.get"
+    ]
+  },
+  "exchanges": [
+    {
+      "scenario": "stream-acme-build-resumable",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/build",
+        "headers": {
+          "authorization": "Bearer example-token",
+          "content-type": "application/json"
+        },
+        "body": {
+          "verbose": 2
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream",
+          "cache-control": "no-store"
+        },
+        "body": "event: start\ndata: {\"type\":\"start\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"operation\":\"build\",\"schemaVersion\":\"1.0\"}\n\nid: evt-1\nevent: event\ndata: {\"type\":\"event\",\"id\":\"evt-1\",\"data\":{\"step\":\"compile\",\"status\":\"started\"}}\n\nid: evt-2\nevent: event\ndata: {\"type\":\"event\",\"id\":\"evt-2\",\"data\":{\"step\":\"compile\",\"status\":\"done\"}}\n\nid: evt-3\nevent: event\ndata: {\"type\":\"event\",\"id\":\"evt-3\",\"data\":{\"step\":\"link\",\"status\":\"done\"}}\n\nevent: end\ndata: {\"type\":\"end\",\"result\":{\"ok\":true,\"data\":{\"artifacts\":2},\"meta\":{\"operation\":\"build\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}}\n\n"
+      }
+    }
+  ]
+}

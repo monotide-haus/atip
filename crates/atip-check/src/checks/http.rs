@@ -1438,7 +1438,8 @@ fn sse(ctx: &mut Ctx<'_>, answer: &Answer, response: &wire::Response) {
     expect(ctx, ID, answer, problems);
 }
 
-/// Checks the per-event SSE framing rules of ATIP-0050 1.1 across parsed event blocks.
+/// Checks the per-event SSE framing rules of ATIP-0050 1.1 across parsed event blocks, delegating `id:` validation to
+/// `atip::http::sse_event_id_problem`.
 fn sse_event_problems(events: &[wire::Event]) -> Vec<String> {
     let mut problems = Vec::new();
     for (at, event) in events.iter().enumerate() {
@@ -1459,12 +1460,6 @@ fn sse_event_problems(events: &[wire::Event]) -> Vec<String> {
                 "event {at} has lines other than id:, event: and data: {others:?}"
             ));
         }
-        if ids.len() > 1 {
-            problems.push(format!(
-                "event {at} has {} id: lines, at most one is allowed",
-                ids.len()
-            ));
-        }
         if names.len() != 1 || data.len() != 1 {
             problems.push(format!(
                 "event {at} has {} event: and {} data: lines, not one of each",
@@ -1481,21 +1476,8 @@ fn sse_event_problems(events: &[wire::Event]) -> Vec<String> {
                         names[0], line["type"]
                     ));
                 }
-                let expected_id = (line["type"] == "event")
-                    .then(|| line.get("id").and_then(Value::as_str))
-                    .flatten();
-                match (expected_id, ids.first().copied()) {
-                    (Some(expected), Some(actual)) if actual == expected => {}
-                    (Some(expected), Some(actual)) => problems.push(format!(
-                        "event {at} has id: {actual:?}, not the line's id {expected:?}"
-                    )),
-                    (Some(expected), None) => problems.push(format!(
-                        "event {at} carries id {expected:?} in JSON without an SSE id: line"
-                    )),
-                    (None, Some(_)) => problems.push(format!(
-                        "event {at} has an SSE id: line although only event items with id carry one"
-                    )),
-                    (None, None) => {}
+                if let Some(problem) = atip::http::sse_event_id_problem(&line, &ids) {
+                    problems.push(format!("event {at}: {problem}"));
                 }
             }
             Err(error) => problems.push(format!("event {at}'s data is not JSON: {error}")),
@@ -1543,14 +1525,19 @@ mod tests {
     }
 
     #[test]
-    fn sse_event_problems_accepts_matching_event_id_and_rejects_invalid_id_framing() {
-        let ok = concat!(
-            "event: start\ndata: {\"type\":\"start\"}\n\n",
-            "id: evt-1\nevent: event\ndata: {\"type\":\"event\",\"id\":\"evt-1\",\"data\":{\"n\":1}}\n\n",
-            "event: event\ndata: {\"type\":\"event\",\"data\":{\"n\":2}}\n\n",
-            "event: end\ndata: {\"type\":\"end\",\"result\":{\"ok\":true}}\n\n",
-        );
-        let (events, ended) = wire::events(ok.as_bytes());
+    fn sse_event_problems_matches_shared_http_example_vectors() {
+        let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/http");
+        let read_body = |rel: &str| -> String {
+            let raw = std::fs::read_to_string(examples.join(rel)).expect(rel);
+            let doc: serde_json::Value = serde_json::from_str(&raw).expect(rel);
+            doc["exchanges"][0]["response"]["body"]
+                .as_str()
+                .expect("SSE body")
+                .to_string()
+        };
+
+        let valid = read_body("stream-resumable.json");
+        let (events, ended) = wire::events(valid.as_bytes());
         assert!(ended);
         assert!(
             sse_event_problems(&events).is_empty(),
@@ -1558,37 +1545,24 @@ mod tests {
             sse_event_problems(&events)
         );
 
-        for (label, body) in [
-            (
-                "id on start",
-                "id: 1\nevent: start\ndata: {\"type\":\"start\"}\n\n",
-            ),
-            (
-                "id on event without json id",
-                "id: 1\nevent: event\ndata: {\"type\":\"event\",\"data\":{}}\n\n",
-            ),
-            (
-                "missing sse id when json carries id",
-                "event: event\ndata: {\"type\":\"event\",\"id\":\"evt-1\",\"data\":{}}\n\n",
-            ),
-            (
-                "mismatched sse id",
-                "id: evt-2\nevent: event\ndata: {\"type\":\"event\",\"id\":\"evt-1\",\"data\":{}}\n\n",
-            ),
-            (
-                "duplicate sse id",
-                "id: evt-1\nid: evt-1\nevent: event\ndata: {\"type\":\"event\",\"id\":\"evt-1\",\"data\":{}}\n\n",
-            ),
-            (
-                "forbidden retry field",
-                "retry: 1000\nevent: start\ndata: {\"type\":\"start\"}\n\n",
-            ),
+        for invalid in [
+            "invalid/sse-event-with-id.json",
+            "invalid/sse-event-id-missing.json",
+            "invalid/sse-event-id-mismatch.json",
+            "invalid/sse-event-id-spurious.json",
+            "invalid/sse-event-id-duplicate.json",
+            "invalid/sse-event-id-on-end.json",
         ] {
+            let body = read_body(invalid);
             let (events, _) = wire::events(body.as_bytes());
             assert!(
                 !sse_event_problems(&events).is_empty(),
-                "{label}: expected L2.http-sse failure"
+                "{invalid}: expected L2.http-sse failure"
             );
         }
+
+        let (retry_events, _) =
+            wire::events(b"retry: 1000\nevent: start\ndata: {\"type\":\"start\"}\n\n");
+        assert!(!sse_event_problems(&retry_events).is_empty());
     }
 }

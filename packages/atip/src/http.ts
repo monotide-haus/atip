@@ -25,6 +25,7 @@ import {
 } from "./routes.ts";
 import { renderHttpStep } from "./steps.ts";
 import type { Tool } from "./tool.ts";
+import { isValidStreamEventId } from "./wire.ts";
 
 /**
  * Who sent a request (ATIP-0038 Table T10 step 1): a caller id; the details of `AUTHENTICATION_REQUIRED` for a credential presented
@@ -489,7 +490,7 @@ export const fetchHandler = (
                   scope.code = failure["code"];
                 const rawId = sent["type"] === "event" ? sent["id"] : undefined;
                 const idLine =
-                  typeof rawId === "string" && rawId.length > 0 && !/[\r\n\0]/.test(rawId)
+                  typeof rawId === "string" && isValidStreamEventId(rawId)
                     ? `id: ${rawId}\n`
                     : "";
                 controller.enqueue(

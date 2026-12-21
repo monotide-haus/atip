@@ -1139,15 +1139,57 @@ pub fn discovery(
     response
 }
 
+/// Whether `id` is a valid ATIP-0045 1.1 stream `event.id`: a non-empty single-line string containing no CR, LF, or
+/// NUL characters.
+pub fn is_valid_stream_event_id(id: &str) -> bool {
+    !id.is_empty() && !id.contains(['\r', '\n', '\0'])
+}
+
+/// Validates ATIP-0050 1.1 SSE `id:` framing for one parsed stream line against the `id:` field values of its SSE
+/// event block. Shared by the exchange validator (`atip::check`) and `atip-check` (`L2.http-sse`).
+pub fn sse_event_id_problem(line_value: &Value, sse_ids: &[&str]) -> Option<String> {
+    if sse_ids.len() > 1 {
+        return Some(format!(
+            "an SSE event has {} id: lines, at most one is allowed",
+            sse_ids.len()
+        ));
+    }
+    let expected = if line_value["type"] == "event" {
+        line_value.get("id").and_then(Value::as_str)
+    } else {
+        None
+    };
+    match (expected, sse_ids.first().copied()) {
+        (Some(expected), Some(actual)) => {
+            if !is_valid_stream_event_id(expected) {
+                Some(format!(
+                    "event id {expected:?} is not a valid single-line stream event id"
+                ))
+            } else if actual == expected {
+                None
+            } else {
+                Some(format!(
+                    "SSE id: {actual:?} is not the line's id {expected:?}"
+                ))
+            }
+        }
+        (Some(expected), None) => Some(format!(
+            "an event with id {expected:?} carries an SSE id: line"
+        )),
+        (None, Some(_)) => Some("only an event item with id carries an SSE id: line".to_string()),
+        (None, None) => None,
+    }
+}
+
 /// One Server-Sent Event of a stream line (ATIP-0050 1.1, Table T8): optional `id: <item.id>` on an `event` item with
-/// a non-empty single-line `id`, `event: <type>`, `data: <compact JSON>` and the blank line that ends it.
+/// a valid single-line `id`, `event: <type>`, `data: <compact JSON>` and the blank line that ends it.
 pub fn sse_event(line_value: &Value) -> String {
     let kind = line_value["type"].as_str().unwrap_or_default();
     let id = if kind == "event" {
         line_value
             .get("id")
             .and_then(Value::as_str)
-            .filter(|id| !id.is_empty() && !id.contains(['\r', '\n', '\0']))
+            .filter(|id| is_valid_stream_event_id(id))
     } else {
         None
     };

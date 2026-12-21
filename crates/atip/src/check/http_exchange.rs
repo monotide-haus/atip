@@ -566,26 +566,9 @@ pub(crate) fn http_exchange(
                     ),
                 ));
             }
-            let expected_id = if line["type"] == "event" {
-                line.get("id").and_then(Value::as_str)
-            } else {
-                None
-            };
-            match (expected_id, event.id.as_deref()) {
-                (Some(expected), Some(actual)) if actual == expected => {}
-                (Some(expected), Some(actual)) => out.push(bad(
-                    SSE_FIELDS,
-                    format!("SSE id: {actual} is not the line's id {expected}"),
-                )),
-                (Some(expected), None) => out.push(bad(
-                    SSE_FIELDS,
-                    format!("an event with id {expected} carries an SSE id: line"),
-                )),
-                (None, Some(_)) => out.push(bad(
-                    SSE_FIELDS,
-                    "only an event item with id carries an SSE id: line",
-                )),
-                (None, None) => {}
+            let sse_ids: Vec<&str> = event.ids.iter().map(String::as_str).collect();
+            if let Some(problem) = crate::http::sse_event_id_problem(&line, &sse_ids) {
+                out.push(bad(SSE_FIELDS, problem));
             }
         }
         lines.extend(

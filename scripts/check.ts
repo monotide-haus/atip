@@ -3530,17 +3530,15 @@ type Authentication = { credentials?: string[]; open?: string[] }
 type ExchangeFile = { binding: string; tool: string; title?: string; base?: string; transport?: string; authentication?: Authentication; catalog?: { operations?: JO[]; collections?: JO[]; schemas?: JO[] }; exchanges: Exchange[] }
 type Reference = { cat: Catalog; envelopes: Map<string, JO>; streams: Map<string, JO[]> }
 
-function sseEvents(body: string): { id?: string; event?: string; data?: string; other: string[] }[] {
+function sseEvents(body: string): { ids: string[]; event?: string; data?: string; other: string[] }[] {
   return body
     .split("\n\n")
     .filter((b) => b.length)
     .map((block) => {
-      const ev: { id?: string; event?: string; data?: string; other: string[] } = { other: [] }
+      const ev: { ids: string[]; event?: string; data?: string; other: string[] } = { ids: [], other: [] }
       for (const line of block.split("\n")) {
-        if (line.startsWith("id: ")) {
-          if (ev.id !== undefined) ev.other.push(line)
-          else ev.id = line.slice(4)
-        } else if (line.startsWith("event: ")) ev.event = line.slice(7)
+        if (line.startsWith("id: ")) ev.ids.push(line.slice(4))
+        else if (line.startsWith("event: ")) ev.event = line.slice(7)
         else if (line.startsWith("data: ")) ev.data = line.slice(6)
         else ev.other.push(line)
       }
@@ -4077,11 +4075,17 @@ function httpExchange(ex: Exchange, cat: Catalog, base: string, auth: Authentica
       if (!isCompact(e.data)) out.push(bad(HTP.sseData, "an SSE event's data is compact JSON"))
       const line = JSON.parse(e.data) as JO
       if (line.type !== e.event) out.push(bad(HTP.sseEvent, `event: ${e.event} is not the line's type ${String(line.type)}`))
+      if (e.ids.length > 1) {
+        out.push(bad(HTP.sseFields, `an SSE event has ${String(e.ids.length)} id: lines, at most one is allowed`))
+        continue
+      }
       const expectedId = line.type === "event" && typeof line.id === "string" ? line.id : undefined
+      const actualId = e.ids[0]
       if (expectedId !== undefined) {
-        if (e.id === undefined) out.push(bad(HTP.sseFields, `an event with id ${expectedId} carries an SSE id: line`))
-        else if (e.id !== expectedId) out.push(bad(HTP.sseFields, `SSE id: ${e.id} is not the line's id ${expectedId}`))
-      } else if (e.id !== undefined) {
+        if (actualId === undefined) out.push(bad(HTP.sseFields, `an event with id ${JSON.stringify(expectedId)} carries an SSE id: line`))
+        else if (expectedId.length === 0 || /[\r\n\0]/.test(expectedId)) out.push(bad(HTP.sseFields, `event id ${JSON.stringify(expectedId)} is not a valid single-line stream event id`))
+        else if (actualId !== expectedId) out.push(bad(HTP.sseFields, `SSE id: ${JSON.stringify(actualId)} is not the line's id ${JSON.stringify(expectedId)}`))
+      } else if (actualId !== undefined) {
         out.push(bad(HTP.sseFields, "only an event item with id carries an SSE id: line"))
       }
     }

@@ -316,116 +316,37 @@ fn an_operation_may_define_a_shared_argument_in_full() {
 }
 
 #[test]
-fn sse_resumable_events_enforce_matching_id_framing() {
-    let core = examples().join("core");
-    let answers: Vec<Value> = files(&core)
-        .iter()
-        .filter(|name| name.starts_with("schema-") && name.ends_with(".json") && !is_foreign(name))
-        .map(|name| json(&core.join(name)))
-        .collect();
-    let reference = Reference {
-        catalog: Catalog::from_answers(&answers),
-        ..Reference::default()
-    };
-    let start = json!({"type":"start","contract":"atip/2","contractVersion":"2.0","tool":"acme","toolVersion":"1.0.0","operation":"build","schemaVersion":"1.0"});
-    let end = json!({"type":"end","result":{"ok":true,"data":{"artifacts":1},"meta":{"operation":"build","contract":"atip/2","contractVersion":"2.0","schemaVersion":"1.0","tool":"acme","toolVersion":"1.0.0"}}});
-    let make_file = |body: String| {
-        json!({
-            "binding": "http",
-            "tool": "acme",
-            "title": "Resumable SSE event.id framing",
-            "base": "/api",
-            "authentication": {
-                "credentials": ["Bearer example-token"],
-                "open": ["schema", "skills.list", "skills.get"]
-            },
-            "exchanges": [{
-                "request": {
-                    "method": "POST",
-                    "path": "/api/v1/build",
-                    "headers": {
-                        "authorization": "Bearer example-token",
-                        "content-type": "application/json"
-                    },
-                    "body": {"verbose": 2}
-                },
-                "response": {
-                    "status": 200,
-                    "headers": {
-                        "content-type": "text/event-stream",
-                        "cache-control": "no-store"
-                    },
-                    "body": body
-                }
-            }]
+fn sse_event_matches_recorded_resumable_http_example() {
+    let ndjson = read(&examples().join("core/stream-acme-build-resumable.ndjson"));
+    let rendered: String = ndjson
+        .lines()
+        .filter(|line| !line.is_empty())
+        .map(|line| {
+            let value: Value = serde_json::from_str(line).expect("stream line JSON");
+            atip::http::sse_event(&value)
         })
+        .collect();
+    let recorded = json(&examples().join("http/stream-resumable.json"));
+    let recorded_body = recorded["exchanges"][0]["response"]["body"]
+        .as_str()
+        .expect("recorded SSE body");
+
+    let parse_blocks = |body: &str| -> Vec<(Vec<String>, Value)> {
+        body.split("\n\n")
+            .filter(|block| !block.is_empty())
+            .map(|block| {
+                let mut headers = Vec::new();
+                let mut payload = Value::Null;
+                for line in block.split('\n') {
+                    if let Some(data) = line.strip_prefix("data: ") {
+                        payload = serde_json::from_str(data).expect("SSE data JSON");
+                    } else {
+                        headers.push(line.to_string());
+                    }
+                }
+                (headers, payload)
+            })
+            .collect()
     };
-    let with_id = json!({"type":"event","id":"evt-1","data":{"step":"compile","status":"done"}});
-    let without_id = json!({"type":"event","data":{"step":"link","status":"done"}});
-
-    let valid_body = format!(
-        "{}{}{}{}",
-        atip::http::sse_event(&start),
-        atip::http::sse_event(&with_id),
-        atip::http::sse_event(&without_id),
-        atip::http::sse_event(&end),
-    );
-    assert_eq!(
-        exchange_file_problems(
-            "http/sse-resumable.json",
-            &make_file(valid_body),
-            &reference
-        ),
-        Vec::<String>::new()
-    );
-
-    let missing_id = format!(
-        "{}event: event\ndata: {}\n\n{}",
-        atip::http::sse_event(&start),
-        atip::line(&with_id),
-        atip::http::sse_event(&end),
-    );
-    assert_eq!(
-        exchange_file_problems(
-            "http/sse-missing-id.json",
-            &make_file(missing_id),
-            &reference
-        )
-        .first()
-        .map(String::as_str)
-        .map(rule_of),
-        Some("http.sse-fields")
-    );
-
-    let wrong_id = format!(
-        "{}id: evt-999\nevent: event\ndata: {}\n\n{}",
-        atip::http::sse_event(&start),
-        atip::line(&with_id),
-        atip::http::sse_event(&end),
-    );
-    assert_eq!(
-        exchange_file_problems("http/sse-wrong-id.json", &make_file(wrong_id), &reference)
-            .first()
-            .map(String::as_str)
-            .map(rule_of),
-        Some("http.sse-fields")
-    );
-
-    let spurious_id = format!(
-        "{}id: evt-1\nevent: event\ndata: {}\n\n{}",
-        atip::http::sse_event(&start),
-        atip::line(&without_id),
-        atip::http::sse_event(&end),
-    );
-    assert_eq!(
-        exchange_file_problems(
-            "http/sse-spurious-id.json",
-            &make_file(spurious_id),
-            &reference
-        )
-        .first()
-        .map(String::as_str)
-        .map(rule_of),
-        Some("http.sse-fields")
-    );
+    assert_eq!(parse_blocks(&rendered), parse_blocks(recorded_body));
 }

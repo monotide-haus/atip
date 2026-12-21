@@ -117,6 +117,11 @@ schema-unknown-operation-answers.json	schema.answers-unknown
 schema-without-cache-control.json	http.cache-control
 selector-at-default-refused.json	schema.refusal-code
 sse-data-pretty.json	http.sse-data-compact
+sse-event-id-duplicate.json	http.sse-fields
+sse-event-id-mismatch.json	http.sse-fields
+sse-event-id-missing.json	http.sse-fields
+sse-event-id-on-end.json	http.sse-fields
+sse-event-id-spurious.json	http.sse-fields
 sse-event-name-differs.json	http.sse-event-name
 sse-event-with-id.json	http.sse-fields
 sse-event-without-data.json	http.sse-fields
