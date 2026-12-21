@@ -18,10 +18,28 @@
   "canon": {
     "version": "0.57.0",
     "statusVersion": 4,
-    "subjects": [],
+    "subjects": [
+      {
+        "id": "parity-schema-examples",
+        "status": "proposed",
+        "scenarios": 0,
+        "evidenced": 0,
+        "reviewed": 0,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "parity-schema-examples",
+            "brief": ".canon/changes/parity-schema-examples/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-21T22:29:29Z"
+          }
+        ]
+      }
+    ],
     "scenarios": {},
     "reviewedScenarios": [],
-    "inputsDigest": "613257abef9013bde99e63103ad36d83d4b3ce2ac12cc80ddad7f452912874e9"
+    "inputsDigest": "ec18d0676aee83ab31f6b95a43a05cc00de82379dfe0ff2b5e8ad20216064c95"
   },
   "x-checkRun": {
     "command": "atip check --bin atip --fixture crates/atip-check/tests/self/atip.fixture.json --level L2 --deep",

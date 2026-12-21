@@ -107,7 +107,18 @@ type Row = {
 type Denominator = { label: string; num: number; den: number; group?: string }
 type Layer = { id: string; title: string; denominators: Denominator[]; rows: Row[] }
 type OpenRow = { id: string; question: string; answer: string; waitsOn: string; touches: string[] }
-type Canon = { version: string; statusVersion: number; subjects: unknown[]; scenarios: Record<string, string>; reviewedScenarios: string[]; inputsDigest: string }
+type CanonChange = { change: string; brief: string | null; ticket: number | null; approvedAt: string | null }
+type CanonSubject = {
+  id: string
+  status: string
+  scenarios: number
+  evidenced: number
+  reviewed: number
+  divergent: number
+  openBlockers: number
+  changes: CanonChange[]
+}
+type Canon = { version: string; statusVersion: number; subjects: CanonSubject[]; scenarios: Record<string, string>; reviewedScenarios: string[]; inputsDigest: string }
 type Status = {
   $schema: "status.schema.json"
   schemaVersion: 3
@@ -203,18 +214,52 @@ function canonDigest(): string {
   return sha256(canonFiles().map((file) => `${sha256(readFileSync(join(repo, file)))}  ${file}\n`).join(""))
 }
 
-/** The canon section, from the pinned canon. Only a repository without subjects and scenarios is read: atip has none. */
+/** Extracts the ISO-8601 timestamp from a canon `Approved:` line, when present. */
+function approvalTime(line: string | undefined): string | null {
+  const match = line === undefined ? null : /\b(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)\b/.exec(line)
+  return match?.[1] ?? null
+}
+
+/** The canon section, from the pinned canon. Scenarios remain uncollected while atip has none. */
 function askCanon(digest: string): Canon {
   const run = Bun.spawnSync([process.execPath, "x", `@monotide/canon@${canonVersion}`, "status", "--json"], { cwd: repo, stdout: "pipe", stderr: "pipe" })
   if (!run.success) return fail(`canon ${canonVersion} status --json failed: ${run.stderr.toString().trim()}`)
-  const { data, meta } = JSON.parse(run.stdout.toString()) as { data: { statusVersion: number; canonVersion: string; subjects: unknown[] }; meta: { coverage?: { scenarios?: number } } }
+  type RawBrief = { change: string; brief?: string; briefExists?: boolean; approval?: string }
+  type RawSubject = {
+    id: string
+    status: string
+    scenarios: number
+    evidenced: number
+    reviewed: number
+    divergent: number
+    openBlockers: number
+    briefs?: RawBrief[]
+  }
+  const { data, meta } = JSON.parse(run.stdout.toString()) as { data: { statusVersion: number; canonVersion: string; subjects: RawSubject[] }; meta: { coverage?: { scenarios?: number } } }
   if (data.canonVersion !== canonVersion) fail(`canon says ${data.canonVersion}; this collector is on canon ${canonVersion}`)
   if (data.statusVersion !== canonStatusVersion) fail(`canon status has statusVersion ${data.statusVersion}; this collector reads ${canonStatusVersion}`)
   const scenarios = meta.coverage?.scenarios
-  if (data.subjects.length > 0 || scenarios !== 0) {
-    fail(`canon status lists ${data.subjects.length} subjects and ${String(scenarios)} scenarios: scripts/status.ts fills the canon section only while the repository has none; teaching it to read subjects, scenarios and reviews is the change that adds the first`)
+  if (scenarios !== 0) {
+    fail(`canon status lists ${String(scenarios)} scenarios: scripts/status.ts does not collect scenarios yet; teaching it to read scenarios and reviews is the change that adds the first`)
   }
-  return { version: data.canonVersion, statusVersion: data.statusVersion, subjects: [], scenarios: {}, reviewedScenarios: [], inputsDigest: digest }
+  const subjects: CanonSubject[] = [...data.subjects]
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .map((subject) => ({
+      id: subject.id,
+      status: subject.status,
+      scenarios: subject.scenarios,
+      evidenced: subject.evidenced,
+      reviewed: subject.reviewed,
+      divergent: subject.divergent,
+      openBlockers: subject.openBlockers,
+      changes: (subject.briefs ?? []).map((entry) => ({
+        change: entry.change,
+        brief: entry.briefExists === true && typeof entry.brief === "string" ? entry.brief : null,
+        ticket: null,
+        approvedAt: approvalTime(entry.approval),
+      })),
+    }))
+  return { version: data.canonVersion, statusVersion: data.statusVersion, subjects, scenarios: {}, reviewedScenarios: [], inputsDigest: digest }
 }
 
 /** The canon section: the stored one while no canon input changed since it was made, else canon's answer. */
