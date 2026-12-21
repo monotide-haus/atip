@@ -1,0 +1,30 @@
+name: Feature or spec proposal
+description: Propose a change to the ATIP specification, checker, or SDKs
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - "Specification (ATIP-*)"
+        - "CLI / HTTP / MCP binding"
+        - "atip Rust crate"
+        - "atip-check conformance checker"
+        - "@monotide/atip TypeScript package"
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Problem / motivation
+      description: What real consumer or tool problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: Describe the contract, wire shape, or API change and any existing standards (RFC, OpenAPI, JSON Schema) it follows.
+    validations:
+      required: true

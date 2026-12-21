@@ -1,0 +1,44 @@
+name: Bug report
+description: Report a bug in the ATIP specification, crates, checker, or TypeScript package
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - "Specification (spec/)"
+        - "atip Rust crate (crates/atip)"
+        - "atip-check CLI/crate (crates/atip-check)"
+        - "@monotide/atip TypeScript package (packages/atip)"
+        - "Examples / schemas (examples/, schema/)"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: "e.g. atip-check 0.10.2, @monotide/atip 0.5.3, or commit SHA"
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed behavior
+      description: What happened, including exact error output or failing rule id.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What should happen, citing the relevant ATIP-* clause or RFC when applicable.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: Command, fixture, or minimal snippet to reproduce the issue.
+    validations:
+      required: false
