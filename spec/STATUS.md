@@ -2,7 +2,7 @@
 
 **0 of 55** specifications in minor `2.0` are `candidate`; the minor closes when all are ([D61](../decisions/D61-release-as-draft.md)).
 
-Last verification, the checker's own run against atip (`atip check --bin atip --fixture crates/atip-check/tests/self/atip.fixture.json --level L2 --deep` by atip-check 0.9.0, cli binding, contract 2.0): **56 of 68** checks passed, **0** failed, **0** unprovided, **12** do not apply or are entailed. It may be older than the head; see Reading.
+Last verification, the checker's own run against atip (`atip check --bin atip --fixture crates/atip-check/tests/self/atip.fixture.json --level L2 --deep` by atip-check 0.10.2, cli binding, contract 2.0): **56 of 68** checks passed, **0** failed, **0** unprovided, **12** do not apply or are entailed. It may be older than the head; see Reading.
 
 Generated from `spec/status.json` by `bun scripts/status.ts --write`. Do not edit by hand. How to read the tables is at the end.
 
