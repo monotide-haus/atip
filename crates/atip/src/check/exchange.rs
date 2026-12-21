@@ -76,8 +76,9 @@ fn replaced(file: &Value) -> Vec<&Value> {
         .collect()
 }
 
-/// One block of an SSE body: `event:`, `data:` and any other line.
+/// One block of an SSE body: optional `id:` lines, `event:`, `data:` and any other line.
 pub(crate) struct SseEvent {
+    pub(crate) ids: Vec<String>,
     pub(crate) event: Option<String>,
     pub(crate) data: Option<String>,
     pub(crate) other: Vec<String>,
@@ -88,12 +89,15 @@ pub(crate) fn sse_events(body: &str) -> Vec<SseEvent> {
         .filter(|block| !block.is_empty())
         .map(|block| {
             let mut event = SseEvent {
+                ids: Vec::new(),
                 event: None,
                 data: None,
                 other: Vec::new(),
             };
             for line in block.split('\n') {
-                if let Some(name) = line.strip_prefix("event: ") {
+                if let Some(id) = line.strip_prefix("id: ") {
+                    event.ids.push(id.to_string());
+                } else if let Some(name) = line.strip_prefix("event: ") {
                     event.event = Some(name.to_string());
                 } else if let Some(data) = line.strip_prefix("data: ") {
                     event.data = Some(data.to_string());

@@ -1,0 +1,3 @@
+{"type":"start","contract":"atip/2","contractVersion":"2.0","tool":"acme","toolVersion":"1.0.0","operation":"build","schemaVersion":"1.0"}
+{"type":"event","id":"","data":{"step":"compile","status":"started"}}
+{"type":"end","result":{"ok":true,"data":{"artifacts":1},"meta":{"operation":"build","contract":"atip/2","contractVersion":"2.0","schemaVersion":"1.0","tool":"acme","toolVersion":"1.0.0"}}}

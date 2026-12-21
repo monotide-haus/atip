@@ -2,7 +2,7 @@
 
 **0 of 55** specifications in minor `2.0` are `candidate`; the minor closes when all are ([D61](../decisions/D61-release-as-draft.md)).
 
-Last verification, the checker's own run against atip (`atip check --bin atip --fixture crates/atip-check/tests/self/atip.fixture.json --level L2 --deep` by atip-check 0.9.0, cli binding, contract 2.0): **56 of 68** checks passed, **0** failed, **0** unprovided, **12** do not apply or are entailed. It may be older than the head; see Reading.
+Last verification, the checker's own run against atip (`atip check --bin atip --fixture crates/atip-check/tests/self/atip.fixture.json --level L2 --deep` by atip-check 0.10.2, cli binding, contract 2.0): **56 of 68** checks passed, **0** failed, **0** unprovided, **12** do not apply or are entailed. It may be older than the head; see Reading.
 
 Generated from `spec/status.json` by `bun scripts/status.ts --write`. Do not edit by hand. How to read the tables is at the end.
 
@@ -103,9 +103,9 @@ Generated from `spec/status.json` by `bun scripts/status.ts --write`. Do not edi
 
 | Package | Version | State | Checks | Manifest |
 | --- | --- | --- | --- | --- |
-| `atip` | 0.8.0 | — | — | [`crates/atip/Cargo.toml`](../crates/atip/Cargo.toml) |
-| `atip-check` | 0.10.1 | passed | 56/68, 12 not run | [`crates/atip-check/Cargo.toml`](../crates/atip-check/Cargo.toml) |
-| `@monotide/atip` | 0.5.2 | — | — | [`packages/atip/package.json`](../packages/atip/package.json) |
+| `atip` | 0.8.1 | — | — | [`crates/atip/Cargo.toml`](../crates/atip/Cargo.toml) |
+| `atip-check` | 0.10.2 | passed | 56/68, 12 not run | [`crates/atip-check/Cargo.toml`](../crates/atip-check/Cargo.toml) |
+| `@monotide/atip` | 0.5.3 | — | — | [`packages/atip/package.json`](../packages/atip/package.json) |
 
 ## Open minors
 

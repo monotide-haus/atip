@@ -46,6 +46,7 @@ export {
   type ContextRequest,
   type DestructiveHandler,
   defineOperation,
+  type EmitOptions,
   exactlyOne,
   forbids,
   type Handler,

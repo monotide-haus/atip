@@ -83,7 +83,7 @@ dependencies = [
 
 [[package]]
 name = "atip"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "atip",
  "clap",
@@ -97,7 +97,7 @@ dependencies = [
 
 [[package]]
 name = "atip-check"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "atip",
  "atip-check",
