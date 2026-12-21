@@ -490,9 +490,7 @@ export const fetchHandler = (
                   scope.code = failure["code"];
                 const rawId = sent["type"] === "event" ? sent["id"] : undefined;
                 const idLine =
-                  typeof rawId === "string" && isValidStreamEventId(rawId)
-                    ? `id: ${rawId}\n`
-                    : "";
+                  typeof rawId === "string" && isValidStreamEventId(rawId) ? `id: ${rawId}\n` : "";
                 controller.enqueue(
                   encoder.encode(
                     `${idLine}event: ${String(sent["type"])}\ndata: ${compact(sent)}\n\n`,
