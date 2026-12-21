@@ -1398,8 +1398,9 @@ fn success_status(ctx: &mut Ctx<'_>, answer: &Answer, envelope: &Value, status: 
 }
 
 /// `L2.http-sse`, for one event-stream response: status `200`, the answer of an operation with a stream output and no
-/// refusal before the stream; each event one `event:` line naming the line's `type` and one `data:` line of JSON, no
-/// other field, ended by a blank line (ATIP-0050 1). That the JSON is compact is `L0.compact`'s.
+/// refusal before the stream; each event one `event:` line naming the line's `type`, one `data:` line of JSON, and an
+/// `id:` line if and only if `<type>` is `event` and the JSON item carries `id`, no other field, ended by a blank line
+/// (ATIP-0050 1.1). That the JSON is compact is `L0.compact`'s.
 fn sse(ctx: &mut Ctx<'_>, answer: &Answer, response: &wire::Response) {
     const ID: &str = "L2.http-sse";
     let mut problems = Vec::new();
@@ -1433,17 +1434,35 @@ fn sse(ctx: &mut Ctx<'_>, answer: &Answer, response: &wire::Response) {
     if response.complete && !ended {
         problems.push("the event stream does not end with a blank line".to_string());
     }
+    problems.extend(sse_event_problems(&events));
+    expect(ctx, ID, answer, problems);
+}
+
+/// Checks the per-event SSE framing rules of ATIP-0050 1.1 across parsed event blocks.
+fn sse_event_problems(events: &[wire::Event]) -> Vec<String> {
+    let mut problems = Vec::new();
     for (at, event) in events.iter().enumerate() {
+        let ids = event.field("id");
         let names = event.field("event");
         let data = event.field("data");
         let others: Vec<&String> = event
             .lines
             .iter()
-            .filter(|line| !line.starts_with("event:") && !line.starts_with("data:"))
+            .filter(|line| {
+                !line.starts_with("id:")
+                    && !line.starts_with("event:")
+                    && !line.starts_with("data:")
+            })
             .collect();
         if !others.is_empty() {
             problems.push(format!(
-                "event {at} has lines other than event: and data: {others:?}"
+                "event {at} has lines other than id:, event: and data: {others:?}"
+            ));
+        }
+        if ids.len() > 1 {
+            problems.push(format!(
+                "event {at} has {} id: lines, at most one is allowed",
+                ids.len()
             ));
         }
         if names.len() != 1 || data.len() != 1 {
@@ -1462,11 +1481,27 @@ fn sse(ctx: &mut Ctx<'_>, answer: &Answer, response: &wire::Response) {
                         names[0], line["type"]
                     ));
                 }
+                let expected_id = (line["type"] == "event")
+                    .then(|| line.get("id").and_then(Value::as_str))
+                    .flatten();
+                match (expected_id, ids.first().copied()) {
+                    (Some(expected), Some(actual)) if actual == expected => {}
+                    (Some(expected), Some(actual)) => problems.push(format!(
+                        "event {at} has id: {actual:?}, not the line's id {expected:?}"
+                    )),
+                    (Some(expected), None) => problems.push(format!(
+                        "event {at} carries id {expected:?} in JSON without an SSE id: line"
+                    )),
+                    (None, Some(_)) => problems.push(format!(
+                        "event {at} has an SSE id: line although only event items with id carry one"
+                    )),
+                    (None, None) => {}
+                }
             }
             Err(error) => problems.push(format!("event {at}'s data is not JSON: {error}")),
         }
     }
-    expect(ctx, ID, answer, problems);
+    problems
 }
 
 /// Whether an answer is the `401 AUTHENTICATION_REQUIRED` of any reason: ATIP-0038 1 gives it at step 1, 3 or 5 before the
@@ -1477,7 +1512,8 @@ fn is_unauthenticated(status: u16, code: Option<&str>) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_unauthenticated, method_set, padded};
+    use super::{is_unauthenticated, method_set, padded, sse_event_problems};
+    use crate::wire;
 
     #[test]
     fn a_401_of_any_reason_is_exempt_from_accept_query() {
@@ -1504,5 +1540,55 @@ mod tests {
                 .map(str::to_string)
                 .into()
         );
+    }
+
+    #[test]
+    fn sse_event_problems_accepts_matching_event_id_and_rejects_invalid_id_framing() {
+        let ok = concat!(
+            "event: start\ndata: {\"type\":\"start\"}\n\n",
+            "id: evt-1\nevent: event\ndata: {\"type\":\"event\",\"id\":\"evt-1\",\"data\":{\"n\":1}}\n\n",
+            "event: event\ndata: {\"type\":\"event\",\"data\":{\"n\":2}}\n\n",
+            "event: end\ndata: {\"type\":\"end\",\"result\":{\"ok\":true}}\n\n",
+        );
+        let (events, ended) = wire::events(ok.as_bytes());
+        assert!(ended);
+        assert!(
+            sse_event_problems(&events).is_empty(),
+            "{:?}",
+            sse_event_problems(&events)
+        );
+
+        for (label, body) in [
+            (
+                "id on start",
+                "id: 1\nevent: start\ndata: {\"type\":\"start\"}\n\n",
+            ),
+            (
+                "id on event without json id",
+                "id: 1\nevent: event\ndata: {\"type\":\"event\",\"data\":{}}\n\n",
+            ),
+            (
+                "missing sse id when json carries id",
+                "event: event\ndata: {\"type\":\"event\",\"id\":\"evt-1\",\"data\":{}}\n\n",
+            ),
+            (
+                "mismatched sse id",
+                "id: evt-2\nevent: event\ndata: {\"type\":\"event\",\"id\":\"evt-1\",\"data\":{}}\n\n",
+            ),
+            (
+                "duplicate sse id",
+                "id: evt-1\nid: evt-1\nevent: event\ndata: {\"type\":\"event\",\"id\":\"evt-1\",\"data\":{}}\n\n",
+            ),
+            (
+                "forbidden retry field",
+                "retry: 1000\nevent: start\ndata: {\"type\":\"start\"}\n\n",
+            ),
+        ] {
+            let (events, _) = wire::events(body.as_bytes());
+            assert!(
+                !sse_event_problems(&events).is_empty(),
+                "{label}: expected L2.http-sse failure"
+            );
+        }
     }
 }

@@ -103,8 +103,8 @@ Generated from `spec/status.json` by `bun scripts/status.ts --write`. Do not edi
 
 | Package | Version | State | Checks | Manifest |
 | --- | --- | --- | --- | --- |
-| `atip` | 0.8.0 | — | — | [`crates/atip/Cargo.toml`](../crates/atip/Cargo.toml) |
-| `atip-check` | 0.10.1 | passed | 56/68, 12 not run | [`crates/atip-check/Cargo.toml`](../crates/atip-check/Cargo.toml) |
+| `atip` | 0.8.1 | — | — | [`crates/atip/Cargo.toml`](../crates/atip/Cargo.toml) |
+| `atip-check` | 0.10.2 | passed | 56/68, 12 not run | [`crates/atip-check/Cargo.toml`](../crates/atip-check/Cargo.toml) |
 | `@monotide/atip` | 0.5.2 | — | — | [`packages/atip/package.json`](../packages/atip/package.json) |
 
 ## Open minors

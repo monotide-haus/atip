@@ -1139,14 +1139,22 @@ pub fn discovery(
     response
 }
 
-/// One Server-Sent Event of a stream line (ATIP-0050 1.1, Table T8): `event: <type>`, `data: <compact JSON>` and the
-/// blank line that ends it.
+/// One Server-Sent Event of a stream line (ATIP-0050 1.1, Table T8): optional `id: <item.id>` on an `event` item with
+/// a non-empty single-line `id`, `event: <type>`, `data: <compact JSON>` and the blank line that ends it.
 pub fn sse_event(line_value: &Value) -> String {
-    format!(
-        "event: {}\ndata: {}\n\n",
-        line_value["type"].as_str().unwrap_or_default(),
-        line(line_value)
-    )
+    let kind = line_value["type"].as_str().unwrap_or_default();
+    let id = if kind == "event" {
+        line_value
+            .get("id")
+            .and_then(Value::as_str)
+            .filter(|id| !id.is_empty() && !id.contains(['\r', '\n', '\0']))
+    } else {
+        None
+    };
+    match id {
+        Some(id) => format!("id: {id}\nevent: {kind}\ndata: {}\n\n", line(line_value)),
+        None => format!("event: {kind}\ndata: {}\n\n", line(line_value)),
+    }
 }
 
 /// The headers of a stream that started (ATIP-0050 1.1).
@@ -1741,5 +1749,32 @@ mod tests {
             assert_eq!(parse_sf_string(bad), None, "{bad}");
         }
         assert_eq!(parse_sf_string(&sf_string("x\"y")).as_deref(), Some("x\"y"));
+    }
+
+    #[test]
+    fn sse_event_emits_id_only_for_event_items_with_a_valid_single_line_id() {
+        let with_id = json!({"type": "event", "id": "evt-42", "data": {"n": 1}});
+        assert_eq!(
+            sse_event(&with_id),
+            format!("id: evt-42\nevent: event\ndata: {}\n\n", line(&with_id))
+        );
+
+        let without_id = json!({"type": "event", "data": {"n": 2}});
+        assert_eq!(
+            sse_event(&without_id),
+            format!("event: event\ndata: {}\n\n", line(&without_id))
+        );
+
+        for ignored in [
+            json!({"type": "start", "id": "ignored", "operation": "tail"}),
+            json!({"type": "event", "id": "", "data": {"n": 3}}),
+            json!({"type": "event", "id": "bad\nid", "data": {"n": 4}}),
+            json!({"type": "event", "id": "bad\0id", "data": {"n": 5}}),
+        ] {
+            assert!(
+                !sse_event(&ignored).starts_with("id: "),
+                "unexpected id: line for {ignored}"
+            );
+        }
     }
 }
