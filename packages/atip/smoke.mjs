@@ -4,6 +4,7 @@
 import { strict as assert } from "node:assert";
 import { Effect, Schema } from "effect";
 import { z } from "zod";
+import * as atipRoot from "@monotide/atip";
 import {
   defineCollection,
   defineError,
@@ -14,9 +15,23 @@ import {
   report,
   runCli,
 } from "@monotide/atip";
+import * as atipEffect from "@monotide/atip/effect";
 import { reserved as effectReserved } from "@monotide/atip/effect";
+import * as atipValidate from "@monotide/atip/validate";
 import { envelopeProblems, schemaAnswerProblems } from "@monotide/atip/validate";
+import * as atipZod from "@monotide/atip/zod";
 import { reserved as zodReserved } from "@monotide/atip/zod";
+import expectedExports from "./test/export-surface.json" with { type: "json" };
+
+assert.deepEqual(
+  {
+    ".": Object.keys(atipRoot).sort(),
+    "./validate": Object.keys(atipValidate).sort(),
+    "./zod": Object.keys(atipZod).sort(),
+    "./effect": Object.keys(atipEffect).sort(),
+  },
+  expectedExports,
+);
 
 const MemberNotFound = defineError({
   code: "MEMBER_NOT_FOUND",
