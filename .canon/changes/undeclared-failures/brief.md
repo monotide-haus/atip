@@ -164,6 +164,7 @@ zod writes `.meta({ description })`. `jsonArgument(domain?)` with a hand-written
 - **Open maps:** zod publishes `z.record(z.string(), X)` with `propertyNames` `{"type": "string"}`, which restricts nothing: it is dropped, so the map defines. Effect publishes none.
 - **Extra members:** each library publishes what its schema says. An Effect struct and `z.strictObject` refuse them; `z.object` drops them.
 - **Patterns:** two spellings are rewritten to the profile's own, with the same meaning: `\d` to `[0-9]`, and a group `(?:` to `(`. Nothing else in a pattern changes.
+- **Pattern flags:** JSON Schema has none, so a pattern with `i`, `m` or `s` is refused, never published without the flag (F7). `s` changes only `.`, which the profile refuses anyway; it goes with the others, as Effect treats it today. `d`, `g`, `y` and `u` are harmless on both libraries, `v` on zod: the match stays the same. An Effect pattern still needs `u`.
 
 The pattern rule covers every argument schema of a library, a plain argument too. Without it, no zod date string and no Effect `BigInt` defines. A hand-written domain is not rewritten. With effect 4.2.1 and zod 4.6.7:
 
@@ -190,6 +191,7 @@ Source: packages/atip/src/effect.ts:214-224, packages/atip/src/zod.ts:92-103, AT
 | a tuple, `Schema.NonEmptyArray`, Effect's `ReadonlyMap`, a check on a whole list | `prefixItems`, `minItems`, `maxItems` or `uniqueItems` is outside the profile; make it a validator |
 | a map whose keys are checked: `z.record` with an enum, a pattern or a length as key, an Effect record with a pattern as key | `propertyNames` or `patternProperties` is outside the profile; write an object with those members, or make it a validator |
 | a pattern outside the profile after the rewriting of F6: `startsWith`, `z.hostname()`, `z.iso.duration()`, any lookahead | ATIP-0020 3; write a whole `^…$` pattern in the profile, or make it a validator |
+| a pattern with the flag `i`, `m` or `s`, on both libraries | a domain cannot state the flag; write both cases, as in `[Aa]`, and drop it |
 | two patterns on one string | `allOf` is outside the profile; write one pattern |
 | bytes: `Schema.Uint8Array`, `z.base64()`, `z.file()` | `contentEncoding` is outside the profile; take a string |
 | a recursive schema, zod's `z.json()` included | its reference cannot be replaced; hand-write a domain, or use `z.unknown()` for any JSON |
@@ -222,7 +224,9 @@ Source: packages/atip/src/core.ts:642-687
 | a code in no registry is `INTERNAL` with its message and data | `INTERNAL` without them | define and list it |
 | a reconciler's `INTERNAL` settles the key | the `REQUIRED` refusal; the key stays `unknown` | answer `unknown`, or a declared code |
 | a domain keyword outside the profile, deep down, is accepted | `defineTool` throws | remove it or make it a validator |
+| a zod pattern with the flag `i`, `m` or `s` is published without it, on a plain argument too | `defineTool` throws, naming the flag | write both cases, as in `[Aa]`, and drop the flag |
 | a key is bound to the decoded arguments (#211) | it is bound to the document sent (F10) | before the upgrade, let the keyed requests F10 names end; after it, look for the first effect before using a new key |
+| under one key, leaving an argument out and giving `false`, a count of `0` or `[]` conflict | they are one request, and the repeat replays (F10) | a handler that tells them apart takes an enum or an argument of its own |
 
 The changelog has one line for each row, with its fix. The lines of the first two rows also say what else moves with the answer:
 
@@ -259,13 +263,23 @@ Every binding hands the core this document as JSON values before anything is dec
 | HTTP | the path, the control arguments of the query string in their JSON type, and the body |
 | MCP | `arguments` as given |
 
-The fingerprint is then built in three steps, the same for zod and Effect:
+The fingerprint is then built in four steps, the same for zod and Effect:
 
-1. An absent argument gets the default of its schema, as the JSON value the catalog publishes in `default`. The `false` of a boolean and the `0` of a count are filled too, although the catalog omits them.
+1. An absent argument gets the default of its schema, if sending that default gives the handler the same value. The `false` of a boolean and the `0` of a count are filled too, although the catalog omits them.
 2. `idempotencyKey` is left out.
 3. The rest is written as JSON with the members in name order, as today.
+4. If the handler gets exactly this document, the text stands, and is the one 0.6.0 stored. Otherwise the document is written as the one element of a list.
 
-- An argument without a schema default stays absent, a boolean too: `{}` and `{"force": false}` are then two documents, as today.
+Step 1 leaves a transformed default out. With `z.string().default("a").transform((s) => s + "!")` the handler gets `a!` for `{}` but `a!!` for `{"x": "a!"}`. Filling `a!` would make them one request.
+
+Step 4 keeps the same mix-up out of an upgrade: 0.6.0 stored decoded values, never as a list.
+
+Two requests are one payload when their texts are equal. They are also one when one leaves out an argument without a schema default and the other gives it empty: `false`, a count of `0`, or `[]`. ATIP-0019 1.1 gives both the same meaning, so the normalised document of ATIP-0043 1 step 1 is the same, and step 3 replays the answer.
+
+- The core compares the stored text with the new one, so a key 0.6.0 stored matches in either spelling. The texts themselves stay as sent.
+- This is the only replay across two handler values, an absent argument and an empty one. A handler that tells them apart, such as an update where `[]` clears a list, departs from ATIP-0019 1.1. The README says so.
+- It holds only where the empty value decodes to itself. A list that becomes a `Set` conflicts, and so does an empty `fields`, which no input schema decodes.
+- Which argument is a count is read from the CLI catalog, because the other catalogs drop `cli`.
 - A default inside a nested value is not filled: leaving it out and writing it are two documents.
 - `fields` belongs to the document. Today it is lost, and a repeat with other `fields` gets the first selection.
 - The `inputDocument` shape of the published wire schemas describes examples and steps. It plays no part here.
@@ -275,7 +289,7 @@ What becomes of a key 0.6.0 stored, when 0.7.0 gets its repeat:
 | The first request | Repeat with the same arguments |
 |---|---|
 | every argument decodes to itself, and no `fields` | the fingerprint is the same byte for byte: replayed, awaited or reconciled as before |
-| an argument decodes to another value (a date, a number from a string, a string that is trimmed), or `fields` was given | `IDEMPOTENCY_KEY_CONFLICT`, `refused: true`; nothing runs, whatever state the key is in |
+| an argument decodes to another value (a date, a number from a string, a string that is trimmed), a transformed default was used, or `fields` was given | `IDEMPOTENCY_KEY_CONFLICT`, `refused: true`; nothing runs, whatever state the key is in |
 | a `bigint` argument | no key was stored: the request had failed |
 
 The second row is a safe refusal, but its hint says to use a new key, which would start the work again. The changelog therefore tells the author what to do first (F9). The old fingerprint is not accepted beside the new one: for a date it matches every other date, which is the defect itself. `memoryIdempotencyStore` keeps no key over a restart, so only a tool with a store of its own meets this.
@@ -298,11 +312,13 @@ Source: monotide-haus/atip#211, packages/atip/src/core.ts:393-397 and 1139-1165,
 | F4, stream | a declared refusal before the first event is one envelope | an undeclared one before the first event is `start` and `end` with HTTP `200`; one after an event keeps the event and ends in `INTERNAL` |
 | F5 | `authorize` refuses with a registered, unlisted code, on `schema` too | a code in no registry is `INTERNAL` |
 | F6 | on both libraries a named nested struct publishes no `$ref` and decodes; Effect `Date` and `BigInt` members arrive decoded; zod `z.iso.date()`, `z.iso.datetime()` and `z.email()` members arrive as strings, and one converted to a `Date` as a `Date`; each published pattern is in the profile | a handler typed for another shape fails the typecheck; a hand-written domain with `\d` still throws |
-| F7 | optional members, literals, an open map on both libraries, `z.unknown()` and a member named `examples` define | each F7 row two levels down, and a hand-written deep `anyOf`, throw and name the member |
+| F7 | optional members, literals, an open map on both libraries, `z.unknown()`, a member named `examples`, and a zod pattern with `g` or `u` define | each F7 row two levels down, a hand-written deep `anyOf`, and `/^id-\d+$/i` as a plain zod argument throw and name the member |
 | F8 | a conforming document reaches the handler | a wrong type, a missing member and a bad date string on each library (`abc` for `Schema.Date`, `2026-02-30` for `z.iso.date()`) point `field` at the member |
 | F9 | tests, typecheck, lint, format and `bun scripts/status.ts --check` pass at 0.7.0 | a bumped version without regenerated status files fails `--check` |
-| F10 | on both libraries, strings, numbers, lists, JSON, an absent argument with a default, `false` and `0` give the literal fingerprint 0.6.0 stored, the same on CLI, HTTP and MCP; a repeat with the same date replays | another date, set or `bigint`, and other `fields`, under the same key answer `IDEMPOTENCY_KEY_CONFLICT`, and the handler ran once |
-| F10, upgrade | a key stored by 0.6.0 for plain arguments replays | one stored for a date argument answers `IDEMPOTENCY_KEY_CONFLICT`, and the handler does not run |
+| F10 | on both libraries, strings, numbers, lists, JSON, an absent argument with a plain default, `false` and `0` give the literal fingerprint 0.6.0 stored, the same on CLI, HTTP and MCP; a repeat with the same date replays | another date, set or `bigint`, and other `fields`, under the same key answer `IDEMPOTENCY_KEY_CONFLICT`, and the handler ran once |
+| F10, transformed default | the same document replays | on both libraries, `{}` and the decoded default sent as a value conflict, in either order |
+| F10, empty values | without a schema default, an omitted argument and `false`, a count of `0` or `[]` replay in either order, on every binding | `true`, `1` and `["x"]` conflict with the omitted argument; `[]` conflicts with a schema default `["z"]` |
+| F10, upgrade | a key stored by 0.6.0 for plain arguments replays, also when the repeat spells an empty value the other way | one stored for a date argument, or for a transformed default, answers `IDEMPOTENCY_KEY_CONFLICT`, and the handler does not run |
 
 ## Questions and assumptions
 
@@ -316,6 +332,7 @@ Source: monotide-haus/atip#211, packages/atip/src/core.ts:393-397 and 1139-1165,
 - **Assumption:** an answer settled before the upgrade is replayed as stored, as replay returns the first answer.
 - **Assumption:** zod gets the same call, so both libraries publish one catalog for one shape.
 - **Assumption:** library patterns are rewritten, not refused. Refusing them would make authors change the date strings of schemas they share with other code. The two rewritings are exact; a pattern that needs more is refused.
+- **Assumption:** a zod pattern without the `u` flag is published as today, although callers read it with `u`. The two differ for `\p{…}` and for characters outside the basic plane. zod's own patterns carry no `u`, so its absence cannot be refused.
 - **Assumption:** a decoder may refuse a string its domain admits (F8), as a plain `Schema.DateFromString` argument does today. The argument's description says which string it takes.
 - **Assumption:** the document is bound as parsed. Two integers beyond 2^53 inside a JSON value that parse to one number are one document.
 - **Assumption:** the fingerprint stays the JSON text and is not hashed as in the Rust crate, because a hash would turn away every stored key.
