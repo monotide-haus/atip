@@ -8,7 +8,7 @@ registries and the OpenAPI 3.2.1 document from those declarations, and serves th
 the CLI (`runCli`, `acme members list`), HTTP (`fetchHandler`, `GET /v1/members`) and MCP (`mcpHandler`, three tools
 named by effect: `read`, `write`, `destructive`) bindings.
 
-Version 0.6.0 is the current release. Version 0.3.0 cut over from `atip/1` to `atip/2`; no `atip/1` API remains in the
+Version 0.7.0 is the current release. Version 0.3.0 cut over from `atip/1` to `atip/2`; no `atip/1` API remains in the
 package. Tools on `atip/1` stay on `@monotide/atip` 0.1.
 
 ## Install
@@ -252,9 +252,36 @@ const input = Schema.Struct({
 - **Value types and domains.** The package reads the argument's JSON Schema (`z.toJSONSchema`,
   `Schema.toJsonSchemaDocument`) to derive `valueType`, `possibleValues` (for `z.enum([...])` and `Schema.Literals`),
   and `domain` (`minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, `minLength`, `maxLength`,
-  `pattern`, `format`). Use `pathArgument()` for `valueType: "path"` and `jsonArgument(domain?)` for
-  `valueType: "json"` (any non-null JSON value checked against `domain`). In Effect Schema, a number is
-  `Schema.Finite` (`Schema.Number` also admits `NaN` and the infinities) and an integer `Schema.Int`.
+  `pattern`, `format`). Use `pathArgument()` for `valueType: "path"` and `jsonArgument` for `valueType: "json"` (a
+  nested object, or any non-null JSON value). In Effect Schema, a number is `Schema.Finite` (`Schema.Number` also admits
+  `NaN` and the infinities) and an integer `Schema.Int`.
+- **Nested objects.** `jsonArgument(schema)` takes a schema of its library:
+
+  ```ts
+  // Effect Schema
+  spec: jsonArgument(Spec).annotate({ description: "What to deploy" }),
+  // zod
+  spec: jsonArgument(Spec).meta({ description: "What to deploy" }),
+  ```
+
+  The argument's `domain` is the wire form of `Spec`, the handler gets its decoded type, and decoding reads the form that
+  was published. Make it optional with `Schema.optionalKey(jsonArgument(Spec))` or `.optional()`. A domain holds no
+  `$ref` (ATIP-0020 2), so a schema with an `identifier` annotation, a `Schema.Class` or a zod `.meta({ id })` is
+  copied where it is used. `title`, `description`, `$comment` and `format` stay; other annotations that restrict nothing
+  (`examples`, `default`, `x-` keys) are dropped, as is the `propertyNames` of `z.record(z.string(), ...)`. Each library
+  publishes what its schema says of extra members: an Effect struct and `z.strictObject` refuse them, `z.object` drops
+  them. For a `Date` in zod, convert the string (`z.iso.date().transform((text) => new Date(text))`, or a `z.codec`);
+  Effect's `Schema.Date` arrives as a `Date`.
+
+  `defineTool` throws, naming the operation, the argument, the member and the reason, for what a domain cannot say: a
+  union (`Schema.NullOr`, `Schema.optional`, `Schema.Number`, a tagged union, a nullable zod object), a tuple or a
+  length of a list, checked map keys, a pattern outside the profile, bytes, a recursive schema, a check the JSON Schema
+  leaves out, and a value with no JSON form (`z.date()`, `z.bigint()`, `z.map()`, `z.set()`, `z.custom()`,
+  `Schema.instanceOf`). A wrong nested value is refused with `INPUT_INVALID` whose `field` points at the member, such as
+  `/spec/members/0/name`.
+
+  `jsonArgument(domain?)` with a hand-written JSON Schema gives the handler plain JSON, checked against `domain`.
+
 - **Required, optional and defaults.** An argument is `required: true` unless it is optional (`.optional()`,
   `Schema.optionalKey`) or has a default (`.default(value)`, `Schema.withDecodingDefaultKey(Effect.succeed(value))`).
   `Schema.optional` is refused: it also admits `undefined`, which JSON has no value for. A `boolean` argument and a
@@ -272,8 +299,12 @@ const input = Schema.Struct({
   refuses a check the argument's JSON Schema leaves out: a zod `.refine()` (before or after a `.transform()`), a check
   after a `.transform()` or `.pipe()`, an Effect filter without a JSON Schema or on the decoded side of a
   transformation, a pattern without the `u` flag (Effect publishes no pattern without it), and a restriction of a
-  repeatable argument's list (`.max(3)` on the array). It also refuses a domain outside the profile of ATIP-0020, such as
-  a pattern with `.` or a `|` outside parentheses. Declare such a check as a validator.
+  repeatable argument's list (`.max(3)` on the array). It also refuses a domain outside the profile of ATIP-0020 at any
+  depth, such as a pattern with `.` or a `|` outside parentheses. Declare such a check as a validator.
+- **Patterns.** A library's `\d` is published as `[0-9]` and its `(?:` as `(`, with the same meaning, so zod's date, time
+  and email strings and Effect's `Schema.BigInt` define; nothing else in a pattern changes, and a hand-written domain is
+  not rewritten. JSON Schema has no flags, so a pattern with `i`, `m` or `s` is refused: write both cases, as in `[Aa]`.
+  An Effect pattern needs the `u` flag.
 - **Shared arguments.** `sharedArgument(name, schema)` tags a schema so every operation using it under `name` lists
   `"name"` by string in `operation.arguments` and shares one definition in `tree.arguments` (`ATIP-0022 3.1`). An operation
   that uses it otherwise (optional where the others require it) is refused; declare its own argument instead.
@@ -385,12 +416,44 @@ export const MemberArchived = defineWarning({
   must not rely on them, and should keep that operation out of paging and of a destructive preview (`ATIP-0006 1.1`). The hint of
   `CURSOR_INVALID` is prose.
 - **Core codes (`CoreErrors`).** Every handler's error channel also accepts `CoreErrors.<CODE>.fail(...)` (such as
-  `CoreErrors.CURSOR_INVALID` or `CoreErrors.UNVERIFIABLE`, also exported as `Unverifiable` and `SkillNotFound`). To
+  `CoreErrors.CURSOR_INVALID` or `CoreErrors.UNVERIFIABLE`, also exported as `Unverifiable` and `SkillNotFound`). The
+  types admit every core code, but an operation answers one only if it implies or lists it (below). To
   customise a core code's registry `meaning` or `fix`, pass your own `defineError({ code: "CURSOR_INVALID", ... })` in
   `defineTool({ errors: [...] })`.
 - **Warnings.** Call `MemberArchived.warn(message, field?)` and attach the warning via `answer(data, { warnings: [...] })`
   or a failure's `warnings` detail. Pass all warning definitions to `defineTool({ warnings: [...] })` so `schema` can
   serve the warning registry.
+
+### Which codes an operation may answer
+
+A failure of the handler, the `context` resolver, a destructive `plan` or `commit`, or a reconciler is answered only with
+a code of its operation (`ATIP-0022 5.2`):
+
+| Allowed                            | Codes                                                                                                                                             |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| what the operation's catalog lists | its `errors`, validator codes, constraint codes and reconciliation code                                                                           |
+| always                             | `INPUT_INVALID`, `INPUT_CONFLICT`, `INPUT_TOO_LARGE`, `OPERATION_NOT_FOUND`, `OPERATION_REQUIRED`, `AUTHENTICATION_REQUIRED`, `INTERNAL`          |
+| with a feature of the operation    | `PLAN_STALE` (`commit` or `planDigest`), `CURSOR_INVALID` (`cursor`), `IDEMPOTENCY_KEY_CONFLICT` (`idempotencyKey`), `BATCH_INCOMPLETE` (a batch) |
+
+Every other code is undeclared, one of another operation or of `defineTool({ errors })` included. To answer it, list it
+in the operation's `errors`. `authorize` and `authenticate` are not judged this way (see Authorization); list what
+`authorize` answers in each operation's `errors` so the catalog says it.
+
+### An undeclared failure
+
+An undeclared failure is answered as a handler that throws: `INTERNAL`, `an unexpected defect`, `refused: false` (HTTP
+`500`, CLI exit `1`, MCP `isError`). Nothing of the failure reaches the caller: no code, message, field, data, warnings
+or next step. An `INTERNAL` that the code returns is treated the same way, so its message and data are dropped. A batch
+item fails with `INTERNAL` and the rest are skipped; a stream keeps the events it sent and ends in `INTERNAL`; a monitor
+loses its `work`, so an MCP `tasks/get` answers an internal error, and a monitor therefore lists every code its work can
+end with, and its code for an unknown id.
+
+The defect hook (`defect` of `handle` and `handleBatch`, `observe` of `fetchHandler` as `error`) receives an
+`UndeclaredFailure` with `operation`, `code` (`(malformed code)` for a string that is no error code), `cause`,
+`requestId` (the `x-request-id` that `requestMeta` returned, when it is 1 to 128 letters, digits, `.`, `_`, `:` or `-`)
+and `message`. `cause` is the raw failure: written as it is to a log or a trace, it can carry a person's text or a
+secret, so log `operation`, `code` and `requestId`. Without a hook that receives it and returns, the `message` is written
+as one line on stderr.
 
 ## Answers, paging and next steps
 
@@ -573,16 +636,28 @@ const tool = defineTool({
 
 Keys are scoped to `[tool, operation, caller, context, idempotencyKey]` (`ATIP-0043 1`, `ATIP-0007 2.1`), the context being what
 the operation's `context` resolver returned (see Answers, paging and next steps). Repeating a request with the same
-key and normalized arguments replays the settled envelope; reusing the key with different arguments is refused with
-`IDEMPOTENCY_KEY_CONFLICT`. When the first request ends, its key leaves the in-flight state one of three ways, and the
+key and the same document replays the settled envelope; reusing the key with another document is refused with
+`IDEMPOTENCY_KEY_CONFLICT`.
+
+A key is bound to the input document as the caller sent it (`ATIP-0043 1` step 1), not to decoded values, so another
+date, set, `bigint` or `fields` is another request. `idempotencyKey` is left out, and an absent argument is filled with
+its schema default when sending that default gives the handler the same value; a transformed default is not filled, nor
+is a default inside a nested value. Without a schema default, leaving an argument out and giving it empty (`false`, a
+count of `0`, `[]`) are one request (`ATIP-0019 1.1` gives both the same meaning), where the empty value decodes to
+itself. So a write that clears a list with `[]` can be answered by the replay of an earlier request that left the list
+out, and not run: a handler that tells the two apart takes an enum or an argument of its own. A key stored by 0.6.0
+replays when every argument decodes to itself and no `fields` were given; otherwise it answers
+`IDEMPOTENCY_KEY_CONFLICT`, so look for the first effect before using a new key.
+
+When the first request ends, its key leaves the in-flight state one of three ways, and the
 requests waiting on it learn which (none waits forever):
 
 - **Settled:** the operation answered (a success, or a failure that ran). A repeat gets that answer.
 - **Released:** nothing happened: the operation refused (`error.refused: true`, `ATIP-0008 2`), or a destructive
   operation's `plan` broke, which makes no effect. A repeat runs again.
-- **Unknown:** the handler (or a destructive operation's `commit`) broke, with a throw or a defect, after the package
-  entered it, so the work may have started (`ATIP-0043 1` step 5). A handler that knows nothing happened says so with a
-  refusal.
+- **Unknown:** the handler (or a destructive operation's `commit`) broke, with a throw, a defect or an undeclared
+  failure, after the package entered it, so the work may have started (`ATIP-0043 1` step 5). A handler that knows
+  nothing happened says so with a declared refusal.
 
 An unknown key stays reserved and bound to its payload, whatever the operation: a repeat with other arguments is
 refused with `IDEMPOTENCY_KEY_CONFLICT` and starts nothing. One repeat with the same arguments at a time claims the key
@@ -590,8 +665,8 @@ back to in-flight; repeats that arrive meanwhile wait for it as for any key in f
 without `reconciliation` runs again under the claim, since running it again makes no further effect (`ATIP-0008 3`).
 An operation with `reconciliation` calls `reconcile` (optional), which asks the system that holds the effect:
 `{ outcome: "done", data }` settles the key with that answer, and `{ outcome: "not-started" }` runs the work under
-the claim. `{ outcome: "unknown" }`, or no `reconcile`, puts the key back to unknown and refuses the repeat with the
-operation's `REQUIRED` code (`refused: true`, `retryable: false`), naming the inspection step in `hint` and
+the claim. `{ outcome: "unknown" }`, no `reconcile`, or a `reconcile` that breaks or fails undeclared (a returned
+`INTERNAL` included) puts the key back to unknown and refuses the repeat with the operation's `REQUIRED` code (`refused: true`, `retryable: false`), naming the inspection step in `hint` and
 `meta.next`:
 
 ```ts
@@ -717,7 +792,8 @@ handler is defined (the function runs per request), so that request is answered 
 `observe` is told. `observe(event)` is called once per request when its response is built (once the stream has ended, for a
 stream), with `{ request, operation?, status, code?, error? }`: `operation` once the route and method select one, `code` the
 `error.code` of a failure envelope, and `error` the first value a handler, a `context` resolver, `authorize`, `authenticate`
-or `requestMeta` threw (the answer says `INTERNAL` and nothing more). It cannot change the response; a throw of `observe` is
+or `requestMeta` threw (the answer says `INTERNAL` and nothing more), or the `UndeclaredFailure` of an undeclared failure
+(see Errors and warnings). It cannot change the response; a throw of `observe` is
 written to `console.error` and the response goes out, not lost to a rejection and not dropped silently. A throw of
 `authenticate` is answered `500` `INTERNAL` and observed.
 

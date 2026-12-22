@@ -6,7 +6,7 @@
  */
 import { readFile } from "node:fs/promises";
 import type { CatalogOperation } from "./catalog.ts";
-import type { FailureDetails } from "./codes.ts";
+import { type FailureDetails, UndeclaredFailure } from "./codes.ts";
 import { type Envelope, failureEnvelope, failureOf, schemaVersionOf, unresolved } from "./core.ts";
 import { splitFieldList } from "./fields.ts";
 import { compact, isJsonObject, type Json, type JsonObject, sameJson } from "./json.ts";
@@ -391,6 +391,10 @@ export const runCli = async (
   const json = (dashes < 0 ? argv : argv.slice(0, dashes)).includes("--json");
   const core = tool.core;
   const catalog = tool.catalog("cli");
+  // an undeclared failure is written through `io`; a thrown defect stays silent on the CLI
+  const defect = (error: unknown): void => {
+    if (error instanceof UndeclaredFailure) io.stderr(`${error.message}\n`);
+  };
   const refuse = (operation: CatalogOperation | undefined, refusal: Refusal): number =>
     writeEnvelope(
       tool,
@@ -533,7 +537,8 @@ export const runCli = async (
         });
         if (Object.keys(explicit).length > 0)
           throw syntax("a batch takes its arguments from --input only");
-        return writeEnvelope(tool, io, json, await tool.handleBatch(id, read.batch), operation);
+        const report = await tool.handleBatch(id, read.batch, { defect });
+        return writeEnvelope(tool, io, json, report, operation);
       }
       controlInDocument(read.document, "");
       for (const [name, value] of Object.entries(read.document)) {
@@ -560,7 +565,7 @@ export const runCli = async (
     const answer = await tool.handle(
       "cli",
       { operation: id, arguments: document },
-      { filled, ...(bytes === undefined ? {} : { bytes }) },
+      { filled, defect, ...(bytes === undefined ? {} : { bytes }) },
     );
     if (answer.kind === "envelope")
       return writeEnvelope(tool, io, json, answer.envelope, operation);

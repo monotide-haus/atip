@@ -1,6 +1,6 @@
 # TypeScript, Effect 4, zod and Effect Schema: one core across CLI, HTTP and MCP
 
-Not normative. How `@monotide/atip` 0.6.0 (`packages/atip`) implements `atip/2` (contract version `2.0`) for
+Not normative. How `@monotide/atip` 0.7.0 (`packages/atip`) implements `atip/2` (contract version `2.0`) for
 TypeScript tools built on Effect 4, with operation schemas in zod 4 or Effect Schema. Normative rules live in
 `spec/core.md` (`core`), `spec/binding-cli.md` (`binding-cli`), `spec/binding-http.md` (`binding-http`),
 `spec/binding-mcp.md` (`binding-mcp`), and the numbered specifications of `spec/`, among them `spec/ATIP-0020-argument-domains.md`
@@ -14,7 +14,7 @@ description (`valueType`, `required`, `default`, `domain`, CLI flags) and once i
 side drifts, callers that trust `schema` construct requests the handler refuses, or the handler accepts values the
 published schema says are invalid.
 
-In `@monotide/atip` 0.6.0, each operation is declared once with `defineOperation(spec, handler)`. Its `input` is a zod
+In `@monotide/atip` 0.7.0, each operation is declared once with `defineOperation(spec, handler)`. Its `input` is a zod
 object (`z.object`) or an Effect Schema struct (`Schema.Struct`), one member per named argument (`ATIP-0019 1.1`); its
 outputs are zod schemas, Effect schemas or JSON Schemas as they stand ([D51](../decisions/D51-schema-libraries.md)). The
 wire shapes of the package itself (`Wire`) stay in zod ([D47](../decisions/D47-zod.md)). Effect 4 is used where
@@ -72,6 +72,11 @@ thing publish the same catalog.
 4. **Tags for value types and sharing.** Each library's helpers put an `x-atip` tag in the schema's metadata:
    - `pathArgument()` tags a string as `valueType: "path"`.
    - `jsonArgument(domain)` tags a non-null JSON schema with `valueType: "json"` and its catalog `domain` object.
+  - `jsonArgument(schema)` tags a schema of the library itself with `valueType: "json"` and no domain. The domain is then
+    the schema's published wire form, with every `$ref` replaced by its definition (a recursive schema is refused, ATIP-0020
+    2 has no reference) and what restricts nothing left out (`examples`, `default`, `x-` keys, a `propertyNames` that only
+    says the keys are strings). The handler gets the decoded value: zod decodes its input form, and the Effect adapter
+    decodes through `Schema.toCodecJson`, the codec `toJsonSchemaDocument` publishes.
    - `sharedArgument(name, schema)` tags an argument shared across operations (`ATIP-0022 3.1`): the operation document
      lists `"name"` as a string reference, and `buildCatalog` lifts the derived argument object into `tree.arguments`.
      An operation that uses it otherwise (optional where the others require it) is refused, naming the operation.
@@ -92,6 +97,12 @@ without the `u` flag, and an Effect filter on the decoded side of a transformati
 Effect publishes the encoded side). A domain states every restriction of the argument's value (ATIP-0020), so such a
 check is a validator (`ATIP-0023 1.1`). One looser fragment is accepted: a length bound counts UTF-16 code units in
 JavaScript and code points in JSON Schema, in both libraries.
+
+The same walk goes through every member of an argument's schema, since JSON Schema says nothing of some of them: zod
+publishes `z.date()` as `{}`, as it does `z.unknown()`, so a schema with no JSON form on the wire side is read from the
+schema itself, and so is a pattern's flag `i`, `m` or `s`, which JSON Schema cannot state. A library's `\d` and `(?:` are
+rewritten to `[0-9]` and `(`, the profile's spellings with the same meaning; a hand-written domain is not rewritten. The
+profile of ATIP-0020 then applies at every depth of a domain.
 
 ### 1.3 Publishing output schemas
 
@@ -256,6 +267,13 @@ are refused by `defineTool`.
 host name, a credential or a query (`connect ECONNREFUSED policy-db.internal:5432 password=...`). The thrown value goes to
 `RequestContext.defect` and so to `observe`'s `error`, where the host logs it.
 
+**Which codes an operation answers.** A failure of the handler, the `context` resolver, `plan`, `commit` or a reconciler
+is judged by its code against the operation's CLI catalog: its `errors`, the validator, constraint and reconciliation
+codes, and the core codes ATIP-0022 5.2 implies for every operation or for a feature of this one. The CLI catalog is read
+on every binding, because the others drop `input.batch`. Any other code, and a returned `INTERNAL`, is answered as a
+throw is; the hook receives an `UndeclaredFailure` (`operation`, `code`, `cause`, `requestId`), and without a hook its
+message is one line on stderr. `authorize` and `authenticate` are tool-wide policy and are not judged.
+
 **`fetchHandler({ requestMeta, observe })`.** `requestMeta(request)` returns `x-` members that the handler adds to the
 `meta` of every envelope and problem of that request, a stream's `end` result included (`meta` allows the extension
 members `^x-[a-z][a-z0-9-]*$`, ATIP-0001 1.5): `x-request-id` from a header, say. A function's keys cannot be checked when
@@ -391,8 +409,12 @@ returns a `BATCH_INCOMPLETE` failure envelope carrying `{ items }` in `data` and
 `IdempotencyStore`. First, `resolveContext` runs the operation's `context` resolver (`ATIP-0001 1.6`, `4.4` step 4) to produce
 `meta.context`. `executeOnce` then scopes the key to
 `JSON.stringify([tool, operationId, context.caller ?? null, context.context === undefined ? null : sortedJson(context.context), key])`
-(`ATIP-0043 1` step 1, `ATIP-0007 2.1`) and computes a canonical fingerprint (`sortedJson`) of the validated arguments with
-`idempotencyKey` removed. A store keeps one row per key, `{ scope, fingerprint, state: "in-flight" | "settled" | "unknown", answer? }`
+(`ATIP-0043 1` step 1, `ATIP-0007 2.1`) and computes a fingerprint of the document sent, never of decoded values, where
+two dates look alike: an absent argument gets its schema default when sending that default decodes to the same value,
+`idempotencyKey` is removed, and the rest is written with its members in name order (`sortedJson`). When the handler gets
+another value than that document, the text is the one element of a list, which no key of 0.6.0 is. Two texts that differ
+only in an argument without a schema default being absent or empty (`false`, a count of `0`, `[]`) are one payload
+(ATIP-0019 1.1). A store keeps one row per key, `{ scope, fingerprint, state: "in-flight" | "settled" | "unknown", answer? }`
 (`IdempotencyRow`); a released key has no row.
 
 - `store.reserve(scope, fingerprint)` atomically reserves the key (a new `in-flight` row) or returns
@@ -403,8 +425,8 @@ returns a `BATCH_INCOMPLETE` failure envelope carrying `{ items }` in `data` and
   again and wait on the claimer as on any key in flight.
 - `execute` returns the answer with its finish, one of three: `settle` (a success, or a failure that ran), `release`
   (nothing happened: a refusal, `ATIP-0008 2`, or a defect in a destructive operation's `plan`, which makes no effect)
-  and `unknown` (a defect after the package entered the code that makes the effect, the handler or a destructive
-  operation's `commit`). `run` wraps that code in `Effect.suspend`, so a throw while it builds its effect is a defect
+  and `unknown` (a defect or an undeclared failure after the package entered the code that makes the effect, the handler or
+  a destructive operation's `commit`). `run` wraps that code in `Effect.suspend`, so a throw while it builds its effect is a defect
   too. An unknown run answers `INTERNAL`, and its key is marked unknown when the operation declares `reconciliation`;
   without it (a `replay-safe` operation) the key is released, since running the operation again makes no further
   effect.
@@ -433,8 +455,9 @@ reach production:
   rejects reserved CLI flag names (`json`, `input`, `help`, `version`, `ATIP-0019 4.3`), requires non-empty `description`
   (`help`), checks `cli.count` (only on a non-repeatable `integer`) and `boolean` defaults (must not default to `true`),
   checks that shared or reserved arguments keep their tagged name and value type, refuses an argument that is no value
-  type, a check its JSON Schema leaves out, a restriction of a repeatable argument's list, and a domain outside ATIP-0020
-  (`src/domain.ts`). Each refusal names the operation, the argument and the rule.
+  type, a check its JSON Schema leaves out, a pattern flag, a member with no JSON form, a recursive schema, a restriction
+  of a repeatable argument's list, and a domain outside ATIP-0020 at any depth (`src/domain.ts`). Each refusal names the
+  operation, the argument, the member and the rule.
 - **`outputJson` and `assertPublishable` (`src/schemas.ts`):** refuse a published schema (an output, an event, a batch
   report or a named schema) outside the subset of ATIP-0022 7 rule 17.
 - **`defineCollection` (`src/collection.ts`) and `defineOperation` (`src/operation.ts`):** checks the collection and

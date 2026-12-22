@@ -6,13 +6,20 @@
  * binding answers the same envelope; a binding adds only its framing.
  */
 import { Cause, Effect, Exit, Option } from "effect";
-import { type Catalog, type CatalogOperation, expectedAt, search } from "./catalog.ts";
+import {
+  type Catalog,
+  type CatalogOperation,
+  expectedAt,
+  impliedCodes,
+  search,
+} from "./catalog.ts";
 import {
   conditionOf,
   type FailureDetails,
   type RegistryEntry,
   type Step,
   ToolFailure,
+  UndeclaredFailure,
 } from "./codes.ts";
 import {
   type FieldsDeclaration,
@@ -23,6 +30,7 @@ import {
   selectable,
   selectionPlan,
 } from "./fields.ts";
+import { fingerprintOf, samePayload } from "./idempotency.ts";
 import { propertySchema, valueSchema } from "./input.ts";
 import { isJsonObject, type Json, type JsonObject, pointer, sortedJson } from "./json.ts";
 import {
@@ -65,11 +73,21 @@ export interface RequestContext {
   /** Receives what a handler reports while it waits on accepted work (`OperationContext.progress`). */
   readonly progress?: (message: string) => void;
   /**
-   * Receives the value a handler, a `context` resolver or `authorize` threw, or the timeout of `authorize`: the answer
-   * says `INTERNAL` and nothing more, so a binding that logs defects takes the value from here. A throw of this
-   * function is dropped.
+   * Receives what the answer does not say: the value a handler, a `context` resolver or `authorize` threw, or the timeout
+   * of `authorize`; and an `UndeclaredFailure` when a handler, `context` resolver, `plan`, `commit` or reconciler fails
+   * with a code its operation does not declare, or returns `INTERNAL`. The answer says `INTERNAL` and nothing more (after
+   * a reconciler, the operation's `REQUIRED` code), so a binding that logs defects takes the value from here. A throw of
+   * this function is dropped; without this function, or when it throws, the message of an `UndeclaredFailure` is written
+   * on `console.error`. The `cause` of an `UndeclaredFailure` is the raw failure: written as it is to a log or a trace, it
+   * can carry a person's text or a secret, so log `operation`, `code` and `requestId`.
    */
   readonly defect?: (error: unknown) => void;
+}
+
+/** `RequestContext` with what only `fetchHandler` has to tell: no other binding and no caller of `handle` names a request. */
+export interface HostContext extends RequestContext {
+  /** The request's `x-request-id` as `requestMeta` gave it, for an `UndeclaredFailure`. */
+  readonly requestId?: string;
 }
 
 /** The envelope (ATIP-0001 1). */
@@ -82,13 +100,13 @@ export type Answer_ =
 
 /**
  * The row a store keeps for one key (ATIP-0043 1). `scope` is the key in its scope (tool, operation, caller, key: step 1),
- * `fingerprint` the payload the key is bound to, `state` where its first request is, and `answer` the envelope of a
- * settled key. A released key has no row.
+ * `fingerprint` the payload the key is bound to (the text of the document sent, not of its decoded values), `state` where
+ * its first request is, and `answer` the envelope of a settled key. A released key has no row.
  *
  * - `in-flight`: the first request runs; a repeat waits for it.
  * - `settled`: the request answered; a repeat gets `answer` (step 3).
- * - `unknown`: the request broke after its work may have started (step 5); the key stays reserved, and a repeat
- *   reconciles or is refused.
+ * - `unknown`: the request broke after its work may have started (step 5), or its code failed with a code the operation
+ *   does not declare; the key stays reserved, and a repeat reconciles or is refused.
  */
 export interface IdempotencyRow {
   readonly scope: string;
@@ -748,20 +766,21 @@ const waitStep = (catalog: Catalog, monitor: string, id: string): Step => {
 
 /**
  * What the operation's code answered: its data, or a failure. `defect` marks a failure the code did not answer itself
- * (a throw, a die, an interruption): what it had done by then is unknown.
+ * (a throw, a die, an interruption), or may not answer (a code the operation does not declare, a returned `INTERNAL`):
+ * what it had done by then is unknown.
  */
 type Outcome<D> =
   | { readonly kind: "data"; readonly value: D }
   | { readonly kind: "failure"; readonly failure: ToolFailure; readonly defect: boolean };
 
 /**
- * What an `INTERNAL` answer says of a defect: no thrown text and no stack, which may hold a host name, a credential or a
- * query. The thrown value goes to `RequestContext.defect` only.
+ * What an `INTERNAL` answer says of a defect: no thrown text, no stack and nothing of an undeclared failure, which may
+ * hold a host name, a credential or a query. These go to `RequestContext.defect` only.
  */
 const DEFECT_MESSAGE = "an unexpected defect";
 
-/** Where a request's `RequestContext.defect` is looked up from the objects its code is called with. */
-const defects = new WeakMap<object, (error: unknown) => void>();
+/** The `RequestContext` of a request, looked up from the objects its code is called with, which never show it. */
+const hosts = new WeakMap<object, HostContext>();
 
 /** Reports a defect to the binding that asked for them; what the binding does with it never reaches the request. */
 const reportDefect = (hook: ((error: unknown) => void) | undefined, error: unknown): void => {
@@ -772,14 +791,52 @@ const reportDefect = (hook: ((error: unknown) => void) | undefined, error: unkno
   }
 };
 
-/** Runs a piece of the operation's code; a throw while it builds its effect is a defect like one while the effect runs. `key` finds where defects are reported. */
-const run = async <D>(code: () => Effect.Effect<D, unknown>, key?: object): Promise<Outcome<D>> => {
+/** An undeclared failure is logged once: by the request's `defect` hook, or else as one line on `console.error`. */
+const reportUndeclared = (
+  hook: ((error: unknown) => void) | undefined,
+  failure: UndeclaredFailure,
+): void => {
+  if (hook !== undefined)
+    try {
+      hook(failure);
+      return;
+    } catch {
+      // the hook did not take it: the line does
+    }
+  console.error(failure.message);
+};
+
+/**
+ * Whether the code of operation `id` may answer `code`: what its CLI catalog lists in `errors`, or what its features imply
+ * (ATIP-0022 5.2). The CLI catalog on every binding: the others drop `input.batch`, and with it `BATCH_INCOMPLETE`.
+ * `INTERNAL` is implied, but returned by the code it is judged as undeclared: its text is usually that of a caught error.
+ */
+const declared = (core: Core, id: string, code: string): boolean => {
+  if (code === "INTERNAL") return false;
+  const { document, arguments: args } = core.catalog.operations.get(id) as CatalogOperation;
+  const listed = document["errors"] as ReadonlyArray<string> | undefined;
+  return listed?.includes(code) === true || impliedCodes(document, args).includes(code);
+};
+
+/**
+ * Runs a piece of the operation's code, called for the request `from`; a throw while it builds its effect is a defect like
+ * one while the effect runs. A failure of a code the operation may not answer becomes the same `INTERNAL` as a throw.
+ */
+const run = async <D>(
+  core: Core,
+  from: ContextRequest,
+  code: () => Effect.Effect<D, unknown>,
+): Promise<Outcome<D>> => {
   const exit = await Effect.runPromiseExit(Effect.suspend(code));
   if (Exit.isSuccess(exit)) return { kind: "data", value: exit.value };
   const error = Cause.findErrorOption(exit.cause);
-  if (Option.isSome(error) && error.value instanceof ToolFailure)
-    return { kind: "failure", failure: error.value, defect: false };
-  if (key !== undefined) reportDefect(defects.get(key), Cause.squash(exit.cause));
+  const host = hosts.get(from);
+  if (Option.isSome(error) && error.value instanceof ToolFailure) {
+    const failure: ToolFailure = error.value;
+    if (declared(core, from.operation, failure.code))
+      return { kind: "failure", failure, defect: false };
+    reportUndeclared(host?.defect, new UndeclaredFailure(from.operation, failure, host?.requestId));
+  } else reportDefect(host?.defect, Cause.squash(exit.cause));
   return {
     kind: "failure",
     failure: failureOf("INTERNAL", { message: DEFECT_MESSAGE }),
@@ -865,13 +922,14 @@ const authorizes = (core: Core, id: string): boolean =>
  * answered, or `INTERNAL` for a defect. It runs before a key is reserved, so nothing has happened when it fails.
  */
 const resolveContext = async (
+  core: Core,
   definition: AnyOperation,
   validated: Validated,
   request: Parameters<NonNullable<AnyOperation["spec"]["context"]>>[1],
 ): Promise<JsonObject | ToolFailure | undefined> => {
   const resolver = definition.spec.context;
   if (resolver === undefined) return undefined;
-  const outcome = await run(() => resolver(validated.values, request), request);
+  const outcome = await run(core, request, () => resolver(validated.values, request));
   if (outcome.kind === "failure") return outcome.failure;
   if (!isJsonObject(outcome.value))
     return failureOf("INTERNAL", {
@@ -996,8 +1054,8 @@ const answerOf = (
 /**
  * How a run leaves its idempotency key (ATIP-0043 1): `settle` (an answer: a success, or a failure that ran), `release`
  * (nothing happened: a refusal, ATIP-0008 2, or a defect before the code that makes the effect was entered) or `unknown`
- * (the code that makes the effect, the handler or a destructive operation's `commit`, broke after it was entered, so
- * the work may have started: step 5).
+ * (the code that makes the effect, the handler or a destructive operation's `commit`, broke after it was entered, or
+ * failed with a code the operation does not declare, so the work may have started: step 5).
  */
 type Finish = "settle" | "release" | "unknown";
 
@@ -1031,15 +1089,14 @@ const execute = async (
   };
   if (definition.spec.effect !== "destructive")
     return ran(
-      await run(
-        () => (definition.handler as Handler<unknown, unknown, unknown, unknown>)(values, context),
-        context,
+      await run(core, context, () =>
+        (definition.handler as Handler<unknown, unknown, unknown, unknown>)(values, context),
       ),
       "unknown",
     );
   const halves = definition.handler as DestructiveHandler<unknown, unknown, unknown>;
   // the plan makes no effect (ATIP-0008 2): a defect in it changed nothing
-  const planned = await run(() => halves.plan(values, context), context);
+  const planned = await run(core, context, () => halves.plan(values, context));
   if (planned.kind === "failure") return ran(planned, "release");
   const plan = planned.value as Plan<Record<string, Json>>;
   const preview = withoutCommit(validated.echo);
@@ -1081,7 +1138,7 @@ const execute = async (
       finish: "release",
     };
   }
-  const committed = await run(() => halves.commit(values, plan, context), context);
+  const committed = await run(core, context, () => halves.commit(values, plan, context));
   if (committed.kind === "failure") return ran(committed, "unknown");
   return ran({ kind: "data", value: committedReport(plan.data, committed.value) }, "unknown");
 };
@@ -1114,7 +1171,7 @@ const executeHeld = async (
   try {
     ran = await execute(core, catalog, operation, validated, context);
   } catch (defect) {
-    reportDefect(defects.get(context), defect);
+    reportDefect(hosts.get(context)?.defect, defect);
     const id = operation.document["operation"] as string;
     ran = {
       envelope: failureEnvelope(
@@ -1156,16 +1213,12 @@ const executeOnce = async (
     context.context === undefined ? null : sortedJson(context.context),
     key,
   ]);
-  const payload = Object.fromEntries(
-    Object.entries(validated.values as Record<string, unknown>).filter(
-      ([name]) => name !== "idempotencyKey",
-    ),
-  );
-  const fingerprint = sortedJson(payload);
+  const declaration = core.catalog.operations.get(id) as CatalogOperation;
+  const fingerprint = fingerprintOf(declaration, validated);
   const hold = await store.reserve(scope, fingerprint);
   if (hold.kind === "reserved")
     return executeHeld(core, catalog, operation, validated, context, scope);
-  if (hold.fingerprint !== fingerprint)
+  if (!samePayload(declaration, hold.fingerprint, fingerprint))
     return failureEnvelope(
       core,
       id,
@@ -1213,7 +1266,9 @@ const reconcile = async (
   const values = validated.values as Record<string, unknown>;
   const reconciler = reconciliation.reconcile;
   const found =
-    reconciler === undefined ? undefined : await run(() => reconciler(values, context), context);
+    reconciler === undefined
+      ? undefined
+      : await run(core, context, () => reconciler(values, context));
   if (found?.kind === "data" && found.value.outcome === "done") {
     const data =
       definition.spec.effect === "destructive"
@@ -1467,7 +1522,7 @@ export const handle = async (
   core: Core,
   catalog: Catalog,
   request: Request,
-  context: RequestContext = {},
+  context: HostContext = {},
 ): Promise<Answer_> => {
   const operation = catalog.operations.get(request.operation);
   if (operation === undefined) return single(unresolved(core, catalog, request.operation));
@@ -1488,7 +1543,7 @@ export const handle = async (
     ...(context.caller === undefined ? {} : { caller: context.caller }),
     request: validated.echo,
   };
-  if (context.defect !== undefined) defects.set(request_, context.defect);
+  hosts.set(request_, context);
   // after the input passed validation and before any code of the operation runs: the context resolver, the handler, and
   // the answers of the discovery builtins when the tool asks for them
   if (authorizes(core, id)) {
@@ -1531,7 +1586,7 @@ export const handle = async (
   };
   const definition = operation.definition as AnyOperation;
   // the context, before a key is reserved (ATIP-0024 1.1 step 4); every answer from here on carries it (5.7)
-  const resolved = await resolveContext(definition, validated, request_);
+  const resolved = await resolveContext(core, definition, validated, request_);
   if (resolved instanceof ToolFailure)
     return single(operationFailure(core, operation, validated, resolved));
   let started = false;
@@ -1567,7 +1622,7 @@ export const handle = async (
       );
     },
   };
-  if (context.defect !== undefined) defects.set(handlerContext, context.defect);
+  hosts.set(handlerContext, context);
   const running = executeOnce(core, catalog, operation, validated, handlerContext).then(
     (envelope) => withContext(envelope, resolved),
   );
@@ -1681,8 +1736,8 @@ export const handleBatch = async (
   const contexts: Array<JsonObject | undefined> = [];
   for (const [index, item] of validated.entries()) {
     const request = requests[index] as ContextRequest;
-    if (context.defect !== undefined) defects.set(request, context.defect);
-    const resolved = await resolveContext(definition, item, request);
+    hosts.set(request, context);
+    const resolved = await resolveContext(core, definition, item, request);
     const handlerContext: OperationContext<unknown> = {
       ...request,
       ...(resolved instanceof ToolFailure || resolved === undefined ? {} : { context: resolved }),
@@ -1691,17 +1746,15 @@ export const handleBatch = async (
         throw new Error(`${id} has no stream output to emit an event on`);
       },
     };
-    if (context.defect !== undefined) defects.set(handlerContext, context.defect);
+    hosts.set(handlerContext, context);
     const outcome: Outcome<unknown> =
       resolved instanceof ToolFailure
         ? { kind: "failure", failure: resolved, defect: false }
-        : await run(
-            () =>
-              (definition.handler as Handler<unknown, unknown, unknown, unknown>)(
-                item.values,
-                handlerContext,
-              ),
-            handlerContext,
+        : await run(core, handlerContext, () =>
+            (definition.handler as Handler<unknown, unknown, unknown, unknown>)(
+              item.values,
+              handlerContext,
+            ),
           );
     if (!(resolved instanceof ToolFailure)) contexts.push(resolved);
     if (outcome.kind === "data") {

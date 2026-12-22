@@ -27,6 +27,7 @@ export {
   type CoreFailure,
   SkillNotFound,
   ToolFailure,
+  UndeclaredFailure,
   Unverifiable,
   type WorkState,
 } from "./codes.ts";

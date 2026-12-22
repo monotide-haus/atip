@@ -21,16 +21,25 @@ export type JsonSchema = JsonObject;
 export const isJsonObject = (value: unknown): value is JsonObject =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** Whether `value` is a JSON value: null, a boolean, a finite number, a string, or an array or plain object of them. */
+/**
+ * Whether `value` is a JSON value: null, a boolean, a finite number, a string, or an array or plain object of them. It
+ * walks with a stack of its own, as `writeSorted` does, for values nested as deep as their bytes allow.
+ */
 export const isJson = (value: unknown): value is Json => {
-  if (value === null || typeof value === "boolean" || typeof value === "string") return true;
-  if (typeof value === "number") return Number.isFinite(value);
-  if (Array.isArray(value)) return value.every(isJson);
-  if (typeof value !== "object") return false;
-  const prototype: unknown = Object.getPrototypeOf(value);
-  return (
-    (prototype === Object.prototype || prototype === null) && Object.values(value).every(isJson)
-  );
+  const pending: Array<unknown> = [value];
+  while (pending.length > 0) {
+    const node = pending.pop();
+    if (node === null || typeof node === "boolean" || typeof node === "string") continue;
+    if (typeof node === "number") {
+      if (!Number.isFinite(node)) return false;
+      continue;
+    }
+    if (typeof node !== "object") return false;
+    const prototype: unknown = Object.getPrototypeOf(node);
+    if (!Array.isArray(node) && prototype !== Object.prototype && prototype !== null) return false;
+    for (const member of Array.isArray(node) ? node : Object.values(node)) pending.push(member);
+  }
+  return true;
 };
 
 /**
