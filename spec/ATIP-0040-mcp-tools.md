@@ -11,6 +11,7 @@ x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how operations are represented as MCP tools: the tools, `tools/list`, annotations, the wrong-tool refusal, the `instructions` pointer, and how a caller renders a step into a call, moved from the MCP binding and the core without a change of rule"}
   - {rev: "2.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Pr86Review, summary: "the hint of `WRONG_TOOL` is the step of the operation without `arguments`: the arguments were not read and are not repeated (ATIP-0006 1.1)"}
+  - {rev: "3.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: ToolTextReview, summary: "4.1 item 2: a tool's `description` points at the `schema` entry of one operation, and at the whole listing only when no name of the `enum` fits (issue #230)"}
 ---
 
 # ATIP-0040: MCP tools
@@ -78,11 +79,13 @@ caller omits them from the `enum` of that caller too, so that the list never nam
 has:
 
 1. `name`: `read`, `write` or `destructive`.
-2. `description`: one or two lines that name the tool, say which operations it runs and tell the caller to call `read`
-   with `{"operation":"schema"}` to discover the operations: `read: run an operation that only reads. Call read with
-   {"operation":"schema"} to discover the operations.` (`write`: `run an operation that writes`; `destructive`: `run an
-   operation that deletes or rewrites data; without commit it only previews`). The description does not list the
-   operations: the `enum` of `inputSchema` does.
+2. `description`: a few lines that name the tool, say which operations it runs and tell the caller where the arguments of
+   one operation are: `read: run an operation that only reads. For the arguments of an operation, call read with
+   {"operation":"schema","arguments":{"operation":"<id>"}}. Only when no name fits, call read with
+   {"operation":"schema"}.` (`write`: `run an operation that writes`; `destructive`: `run an operation that deletes or
+   rewrites data; without commit it only previews`). `<id>` stands as written. The description does not list the
+   operations: the `enum` of `inputSchema` does, so it sends the caller to the whole listing only when no name of the
+   `enum` fits.
 3. `inputSchema`, the same for all listed tools but for the `enum`:
    `{"type": "object", "required": ["operation"], "additionalProperties": false, "properties": {"operation": {"type":
    "string", "enum": [<ids>], "x-mcp-header": "Operation"}, "arguments": {"type": "object"}}}`. `<ids>` are the

@@ -1,6 +1,6 @@
 # TypeScript, Effect 4, zod and Effect Schema: one core across CLI, HTTP and MCP
 
-Not normative. How `@monotide/atip` 0.9.2 (`packages/atip`) implements `atip/2` (contract version `2.0`) for
+Not normative. How `@monotide/atip` 0.10.0 (`packages/atip`) implements `atip/2` (contract version `2.0`) for
 TypeScript tools built on Effect 4, with operation schemas in zod 4 or Effect Schema. Normative rules live in
 `spec/core.md` (`core`), `spec/binding-cli.md` (`binding-cli`), `spec/binding-http.md` (`binding-http`),
 `spec/binding-mcp.md` (`binding-mcp`), and the numbered specifications of `spec/`, among them `spec/ATIP-0020-argument-domains.md`
@@ -14,7 +14,7 @@ description (`valueType`, `required`, `default`, `domain`, CLI flags) and once i
 side drifts, callers that trust `schema` construct requests the handler refuses, or the handler accepts values the
 published schema says are invalid.
 
-In `@monotide/atip` 0.9.2, each operation is declared once with `defineOperation(spec, handler)`. Its `input` is a zod
+In `@monotide/atip` 0.10.0, each operation is declared once with `defineOperation(spec, handler)`. Its `input` is a zod
 object (`z.object`) or an Effect Schema struct (`Schema.Struct`), one member per named argument (`ATIP-0019 1.1`); its
 outputs are zod schemas, Effect schemas or JSON Schemas as they stand ([D51](../decisions/D51-schema-libraries.md)). The
 wire shapes of the package itself (`Wire`) stay in zod ([D47](../decisions/D47-zod.md)). Effect 4 is used where

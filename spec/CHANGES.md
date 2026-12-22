@@ -9,6 +9,7 @@
 - 2026-12-23 · ATIP-0014@2.0 · 3.2: every `401 Unauthorized` is exempt from `Accept-Query`, whatever its reason, as `ATIP-0037` 2.2 says (author atip-COL; reviewer BriefReview)
 - 2026-12-23 · ATIP-0030@2.0 · 6: the rule on a batch input, which selects the batch output and reads `fields` against it, moved to `ATIP-0047` 2.4 (author atip-COL; reviewer BriefReview)
 - 2026-12-23 · ATIP-0034@3.0 · 2.2 states the refusal of a batch by an operation without batch input, and of a value that is neither an object nor an array, moved from `ATIP-0047` 1 (author atip-COL; reviewer BriefReview)
+- 2026-12-23 · ATIP-0040@3.0 · 4.1 item 2: a tool's `description` points at the `schema` entry of one operation, and at the whole listing only when no name of the `enum` fits (issue #230) (author atip-COL; reviewer ToolTextReview)
 - 2026-12-23 · ATIP-0043@4.0 · 1 step 8: a refused request leaves its key as it found it: a key it reserved is free again, and a key whose outcome is unknown stays reserved (issue #235) (author atip-COL; reviewer RefusedKeyReview)
 - 2026-12-23 · ATIP-0043@3.0 · 1 step 7: a request that changes nothing, a dry run or a preview, neither reserves its key nor is compared with it (issue #223) (author atip-COL; reviewer DryRunKeyReview)
 - 2026-12-23 · ATIP-0047@4.0 · the refusal of a batch an operation does not take moved to `ATIP-0034` 2.2; 2.4 states which output a batch selects, from `ATIP-0001` 1.7 and `ATIP-0030` 6 (author atip-COL; reviewer BriefReview)
