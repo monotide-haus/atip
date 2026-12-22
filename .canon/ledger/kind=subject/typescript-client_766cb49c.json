@@ -1,0 +1,20 @@
+{
+  "actor": {
+    "agent_id": "ClientBrief",
+    "role": "implementer"
+  },
+  "at": "2026-12-22T19:56:38.602277510Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_ids": [
+    "typescript-client"
+  ],
+  "digest": "sha256:c70d7844402c801abdcc8a31c8c17f76866f711ce4f31aac5d28ac5754a42f1f",
+  "domain": "atip-ts",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "typescript-client",
+  "summary": "",
+  "title": "Generate a typed TypeScript client from what an atip/2 server serves"
+}
