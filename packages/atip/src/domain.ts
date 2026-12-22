@@ -1,7 +1,8 @@
 /**
  * The domain profile of ATIP-0020: which keywords a domain of each value type takes (ATIP-0020 2), the I-Regexp form of a pattern
- * (ATIP-0020 3) and the safe bounds of an integer (ATIP-0019 2). `defineTool` refuses an argument whose domain leaves it, whatever schema
- * library derived the domain, so that every catalog a tool serves is one a caller can check locally.
+ * (ATIP-0020 3) and the safe bounds of an integer (ATIP-0019 2). `defineTool` refuses an argument whose domain leaves it at any
+ * depth, whatever schema library or author wrote the domain, so that every catalog a tool serves is one a caller can check
+ * locally. A library's pattern is first written the profile's way.
  */
 import { isJsonObject, type JsonObject } from "./json.ts";
 import { SAFE_INTEGER, type ValueType } from "./operation.ts";
@@ -178,16 +179,64 @@ const patternBodyProblem = (body: string): string | undefined => {
   return undefined;
 };
 
-/** Why a domain leaves the profile of its value type (ATIP-0020 2 and 3, ATIP-0019 2), or `undefined`. */
+/**
+ * A pattern a schema library published, in the profile's spelling, with the same meaning: `\d` as `[0-9]` and a group
+ * `(?:` as `(`; and without the `^(?:…)` Effect puts around the whole pattern of a sticky `RegExp`. Nothing else changes.
+ */
+export const profilePattern = (pattern: string): string => {
+  const source =
+    pattern.startsWith("^(?:^") && pattern.endsWith("$)") ? pattern.slice(4, -1) : pattern;
+  let inClass = false;
+  return source.replace(/\\[\s\S]|\(\?:|\[|\]/g, (token) => {
+    if (token === "\\d") return inClass ? "0-9" : "[0-9]";
+    if (token === "(?:") return inClass ? token : "(";
+    if (token === "[") inClass = true;
+    else if (token === "]") inClass = false;
+    return token;
+  });
+};
+
+/** The member of an argument a refusal is about, as words before the reason; nothing for the argument itself. */
+export const memberNamed = (member: string): string =>
+  member === "" ? "" : `member ${member.replace(/^\./, "")}: `;
+
+const UNION =
+  "a union has no domain: use Schema.optionalKey or Schema.Finite where they fit, else hand-write a domain";
+const LIST = "make it a validator";
+const KEYS = "write an object with those members, or make it a validator";
+
+/** What to write instead of a keyword the profile leaves out. */
+const ADVICE: Readonly<Record<string, string>> = {
+  anyOf: UNION,
+  oneOf: UNION,
+  prefixItems: LIST,
+  minItems: LIST,
+  maxItems: LIST,
+  uniqueItems: LIST,
+  propertyNames: KEYS,
+  patternProperties: KEYS,
+  allOf: "write one pattern",
+  contentEncoding: "take a string",
+};
+
+/**
+ * Why a domain leaves the profile of its value type (ATIP-0020 2 and 3, ATIP-0019 2), at the first member that does, or
+ * `undefined`.
+ */
 export const domainProblem = (
   valueType: ValueType,
   domain: JsonObject,
-  nested = false,
+  member = "",
 ): string | undefined => {
+  const at = (why: string): string => `${memberNamed(member)}${why}`;
   for (const [key, value] of Object.entries(domain)) {
     if (ANNOTATIONS.includes(key)) continue;
-    if (!PROFILE[valueType].includes(key))
-      return `the domain keyword ${key} is outside the profile of a ${valueType} argument (ATIP-0020 2)`;
+    if (!PROFILE[valueType].includes(key)) {
+      const advice = ADVICE[key];
+      return at(
+        `the domain keyword ${key} is outside the profile of a ${valueType} argument (ATIP-0020 2)${advice === undefined ? "" : `; ${advice}`}`,
+      );
+    }
     if (key === "pattern") {
       const pattern = String(value);
       const body =
@@ -195,35 +244,40 @@ export const domainProblem = (
           ? pattern.slice(1, -1)
           : undefined;
       const problem = body === undefined ? "is not ^…$" : patternBodyProblem(body);
-      if (problem !== undefined) return `the pattern ${pattern} ${problem} (ATIP-0020 3)`;
+      if (problem !== undefined)
+        return at(
+          `the pattern ${pattern} ${problem} (ATIP-0020 3); write a whole ^…$ pattern in the profile, or make it a validator`,
+        );
     }
     if (NUMERIC.includes(key) && (typeof value !== "number" || !Number.isFinite(value)))
-      return `${key} is no finite number (ATIP-0019 2)`;
+      return at(`${key} is no finite number (ATIP-0019 2)`);
     if (key === "multipleOf" && !((value as number) > 0))
-      return "multipleOf is positive (ATIP-0020 2)";
+      return at("multipleOf is positive (ATIP-0020 2)");
     if (
       valueType === "integer" &&
       NUMERIC.includes(key) &&
       key !== "multipleOf" &&
       Math.abs(value as number) > SAFE_INTEGER
     )
-      return `the integer bound ${key} ${String(value)} is outside ±(2^53-1) (ATIP-0019 2)`;
+      return at(`the integer bound ${key} ${String(value)} is outside ±(2^53-1) (ATIP-0019 2)`);
     if (
       (key === "enum" || key === "const") &&
       [value].flat().some((item) => typeof item === "object" && item !== null)
     )
-      return `${key} takes scalar values only (ATIP-0020 2)`;
-    if (valueType === "json" && !nested && key === "properties" && isJsonObject(value))
-      for (const child of Object.values(value)) {
-        const problem = isJsonObject(child) ? domainProblem("json", child, true) : undefined;
-        if (problem !== undefined) return problem;
-      }
-    if (
-      valueType === "json" &&
-      (key === "items" || key === "additionalProperties") &&
-      isJsonObject(value)
-    ) {
-      const problem = domainProblem("json", value, true);
+      return at(`${key} takes scalar values only (ATIP-0020 2)`);
+    if (valueType !== "json") continue;
+    const inside: ReadonlyArray<readonly [string, unknown]> =
+      key === "properties" && isJsonObject(value)
+        ? Object.entries(value).map(([name, child]) => [`.${name}`, child] as const)
+        : key === "items"
+          ? [["[]", value]]
+          : key === "additionalProperties"
+            ? [["[member]", value]]
+            : [];
+    for (const [segment, child] of inside) {
+      const problem = isJsonObject(child)
+        ? domainProblem("json", child, member + segment)
+        : undefined;
       if (problem !== undefined) return problem;
     }
   }

@@ -60,6 +60,23 @@ describe("CLI", () => {
     expect(run.error()).toMatchObject({ code: "INPUT_CONFLICT", field: "/team" });
   });
 
+  test("a __proto__ key of --input is an unknown argument, and its members are no arguments", async () => {
+    const run = await cli([
+      "members",
+      "list",
+      "-t",
+      "core",
+      '--input={"__proto__":{"limit":2,"all":true}}',
+      "--json",
+    ]);
+    expect(run.exit).toBe(2);
+    expect(run.error()).toMatchObject({
+      code: "INPUT_INVALID",
+      reason: "UNKNOWN_ARGUMENT",
+      field: "/__proto__",
+    });
+  });
+
   test("an empty piece of a comma list is refused", async () => {
     const run = await cli(["members", "select", "-t", "core", "--tag", "lead,,oncall", "--json"]);
     expect(run.error()).toMatchObject({
@@ -588,5 +605,47 @@ describe("preview and commit", () => {
       records: 0,
       committed: true,
     });
+  });
+});
+
+describe("field selection", () => {
+  test("a selected map key named __proto__ is kept (ATIP-0030 3)", async () => {
+    const tool = defineTool({
+      name: "tags",
+      version: "1.0.0",
+      level: "L1",
+      surface: "v1",
+      operations: [
+        defineOperation(
+          {
+            operation: "show",
+            summary: "Show the labels",
+            effect: "read",
+            input: z.object({}),
+            outputs: [
+              report(
+                "Labels",
+                {
+                  type: "object",
+                  properties: {
+                    labels: { type: "object", additionalProperties: { type: "integer" } },
+                  },
+                },
+                { fields: { records: "", paths: ["labels"] } },
+              ),
+            ],
+            examples: [{}],
+          },
+          () => Effect.succeed(JSON.parse('{"labels":{"a":1,"__proto__":2}}') as JsonObject),
+        ),
+      ],
+    });
+    const answer = await tool.handle("cli", {
+      operation: "show",
+      arguments: { fields: ["labels.__proto__"] },
+    });
+    expect(JSON.stringify(answer.kind === "envelope" && answer.envelope["data"])).toBe(
+      '{"labels":{"__proto__":2}}',
+    );
   });
 });

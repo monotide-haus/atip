@@ -1,0 +1,26 @@
+{
+  "activity": "plan-review",
+  "actor": {
+    "agent_id": "abyss",
+    "role": "reviewer",
+    "session_id": "01a29db8-3b1d-76b3-9766-4078d0a1a6fe"
+  },
+  "at": "2026-12-22T16:21:07.082312024Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "undeclared-failures",
+  "digest": "sha256:28e8259bf1d9624883c826ec01ba9a37d9c0ef0315888cbda38c1670219da068",
+  "kind": "review",
+  "pin": "ed81ad962bc60321a67b22bc1f9206ccaf3d279d",
+  "plan": {
+    "digest": "sha256:b721f3e4b8c7e7f1a47be6548eb8298cf41b03a3c57cde206abf915fcc1faba6",
+    "round": 3,
+    "verdict": "approve"
+  },
+  "project_id": "root",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/undeclared-failures/brief.md"
+  },
+  "review_id": "01MAF8WYCA0CRCMDS3ZCTRR5JW",
+  "reviewer": "abyss",
+  "schema": 3
+}

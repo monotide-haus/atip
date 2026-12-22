@@ -1,0 +1,18 @@
+{
+  "actor": {
+    "agent_id": "UndeclaredFailurePlanner",
+    "role": "planner",
+    "session_id": "01a29d89-29cd-72fb-9b2f-a923fdc430e0"
+  },
+  "at": "2026-12-22T11:52:29.350018277Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "digest": "sha256:0c0a4e02445703587d1a2e022d9921ded1cf6f9cc36cc2dc45f9e692c11448ae",
+  "domain": "atip-ts",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "undeclared-failures",
+  "summary": "",
+  "title": "Answer an undeclared failure as a defect, and take a nested object argument from its schema"
+}

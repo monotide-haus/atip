@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "UndeclaredPlanReview",
+    "role": "reviewer",
+    "session_id": "01a29dde-9f66-77e1-bc57-23173e924e9b"
+  },
+  "at": "2026-12-22T13:18:28.789116816Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "undeclared-failures",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:78ef9d602153a92f8f115a136080adfc38b02d48c63a058ee13728307743f18e",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- **Decoding:** reads the same wire form that was published. A `Schema.Date` or `Schema.BigInt` member is sent as its JSON string. zod has no such form, so F7 refuses `z.date()`.",
+    "prefix": "gets the schema's decoded type.\n",
+    "suffix": "\n- **References:** a schema with"
+  },
+  "file_ref": ".canon/changes/undeclared-failures/brief.md:139",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAEY9M509SWBNM4MA14W98HZ",
+  "reviewed_sha": "efa89da08a9bdf2a4d5d80cf3ea8b0ec31a47710",
+  "reviewer": "UndeclaredPlanReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "summary": "F6 promises what F7 refuses. Effect 4.2.1 publishes Schema.BigInt as a string with the pattern ^-?\\d+$, and \\d is not I-Regexp (ATIP-0020 3), so defineTool throws for a member the brief says is sent as a string. The same check refuses zod 4.6.7 z.iso.datetime(), z.iso.date(), z.email() and startsWith(), so zod has no date-string schema that defines, and F8's bad date string (line 211) can only be shown on Effect. F7's table lists none of this. Fix: either say the package rewrites the library's own patterns into the profile and test BigInt, or remove the BigInt promise, add a pattern row to F7 that names what to write instead, and say which library F8's date case runs on.",
+  "worktree_dirty": false
+}

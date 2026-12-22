@@ -1,0 +1,28 @@
+{
+  "activity": "plan-review",
+  "actor": {
+    "agent_id": "UndeclaredPlanReview",
+    "role": "reviewer",
+    "session_id": "01a29dde-9f66-77e1-bc57-23173e924e9b"
+  },
+  "at": "2026-12-22T13:15:48.256410134Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "undeclared-failures",
+  "digest": "sha256:ae9f7ede89580c9207898ec5261a1821c6a029e57abd6d907368bb8fc45cfa70",
+  "kind": "review",
+  "pin": "efa89da08a9bdf2a4d5d80cf3ea8b0ec31a47710",
+  "plan": {
+    "digest": "sha256:222c27b59682c5564e894d1bc6227faa90de9f19071e5ef47e89afb84b49d211",
+    "round": 1,
+    "verdict": "revise"
+  },
+  "project_id": "root",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/undeclared-failures/brief.md"
+  },
+  "review_id": "01MAEY9M509SWBNM4MA14W98HZ",
+  "reviewer": "UndeclaredPlanReview",
+  "reviewer_harness": "omp",
+  "reviewer_model": "claude-sonnet-5-6",
+  "schema": 3
+}

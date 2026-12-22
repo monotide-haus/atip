@@ -41,6 +41,66 @@ versions are at the top.
   - An undeclared long option beside another fault, which answered that fault, is `UNKNOWN_ARGUMENT`. Fix: read
     `UNKNOWN_ARGUMENT`.
   - `--json=true` and `--help=1` (were `UNKNOWN_ARGUMENT`) are `SYNTAX` at `""`. Fix: give the flag alone.
+
+## TypeScript 0.7.0 (2026-12-22)
+
+A handler that fails with a code its operation does not declare is answered as a defect, a nested object argument comes
+from its schema, and an idempotency key is bound to the document the caller sent (issues #205 and #211). A tool that
+relies on a behaviour of 0.6.0 named below must change before it upgrades.
+
+- **Under one key, an argument left out and the same argument given empty are one request (ATIP-0019 1.1, ATIP-0043
+  1).** For an argument without a schema default, leaving it out and giving `false`, a count of `0` or `[]` conflicted;
+  now the repeat replays, where the empty value decodes to itself (a list turned into a `Set` still conflicts). **A
+  write that clears a list with `[]` can therefore be answered by the replay of an earlier request under the same key,
+  and not run.** Fix: a handler that tells an absent argument from an empty one takes an enum or an argument of its own.
+- **A code of another operation, or of `defineTool({ errors })`, is answered as `INTERNAL` (ATIP-0022 5.2).** Fix: list
+  the error in the operation's `errors`. With the answer also moves: a key that this failure released or settled now
+  stays `unknown`: a repeat reconciles, and is refused for good when the reconciliation has no `reconcile`, or, for a
+  `replay-safe` operation without a `reconciliation`, runs the work again, so **the handler runs a second time**; a
+  reconciler that fails so answers the `REQUIRED` code and no longer settles the key; HTTP answers `500` and the CLI
+  exits `1`; a stream operation whose handler refused before its first event now starts a stream that ends in `INTERNAL`
+  (a refusal of its context resolver answers one `500` envelope); without a defect hook, a line appears on stderr.
+- **A core code the operation neither implies nor lists is answered as `INTERNAL`**, such as `UNVERIFIABLE`, or
+  `PLAN_STALE` without `commit`. Fix: list it, such as `errors: [CoreErrors.UNVERIFIABLE]`. With the answer also moves:
+  a key that this failure released or settled now stays `unknown`: a repeat reconciles, and is refused for good when the
+  reconciliation has no `reconcile`, or, for a `replay-safe` operation without a `reconciliation`, runs the work again,
+  so **the handler runs a second time**; a reconciler that fails so answers the `REQUIRED` code and no longer settles
+  the key; HTTP answers `500` and the CLI exits `1`; a stream operation whose handler refused before its first event now
+  starts a stream that ends in `INTERNAL` (a refusal of its context resolver answers one `500` envelope); without a
+  defect hook, a line appears on stderr.
+- **A code in no registry is `INTERNAL` without its message and data**, which the answer kept. Fix: define the error and
+  list it in the operation's `errors`. With the answer also moves: a key that this failure released or settled now stays
+  `unknown`: a repeat reconciles, and is refused for good when the reconciliation has no `reconcile`, or, for a
+  `replay-safe` operation without a `reconciliation`, runs the work again, so **the handler runs a second time**.
+- **An `INTERNAL` a handler returns says only `an unexpected defect`, carries no data and leaves its key `unknown`**,
+  where it was answered as written and settled the key. Fix: declare a code of your own for what a caller can act on.
+- **A reconciler's `INTERNAL` no longer settles the key.** The repeat is refused with the operation's `REQUIRED` code and
+  the key stays `unknown`. Fix: answer `{ outcome: "unknown" }`, or a declared code.
+- **A domain keyword outside the profile is refused at every depth (ATIP-0020 2).** A hand-written domain with a `$ref`
+  or an `anyOf` below the first level of `properties` was published, and Effect Schema merged an `allOf` of a
+  hand-written domain into its node; now `defineTool` throws, naming the member. Fix: remove the keyword, or make the
+  check a validator.
+- **A member named after an inherited property, such as `toString` or `__proto__`, is a member like any other.** A closed
+  domain or a map of a `json` argument accepted it with any value, `--input` took a `__proto__` member without refusing
+  it, and `fields` left a `__proto__` key out of the data. Now each is judged as any other member or argument, and
+  `fields` keeps the key. No action needed.
+- **`Schema.Literals` of one value is published as that value's `enum`**, in an argument and in an output; an argument of
+  it was refused as a union. No action needed.
+- **A zod pattern with the flag `i`, `m` or `s` is refused (ATIP-0020 3)**, on a plain argument too. It was published
+  without the flag; now `defineTool` throws, naming the flag. Fix: write both cases, as in `[Aa]`, and drop the flag.
+- **A key is bound to the document sent, not to the decoded arguments (ATIP-0043 1 step 1).** Two dates, sets or maps
+  looked alike, so a second write got the first answer and never ran, and other `fields` got the first selection. A
+  stored key still replays when every argument decodes to itself and the request gave no `fields`. A key stored for a
+  date, a number read from a string, a trimmed string, a transformed default or a request with `fields` answers
+  `IDEMPOTENCY_KEY_CONFLICT`, whose hint to use a new key would start the work again. Fix, for a tool with a store of
+  its own (`memoryIdempotencyStore` keeps no key over a restart): before the upgrade, let those keyed requests end;
+  after it, look for the first effect before using a new key.
+- **New: `jsonArgument(schema)` of `@monotide/atip/effect` and `@monotide/atip/zod`, and `UndeclaredFailure`.** The
+  schema of a nested object is published as the argument's domain, the handler gets the decoded value, and `defineTool`
+  refuses what a domain cannot say. `defect` and `observe` receive an `UndeclaredFailure` with the operation and the
+  code. The `\d` and `(?:` of a library's pattern are now written the profile's way, so zod's date, time and email
+  strings and Effect's `Schema.BigInt` define, and Effect decodes `Schema.Date`, `Schema.URL` and `Schema.BigInt` from
+  what a caller sends.
 - **`REPLAYED` is in the registry of `AUTHENTICATION_REQUIRED` (ATIP-0002 4.3, revision 3.1; issue #164).** `coreErrors` lists the reason `REPLAYED` (a credential that was valid once and is presented again) beside `MISSING`, `INVALID` and `EXPIRED`, so the `schema` answers of a tool carry it; a handler that refuses a credential with it answers `401` with `error="invalid_token"` like `INVALID` and `EXPIRED`.
 - **An error never carries an empty `expected` or `suggestions` (ATIP-0002 2).** An operation that takes no arguments refused an unknown one with `expected: []`, which the envelope schema rejects (it requires at least one item); every deep `L0.envelope` check of such an operation failed. Now an empty list is left out, in the error and in each of its details.
 - **A handler's `401` drops `Accept-Query` (ATIP-0037 2.2, revision 4.0).** A handler that failed with `AUTHENTICATION_REQUIRED` on a route that takes `QUERY` answered `401` with `Accept-Query: application/json`; the `401`s of `authenticate` already had none. Now no `401` carries it.
