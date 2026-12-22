@@ -1,5 +1,5 @@
 ---
-touches: [deletion]
+touches: []
 waive:
   - rule: prose.code-citation
     section: brief
@@ -254,6 +254,7 @@ A caller that renders steps by ATIP-0034 4 sends none of these forms.
 - Assumed: clap accepts `-tcore`, `-t=core` and `-ab` for declared short options. That is its documented behaviour; only `-h=1` was run.
 - Assumed: one function in the crate can read argv from the catalog alone, since the catalog lists every option the parser accepts.
 - Assumed: this change adds no canon scenario until the repository's status collector reads scenarios. The checker rules and package tests carry the acceptance.
+- Assumed: `touches` names no deletion. What goes is one rule of a draft specification and the old mappings of parser errors. No data and no feature in use is removed.
 
 ## Out of scope
 
