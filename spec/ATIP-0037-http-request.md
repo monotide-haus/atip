@@ -5,7 +5,7 @@ status: draft
 requirement: mandatory
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0015@1.0, ATIP-0021@1.0, ATIP-0024@1.0, ATIP-0029@1.0]
+depends: [ATIP-0015@2.1, ATIP-0021@1.1, ATIP-0024@2.0, ATIP-0029@1.0]
 x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how an operation becomes an HTTP request: method and path, where each argument travels, how a caller renders a step, and what a URL never carries, moved from the HTTP binding and the core without a change of rule"}
@@ -48,6 +48,8 @@ its `{collection}.{verb}` name, its `effect`, its `on` scope (`"collection"` or 
 | Singleton action `s.verb` (`on: "collection"`) | `GET`/`HEAD`/`QUERY` (`read`) or `POST` (`write`/`destructive`) | `/{surface}/s/{verb}` |
 | Root operation `verb` (`schema`, `lint`, `build`) | `GET`/`HEAD`/`QUERY` (`read`) or `POST` (`write`/`destructive`) | `/{surface}/{verb}` |
 | Any operation on a collection `c` with `parent: "p"` | Same method as above | `/{surface}/p/{parent}/c...` (e.g. `GET /{surface}/plans/{parent}/plan-items/{id}`) |
+
+`skills.list` and `skills.get` fold like any operation.
 
 1.3. **Path resolution and collision rules.** The server resolves the path its HTTP stack delivers, and
 percent-decodes each segment once. A path with dot-segments (`.`, `..`, or their percent-encoded forms) is equivalent to

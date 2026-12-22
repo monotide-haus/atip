@@ -5,11 +5,12 @@ status: draft
 requirement: mandatory
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0019@1.0, ATIP-0006@1.0]
+depends: [ATIP-0019@4.0, ATIP-0006@2.0]
 registers: [meta-members]
 x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: steps in `meta.next` and hints in `error.hint`, moved from the core without a change of rule"}
+  - {rev: "1.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: BriefReview, summary: "2.1: a binding may except the hint of a refusal it makes before the arguments are read"}
 ---
 
 # ATIP-0021: Steps
@@ -59,7 +60,8 @@ only) or `{operation, arguments?, missing?, text?}` (a recovery step):
 
 A caller MUST NOT automatically execute a `hint` that has `missing` (and a step in `meta.next` never has `missing`).
 Once the caller supplies a valid value for every argument named in `missing`, `{operation, arguments}` validates
-against the target operation's `Input` schema.
+against the target operation's `Input` schema. A binding MAY except the hint of a refusal it makes before the arguments
+are read.
 
 ## 3. Transport neutrality
 

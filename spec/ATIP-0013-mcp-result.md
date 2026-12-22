@@ -5,7 +5,7 @@ status: draft
 requirement: mandatory
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0012@1.0, ATIP-0002@1.0]
+depends: [ATIP-0012@2.0, ATIP-0002@4.0]
 x-level: L0
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how a `tools/call` result carries the envelope and signals the outcome in `isError`, moved from the MCP binding without a change of rule"}

@@ -24,4 +24,4 @@ Moved to `ATIP-0030` 5, but for two clauses on relations, which moved to `ATIP-0
 
 ## F6. Outputs of several shapes
 
-Moved to `ATIP-0030` 6.
+Moved to `ATIP-0030` 6, but for the sentence on a batch input, which is in `ATIP-0047` 2.4.

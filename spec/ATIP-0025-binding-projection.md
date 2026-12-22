@@ -33,7 +33,7 @@ part of the envelope.
 ## 2. The catalog of a binding
 
 2.1. **Binding catalog accuracy.** The catalog a binding serves describes the operations reachable through that
-binding:
+binding, and the `binding` of its `tree` (ATIP-0022 3.1) is the binding that serves it:
 
 - `schema` itself (and `skills.list` and `skills.get` at L2) MUST appear as ordinary operation entries in
   `tree.operations` (and `skills` in `tree.collections` at L2) with their own operation documents and `schemas` answers,
@@ -47,33 +47,6 @@ binding:
   `output.batch`, `input.batch`, `input.maxItems`) are present in the CLI catalog and omitted on HTTP and MCP.
 
 Nothing else filters a catalog.
-
-## 3. Discovery on HTTP and MCP
-
-The path `{base}/{surface}/schema` and the tool `read` named below are those of the binding documents (ATIP-0037 1, ATIP-0040 1.1).
-
-3.1. At L1, `{base}/{surface}/schema` serves the root `schema` operation (ATIP-0022 1) with
-`data.binding: "http"` in its `tree` answer: `GET {base}/{surface}/schema` returns the `tree` document (`{}`), and
-`QUERY {base}/{surface}/schema` with a JSON body (`{"operation": "members.get"}`, `{"collection": "members"}`,
-`{"errors": true}`, etc.) returns the selected catalog or registry document. In the HTTP catalog:
-
-- Every operation with a `valueType: "path"` argument is omitted (2.1).
-- No argument carries a `cli` member, and no operation or output carries `input.batch`, `input.maxItems`,
-  `output.batch`, `kind: "artifact"` or `mediaType` (section 4 rule 16).
-- `schema` (and `skills.list` and `skills.get` at L2) are included in `tree.operations` (and `skills` in
-  `tree.collections` at L2) with their own documents and `schemas` answers.
-
-3.2. At L1, the server serves the `schema` operation (ATIP-0022 1) through `read`: `tools/call` with
-`name: "read"` and `arguments: {"operation": "schema", "arguments": {…}}`. Its `tree` answer has `data.binding: "mcp"`.
-In the MCP catalog:
-
-- When the MCP server runs over a remote transport (such as Streamable HTTP) where server and caller do not share a file
-  system, every operation with a `valueType: "path"` argument is omitted; when the MCP server runs locally over stdio,
-  operations with `valueType: "path"` arguments are served as in the CLI catalog (2.1).
-- No argument carries a `cli` member, and no operation or output carries `input.batch`, `input.maxItems`,
-  `output.batch`, `kind: "artifact"` or `mediaType` (section 4 rule 16).
-- `schema` (and `skills.list` and `skills.get` at L2) are included in `tree.operations` (and `skills` in
-  `tree.collections` at L2) with their own documents and `schemas` answers.
 
 ## 4. The rule of the catalog
 

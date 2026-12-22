@@ -5,7 +5,7 @@ status: draft
 requirement: mandatory
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0014@1.0]
+depends: [ATIP-0014@2.0]
 registers: [http-status]
 x-level: L0
 revisions:

@@ -299,7 +299,7 @@
     },
     {
       "key": "INPUT_INVALID/BATCH_UNSUPPORTED",
-      "spec": "ATIP-0047",
+      "spec": "ATIP-0034",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
       "stability": "alpha",

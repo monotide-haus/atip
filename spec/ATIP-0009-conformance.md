@@ -5,7 +5,7 @@ status: draft
 requirement: mandatory
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0004@1.0, ATIP-0005@1.0]
+depends: [ATIP-0004@3.1, ATIP-0005@1.0, ATIP-0022@1.0]
 x-level: L0
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: the conformance claim and the declared exception, moved from the core without a change of rule; the table of levels stays in the core"}

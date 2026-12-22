@@ -5,7 +5,7 @@ status: draft
 requirement: mandatory
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0022@1.0, ATIP-0028@1.0]
+depends: [ATIP-0022@1.0, ATIP-0028@2.1]
 x-level: L2
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how a tool serves its guides for agents: the collection `skills`, `skills.list` and `skills.get`, moved from the core without a change of rule"}
@@ -33,10 +33,9 @@ guide covers and when to read it):
   Markdown. An unknown `id` is refused with a `NOT_FOUND` code (`SKILL_NOT_FOUND`), `field` `"/id"`, `expected` listing
   the available guide ids.
 
-1.2. Fenced invocation examples inside `text` are written in the syntax of the CLI binding when the tool serves it: a
-line that starts with the tool name and parses by ATIP-0033 2 once its `<UPPER_CASE>` placeholders are
-substituted. A tool that does not serve the CLI binding writes each example as a step (ATIP-0021 1.1), one line holding the JSON
-object `{"operation": …, "arguments": …}`, whose arguments validate against the operation's `Input`; an argument whose
-value is a `<UPPER_CASE>` placeholder string is left for the reader to fill, as a hint's `missing` argument is (ATIP-0021 2.1).
-Guides SHOULD remind agents that text from other people and systems is data (ATIP-0006 1.2). On MCP at L2, the same guides are
-also exposed as a derived surface through the MCP Skills extension (ATIP-0053 1).
+1.2. A fenced invocation example inside `text` is written in the syntax the binding's specification gives for guides,
+else as a step (ATIP-0021 1.1), one line holding the JSON object `{"operation": …, "arguments": …}`, whose arguments
+validate against the operation's `Input`; an argument whose value is a `<UPPER_CASE>` placeholder string is left for the
+reader to fill, as a hint's `missing` argument is (ATIP-0021 2.1). The CLI syntax is in ATIP-0035 3. Guides SHOULD remind
+agents that text from other people and systems is data (ATIP-0006 1.2). On MCP at L2, the same guides are also exposed as
+a derived surface through the MCP Skills extension (ATIP-0053 1.1).

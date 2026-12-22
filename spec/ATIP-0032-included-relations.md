@@ -5,7 +5,7 @@ status: draft
 requirement: optional
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0031@1.0, ATIP-0030@1.0]
+depends: [ATIP-0031@1.0, ATIP-0030@2.0]
 registers: [reasons, reserved-arguments]
 x-level: L1
 revisions:
