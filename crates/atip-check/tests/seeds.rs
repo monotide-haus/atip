@@ -168,10 +168,12 @@ const CORE_ON_HTTP: [(&str, &str); 8] = [
 /// A check a seed fails besides its owner, because both judge the same line: a wrong pointer on `MISSING_ARGUMENT` is the
 /// subject of `L1.input-missing` (the refusal is at the argument) and of `L1.error-field` (the pointer names a declared
 /// argument the document lacks); a batch element that is not an object answered at `""` is the subject of `L2.batch` (the
-/// refusal is at the element) and of `L0.error-field` (the pointer names the document, not the element).
-const ALSO: [(&str, &str); 2] = [
+/// refusal is at the element) and of `L0.error-field` (the pointer names the document, not the element); a commit refused
+/// because the digest covers its key has reserved the key in `keys/`, which `L0.refusal-effects` watches.
+const ALSO: [(&str, &str); 3] = [
     ("missingFieldWrong", "L1.input-missing"),
     ("batchElementWhole", "L0.error-field"),
+    ("digestCoversKey", "L0.refusal-effects"),
 ];
 
 /// The conforming fake on `binding`: every check of L2 passes, every check has its seed among `seeds`, and every check
