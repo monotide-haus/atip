@@ -27,6 +27,9 @@ pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
     if ctx.runs("L2.destructive-preview") {
         destructive(ctx)?;
     }
+    if ctx.runs("L2.destructive-key") {
+        destructive_key(ctx)?;
+    }
     if ctx.runs("L2.dry-run") {
         dry_run(ctx)?;
     }
@@ -561,6 +564,96 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
     Ok(())
 }
 
+fn commits_with_key(op: &Value, arguments: &[Value]) -> bool {
+    op["effect"] == "destructive" && takes(arguments, "idempotencyKey")
+}
+
+/// `L2.destructive-key`: the key of a destructive operation is the commit's. A preview neither reserves it nor is compared
+/// with it (ATIP-0043 1 step 7) and the plan digest does not cover it (ATIP-0041 1.2), so a commit with a key follows a
+/// preview with that key and a preview without one; the commit repeated with its key answers the first answer
+/// (ATIP-0043 1 step 3).
+fn destructive_key(ctx: &mut Ctx<'_>) -> Res<()> {
+    const ID: &str = "L2.destructive-key";
+    const KEY: &str = "atip-check-key-4";
+    let ops = operations_where(ctx, commits_with_key);
+    if ops.is_empty() {
+        ctx.set(ID, CheckResult::Unsupported);
+        return Ok(());
+    }
+    for op in ops {
+        let Some(invocation) = ctx.fixture.entries(&op).preview.first().cloned() else {
+            missing(
+                ctx,
+                ID,
+                format!("{op} is destructive and the fixture lists no preview of it"),
+            );
+            continue;
+        };
+        let plain = Request::new(op, invocation.arguments);
+        let keyed = plain.clone().with("idempotencyKey", json!(KEY));
+        for (previewed, how) in [
+            (plain, "without a key"),
+            (keyed.clone(), "with the same key"),
+        ] {
+            let preview = ctx.send(&previewed)?;
+            ctx.keep(&preview);
+            if !ctx.listed_ok(ID, &preview) {
+                continue;
+            }
+            let digest = preview.data().map(|data| data["planDigest"].clone());
+            let commit = keyed
+                .clone()
+                .with("commit", json!(true))
+                .with("planDigest", digest.unwrap_or_default());
+            let committed = ctx.send_after(&preview, &commit)?;
+            if committed
+                .data()
+                .is_none_or(|data| data["committed"] != true)
+            {
+                ctx.fail_at(
+                    ID,
+                    &committed,
+                    format!(
+                        "a commit with a key after a preview {how} answered {}, not committed: true",
+                        committed.outcome_words()
+                    ),
+                );
+                continue;
+            }
+            let repeat = ctx.send_after(&preview, &commit.measured())?;
+            if !repeat.succeeded() || identity(&repeat) != identity(&committed) {
+                ctx.fail_at(
+                    ID,
+                    &repeat,
+                    format!(
+                        "the commit repeated with its key answered {}, not the first answer",
+                        repeat.outcome_words()
+                    ),
+                );
+            } else if !repeat.changes.is_empty() {
+                ctx.fail_at(
+                    ID,
+                    &repeat,
+                    format!(
+                        "the commit repeated with its key changed {}",
+                        repeat.changes.join(", ")
+                    ),
+                );
+            }
+            // the state has changed, so the preview may be refused by a precondition: only the key must not refuse it
+            let again = ctx.send_after(&preview, &keyed)?;
+            if again.code() == Some("IDEMPOTENCY_KEY_CONFLICT") {
+                ctx.fail_at(
+                    ID,
+                    &again,
+                    "a preview under the key of a commit was compared with the commit",
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Static fixture-coverage checks for exchange MUSTs: reports every `unprovided` gap from the
 /// catalog and fixture alone without sending operation requests (issue #180).
 pub(crate) fn check_static(ctx: &mut Ctx<'_>) {
@@ -586,6 +679,23 @@ pub(crate) fn check_static(ctx: &mut Ctx<'_>) {
                             format!("{op} is destructive and the fixture lists no preview of it"),
                         );
                     }
+                }
+            }
+        }
+    }
+    if ctx.runs("L2.destructive-key") {
+        const ID: &str = "L2.destructive-key";
+        let ops = operations_where(ctx, commits_with_key);
+        if ops.is_empty() {
+            ctx.set(ID, CheckResult::Unsupported);
+        } else {
+            for op in ops {
+                if ctx.fixture.entries(&op).preview.is_empty() {
+                    missing(
+                        ctx,
+                        ID,
+                        format!("{op} is destructive and the fixture lists no preview of it"),
+                    );
                 }
             }
         }
@@ -626,7 +736,7 @@ pub(crate) fn check_static(ctx: &mut Ctx<'_>) {
     }
     if ctx.runs("L2.idempotency-key") {
         const ID: &str = "L2.idempotency-key";
-        let ops = operations_where(ctx, |_, arguments| takes(arguments, "idempotencyKey"));
+        let ops = operations_where(ctx, works_with_key);
         if ops.is_empty() {
             ctx.set(ID, CheckResult::Unsupported);
         } else {
@@ -743,6 +853,11 @@ fn listed_request(ctx: &Ctx<'_>, op: &str) -> Option<Request> {
         }
         (None, None) => None,
     }
+}
+
+/// An operation whose key the listed request can carry; the key of a destructive one is `L2.destructive-key`'s.
+fn works_with_key(op: &Value, arguments: &[Value]) -> bool {
+    op["effect"] != "destructive" && takes(arguments, "idempotencyKey")
 }
 
 fn takes_dry_run_and_key(_: &Value, arguments: &[Value]) -> bool {
@@ -990,7 +1105,7 @@ fn value_beside(argument: &Value, value: &Value) -> Option<Value> {
 /// `/idempotencyKey` (ATIP-0043 1).
 fn idempotency_key(ctx: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L2.idempotency-key";
-    let ops = operations_where(ctx, |_, arguments| takes(arguments, "idempotencyKey"));
+    let ops = operations_where(ctx, works_with_key);
     if ops.is_empty() {
         ctx.set(ID, CheckResult::Unsupported);
         return Ok(());

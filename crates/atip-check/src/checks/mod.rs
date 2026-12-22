@@ -130,7 +130,7 @@ const M: Strength = Strength::Must;
 const S: Strength = Strength::Should;
 
 /// Every check, in the order the report lists them.
-pub const CHECKS: [Def; 100] = [
+pub const CHECKS: [Def; 101] = [
     def("L0.envelope", 0, M, true, &["ATIP-0001 1"]),
     def("L0.no-null", 0, M, true, &["ATIP-0001 1.4"]),
     def("L0.compact", 0, M, true, &["ATIP-0001 1"]),
@@ -335,6 +335,13 @@ pub const CHECKS: [Def; 100] = [
     def("L2.destructive-stale", 2, M, false, &["ATIP-0041 1.3"]),
     def("L2.destructive-half", 2, M, false, &["ATIP-0041 1.3"]),
     def("L2.destructive-commit", 2, M, false, &["ATIP-0041 1.3"]),
+    def(
+        "L2.destructive-key",
+        2,
+        M,
+        false,
+        &["ATIP-0043 1", "ATIP-0041 1.2"],
+    ),
     def("L2.dry-run", 2, M, false, &["ATIP-0042 1"]),
     def("L2.dry-run-key", 2, M, false, &["ATIP-0043 1"]),
     def("L1.idempotency", 1, M, false, &["ATIP-0008 3.1"]),
@@ -1308,6 +1315,7 @@ fn report(ctx: Ctx<'_>, mode: Mode, binding: &'static str) -> Report {
             "L2.destructive-stale",
             "L2.destructive-half",
             "L2.destructive-commit",
+            "L2.destructive-key",
             "L2.dry-run",
             "L2.dry-run-key",
             "L2.idempotency-key",
