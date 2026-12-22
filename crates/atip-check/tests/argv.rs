@@ -125,6 +125,32 @@ fn of_several_faults_the_first_in_order_is_the_answer() {
         Some("SYNTAX"),
         Some(""),
     );
+    // the source of --input before a value, and a value that is wrong beside a source that can be read
+    for (args, reason, field) in [
+        (
+            &[
+                "check",
+                "--level",
+                "L9",
+                "--input=./missing-xyz.json",
+                "--json",
+            ][..],
+            "UNREADABLE",
+            "",
+        ),
+        (
+            &["check", "--input", "{nope", "--level", "L9", "--json"],
+            "NOT_JSON",
+            "",
+        ),
+        (
+            &["check", "--input={}", "--level", "L9", "--json"],
+            "INVALID_VALUE",
+            "/level",
+        ),
+    ] {
+        refused(args, "INPUT_INVALID", Some(reason), Some(field));
+    }
 }
 
 #[test]

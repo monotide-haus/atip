@@ -3,9 +3,17 @@
 What each version of the contract, the Rust crates and the TypeScript package changed, newest first. Unreleased
 versions are at the top.
 
-## Unreleased
+## Crate atip 0.9.0 (2026-12-22)
 
-### Crate atip
+**Raising the version alone keeps the old answers: a clap tool makes three edits.**
+
+1. Set `args_override_self(true)` on the root command, so that a switch given again is accepted.
+2. Call `atip::argv_refusal(catalog, args)` after `atip::help::json_request` and before clap parses. When it returns a
+   refusal, answer with it, and drop the tool's own mapping of clap's unknown, missing and repeated options.
+3. When clap then refuses a value, call `atip::input::framing_refusal(spec, args, host)` first and answer with what it
+   returns: the source of `--input` is read before the values (ATIP-0033 2.5).
+
+`atip-check` 0.11.0 fails a tool without them at `L1.unknown-argument`, `L1.malformed-argv` and `L1.argv-order`.
 
 - **One refusal for each malformed command line (ATIP-0033 2.4 and 2.5).** Each case is exit 2 and `INPUT_INVALID` with
   one reason and `field`, and of several faults the first in a fixed order answers. A caller that renders steps by
@@ -24,8 +32,16 @@ versions are at the top.
 - **`cat.argument-type-differs` is scoped as ATIP-0027 1.3 says.** The rule compared every argument name across the whole catalog and skipped any argument with a `cli` object, so a switch `--commit` in one operation and a valued `--commit <SHA>` in another passed. Now a `boolean` or `cli.count` argument holds its name tool-wide, any other argument within its collection (root operations together), and on the CLI two collections that show the same value name must agree; a `cli` object no longer exempts an argument.
 - **`REPLAYED` is a reason of `AUTHENTICATION_REQUIRED` (ATIP-0002 4.3, revision 3.1; issue #164).** A credential that was valid once and is presented again (a replayed signature, nonce or one-request proof) is `401` with `error="invalid_token"` in its challenge, `refused` `true`, `retryable` `false`, as `INVALID` and `EXPIRED` are, and carries no `Accept-Query`. The exchange checker accepts the reason where it accepts `INVALID` or `EXPIRED` and judges its challenge for `error="invalid_token"` the same way.
 
-### Checker atip-check
+## Checker atip-check 0.11.0 (2026-12-22)
 
+Raise `atip` to 0.9.0 or `@monotide/atip` to 0.8.0 first: a tool on an earlier version fails the rules on malformed argv.
+
+- **Malformed argv is judged (ATIP-0033 2.4 and 2.5).** `L1.malformed-argv` and `L1.argv-order` are new.
+  `L1.unknown-argument` reads the reason, `field` and `expected` of the refusal, `L1.argv-grammar` gives a switch twice,
+  and `L1.input-framing` gives `--input` no value. A recorded exchange whose argv is malformed holds that refusal
+  (`cli.malformed-argv`, in place of `cli.unexpected-operands`).
+- **A boolean or a count that declares `cli.valueName` fails `L1.catalog` (ATIP-0033 5.2; issue #214).** Fix: drop the
+  value name.
 - **`L2.idempotency-key` sends another payload that the operation's `Input` accepts (issue #213).** The check appended
   `z` to the first string argument, so an argument with a `pattern` or an `enum`, or an integer at its maximum, was
   answered `INPUT_INVALID` and a correct server failed. It now sends the fixture's second `ok` request of the operation
@@ -36,7 +52,7 @@ versions are at the top.
 - **`REPLAYED` is accepted as the reason of the `401` for an invalid credential (ATIP-0038 Table T10 step 1, revision 3.3; issue #164).** `L0.http-authentication`, `L1.http-authentication` and the order probe of an invalid credential accept `INVALID`, `EXPIRED` or `REPLAYED`, and a `Bearer` challenge without `error="invalid_token"` is judged the same for all three.
 - **Shortened registry meanings of `FIXTURE_INVALID` and `SCRATCH_UNAVAILABLE` (ATIP-0015 1.1, revision 2.1; issue #167).** Both entries in `atip schema` now keep `meaning` within 120 characters, with the fuller explanation in `fix` and `reasons`.
 
-### TypeScript
+## TypeScript 0.8.0 (2026-12-22)
 
 - **One refusal for each malformed command line (ATIP-0033 2.4 and 2.5).** `runCli` judges the form of all of argv
   before it converts a value or reads `--input`, and of several faults the first in a fixed order answers. A caller that
