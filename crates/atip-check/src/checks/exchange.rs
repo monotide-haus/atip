@@ -589,7 +589,7 @@ fn destructive_key(ctx: &mut Ctx<'_>) -> Res<()> {
             );
             continue;
         };
-        let plain = Request::new(op.clone(), invocation.arguments);
+        let plain = Request::new(op, invocation.arguments);
         let keyed = plain.clone().with("idempotencyKey", json!(KEY));
         for (previewed, how) in [
             (plain, "without a key"),
