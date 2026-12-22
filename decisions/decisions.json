@@ -463,6 +463,13 @@
       "version": "2.0 (draft)",
       "title": "A CLI batch element that is not an object is named: `field` is `\"/<index>\"`",
       "file": "D66-batch-element-field.md"
+    },
+    {
+      "id": "D67",
+      "date": "2026-12-22",
+      "version": "2.0 (draft)",
+      "title": "MCP tools stay grouped by effect",
+      "file": "D67-mcp-tools-stay-by-effect.md"
     }
   ]
 }
