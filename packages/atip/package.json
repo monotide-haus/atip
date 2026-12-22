@@ -19,6 +19,9 @@
     "url": "git+https://github.com/monotide-haus/atip.git",
     "directory": "packages/atip"
   },
+  "bin": {
+    "atip-client": "./dist/generate/cli.js"
+  },
   "files": [
     "dist",
     "src"
@@ -41,6 +44,14 @@
     "./effect": {
       "types": "./dist/effect.d.ts",
       "default": "./dist/effect.js"
+    },
+    "./client": {
+      "types": "./dist/client/index.d.ts",
+      "default": "./dist/client/index.js"
+    },
+    "./generate": {
+      "types": "./dist/generate/index.d.ts",
+      "default": "./dist/generate/index.js"
     },
     "./package.json": "./package.json"
   },

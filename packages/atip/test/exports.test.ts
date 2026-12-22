@@ -80,6 +80,8 @@ import type {
   ValueType,
   WorkState,
 } from "../src/index.ts";
+import * as atipClient from "../src/client/index.ts";
+import * as atipGenerate from "../src/generate/index.ts";
 import * as atipValidate from "../src/validate.ts";
 import * as atipZod from "../src/zod.ts";
 import expectedExports from "./export-surface.json" with { type: "json" };
@@ -168,6 +170,8 @@ describe("public export surface (@monotide/atip)", () => {
       "./validate": Object.keys(atipValidate).toSorted(),
       "./zod": Object.keys(atipZod).toSorted(),
       "./effect": Object.keys(atipEffect).toSorted(),
+      "./client": Object.keys(atipClient).toSorted(),
+      "./generate": Object.keys(atipGenerate).toSorted(),
     };
     expect(actual).toEqual(expectedExports);
   });

@@ -3,6 +3,16 @@
 What each version of the contract, the Rust crates and the TypeScript package changed, newest first. Unreleased
 versions are at the top.
 
+## TypeScript 0.10.0 (unreleased)
+
+- **A typed TypeScript client for any atip/2 server (issue #195).** `atip-client generate <url> --out <file>` reads the
+  OpenAPI document and the operation documents of a running server, or a file saved with `atip-client pull`, and writes one
+  file with a function for each operation. A call answers the data or one failure, typed by the codes of the operation.
+  `--check` fails when the file no longer matches the server. The server may be written in any language. The generated file
+  imports only `@monotide/atip/client`, which has neither `effect` nor `zod` in it.
+- **`@monotide/atip/generate`** exports the two halves of the command, `readCatalog` and `clientSource`, for a script that
+  has the server's handler in the same repository.
+
 ## TypeScript 0.9.1 (2026-12-23)
 
 - **A destructive commit may carry an idempotency key that its preview did not (ATIP-0041 1.2; issue #231).** The plan

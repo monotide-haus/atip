@@ -477,6 +477,13 @@
       "version": "2.0 (draft)",
       "title": "The published JSON Schemas stay normative and are edited only through their declarations",
       "file": "D68-schemas-from-declarations.md"
+    },
+    {
+      "id": "D69",
+      "date": "2026-12-23",
+      "version": "2.0 (draft)",
+      "title": "A TypeScript client is one generated file, made from what the server serves",
+      "file": "D69-typescript-client.md"
     }
   ]
 }

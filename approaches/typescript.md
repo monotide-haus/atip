@@ -317,6 +317,25 @@ credential itself is `{ refused }` (`401`), and anything else is a defect (`500`
 `observe`). `authenticate` is called for every request as before, and its answer applies to every route; `requestMeta` and
 `observe` see the answer like any other.
 
+### 2.4 The client generator
+
+`@monotide/atip/generate` and the command `atip-client` make a typed client from what a server serves
+([D69](../decisions/D69-typescript-client.md)). Nothing in it reads a tool's declarations, so a server in Rust gives the
+same client.
+
+- **Reading (`src/generate/index.ts`).** `readCatalog` asks for `openapi.json`, then asks `schema` for the document of
+  each operation it lists, four at a time. The document gives the error codes, which OpenAPI does not name (ATIP-0052);
+  `impliedCodes` adds those of ATIP-0022 5.2. A read that OpenAPI lists under `get` and `query` is one operation.
+- **Printing (`src/generate/print.ts`).** `printSchema` writes a JSON Schema as a type. A shape it does not know is
+  refused by the operation's name and never printed as `Json`. A constraint that no type states, such as `pattern`, is left
+  to the server. Operations, types and members are sorted, so the same catalog gives the same bytes.
+- **The runtime (`src/client/`).** The generated file holds types and one row per operation: method, path, whether a repeat
+  is safe, whether it streams, and its codes. `connect` turns the rows into functions. A request equals the one
+  `renderHttpStep` renders for the same step. The runtime imports no schema library and never parses a URL.
+- **The contract's own types.** `src/client/contract-types.ts` holds `Meta`, the hint and the error object. `bun run
+  scripts/client-types.ts --write` prints it from `src/contract-schemas.ts` with the same printer, and
+  `scripts/validate.sh` fails when it is out of date.
+
 ## 3. How protocol exchanges map onto handler results
 
 Handlers return an `Effect` yielding either raw output `data` or `answer(data, extras)` (`Answer<D>`), or failing with a

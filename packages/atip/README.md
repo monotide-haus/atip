@@ -813,6 +813,111 @@ outside `^[A-Za-z0-9._~:@-]+$`, `.` or `..`, or the verb of a collection action,
 A Fetch `Request` holds the path its runtime reduced: Bun, Deno and Workers remove dot-segments before the handler sees
 them, so `/v1/members/..` is answered as `/v1/` (`ATIP-0037 1.3`). The handler reduces nothing of its own.
 
+## A TypeScript client for a server
+
+`atip-client generate` writes one TypeScript file with a typed function for each operation of an atip/2 server. It reads
+what the server serves over HTTP, `openapi.json` and the operation documents, so the server may be written in any
+language.
+
+```sh
+bunx atip-client generate https://api.example.com/api/v1 --out src/acme.client.ts
+bunx atip-client generate https://api.example.com/api/v1 --out src/acme.client.ts --check  # in CI
+```
+
+`--check` writes nothing and exits 1 with `CLIENT_FAILED` when the file differs, naming the operations. When CI cannot
+reach the server, save the catalog with `atip-client pull <url> --out acme.catalog.json` and give that file as the source.
+`--credential-env ACME_AUTHORIZATION` names the environment variable that holds the `Authorization` value of a server
+that asks for one. Leave the generated file out of your formatter: `--check` compares bytes.
+
+```ts
+import { createClient } from "./acme.client.ts";
+
+const client = createClient({
+  baseUrl: "https://api.example.com/api", // the address before /v1
+  headers: async () => ({ authorization: `Bearer ${await token()}` }), // called before each request
+  onFailure: (operation, error) => log.warn(operation, error.code), // sees each failed answer once
+});
+
+const found = await client.members.get({ id: "7" });
+if (found.ok) show(found.data);
+else
+  switch (found.error.code) {
+    case "MEMBER_NOT_FOUND":
+      return suggest(found.error.hint);
+    case "network":
+      return found.error.retryable ? later() : ask();
+    default:
+      return report(found.error.message);
+  }
+```
+
+- **Names.** The operation id with each kebab-case word in camel case: `work-items.get` is `client.workItems.get`. The
+  arguments are one object with the names of the input document, and the client puts each into the path, the query string,
+  a header or the body (ATIP-0037 3).
+- **Failures.** A call never rejects. `error.code` is a code of the operation or a core code, in capitals, or one of the
+  client's own, in small letters:
+
+  | `code`     | When                                                                              | `refused` |
+  | ---------- | --------------------------------------------------------------------------------- | --------- |
+  | `unlisted` | the server answered a code the operation does not list; `answered` holds it       | as sent   |
+  | `unsent`   | nothing was sent: an `id` that cannot travel in a path, a malformed key           | `true`    |
+  | `network`  | `fetch` failed; the thrown value is in `cause`                                    | `false`   |
+  | `aborted`  | the caller's `signal` ended the call                                              | `false`   |
+  | `foreign`  | the answer is no atip/2 envelope, such as a proxy's page; `status` has its status | `false`   |
+  | `cut`      | a stream stopped before its `end`                                                 | `false`   |
+
+  `refused: false` means the client cannot know whether something changed. `retryable` is `true` only where a repeat is
+  safe: a read, a `replay-safe` operation, or a call with an `idempotencyKey`. The client sends each call once and never
+  repeats it.
+
+- **Keys and previews.** `idempotencyKey` is an argument; the client never makes one. A destructive operation answers its
+  plan, and the type takes `commit: true` only together with `planDigest`.
+- **Pages.** `for await (const page of pages(client.members.list, { team }))`, with `pages` from `@monotide/atip/client`,
+  yields one answer for each page and ends after the last one or the first failure.
+- **Streams.** A stream operation answers `events` to iterate over and `end()`, which answers how it ended. Leaving the loop
+  cancels the request.
+
+  ```ts
+  const build = await client.build({ verbose: 2 });
+  if (build.ok) {
+    for await (const event of build.events) show(event.data);
+    const end = await build.end();
+  }
+  ```
+
+- **Other runtimes.** The client runs in browsers, Node, Bun and on a Lynx background thread. Pass `fetch` to set your own
+  rules, such as a deadline or a fixed origin.
+
+The client does not check the data against its schema. It imports neither `effect` nor `zod`. In an app on Effect, keep one
+wrapper for all calls:
+
+```ts
+import type { Answer, CallOptions } from "@monotide/atip/client";
+import { Effect } from "effect";
+
+const call = <Data, Code extends string>(
+  send: (options: CallOptions) => Promise<Answer<Data, Code>>,
+) =>
+  Effect.promise((signal) => send({ signal })).pipe(
+    Effect.flatMap((a) => (a.ok ? Effect.succeed(a.data) : Effect.fail(a.error))),
+  );
+
+call((options) => client.members.get({ id: "7" }, options));
+```
+
+When the server is in the same repository, a script reads the catalog from its handler without a network:
+
+```ts
+import { clientSource, readCatalog } from "@monotide/atip/generate";
+
+const handler = fetchHandler(acme, { base: "/api" });
+const catalog = await readCatalog({
+  url: "http://localhost/api/v1",
+  fetch: handler,
+});
+await writeFile("src/acme.client.ts", clientSource(catalog));
+```
+
 ## Wire shapes and `@monotide/atip/validate`
 
 `Wire` holds the zod schemas for every normative wire contract in `schema/`: `envelope`, `success`, `failure`, `meta`,

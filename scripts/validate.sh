@@ -46,6 +46,7 @@ echo
 # verdict of the hand-written ones (scripts/schemas.ts, scripts/schema-parity.ts; D68); each script's self-test comes first
 bun run "$repo/scripts/schemas.ts" --self-test
 bun run "$repo/scripts/schemas.ts" --check
+bun run "$repo/scripts/client-types.ts" --check
 bun run "$repo/scripts/schema-parity.ts" --self-test
 bun run "$repo/scripts/schema-parity.ts"
 if command -v cargo >/dev/null 2>&1; then
