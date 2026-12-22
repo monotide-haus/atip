@@ -1,0 +1,21 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "abyss",
+    "role": "orchestrator"
+  },
+  "approver": "journey",
+  "at": "2026-12-22T13:31:28.698879197Z",
+  "authority": "delegation:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263#orchestrator",
+  "brief_digest": "sha256:8cf91162ba14de8dc7184347a95886ec9e8f64730d3c89b15e214353c91af240",
+  "change_id": "schema-from-code",
+  "code_tree": "06df499ed9151e94d9c9dcc63e449dcc5f839889",
+  "digest": "sha256:8104b7e7acf7b9c5efd007ef15d35ecbbbc25af7774abec99d873b7baca449a2",
+  "kind": "change_state",
+  "meaning": "approval",
+  "reason": "clean plan review: round 3 approve, no open blocker (review 01MAEYQS5QS7SP59NPN7YQGDCQ)",
+  "review_id": "01MAEYQS5QS7SP59NPN7YQGDCQ",
+  "schema": 3,
+  "state": "approved",
+  "words": "clean plan review: round 3 approve, no open blocker (review 01MAEYQS5QS7SP59NPN7YQGDCQ)"
+}

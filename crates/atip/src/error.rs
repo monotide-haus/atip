@@ -758,6 +758,10 @@ mod tests {
 
     use super::*;
     use crate::condition::Condition;
+    #[cfg(feature = "validate")]
+    use crate::schema::drift::{chooses, holds};
+    #[cfg(feature = "validate")]
+    use crate::schema::Shape;
 
     const NOT_FOUND: CodeInfo = CodeInfo::of(
         "MEMBER_NOT_FOUND",
@@ -877,6 +881,169 @@ mod tests {
         assert_eq!(
             serde_json::to_value(TABLE[0]).expect("JSON"),
             json!({"code": "LEASE_UNAVAILABLE", "refused": true, "retryable": true, "meaning": "m", "fix": "f"})
+        );
+    }
+
+    #[cfg(feature = "validate")]
+    fn full_hint() -> Hint {
+        Hint {
+            text: Some("List the members.".to_string()),
+            operation: Some("members.list".to_string()),
+            arguments: Some(Map::from_iter([("limit".to_string(), json!(1))])),
+            missing: vec!["team".to_string()],
+            extensions: BTreeMap::from([("x-acme".to_string(), json!(1))]),
+        }
+    }
+
+    /// An error with `detail`, its other members at their empty, false or default value.
+    #[cfg(feature = "validate")]
+    fn bare_error(detail: Option<Box<Detail>>) -> Error {
+        Error {
+            code: "",
+            message: String::new(),
+            refused: false,
+            retryable: false,
+            verdict: false,
+            detail,
+        }
+    }
+
+    /// An error whose every member is set, listing `details`.
+    #[cfg(feature = "validate")]
+    fn full_error(details: Vec<Error>) -> Error {
+        Error {
+            code: "INPUT_INVALID",
+            message: "two problems".to_string(),
+            refused: true,
+            retryable: true,
+            verdict: true,
+            detail: Some(Box::new(Detail {
+                retry_after: Some(1),
+                reason: Some("CONSTRAINT"),
+                field: Some("/limit".to_string()),
+                hint: Some(full_hint()),
+                expected: vec!["1".to_string()],
+                received: Some(json!(0)),
+                suggestions: vec!["1".to_string()],
+                details,
+                extensions: BTreeMap::from([("x-acme".to_string(), json!(1))]),
+            })),
+        }
+    }
+
+    #[cfg(feature = "validate")]
+    #[test]
+    fn an_error_and_its_hint_write_the_members_of_their_schemas() {
+        let error = full_error(vec![full_error(Vec::new()), full_error(Vec::new())]);
+        holds("Error", (Shape::Error, ""), &error, &bare_error(None), &[]);
+        // an item of `details` has no `refused`, `retryable`, `retryAfter` or `details`
+        holds(
+            "Error in details",
+            (Shape::Error, "/$defs/detail"),
+            &DetailView(&full_error(Vec::new())),
+            &DetailView(&bare_error(None)),
+            &[],
+        );
+
+        // a hint is prose, a step or both: each alternative has its own required member
+        let prose = Hint {
+            text: Some(String::new()),
+            operation: None,
+            arguments: None,
+            missing: Vec::new(),
+            extensions: BTreeMap::new(),
+        };
+        let step = Hint {
+            text: None,
+            operation: Some(String::new()),
+            arguments: None,
+            missing: Vec::new(),
+            extensions: BTreeMap::new(),
+        };
+        holds(
+            "Hint",
+            (Shape::Error, "/$defs/hintStep"),
+            &full_hint(),
+            &step,
+            &[],
+        );
+        holds(
+            "Hint",
+            (Shape::Error, "/$defs/hintText"),
+            &Hint::text("List the members."),
+            &prose,
+            &[],
+        );
+        chooses(
+            "Hint",
+            Shape::Error,
+            "/$defs/hint",
+            &["#/$defs/hintText", "#/$defs/hintStep"],
+        );
+        for hint in [prose, step] {
+            let read: Hint = serde_json::from_value(serde_json::to_value(&hint).expect("JSON"))
+                .expect("a hint reads");
+            assert_eq!(read, hint);
+        }
+    }
+
+    #[cfg(feature = "validate")]
+    #[test]
+    fn a_registry_row_writes_the_members_of_its_schema() {
+        const REASON: ReasonInfo = ReasonInfo {
+            reason: "LEASE_UNAVAILABLE",
+            meaning: "The lease is held.",
+            fix: "Wait.",
+        };
+        const NO_REASON: ReasonInfo = ReasonInfo {
+            reason: "",
+            meaning: "",
+            fix: "",
+        };
+        holds(
+            "CodeInfo",
+            (Shape::RegistryEntry, ""),
+            &CodeInfo {
+                code: "WRITE_FAILED",
+                refused: true,
+                retryable: true,
+                verdict: true,
+                meaning: "The write failed.",
+                fix: "Retry.",
+                reasons: &[REASON],
+            },
+            &CodeInfo {
+                code: "",
+                refused: false,
+                retryable: false,
+                verdict: false,
+                meaning: "",
+                fix: "",
+                reasons: &[],
+            },
+            &[],
+        );
+        holds(
+            "ReasonInfo",
+            (Shape::RegistryEntry, "/$defs/reason"),
+            &REASON,
+            &NO_REASON,
+            &[],
+        );
+        holds(
+            "WarningInfo",
+            (Shape::WarningEntry, ""),
+            &WarningInfo {
+                code: "PAGE_DEPRECATED",
+                meaning: "The page is old.",
+                fix: "Use the new one.",
+            },
+            &WarningInfo {
+                code: "",
+                meaning: "",
+                fix: "",
+            },
+            &[],
         );
     }
 }

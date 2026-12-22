@@ -1,0 +1,16 @@
+{
+  "actor": {
+    "agent_id": "atip-owner",
+    "role": "planner",
+    "session_id": "ses-atip-owner-schema"
+  },
+  "at": "2026-12-14T14:20:47.102055Z",
+  "domain": "contract",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 1,
+  "status": "proposed",
+  "subject_id": "schema-from-code",
+  "summary": "",
+  "title": "The contract's JSON Schemas are generated from code"
+}

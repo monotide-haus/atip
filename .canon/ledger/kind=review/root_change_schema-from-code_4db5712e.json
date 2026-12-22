@@ -1,0 +1,28 @@
+{
+  "activity": "plan-review",
+  "actor": {
+    "agent_id": "SchemaPlanReview3",
+    "role": "reviewer",
+    "session_id": "01a29de7-69a7-71bc-96a2-c16620407757"
+  },
+  "at": "2026-12-22T13:23:32.151734611Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "schema-from-code",
+  "digest": "sha256:96d3a01ca50c2354987f75410ce52c75811a3e8066853fb67a2abee4542a5894",
+  "kind": "review",
+  "pin": "9fc8f3761da6085639ad5dd944162f7232296b13",
+  "plan": {
+    "digest": "sha256:8cf91162ba14de8dc7184347a95886ec9e8f64730d3c89b15e214353c91af240",
+    "round": 3,
+    "verdict": "approve"
+  },
+  "project_id": "root",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/schema-from-code/brief.md"
+  },
+  "review_id": "01MAEYQS5QS7SP59NPN7YQGDCQ",
+  "reviewer": "SchemaPlanReview3",
+  "reviewer_harness": "omp",
+  "reviewer_model": "claude-sonnet-5-6",
+  "schema": 3
+}

@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "SchemaPlanReview2",
+    "role": "reviewer"
+  },
+  "at": "2026-12-22T11:48:58.447556772Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "schema-from-code",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:bdfda82e9b8d6afc88bc9fcaf58f81f5b2123cd7c7a9839b801482cce64732c9",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "and `schema-generated/`. `schema-parity.ts --self-test` covers the mutations of F3 and F4.",
+    "prefix": "-parity.ts`, `schema_parity.rs`\n",
+    "suffix": "\n\nVerify, step 1, in this order:"
+  },
+  "file_ref": ".canon/changes/schema-from-code/tasks.md:53",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAES7PC86B78JX24FN5BQ8H6",
+  "reviewed_sha": "4920ae6394530e1da3bdb81dbd46fa3abe0ee7af",
+  "reviewer": "SchemaPlanReview2",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "summary": "P2. The drift check has no lasting test. F3 acceptance says a test edits a generated file and sees the check fail, but that test is `schema-parity.ts --self-test`, and step 2 deletes schema-parity.ts. After step 2 nothing proves that `scripts/schemas.ts --check` still names a changed schema file, crate copy or package module. Fix: give U3 a test of `--check` that stays after step 2 (and runs in validate.sh or the package tests).",
+  "worktree_dirty": false
+}

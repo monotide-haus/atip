@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "SchemaPlanReview3",
+    "role": "reviewer",
+    "session_id": "01a29de7-69a7-71bc-96a2-c16620407757"
+  },
+  "at": "2026-12-22T13:24:46.170155355Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "schema-from-code",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:396da6e892b28806c916dbf5f777e3e3023b7b90d01d16e35a1c92a4227e84e8",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- the verdicts of the hand-written and candidate files in the checker's zod reading, the crate's validator and the specification check's reader;",
+    "prefix": "`$schema`, which must be equal;\n",
+    "suffix": "\n- the verdict of the Effect dec"
+  },
+  "file_ref": ".canon/changes/schema-from-code/brief.md:105",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAEYQS5QS7SP59NPN7YQGDCQ",
+  "reviewed_sha": "9fc8f3761da6085639ad5dd944162f7232296b13",
+  "reviewer": "SchemaPlanReview3",
+  "round": 3,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "summary": "P2. The parity check cannot read all 15 schemas with the three readers named. The specification check reader (scripts/specs.ts:97-107) stops on `not`, `propertyNames`, `maxLength` and on any reference to another file, which the wire schemas use. The reading of the checker refuses `if` (scripts/check.ts:66,122), which two specification schemas use, and check.ts reads schema/ from process.argv[2] at load and exports no schema compiler, yet it is in no unit of tasks.md. Harm: U3 has to drop comparisons or copy that reading without saying so. Fix: say which reader compares which files (the crate validator all 15), and add the export in scripts/check.ts to U3.",
+  "worktree_dirty": false
+}

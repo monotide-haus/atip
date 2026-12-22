@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "SchemaPlanReview3",
+    "role": "reviewer",
+    "session_id": "01a29de7-69a7-71bc-96a2-c16620407757"
+  },
+  "at": "2026-12-22T13:24:51.981784417Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "schema-from-code",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:12daff538535e81b6a033c9a2bfc13f995c1f159e32d760d8804535415651b12",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "   cargo test --manifest-path \"$scratch/Cargo.toml\" -p atip --locked bundle",
+    "prefix": " \"$scratch/crates/atip/schema/\"\n",
+    "suffix": "\n   git worktree remove --force "
+  },
+  "file_ref": ".canon/changes/schema-from-code/tasks.md:112",
+  "kind": "finding",
+  "review_id": "01MAEYQS5QS7SP59NPN7YQGDCQ",
+  "reviewed_sha": "9fc8f3761da6085639ad5dd944162f7232296b13",
+  "reviewer": "SchemaPlanReview3",
+  "round": 3,
+  "schema": 3,
+  "seq": 3,
+  "severity": "note",
+  "summary": "P3. The step 1 bundling block ends with `git worktree remove`, so run as one script its exit status is 0 when `cargo test` fails, and under `set -e` the scratch worktree stays. Harm: the stop rule can be passed unnoticed. Fix: keep the status of `cargo test`, remove the worktree, then exit with that status.",
+  "worktree_dirty": false
+}
