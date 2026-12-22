@@ -1,7 +1,7 @@
 /**
  * What a declaration is refused for before it serves a request: a `create` whose answer can lack the top-level string
  * `id` its `201` puts in `Location` (ATIP-0018 1.5, ATIP-0014 Table T3, ATIP-0030 1.1), and
- * `IDEMPOTENCY_KEY_CONFLICT` without `idempotencyKey` (ATIP-0022 5.2, ATIP-0043 1.4).
+ * `IDEMPOTENCY_KEY_CONFLICT` without `idempotencyKey` (ATIP-0022 5.2, ATIP-0043 1 step 4).
  *
  * These tests carry the acceptance of the two rules: the status collector (`scripts/status.ts`) does not read canon
  * scenarios yet (issue #204).
@@ -341,7 +341,7 @@ describe("IDEMPOTENCY_KEY_CONFLICT is declared only with idempotencyKey (ATIP-00
 
   test.each(declarations)("without the key, %s naming it is refused", (_, spec) => {
     expect(() => purge(spec, false)).toThrow(
-      "purge: IDEMPOTENCY_KEY_CONFLICT is declared only by an operation that takes idempotencyKey (ATIP-0022 5.2, ATIP-0043 1.4)",
+      "purge: IDEMPOTENCY_KEY_CONFLICT is declared only by an operation that takes idempotencyKey (ATIP-0022 5.2, ATIP-0043 1 step 4)",
     );
   });
 

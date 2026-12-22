@@ -601,7 +601,7 @@ export function defineOperation<
     ].some((declared) => declared.code === "IDEMPOTENCY_KEY_CONFLICT")
   )
     throw new Error(
-      `${spec.operation}: IDEMPOTENCY_KEY_CONFLICT is declared only by an operation that takes idempotencyKey (ATIP-0022 5.2, ATIP-0043 1.4)`,
+      `${spec.operation}: IDEMPOTENCY_KEY_CONFLICT is declared only by an operation that takes idempotencyKey (ATIP-0022 5.2, ATIP-0043 1 step 4)`,
     );
   if (spec.reconciliation !== undefined) {
     if (!keyed)

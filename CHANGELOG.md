@@ -43,7 +43,7 @@ operation and the rule, and must change before it upgrades.
   real answer carries `id`. Fix: declare two outputs, one for the item and one for the report; give each a `when`
   (ATIP-0022 7 rule 7); and name the output in the handler's answer (`answer(data, { output })`), or the operation
   answers `INTERNAL`.
-- **`IDEMPOTENCY_KEY_CONFLICT` is declared only with `idempotencyKey` (ATIP-0022 5.2, ATIP-0043 1.4).**
+- **`IDEMPOTENCY_KEY_CONFLICT` is declared only with `idempotencyKey` (ATIP-0022 5.2, ATIP-0043 1 step 4).**
   `defineOperation` refuses the code in `errors`, in a validator's `error` and in a constraint's `code` of an operation
   that does not take the key. Fix: drop the code, or take `reserved.idempotencyKey`.
 

@@ -448,7 +448,7 @@ reach production:
   (`ATIP-0047 2.1`), requires `reconciliation`, with a code whose condition is `REQUIRED`, of an operation that
   takes `idempotencyKey` and is neither `read` nor `replay-safe` (`ATIP-0043 1` step 5), and refuses
   `IDEMPOTENCY_KEY_CONFLICT` in `errors`, a validator or a constraint of an operation without `idempotencyKey`
-  (`ATIP-0022 5.2`, `ATIP-0043 1.4`).
+  (`ATIP-0022 5.2`, `ATIP-0043 1` step 4).
 - **`buildCatalog` and `defineTool` (`src/catalog.ts`, `src/tool.ts`):** checks kebab-case tool name (`ATIP-0001 1.5`) and
   `surface` (`^v[1-9][0-9]*$`, `ATIP-0022 3.1`), requires at least one guide at `level: "L2"` (`ATIP-0046 1`), enforces the
   collision and shape rules R1 to R5 and parent-before-child collection order (`ATIP-0018 1`, `ATIP-0022 3.1`), requires
