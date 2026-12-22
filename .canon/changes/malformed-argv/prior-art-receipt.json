@@ -3,9 +3,6 @@
   "subsystemKind": "conformance-checker",
   "resolution": "internal-reuse",
   "createdAt": "2026-12-22T19:07:05.962231139Z",
-  "createdBySession": "ses_9791dfe28056f869540c1f13",
-  "canonBriefPath": ".canon/changes/malformed-argv/brief.md",
-  "canonBriefSha256": "e55a0d1931fb6d3f20dbf3c2f88a96ded8c2a22788b0fbc7fea2784f72435bd3",
   "vaultSearches": [
     {
       "query": "malformed argv refusal",
