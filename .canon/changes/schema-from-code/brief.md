@@ -84,9 +84,16 @@ The declarations follow these rules:
 
 `scripts/schemas.ts` writes every file in one run: the schema files, the crate copies and the package's committed schema module. `--check` compares without writing. The package reads that module and never emits a schema at run time.
 
+The generator emits everything before it writes anything. A declaration it cannot name or emit ends the run with that declaration's name, and no file changes.
+
 ### F3 Drift
 
-`scripts/validate.sh`, run by CI, calls `--check` in place of comparing the two schema directories. It names each file that differs. In step 1 it also runs the parity check, so a hand edit merged from another branch is reported.
+`scripts/validate.sh`, run by CI, calls `--check` from step 1 on. It names each generated file that differs, is missing or has no declaration.
+
+- In step 1, `--check` covers `schema-generated/`. The comparison of `schema/` with the crate's copy stays, because nothing else compares those two. The parity check runs too, so a hand edit merged from another branch is reported.
+- In the step 2 commit, `--check` covers the published files, the crate copies and the package module, and replaces that comparison.
+
+The generator has a self-test that stays after step 2. It runs in the same script and edits one byte of each kind of generated file in a copy.
 
 ### F4 Parity and step 2
 
@@ -94,23 +101,46 @@ Step 1 adds the declarations, the generator and the parity check, and writes can
 
 The parity check compares, for each of the 15:
 
+- `$id` and `$schema`, which must be equal;
 - the verdicts of the hand-written and candidate files in the checker's zod reading, the crate's validator and the specification check's reader;
 - the verdict of the Effect decoder with that of the candidate file;
 - the set of `$defs` names, where a missing or added name fails;
 - that every `$ref` resolves, within its file or across files;
 - every component the package's bundling derives from the two, where any difference fails.
 
-Its documents are the 1,074 JSON and NDJSON files of `examples/`, 848 of them invalid. It adds the repository files that follow the five other schemas, and one-step mutations of both. It adds the pattern cases of `scripts/regex-cases.json`, 1e300, negative zero and an integer above 2^53. It passes when no verdict, name, reference or component differs. Other differences between the files are listed in `schema-generated/DIFFERENCES.md`, which the owner has read.
+Its documents are the 1,074 JSON and NDJSON files of `examples/`, 848 of them invalid. It adds the repository files that follow the five other schemas, and one-step mutations of both. It adds the pattern cases of `scripts/regex-cases.json`, 1e300, negative zero and an integer above 2^53. It passes when no `$id`, verdict, name, reference or component differs. Other differences between the files are listed in `schema-generated/DIFFERENCES.md`, which the owner has read.
 
-Step 2 is one commit. Generated files replace the hand-written ones at their paths. The zod wire module, its parity test, the old module writer, the directory comparison, the parity check and `schema-generated/` are deleted. A permanent test then holds the decoder equal to the published files. Rollback is a revert of that commit.
+The parity script writes those documents, mutations included, to one file, and the crate's test reads that file. The test fails when the file is absent or holds fewer documents than it says.
+
+Step 2 is one commit, and it raises the three versions. Generated files replace the hand-written ones at their paths. The zod wire module, its parity test, the old module writer, the directory comparison, the parity check and `schema-generated/` are deleted. A permanent test then holds the decoder equal to the published files.
+
+Rollback is a revert of that commit until the first of the three release tags is pushed. A published version is never published again, so after that the rollback is a new release: the sources reverted, higher versions for all three, and a changelog entry.
 
 ==**From step 1 nobody edits a hand-written schema, and no wire shape changes until step 2 is merged.**==
 
-### F5 The validate entry and the release
+### F5 The validate entry, the wire exports and the release
 
-The seven problem functions keep their names and return `/pointer message` lines. Wording may change. They accept what the published schema accepts. The package's `Wire` export becomes Effect Schema declarations.
+The seven problem functions keep their names and return `/pointer message` lines. Wording may change. They accept what the published schema accepts.
 
-`atip`, `atip-check` and `@monotide/atip` are released together. They move 0.8.1 to 0.8.2, 0.10.3 to 0.10.4 and 0.6.0 to 0.7.0. `@monotide/atip` 0.6.0 is the release of issue #199, which goes first. A tool author raises all three, records `openapi.json` again and regenerates clients if it changed. The package measurement predicts no change.
+The package root exports 37 names from the zod wire module. All 37 stay, and all but the first two change type:
+
+| Export | After step 2 |
+| --- | --- |
+| `isValidStreamEventId`, `STREAM_EVENT_ID_PATTERN` | unchanged |
+| `Wire` | the same 34 members, each an Effect Schema; zod's methods, such as `safeParse`, are gone |
+| `wireProblems` | its first parameter is an Effect Schema, and a zod schema no longer compiles |
+| the 32 document types, such as `Envelope`, `Meta` and `CliInput` | derived from the new `Wire`; members and arrays are readonly |
+| `Json` | the package's own readonly `Json`; the second, mutable definition is gone |
+
+tasks.md names every export with its file and unit. The type check of the public surface lists all 33 types before the zod module is deleted, so a lost type fails it.
+
+A document typed today still fits its new type. Only code that changes one in place, or needs a mutable array, must change. This was type-checked with `effect` 4.2.1 on `Page`, on `Work`, on a list and on `Json`.
+
+By its brief, issue #205 edits the package's `core.ts`, `http.ts`, index and README, and step 2 edits them after it. Issue #199, merged as 0.6.0, changed neither the zod wire module nor a published schema.
+
+`atip`, `atip-check` and `@monotide/atip` are released together, after issue #205. The crates move 0.8.1 to 0.8.2 and 0.10.3 to 0.10.4. `@monotide/atip` moves to the next minor after issue #205, because the changed types break its interface. The changelog has a row for each break, with its fix, and the package's README describes `Wire` as Effect Schemas. The status files hold the three versions and the checker's last run, so the release regenerates them.
+
+A tool author raises all three, records `openapi.json` again and regenerates clients if it changed. The package measurement predicts no change.
 
 ### F6 Rust types
 
@@ -136,22 +166,27 @@ Not covered: types of those files that are never a JSON document, and `Plan`, th
 
 ## Acceptance
 
-- ==**F1: each of the 15 published files is generated from a declaration and keeps its `$id` and `$defs` names.**== A missing name or another `$id` fails the parity check.
+- ==**F1: each of the 15 published files is generated from a declaration and keeps its `$id` and `$defs` names.**== A missing name, another `$id` or another `$schema` fails the parity check.
 - F2: a second run of the generator changes nothing. After a declaration change, the schema file, its crate copy and the package module are rewritten together.
-- F3: after a one-byte edit of a generated file, the check exits non-zero and names the file. A test makes that edit.
-- F4: the parity check reports no differing verdict, name or component for any of the 15 before step 2 starts. Removing one required member from a declaration makes it report the documents now accepted.
+- F2: a declaration the generator cannot name or emit makes the run exit non-zero with its name, and no file changes.
+- F3: after a one-byte edit of a generated file, the check exits non-zero and names the file. The generator's self-test makes that edit: in step 1 in a candidate, after step 2 in a schema file, a crate copy and the package module.
+- F3: in step 1, an edit of the crate's copy alone fails the validation script.
+- F4: the parity check reports no differing verdict, name or component for any of the 15 before step 2 starts. Removing one required member from a declaration makes it report the documents now accepted. Without the document file, the crate's part fails.
 - F4: after step 2, the validation script, the Rust workspace tests and the package tests pass, and no recorded OpenAPI document has changed.
 - F5: on every example and its one-step mutations, the validate entry accepts exactly what the published file accepts. An unknown member is rejected.
+- F5: the package root exports the same 37 names as before. Removing one of the 33 types fails the package's type check.
+- F5: with the versions raised and the status files not regenerated, the validation script fails.
 - F6: an optional property added to a schema alone fails the test with its name. A required member that serialization drops when empty fails it. The default features still link no validator.
 
 ## Questions and assumptions
 
 - Assumed: declarations written by hand reach the measured result. The measurement built them from the files.
-- Assumed: the crate's validator and OpenAPI bundling accept the emitted files. Neither was run; step 1 runs the bundling first and stops on a dangling reference.
+- Assumed: the crate's validator and OpenAPI bundling accept the emitted files. Neither was run; step 1 runs the bundling right after the first generation and stops on a dangling reference.
 - Assumed: the five repository schemas emit the same way. Only the registry schema was measured, and by hand-declared shape.
 - Assumed: later `effect` 4 releases decide as 4.2.1 does.
-- Assumed: replacing the zod `Wire` export breaks the package interface; 0.7.0 and a changelog entry carry it. Importers outside this repository were not measured.
-- Assumed: issue #199 changes the package's catalog and operation checks only, so no wire shape and no published schema moves before this change starts.
+- Assumed: the changed types break the package interface. Importers outside this repository were not measured.
+- Assumed: the document types not measured fit in the same way.
+- Assumed: issue #205 is released first and, as its brief says, changes no wire shape or published schema.
 - Assumed: zod stays a dependency, because operations may be declared with it.
 - Assumed: the generator's check also validates the decision index, which no script validates today.
 - Open: another repository keeps a copy of the status schema. This change generates atip's file only.
