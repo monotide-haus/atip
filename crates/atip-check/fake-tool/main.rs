@@ -771,11 +771,19 @@ fn path_words(args: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// The refusal of clap's parse failure for `args`, an argv `atip::argv_refusal` accepted: a value or another failure.
+/// The refusal of clap's parse failure for `args`, an argv `atip::argv_refusal` accepted: a source of `--input` that cannot
+/// be read, else a value or another failure.
 fn clap_refusal(error: &clap::Error, args: &[String]) -> Reply {
     let id = help::resolve(&DESCRIBED.catalog, &path_words(args))
         .ok()
         .and_then(|resolved| resolved_id(&resolved));
+    let framing = id
+        .as_deref()
+        .and_then(|operation| DESCRIBED.spec(operation))
+        .and_then(|spec| atip::input::framing_refusal(&spec, args, &Process));
+    if let Some(framing) = framing {
+        return failure(id.as_deref(), framing);
+    }
     let invalid = |reason: &'static str| {
         Error::core("INPUT_INVALID", error.kind().to_string()).reason(reason)
     };

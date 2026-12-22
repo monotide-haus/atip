@@ -216,7 +216,8 @@ fn fault(operation: &str, arguments: &[Value], args: &[String], path: &[usize]) 
 ///
 /// With the refusal comes what the command words resolved to: the answer's `meta.operation`.
 ///
-/// A switch given again is no fault, so the clap command sets `args_override_self(true)`.
+/// A switch given again is no fault, so the clap command sets `args_override_self(true)`. When clap then refuses a value,
+/// [`crate::input::framing_refusal`] comes first.
 pub fn argv_refusal(catalog: &Catalog, args: &[String]) -> Option<(Resolved, Error)> {
     if help::json_request(args).is_some() {
         return None;

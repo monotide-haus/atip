@@ -1096,6 +1096,25 @@ pub fn document(spec: &Spec<'_>, document: &Map<String, Value>) -> Result<Reques
     request_of(spec, &NoProcess, &Map::new(), document)
 }
 
+/// The refusal of the `--input` source of `args` (the words after the program name), an argv [`crate::argv_refusal`]
+/// accepted, or `None` when the source is read and framed or there is none.
+///
+/// clap reads the values of argv before a tool can read `--input`, and ATIP-0033 2.5 asks for the source first. So a tool
+/// whose clap parse fails calls this before it answers clap's failure.
+pub fn framing_refusal(spec: &Spec<'_>, args: &[String], host: &dyn Host) -> Option<Error> {
+    let mut before = args.iter().take_while(|element| *element != "--");
+    let source = before.find_map(|element| match element.strip_prefix("--input") {
+        Some("") => Some(None),
+        Some(joined) => joined.strip_prefix('=').map(Some),
+        None => None,
+    })?;
+    let source = match source {
+        Some(joined) => joined,
+        None => before.next()?,
+    };
+    frame(spec, source, host).err()
+}
+
 /// The request a parse of the tool's command left (ATIP-0034 3.2 steps 1–5), for the operation `spec`. `command` is the
 /// leaf clap command and `matches` its matches ([`crate::help::leaf`]); the command declares `--input` as an argument with
 /// id `input`.

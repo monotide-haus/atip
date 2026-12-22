@@ -179,11 +179,18 @@ fn argument_of(error: &clap::Error) -> Option<String> {
 }
 
 /// The refusal of clap's parse failure `error` for `args`, an argv `atip::argv_refusal` accepted, in the operation the
-/// path resolved to: a value, a requirement or a conflict.
+/// path resolved to: a source of `--input` that cannot be read (ATIP-0033 2.5), else a value, a requirement or a conflict.
 pub fn refusal_of(error: &clap::Error, args: &[String]) -> Refusal {
     let id = help::resolve(described().catalog(), &path_words(args))
         .ok()
         .and_then(|resolved| resolved_id(&resolved));
+    let framing = id
+        .as_deref()
+        .and_then(|operation| described().spec(operation))
+        .and_then(|spec| atip::input::framing_refusal(&spec, args, &Process));
+    if let Some(framing) = framing {
+        return Refusal::new(id, framing);
+    }
     let invalid = |reason: &'static str| {
         Error::core("INPUT_INVALID", error.kind().to_string()).reason(reason)
     };
