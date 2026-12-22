@@ -201,3 +201,5 @@ Not covered: types of those files that are never a JSON document, and `Plan`, th
 - The registry data files and the code constants generated from them.
 - Moving any consumer to another path or URL.
 - A deprecation window, or both sets of files published side by side.
+
+Approved: journey 2026-12-22T13:31:28Z (approval) — "clean plan review: round 3 approve, no open blocker (review 01MAEYQS5QS7SP59NPN7YQGDCQ)" (delegated to orchestrator abyss under policy sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263 after review 01MAEYQS5QS7SP59NPN7YQGDCQ) (code tree 06df499ed9151e94d9c9dcc63e449dcc5f839889) (brief sha256:8cf91162ba14de8dc7184347a95886ec9e8f64730d3c89b15e214353c91af240)
