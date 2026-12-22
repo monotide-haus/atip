@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "UndeclaredPlanReview2",
+    "role": "reviewer",
+    "session_id": "01a29df7-c640-750b-aeb6-dab2e4450031"
+  },
+  "at": "2026-12-22T13:44:12.622817666Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "undeclared-failures",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:ab25b1330823261d9b1dc024109c6367e89c67bd485156d7bd9351d023cccec1",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "1. An absent argument gets the default of its schema, as the JSON value the catalog publishes in `default`. The `false` of a boolean and the `0` of a count are filled too, although the catalog omits them.",
+    "prefix": ", the same for zod and Effect:\n\n",
+    "suffix": "\n2. `idempotencyKey` is left out"
+  },
+  "file_ref": ".canon/changes/undeclared-failures/brief.md:264",
+  "introduced_by": "4d2936d96065abe1c59037565ea9e59fe59b907d",
+  "kind": "finding",
+  "review_id": "01MAEZVSYCWS69VS3D6MXHBMZS",
+  "reviewed_sha": "4d2936d96065abe1c59037565ea9e59fe59b907d",
+  "reviewer": "UndeclaredPlanReview2",
+  "round": 2,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "summary": "F10 step 1 fills an absent argument with the default the catalog publishes, which is the DECODED default, so two different writes can share a fingerprint. With zod z.string().default(\"a\").transform((s) => s + \"!\") the catalog publishes \"a!\": {} and {\"x\":\"a!\"} are both bound to {\"x\":\"a!\"}, while the handler gets \"a!\" for the first and \"a!!\" for the second. Ran on the proposed fingerprint: the second request replays the first answer and never runs; 0.6.0 refuses it with IDEMPOTENCY_KEY_CONFLICT. prefault does the same. Fix: fill a wire value only, e.g. defineTool refuses a default d where decoding {x: d} does not give d again (add the F9 row), or say the fill uses the value the schema takes on the wire; add the case to Acceptance F10.",
+  "worktree_dirty": false
+}
