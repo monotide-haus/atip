@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "C20Planner",
+    "role": "planner"
+  },
+  "at": "2026-12-22T13:41:13.742195378Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "digest": "sha256:cd7b72e7ffdb8dcd25cb9a57fa2606f6e7b2227a56f23dbcd2582e88516373f0",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "malformed-argv",
+  "summary": "ATIP states which argv is malformed and the code, reason, field and exit status of each case",
+  "title": "One refusal for each malformed command line"
+}
