@@ -102,6 +102,18 @@ const EXTENSION_MEMBER = /^x-[a-z][a-z0-9-]*$/u;
 /** An `x-request-id` that names a request in an `UndeclaredFailure`: any other value could forge a log line or carry a secret. */
 const REQUEST_ID = /^[A-Za-z0-9._:-]{1,128}$/u;
 
+/** Whether `thrown` is an `UndeclaredFailure` or holds one along `cause`: printed, it would show the raw failure. */
+const holdsUndeclared = (thrown: unknown): boolean => {
+  const seen = new Set<object>();
+  let link = thrown;
+  while (typeof link === "object" && link !== null && !seen.has(link)) {
+    if (link instanceof UndeclaredFailure) return true;
+    seen.add(link);
+    link = "cause" in link ? link.cause : undefined;
+  }
+  return false;
+};
+
 export interface FetchHandlerOptions {
   /** The URL path prefix the tool is served under (`/api`; `""` at the root). */
   readonly base?: string;
@@ -137,7 +149,7 @@ export interface FetchHandlerOptions {
    * Called once per request when its response has been built (once the stream has ended, failed or been cancelled by its client, for a stream: exactly once), with the
    * operation it resolved to, the status, the `error.code` of a failure and, when a defect occurred, the first value thrown
    * or the `UndeclaredFailure`. It cannot change the response: what it returns is dropped, and a throw is reported on
-   * `console.error` and goes no further. An `UndeclaredFailure` it does not take (no `observe`, a throw of it, or a failure
+   * `console.error` and goes no further, without the thrown value when that is or wraps an `UndeclaredFailure`. An `UndeclaredFailure` it does not take (no `observe`, a throw of it, or a failure
    * after the client had cancelled a stream) is written as one line on `console.error`. Its `cause` is the raw failure:
    * written as it is to a log or a trace, it can carry a person's text or a secret, so log `operation`, `code` and
    * `requestId`.
@@ -320,7 +332,10 @@ export const fetchHandler = (
         ...(scope.defects.length === 0 ? {} : { error: scope.defects[0] }),
       });
     } catch (thrown) {
-      console.error("@monotide/atip: observe threw; the response is unchanged", thrown);
+      console.error(
+        "@monotide/atip: observe threw; the response is unchanged",
+        ...(holdsUndeclared(thrown) ? [] : [thrown]),
+      );
       const [first] = scope.defects;
       if (first instanceof UndeclaredFailure) console.error(first.message);
     }

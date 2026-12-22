@@ -521,6 +521,27 @@ describe("the answer and the log (F2)", () => {
     expect(lines()).toHaveLength(2);
   });
 
+  test("an observe that rethrows the failure, or wraps it, is reported without it: the raw failure is in no line", async () => {
+    const rethrown = [
+      (error: unknown) => error,
+      (error: unknown) => new Error("the log is full", { cause: error }),
+      (error: unknown) =>
+        new Error("the report failed", { cause: new Error("x", { cause: error }) }),
+    ];
+    for (const wrap of rethrown) {
+      logged.mockClear();
+      const { tool } = jobs("handler", () => failing("ELSEWHERE_DENIED"));
+      await fetchHandler(tool, {
+        observe: (event) => {
+          throw wrap(event.error);
+        },
+      })(get("run"));
+      expect(lines()).toEqual(["@monotide/atip: observe threw; the response is unchanged", LINE]);
+      // as `console.error` would print each argument: an error with its `cause`
+      expect(Bun.inspect(logged.mock.calls)).not.toContain(SECRET);
+    }
+  });
+
   test("a well-formed code is printed; anything else is (malformed code), on one line", async () => {
     for (const [code, printed] of [
       ["NOWHERE_DENIED", "NOWHERE_DENIED"],
