@@ -2,7 +2,7 @@
   "schema": "prior-art-receipt/1",
   "subsystemKind": "conformance-checker",
   "resolution": "internal-reuse",
-  "createdAt": "2026-12-22T19:05:59.984833589Z",
+  "createdAt": "2026-12-22T19:07:05.962231139Z",
   "createdBySession": "ses_9791dfe28056f869540c1f13",
   "canonBriefPath": ".canon/changes/malformed-argv/brief.md",
   "canonBriefSha256": "e55a0d1931fb6d3f20dbf3c2f88a96ded8c2a22788b0fbc7fea2784f72435bd3",
@@ -30,28 +30,28 @@
     {
       "repo": "monotide-haus/atip",
       "path": "spec/ATIP-0033-cli-command-line.md",
-      "sha256": "1957b1d1c1690c2c734a3b65f9f6c080354b427d989d752b7cf795763d888e97",
+      "sha256": "d0facd2fea41054a1372997cd5249df5bf77c8e3b035fb468cdcd5a2a2a94b66",
       "decision": "adopted",
-      "reason": "Sections 2.4 and 2.5 hold the cases and their order."
+      "reason": "Section 2.1: the grammar a tool accepts, which does not change. The document names no malformed case; this change adds them."
     },
     {
       "repo": "monotide-haus/atip",
       "path": "spec/ATIP-0034-cli-input.md",
-      "sha256": "c5207e9278c0361b17910055dcb01614e95b86c0e70bd8c815b006f7f8f614c2",
+      "sha256": "2bfbd862be0471b753fc3a1d71546185033928ec2236c4b44420876e185b0abb",
       "decision": "adopted",
-      "reason": "Section 3.2: the order of the refusals of a command line and its input document."
+      "reason": "Section 3.2: the order in which argv and the input document are read."
     },
     {
       "repo": "monotide-haus/atip",
       "path": "spec/ATIP-0024-request-processing.md",
-      "sha256": "24c03dbad399788d45df96c9bb410528e4e70d9f47cefc493079030ec25dad02",
+      "sha256": "de807dc2c536d717ab1e26ea9e238fc3387dd3662c1d425591ce2d7321c0f041",
       "decision": "adopted",
       "reason": "Section 1.1: input is validated before an idempotency key is reserved, so another payload must be valid."
     },
     {
       "repo": "monotide-haus/atip",
       "path": "spec/ATIP-0002-errors.md",
-      "sha256": "70ec4b8022ca2073cd64a860345ac52fae2725490dad0c37bd1807edfb14d0f1",
+      "sha256": "704b8942e289550d46b63a2dc2303c34536cb8de03ab054aeec0cd0f0816641c",
       "decision": "adopted",
       "reason": "Section 4: the codes and reasons the cases answer with; none is added."
     }
