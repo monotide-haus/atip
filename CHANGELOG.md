@@ -35,7 +35,9 @@ operation and the rule, and must change before it upgrades.
   refuses a collection's `create` without `async` when the data of a report or artifact output, or the end result of a
   stream output, can be no object or can lack a required string `id`: missing, optional, nullable, not a string or nested
   (`{ channel: { id } }`). One branch of a `oneOf` or `anyOf` that lacks it is enough. With `dryRun`, one output that has
-  it is enough. Fix: answer the created item as an object with `id` at the top level.
+  it is enough. Fix: answer the created item as an object with `id` at the top level. The rule reads the published JSON
+  Schema, so `id` must be required and a string there: a zod `.transform()` publishes no type until
+  `.pipe(z.string())` follows it, and an `id` with a decoding default is published as optional.
 - **Field selection cannot drop that `id` (ATIP-0030 1.1).** A report output of such a `create` that declares `fields`
   with `records: ""` must list `id` in `fields.keep`. Fix: list `id` in `keep` and remove it from `paths` and `default`
   (`?fields=id` still works). A dry-run report without `id` cannot keep it: drop its `fields`.
