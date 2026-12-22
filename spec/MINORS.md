@@ -8,7 +8,7 @@ The working list of each wire contract's open minor, generated from the headers 
 
 | Specification | Revision | Status | Title |
 | --- | --- | --- | --- |
-| `ATIP-0001` | 2.0 | draft | Response envelope |
+| `ATIP-0001` | 3.0 | draft | Response envelope |
 | `ATIP-0002` | 4.0 | draft | Errors |
 | `ATIP-0003` | 1.0 | draft | Warnings |
 | `ATIP-0004` | 3.1 | draft | Versions |
@@ -21,14 +21,14 @@ The working list of each wire contract's open minor, generated from the headers 
 | `ATIP-0011` | 1.0 | draft | CLI exit status |
 | `ATIP-0012` | 2.0 | draft | MCP revision |
 | `ATIP-0013` | 2.0 | draft | MCP result |
-| `ATIP-0014` | 1.1 | draft | HTTP status |
+| `ATIP-0014` | 2.0 | draft | HTTP status |
 | `ATIP-0015` | 2.1 | draft | HTTP problem details |
 | `ATIP-0016` | 1.0 | draft | HTTP caching |
 | `ATIP-0017` | 1.2 | draft | HTTP authentication |
 | `ATIP-0018` | 3.0 | draft | Operations |
 | `ATIP-0019` | 4.0 | draft | Input document |
 | `ATIP-0020` | 1.0 | draft | Argument domains |
-| `ATIP-0021` | 1.0 | draft | Steps |
+| `ATIP-0021` | 1.1 | draft | Steps |
 | `ATIP-0022` | 1.0 | draft | Catalog |
 | `ATIP-0023` | 1.0 | draft | Argument constraints |
 | `ATIP-0024` | 2.0 | draft | Request processing |
@@ -37,11 +37,11 @@ The working list of each wire contract's open minor, generated from the headers 
 | `ATIP-0027` | 2.0 | draft | Operation design |
 | `ATIP-0028` | 2.1 | draft | Paging |
 | `ATIP-0029` | 1.0 | draft | Field paths |
-| `ATIP-0030` | 1.0 | draft | Field selection |
+| `ATIP-0030` | 2.0 | draft | Field selection |
 | `ATIP-0031` | 1.0 | draft | Query profile |
 | `ATIP-0032` | 1.0 | draft | Included relations |
 | `ATIP-0033` | 3.0 | draft | CLI command line |
-| `ATIP-0034` | 2.0 | draft | CLI input document |
+| `ATIP-0034` | 3.0 | draft | CLI input document |
 | `ATIP-0035` | 2.0 | draft | CLI help and discovery |
 | `ATIP-0036` | 1.0 | draft | CLI artifacts |
 | `ATIP-0037` | 4.0 | draft | HTTP request |
@@ -54,7 +54,7 @@ The working list of each wire contract's open minor, generated from the headers 
 | `ATIP-0044` | 1.0 | draft | Accepted work |
 | `ATIP-0045` | 1.1 | draft | Streams |
 | `ATIP-0046` | 1.0 | draft | Guides |
-| `ATIP-0047` | 3.1 | draft | CLI batches |
+| `ATIP-0047` | 4.0 | draft | CLI batches |
 | `ATIP-0048` | 1.0 | draft | CLI streams |
 | `ATIP-0049` | 1.0 | draft | HTTP Idempotency-Key header |
 | `ATIP-0050` | 1.1 | draft | HTTP streams |

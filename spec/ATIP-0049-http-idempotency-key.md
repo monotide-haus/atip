@@ -5,7 +5,7 @@ status: draft
 requirement: optional
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0038@1.0, ATIP-0043@1.0]
+depends: [ATIP-0038@3.3, ATIP-0043@2.0]
 x-level: L2
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how `idempotencyKey` travels in the `Idempotency-Key` header and what a server answers when it is malformed, moved from the HTTP binding without a change of rule"}

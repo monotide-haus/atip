@@ -5,7 +5,7 @@ status: draft
 requirement: mandatory
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0040@1.0, ATIP-0046@1.0]
+depends: [ATIP-0040@2.0, ATIP-0046@1.0]
 x-level: L2
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how the guides are also served through the MCP Skills extension, with the capabilities and the refusal that go with it, moved from the MCP binding without a change of rule"}

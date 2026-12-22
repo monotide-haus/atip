@@ -5,7 +5,7 @@ status: draft
 requirement: optional
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0010@1.0, ATIP-0011@1.0, ATIP-0045@1.0]
+depends: [ATIP-0010@1.0, ATIP-0011@1.0, ATIP-0045@1.1]
 x-level: L2
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how stream items travel on stdout as NDJSON and set the exit status, moved from the CLI binding without a change of rule"}

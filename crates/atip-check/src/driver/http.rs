@@ -1,4 +1,4 @@
-//! The HTTP driver (ATIP-0037, ATIP-0038, ATIP-0014 to ATIP-0017, ATIP-0025 3.1, ATIP-0046, ATIP-0049 to ATIP-0052; approaches/checker.md 3.4): the tool runs as a server, started by the fixture's
+//! The HTTP driver (ATIP-0037, ATIP-0038, ATIP-0014 to ATIP-0017, ATIP-0022 1.1, ATIP-0025 2.1, ATIP-0046, ATIP-0049 to ATIP-0052; approaches/checker.md 3.4): the tool runs as a server, started by the fixture's
 //! `serve` entry once per sequence in its copy of the fixture state and stopped with its process group when the
 //! sequence is over; a request becomes the HTTP request ATIP-0037 Table T9 folds it into (its route under `/{surface}`, its
 //! method, its query string, its `Idempotency-Key` and its JSON body), rendered from the catalog, with the credential

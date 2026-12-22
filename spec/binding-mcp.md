@@ -38,7 +38,7 @@ conformance.
 | Stream | `start`, `event`, `end` items | `tools/call` result is the `end` item's `result` envelope; when `progressToken` was given, one `notifications/progress` per `event` item | ATIP-0054 1 |
 | Accepted work | `async: {monitor}`, `meta.work: {id, state, createdAt, updatedAt}` | When client declares `io.modelcontextprotocol/tasks`: `CreateTaskResult` (`resultType: "task"`) followed by `tasks/get`; otherwise: accepted envelope followed by monitor through `read` | ATIP-0055 1 and 2 |
 | Step `{operation, arguments}` | Transport-free step in `meta.next` | `tools/call` with `name` the effect of the target operation and `arguments: {operation, arguments}` | ATIP-0040 2 |
-| Discovery and guides | `schema`, `skills.list`, `skills.get` | `read` with `{operation: "schema"}` (and `skills.list` / `skills.get` at L2), `tools/list`, the first line of `instructions` in `server/discover`, and at L2 the derived Skills extension (`skills/list`, `skills/get`, `resources/list`, `resources/read`) | ATIP-0025 3.2, ATIP-0040 3.1 and 4, ATIP-0046 1, ATIP-0053 1 |
+| Discovery and guides | `schema`, `skills.list`, `skills.get` | `read` with `{operation: "schema"}` (and `skills.list` / `skills.get` at L2), `tools/list`, the first line of `instructions` in `server/discover`, and at L2 the derived Skills extension (`skills/list`, `skills/get`, `resources/list`, `resources/read`) | ATIP-0040 1.1, 3.1 and 4, ATIP-0022 1.1, ATIP-0025 2.1, ATIP-0046 1, ATIP-0053 1 |
 | Protocol version | — | `io.modelcontextprotocol/protocolVersion` `2026-07-28` in the `_meta` of every request; another version is JSON-RPC error `-32022` | ATIP-0012 2 |
 
 ## 2. Umbrella tools and request framing
@@ -95,9 +95,7 @@ The rows for the JSON-RPC errors of a malformed request (`-32700`, `-32600`, `-3
 
 ### 5.1. Authoritative discovery (`read` with `schema`, `skills.list` and `skills.get`)
 
-5.1.1. Moved to `ATIP-0025` 3.2.
-
-5.1.2. Not repeated here: the guide operations are in `ATIP-0046` 1, and they are served through the tool of their effect (`ATIP-0040` 1.1).
+5.1.1. Moved to `ATIP-0040` 1.1, `ATIP-0022` 1.1 and `ATIP-0025` 2.1.
 
 5.1.3. Moved to `ATIP-0040` 3.1.
 

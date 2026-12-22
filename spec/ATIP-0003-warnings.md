@@ -5,7 +5,7 @@ status: draft
 requirement: optional
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0002@1.0]
+depends: [ATIP-0002@4.0]
 registers: [meta-members]
 x-level: L0
 revisions:

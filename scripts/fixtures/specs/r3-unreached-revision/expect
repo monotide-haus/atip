@@ -1,0 +1,2 @@
+R3 spec/ATIP-0003-first.md: depends ATIP-0000@2.0, a revision ATIP-0000 has not reached: its revision is 1.1
+R3 spec/ATIP-0004-second.md: depends ATIP-0000@1.2, a revision ATIP-0000 has not reached: its revision is 1.1

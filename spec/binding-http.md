@@ -33,7 +33,7 @@ Events (SSE), and how an OpenAPI 3.2.1 document is derived mechanically from the
 | Failure response | `{ok: false, error, data?, meta}` | Deterministic 4xx/5xx status (ATIP-0014 Table T3), `Content-Type: application/problem+json`, RFC 9457 object (`type`, `title`, `status`, `detail`) carrying `ok`, `error`, `data?`, `meta` | ATIP-0015 1.1, ATIP-0014 3 |
 | Stream | `start`, `event`, `end` items | HTTP `200 OK`, `Content-Type: text/event-stream` (`event: start\|event\|end`, `data: <JSON>`) | ATIP-0050 1 |
 | Step `{operation, arguments}` | Transport-free step in `meta.next` | Folded from the catalog tree into method, path, URL query parameters, `Idempotency-Key` and JSON body | ATIP-0037 4 |
-| Discovery | `schema`, `skills.list`, `skills.get` | `GET`/`QUERY /{surface}/schema`, `GET /{surface}/schema/errors/{CODE}`, `GET /{surface}/skills`, `GET`/`QUERY /{surface}/skills/{id}`, derived `GET /{surface}/openapi.json`, and `/.well-known/api-catalog` (SHOULD) | ATIP-0025 3.1, ATIP-0015 2.1, ATIP-0046 1, ATIP-0052 1 |
+| Discovery | `schema`, `skills.list`, `skills.get` | `GET`/`QUERY /{surface}/schema`, `GET /{surface}/schema/errors/{CODE}`, `GET /{surface}/skills`, `GET`/`QUERY /{surface}/skills/{id}`, derived `GET /{surface}/openapi.json`, and `/.well-known/api-catalog` (SHOULD) | ATIP-0037 1.2 and 2.1, ATIP-0022 1.1, ATIP-0015 2.1, ATIP-0046 1, ATIP-0052 1 |
 
 ## 2. Routes, methods and request framing
 
@@ -105,9 +105,7 @@ Moved to `ATIP-0038` 2.
 
 ### 5.1. Authoritative discovery (`schema`, `/schema/errors/{CODE}`, `skills.list`, `skills.get`)
 
-5.1.1. Moved to `ATIP-0025` 3.1.
-
-5.1.2. Not repeated here: the guide operations are in `ATIP-0046` 1, and their routes are those of `ATIP-0037` 1.2.
+5.1.1. Moved to `ATIP-0037` 1.2 and 2.1, `ATIP-0022` 1.1 and `ATIP-0025` 2.1.
 
 5.1.3. Moved to `ATIP-0015` 2.1.
 

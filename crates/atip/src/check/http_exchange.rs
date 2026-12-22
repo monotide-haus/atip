@@ -1,4 +1,4 @@
-//! One request and response of the HTTP binding (ATIP-0037, ATIP-0038, ATIP-0014 to ATIP-0017, ATIP-0025 3.1, ATIP-0046, ATIP-0049 to ATIP-0052): authentication and the routes (ATIP-0038 Table T10 steps 1 to 5), the framing (steps 6 to 11), then the outcome of ATIP-0014 Table T3 and its headers, and the derived OpenAPI document.
+//! One request and response of the HTTP binding (ATIP-0037, ATIP-0038, ATIP-0014 to ATIP-0017, ATIP-0022 1.1, ATIP-0025 2.1, ATIP-0046, ATIP-0049 to ATIP-0052): authentication and the routes (ATIP-0038 Table T10 steps 1 to 5), the framing (steps 6 to 11), then the outcome of ATIP-0014 Table T3 and its headers, and the derived OpenAPI document.
 
 use std::collections::BTreeMap;
 use std::sync::LazyLock;

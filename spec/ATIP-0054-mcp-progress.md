@@ -5,7 +5,7 @@ status: draft
 requirement: optional
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0045@1.0, ATIP-0055@1.0]
+depends: [ATIP-0045@1.1, ATIP-0055@1.0]
 x-level: L2
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how a stream is returned over MCP and how its events, and the wait of a monitor, are reported through `notifications/progress`, moved from the MCP binding without a change of rule"}

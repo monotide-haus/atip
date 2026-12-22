@@ -451,7 +451,7 @@ only".
 | L1.flag-form | M | D | CLI only | every request answers the same in its T9 form and its flag and operand form | ATIP-0034 1.1, 4 |
 | L1.input-conflict | M | D | CLI only | an argument on argv and in `--input` with different values is `INPUT_CONFLICT` at its pointer; the same value merges | ATIP-0034 3.2 |
 | L1.control-in-document | M | D | CLI only | a control argument inside `--input` is `INPUT_INVALID`, reason `CONTROL_IN_DOCUMENT` | ATIP-0019 4.2; ATIP-0034 3.1 |
-| L1.input-framing | M | D | CLI only | each framing failure of `--input` is refused at `""` with its code and reserved reason; `--input` without a value is `SYNTAX` | ATIP-0033 2.4; ATIP-0034 1, 2; ATIP-0047 1.1 |
+| L1.input-framing | M | D | CLI only | each framing failure of `--input` is refused at `""` with its code and reserved reason; `--input` without a value is `SYNTAX` | ATIP-0033 2.4; ATIP-0034 1, 2 |
 | L1.argv-grammar | M | D | CLI only | joined and separate values answer the same, operands the same after `--`, a switch given twice the same as once, a comma list the same split and repeated, an empty piece refused | ATIP-0033 2, 3.2 |
 | L1.malformed-argv | M | D | CLI only | each malformed form of argv (a value missing, a value on a switch, a valued option repeated, an element that is no option, an operand too many) is refused with `SYNTAX` at `""`, exit 2 | ATIP-0033 2.4 |
 | L1.argv-order | M | D | CLI only | of several faults the first in the fixed order is the answer: no operation named, then an undeclared option, before a missing argument, an extra operand or an unreadable `--input` | ATIP-0033 2.5 |

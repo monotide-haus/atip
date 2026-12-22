@@ -5,7 +5,7 @@ status: draft
 requirement: optional
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0033@1.0]
+depends: [ATIP-0033@3.0]
 x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how an operation prints raw bytes in text mode and an envelope in JSON mode, moved from the CLI binding without a change of rule"}
@@ -24,7 +24,5 @@ In text mode (without `--json`), the operation writes the raw artifact bytes of 
 (with `--json`), it prints a standard response envelope whose `data` validates against the output's `schemaRef`.
 
 ## 2. `mediaType` in the catalog
-
-This is the half of rule 5 of `ATIP-0033` 5.2 that concerns artifacts; the half on batches is in `ATIP-0047` 3.
 
 An output has `mediaType` if and only if its `kind` is `"artifact"`.

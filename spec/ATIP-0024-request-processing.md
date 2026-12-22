@@ -5,7 +5,7 @@ status: draft
 requirement: mandatory
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0007@1.0, ATIP-0023@1.0]
+depends: [ATIP-0007@1.1, ATIP-0023@1.0]
 x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: the order in which a request is judged, moved from the core and Annex S without a change of rule"}

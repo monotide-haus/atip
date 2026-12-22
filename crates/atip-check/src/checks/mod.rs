@@ -317,12 +317,7 @@ pub const CHECKS: [Def; 99] = [
         1,
         M,
         false,
-        &[
-            "ATIP-0033 2.4",
-            "ATIP-0034 1",
-            "ATIP-0034 2",
-            "ATIP-0047 1.1",
-        ],
+        &["ATIP-0033 2.4", "ATIP-0034 1", "ATIP-0034 2"],
     )
     .on(CLI),
     def(
