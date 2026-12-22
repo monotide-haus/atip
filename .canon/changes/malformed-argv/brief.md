@@ -264,3 +264,5 @@ A caller that renders steps by ATIP-0034 4 sends none of these forms.
 - Arguments on argv beside a batch: the TypeScript package refuses them with `SYNTAX`, and the Rust crate merges them into each item.
 - Reasons the TypeScript package leaves out for `--input`: an empty value is answered without `EMPTY`.
 - The other contradictions of proposals/spec-split.md section 8.
+
+Approved: journey 2026-12-22T18:55:15Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAF8WH2SS2BQY6V63ZB69DPM)" (delegated to orchestrator secretariat under policy sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263 after review 01MAF8WH2SS2BQY6V63ZB69DPM) (code tree bd41da7b33dca96634a960ae681ecfc4a8259b44) (brief sha256:39fcb08e2e90ce2749b65543fb560c3d083992159cae4193acc9b347bb1b541d)
