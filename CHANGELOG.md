@@ -3,6 +3,13 @@
 What each version of the contract, the Rust crates and the TypeScript package changed, newest first. Unreleased
 versions are at the top.
 
+## Schemas, unreleased
+
+- **The JSON pointer pattern reads any text in linear time (issue #227).** `^(/([^~]|~[01])*)*$` could split a run of
+  slashes in every way, so 26 slashes and a `~` took half a second and each slash more doubled it. The pattern is now
+  `^(/([^~/]|~[01])*)*$` in `catalog.schema.json`, `envelope.schema.json`, `error.schema.json` and the TypeScript
+  package. It accepts the same texts: no document changes its verdict. The next release of each package carries it.
+
 ## TypeScript 0.9.0 (2026-12-23)
 
 - **A dry run uses no idempotency key (ATIP-0043 1 step 7, revision 3.0; issue #223).** A request with `dryRun: true` and

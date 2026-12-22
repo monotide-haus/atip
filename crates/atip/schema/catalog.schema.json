@@ -614,7 +614,7 @@
       "type": "object",
       "required": ["records", "paths"],
       "properties": {
-        "records": { "description": "RFC 6901 JSON pointer of the record array in data, or \"\" when data is the record.", "type": "string", "pattern": "^(/([^~]|~[01])*)*$" },
+        "records": { "description": "RFC 6901 JSON pointer of the record array in data, or \"\" when data is the record.", "type": "string", "pattern": "^(/([^~/]|~[01])*)*$" },
         "paths": { "type": "array", "items": { "$ref": "https://atip.chorok.dev/2/envelope.schema.json#/$defs/fieldPath" }, "minItems": 1, "uniqueItems": true },
         "keep": { "type": "array", "items": { "$ref": "https://atip.chorok.dev/2/envelope.schema.json#/$defs/fieldPath" }, "uniqueItems": true },
         "default": { "type": "array", "items": { "$ref": "https://atip.chorok.dev/2/envelope.schema.json#/$defs/fieldPath" }, "minItems": 1, "uniqueItems": true }
