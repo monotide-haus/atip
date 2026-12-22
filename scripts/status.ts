@@ -220,10 +220,18 @@ function approvalTime(line: string | undefined): string | null {
   return match?.[1] ?? null
 }
 
-/** The canon section, from the pinned canon. Scenarios remain uncollected while atip has none. */
+/** What the pinned canon answers to `args`. */
+function canon<T>(...args: string[]): T {
+  const run = Bun.spawnSync([process.execPath, "x", `@monotide/canon@${canonVersion}`, ...args, "--json"], { cwd: repo, stdout: "pipe", stderr: "pipe" })
+  if (!run.success) return fail(`canon ${canonVersion} ${args.join(" ")} --json failed: ${run.stdout.toString().trim() || run.stderr.toString().trim()}`)
+  return JSON.parse(run.stdout.toString()) as T
+}
+
+/** The current records of one kind. */
+const records = <T>(kind: string) => canon<{ data: { records: T[] } }>("query", "--kind", kind, "--all").data.records
+
+/** The canon section, from the pinned canon: its status, the scenarios with their subjects, and the scenarios a review names. */
 function askCanon(digest: string): Canon {
-  const run = Bun.spawnSync([process.execPath, "x", `@monotide/canon@${canonVersion}`, "status", "--json"], { cwd: repo, stdout: "pipe", stderr: "pipe" })
-  if (!run.success) return fail(`canon ${canonVersion} status --json failed: ${run.stderr.toString().trim()}`)
   type RawBrief = { change: string; brief?: string; briefExists?: boolean; approval?: string }
   type RawSubject = {
     id: string
@@ -235,13 +243,18 @@ function askCanon(digest: string): Canon {
     openBlockers: number
     briefs?: RawBrief[]
   }
-  const { data, meta } = JSON.parse(run.stdout.toString()) as { data: { statusVersion: number; canonVersion: string; subjects: RawSubject[] }; meta: { coverage?: { scenarios?: number } } }
+  const { data } = canon<{ data: { statusVersion: number; canonVersion: string; subjects: RawSubject[] } }>("status")
   if (data.canonVersion !== canonVersion) fail(`canon says ${data.canonVersion}; this collector is on canon ${canonVersion}`)
   if (data.statusVersion !== canonStatusVersion) fail(`canon status has statusVersion ${data.statusVersion}; this collector reads ${canonStatusVersion}`)
-  const scenarios = meta.coverage?.scenarios
-  if (scenarios !== 0) {
-    fail(`canon status lists ${String(scenarios)} scenarios: scripts/status.ts does not collect scenarios yet; teaching it to read scenarios and reviews is the change that adds the first`)
-  }
+  // The scenario records are an index of the .feature files that only this command writes.
+  canon("inventory", "sync")
+  const scenarios = Object.fromEntries(
+    records<{ scenario_id: string; subject_id?: string }>("scenario")
+      .map(({ scenario_id: id, subject_id: subject }) => [id, subject ?? fail(`the scenario ${id} names no subject: give it a tag @subject:<id>`)] as const)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  )
+  const reviewed = new Set(records<{ scenario_id?: string }>("review").map((record) => record.scenario_id))
+  const reviewedScenarios = Object.keys(scenarios).filter((id) => reviewed.has(id))
   const subjects: CanonSubject[] = [...data.subjects]
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     .map((subject) => ({
@@ -259,7 +272,7 @@ function askCanon(digest: string): Canon {
         approvedAt: approvalTime(entry.approval),
       })),
     }))
-  return { version: data.canonVersion, statusVersion: data.statusVersion, subjects, scenarios: {}, reviewedScenarios: [], inputsDigest: digest }
+  return { version: data.canonVersion, statusVersion: data.statusVersion, subjects, scenarios, reviewedScenarios, inputsDigest: digest }
 }
 
 /** The canon section: the stored one while no canon input changed since it was made, else canon's answer. */
