@@ -92,7 +92,8 @@ const childrenOf = (
     [def.right, at],
     ...(def.items ?? []).map((item, index) => [item, step(`[${index}]`)] as const),
     [def.rest, step("[]")],
-    ...(def.parts ?? []).map((part) => [part, at] as const),
+    // a part of a template literal is not sent on its own
+    ...(def.parts ?? []).map((part) => [part, { ...at, wire: false }] as const),
   ];
 };
 

@@ -9,7 +9,7 @@ import type { CatalogOperation } from "./catalog.ts";
 import { type FailureDetails, UndeclaredFailure } from "./codes.ts";
 import { type Envelope, failureEnvelope, failureOf, schemaVersionOf, unresolved } from "./core.ts";
 import { splitFieldList } from "./fields.ts";
-import { compact, isJsonObject, type Json, type JsonObject, sameJson } from "./json.ts";
+import { compact, isJsonObject, type Json, type JsonObject, sameJson, setMember } from "./json.ts";
 import { CONTROL_ARGUMENTS, type CliFacts, splitId } from "./operation.ts";
 import type { Tool } from "./tool.ts";
 
@@ -547,7 +547,7 @@ export const runCli = async (
             message: "an argument is given twice with different values",
             field: `/${name}`,
           });
-        document[name] = value;
+        setMember(document, name, value);
       }
     }
     // absent arguments from their environment variables (2.3.3)

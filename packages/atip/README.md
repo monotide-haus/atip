@@ -300,7 +300,9 @@ const input = Schema.Struct({
   after a `.transform()` or `.pipe()`, an Effect filter without a JSON Schema or on the decoded side of a
   transformation, a pattern without the `u` flag (Effect publishes no pattern without it), and a restriction of a
   repeatable argument's list (`.max(3)` on the array). It also refuses a domain outside the profile of ATIP-0020 at any
-  depth, such as a pattern with `.` or a `|` outside parentheses. Declare such a check as a validator.
+  depth, such as a pattern with `.` or a `|` outside parentheses. Declare such a check as a validator. Options of a library
+  string that its JSON Schema leaves to `format`, such as `z.url({ protocol })` or `z.jwt({ alg })`, are checked by the
+  decoder and are not in the published domain.
 - **Patterns.** A library's `\d` is published as `[0-9]` and its `(?:` as `(`, with the same meaning, so zod's date, time
   and email strings and Effect's `Schema.BigInt` define; nothing else in a pattern changes, and a hand-written domain is
   not rewritten. JSON Schema has no flags, so a pattern with `i`, `m` or `s` is refused: write both cases, as in `[Aa]`.

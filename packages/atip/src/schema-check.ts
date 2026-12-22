@@ -118,7 +118,8 @@ export const violation = (value: Json, schema: JsonObject): Violation | undefine
         if (typeof name === "string" && !Object.hasOwn(value, name))
           return { path: [name], shown: "", why: `must have ${name}`, missing: true };
     for (const [name, member] of Object.entries(value)) {
-      const own = properties[name];
+      // a caller names the member: `toString` is none the schema lists
+      const own = Object.hasOwn(properties, name) ? properties[name] : undefined;
       const rule = own ?? schema["additionalProperties"];
       if (rule === false)
         return {

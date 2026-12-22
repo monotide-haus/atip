@@ -159,6 +159,25 @@ describe("jsonArgument of a schema (Effect Schema)", () => {
     });
   });
 
+  test("a one-value Literals defines, as a member and as a plain argument", async () => {
+    const tool = probe(
+      Schema.Struct({
+        spec: effectJson(
+          Schema.Struct({ mode: Schema.Literals(["fast"]).annotate({ description: "How" }) }),
+        ).annotate(help),
+        level: Schema.Literals(["a"]).annotate({ description: "A level" }),
+      }),
+      { spec: { mode: "fast" }, level: "a" },
+    );
+    expect(domainOf(tool)["properties"]).toEqual({
+      mode: { type: "string", enum: ["fast"], description: "How" },
+    });
+    expect(argumentsOf(tool)[1]).toMatchObject({ valueType: "enum", possibleValues: ["a"] });
+    expect((await send(tool, { spec: { mode: "slow" }, level: "a" })).error).toMatchObject({
+      field: "/spec/mode",
+    });
+  });
+
   test("optional members, literals, an open map, unknown JSON and a sticky pattern define", async () => {
     const tool = probe(
       Schema.Struct({
@@ -511,6 +530,19 @@ describe("a hand-written domain is checked at every depth and not rewritten", ()
     expect(deep(inner)).toThrow(named(reason));
   });
 
+  test.each<[string, JsonObject]>([
+    ["anyOf", { anyOf: [{ type: "string" }] }],
+    ["allOf", { allOf: [{ type: "string" }] }],
+  ])("of an Effect input, a one-member %s stays as written and throws", (name, inner) => {
+    expect(() =>
+      probe(
+        Schema.Struct({
+          spec: effectJson({ type: "object", properties: { inner } }).annotate(help),
+        }),
+      ),
+    ).toThrow(`member inner: the domain keyword ${name} is outside the profile`);
+  });
+
   test("a member named $ref is a member", () => {
     expect(
       deep({ type: "object", properties: { $ref: { type: "string" } } }, { spec: {} }),
@@ -563,5 +595,56 @@ describe("a wrong nested value is refused at its member", () => {
       refused: true,
     });
     expect(String(refused.error?.["message"])).not.toMatch(/abc|02-30/);
+  });
+});
+
+describe("a member named after an inherited property is a member like any other", () => {
+  const written = (domain: JsonObject) => () =>
+    probe(z.object({ spec: zodJson(domain).meta(help) }), { spec: {} });
+  test.each<[string, () => Tool]>([
+    [
+      "a hand-written closed domain",
+      written({
+        type: "object",
+        properties: { a: { type: "string" } },
+        additionalProperties: false,
+      }),
+    ],
+    [
+      "a hand-written map of strings",
+      written({ type: "object", additionalProperties: { type: "string" } }),
+    ],
+    [
+      "an Effect struct",
+      () =>
+        probe(
+          Schema.Struct({
+            spec: effectJson(Schema.Struct({ a: Schema.optionalKey(Schema.String) })).annotate(
+              help,
+            ),
+          }),
+          { spec: {} },
+        ),
+    ],
+    [
+      "z.strictObject",
+      () =>
+        probe(
+          z.object({ spec: zodJson(z.strictObject({ a: z.string().optional() })).meta(help) }),
+          {
+            spec: {},
+          },
+        ),
+    ],
+  ])("%s refuses it at the member", async (_name, tool) => {
+    for (const name of ["toString", "constructor", "__proto__", "hasOwnProperty"]) {
+      // parsed, so that `__proto__` is a member of the document, as a binding reads it
+      const sent = JSON.parse(`{"spec":{"${name}":{"x":1}}}`) as JsonObject;
+      expect((await send(tool(), sent)).error, name).toMatchObject({
+        code: "INPUT_INVALID",
+        reason: "INVALID_VALUE",
+        field: `/spec/${name}`,
+      });
+    }
   });
 });

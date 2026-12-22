@@ -183,23 +183,28 @@ const refusalIn = (
 };
 
 /**
- * A JSON Schema with each `allOf` merged into its node where the merge says the same: Effect writes a check that
- * carries annotations (`.check(...).annotate({ description })`) as an `allOf` member. Merged, an argument's property
- * reads as one schema and an output as written by hand.
+ * A JSON Schema with each `allOf`, and each `anyOf` of one member, merged into its node where the merge says the same:
+ * Effect writes a check that carries annotations (`.check(...).annotate({ description })`) as an `allOf` member, and
+ * `Schema.Literals` of one value as such an `anyOf`. Merged, an argument's property reads as one schema and an output
+ * as written by hand. A hand-written domain, which the schema carries in its tag, stands as written.
  */
 const flattened = (node: Json): Json => {
   if (Array.isArray(node)) return node.map(flattened);
   if (!isJsonObject(node)) return node;
-  const out: Record<string, Json> = Object.fromEntries(
-    Object.entries(node).map(([key, value]) => [key, flattened(value)]),
+  let out: Record<string, Json> = Object.fromEntries(
+    Object.entries(node).map(([key, value]) => [key, key === TAG_KEY ? value : flattened(value)]),
   );
-  const all = out["allOf"];
-  if (!Array.isArray(all) || !all.every(isJsonObject)) return out;
-  let merged: Record<string, Json> | undefined = Object.fromEntries(
-    Object.entries(out).filter(([key]) => key !== "allOf"),
-  );
-  for (const member of all) merged = merged === undefined ? undefined : merge(merged, member);
-  return merged ?? out;
+  for (const key of ["allOf", "anyOf"]) {
+    const members = out[key];
+    if (!Array.isArray(members) || !members.every(isJsonObject)) continue;
+    if (key === "anyOf" && members.length !== 1) continue;
+    let merged: Record<string, Json> | undefined = Object.fromEntries(
+      Object.entries(out).filter(([name]) => name !== key),
+    );
+    for (const member of members) merged = merged === undefined ? undefined : merge(merged, member);
+    out = merged ?? out;
+  }
+  return out;
 };
 
 export const effectAdapter: SchemaAdapter = {

@@ -344,6 +344,48 @@ describe("the fingerprint of plain arguments is the one 0.6.0 stored", () => {
       });
 });
 
+const worded = inputs(
+  { a: "s" },
+  z.object({
+    a: z.string().meta({ ...d, cli: { position: 0 } }),
+    n: z.int().optional().meta(d),
+    b: z.boolean().optional().meta(d),
+    x: z
+      .number()
+      .optional()
+      .meta({ ...d, cli: { env: "PUT_X" } }),
+    idempotencyKey: key,
+  }),
+  Schema.Struct({
+    a: Schema.String.annotate({ ...d, cli: { position: 0 } }),
+    n: Schema.optionalKey(Schema.Int).annotate(d),
+    b: Schema.optionalKey(Schema.Boolean).annotate(d),
+    x: Schema.optionalKey(Schema.Finite).annotate({ ...d, cli: { env: "PUT_X" } }),
+    idempotencyKey: effectKey,
+  }),
+);
+
+describe("a document from an operand, flags and an environment variable", () => {
+  for (const library of LIBRARIES)
+    test(`${library}: is bound as the same document from HTTP and MCP`, async () => {
+      const { tool, rows, entered } = putting(worded[library]);
+      await runCli(tool, ["put", "s", "--n", "3", "--b", "--idempotency-key", "k", "--json"], {
+        env: { PUT_X: "1.50" },
+        stdinIsTty: true,
+        readStdin: async () => new Uint8Array(),
+        readFile: async () => new Uint8Array(),
+        stdout: () => {},
+        stderr: () => {},
+      });
+      const doc = { a: "s", n: 3, b: true, x: 1.5 };
+      for (const binding of ["http", "mcp"] as const)
+        expect(outcome(await send(tool, binding, doc))).toBe("ok");
+      const fingerprint = '{"a":"s","b":true,"n":3,"x":1.5}';
+      expect(rows).toEqual([fingerprint, fingerprint, fingerprint]);
+      expect(entered.count).toBe(1);
+    });
+});
+
 describe("another document under the same key is refused, and the handler ran once", () => {
   const cases: ReadonlyArray<
     readonly [string, Record<Library, InputSchema>, JsonObject, JsonObject]
@@ -445,6 +487,8 @@ describe("a key stored by 0.6.0", () => {
     test(`${library}: is refused for a date and for a transformed default`, async () => {
       expect(await repeat(dated[library], '{"at":{}}', { at: "2026-01-01" })).toEqual(REFUSED);
       expect(await repeat(transformedDefault[library], '{"x":"a!"}', {})).toEqual(REFUSED);
+      // the decoded default sent as a value reads like the stored text and is another payload
+      expect(await repeat(transformedDefault[library], '{"x":"a!"}', { x: "a!" })).toEqual(REFUSED);
     });
   }
 });

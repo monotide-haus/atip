@@ -21,6 +21,16 @@ export type JsonSchema = JsonObject;
 export const isJsonObject = (value: unknown): value is JsonObject =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+/** Gives `object` a member of its own: an assignment to `__proto__` would set the object's prototype instead. */
+export const setMember = (object: Record<string, Json>, name: string, value: Json): void => {
+  Object.defineProperty(object, name, {
+    value,
+    writable: true,
+    enumerable: true,
+    configurable: true,
+  });
+};
+
 /**
  * Whether `value` is a JSON value: null, a boolean, a finite number, a string, or an array or plain object of them. It
  * walks with a stack of its own, as `writeSorted` does, for values nested as deep as their bytes allow.

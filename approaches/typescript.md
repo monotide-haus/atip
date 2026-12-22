@@ -427,9 +427,8 @@ only in an argument without a schema default being absent or empty (`false`, a c
   (nothing happened: a refusal, `ATIP-0008 2`, or a defect in a destructive operation's `plan`, which makes no effect)
   and `unknown` (a defect or an undeclared failure after the package entered the code that makes the effect, the handler or
   a destructive operation's `commit`). `run` wraps that code in `Effect.suspend`, so a throw while it builds its effect is a defect
-  too. An unknown run answers `INTERNAL`, and its key is marked unknown when the operation declares `reconciliation`;
-  without it (a `replay-safe` operation) the key is released, since running the operation again makes no further
-  effect.
+  too. An unknown run answers `INTERNAL`, and its key is marked unknown. A repeat claims it and reconciles, or, without
+  a `reconciliation` (a `replay-safe` operation), runs the operation again, since that makes no further effect.
 - The signal for "the work cannot have started" is the handler's own answer, not a marker it must remember to call: a
   handler that knows nothing happened refuses, and anything it did not answer is unknown once it was entered. A
   `started()` marker would make every handler that forgets it release a key whose work did start.
