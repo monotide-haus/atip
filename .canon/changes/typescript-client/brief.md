@@ -1,5 +1,5 @@
 ---
-touches: [deletion]
+touches: []
 waive:
   - rule: prose.code-citation
     section: detail
@@ -69,7 +69,7 @@ That generator goes wrong where the contract is particular. Run on the reference
 |---|---|---|
 | Generated file, or types inferred from the declared operations | a generated file | a file to commit and to regenerate (F3) |
 | Input | `openapi.json` and the operation documents, both as the server serves them | one request per operation, unless a saved file is used |
-| Failures | returned, never thrown | the compiler stops a caller who uses `data` without looking at `ok`; it does not stop one who ignores the whole answer (F10) |
+| Failures | returned, never thrown | the compiler stops a caller who uses `data` without looking at `ok`; it does not stop one who ignores the whole answer, so the client reports every failure to one observer (F5) |
 | `effect` in the client | none | a caller on Effect writes a wrapper of a few lines (F9) |
 | Where the runtime lives | in the package, as `@monotide/atip/client` | the app installs `@monotide/atip`, which brings `zod` and `effect` to the disk, not to the bundle |
 
@@ -175,7 +175,7 @@ Source: packages/atip/src/operation.ts:31-35, ATIP-0002 2.2
 
 ### F4 One call
 
-`createClient({ baseUrl, headers?, fetch? })` makes the client. `baseUrl` is the address before `/v1`.
+`createClient({ baseUrl, headers?, fetch?, onFailure? })` makes the client. `baseUrl` is the address before `/v1`.
 
 - **Arguments** are one object, with the names of the operation's input document. The client puts each where ATIP-0037 3 wants it: path, query string, header or body.
 - **`GET` or `QUERY`:** a read without body arguments goes as `GET`, any other as `QUERY` (ATIP-0037 2.1). The caller does not choose.
@@ -216,6 +216,17 @@ Source: packages/atip/src/steps.ts:69-104, packages/atip/src/routes.ts:236-281, 
 - **`retryable`** of `network`, `foreign` and `cut` is `true` only where a repeat is safe: a read, an operation declared `replay-safe`, or a call with an `idempotencyKey`. A failed connection during any other write is not marked as repeatable.
 - **`unlisted`** is needed. A tool's `authorize` may refuse with any registered code, listed or not, and a newer server may have new ones. ATIP-0005 1.1 forbids failing on them. Without this case the type would promise what the server does not.
 - **The promise never rejects.** A bug in the caller's own `fetch` or `headers` arrives as `network` or `unsent`, with the thrown value in `cause`.
+
+**A failure nobody looks at.** A caller may await a call and ignore its answer, and no compiler says so. `onFailure` in the options of `createClient` is therefore called once for each failed answer, with the operation's id and the failure:
+
+```ts
+createClient({ baseUrl, onFailure: (operation, error) => log.warn(operation, error.code) });
+```
+
+- It observes and changes nothing. The caller gets the same answer with it or without it, so there is still one way to handle a failure.
+- What it throws, or a promise it returns that rejects, does not reach the call.
+- Each page of F7 is one answer. A stream is reported when its end is known: by `end()`, or by the loop that finds it cut.
+- `aborted` is reported too; the app decides what it logs.
 
 Source: packages/atip/src/core.ts:892-920, packages/atip/src/http.ts:619-631, packages/atip/src/codes.ts:11-58, ATIP-0002 1.2 and 2
 
@@ -265,12 +276,14 @@ The runtime uses `fetch`, `encodeURIComponent`, `JSON` and promises, which a Lyn
 
 `fetch` in the options is any function from a URL and `{ method, headers, body?, signal? }` to an object with `status` and `text()`. By default it is the `fetch` in scope when the call is made. Rules of one app, such as a fixed origin, a refusal of redirects or a deadline, belong in that function.
 
-**`effect` stays out.** The package serves tools written with zod and with Effect, and an app that calls a server need use neither. Adding `HttpApiClient` alone costs 65,200 B gzipped, against 2,307 B for a trial client of all 25 operations. A caller on Effect gets the typed error channel from the returned union:
+**`effect` stays out.** The package serves tools written with zod and with Effect, and an app that calls a server need use neither. Adding `HttpApiClient` alone costs 65,200 B gzipped, against 2,307 B for a trial client of all 25 operations. A caller on Effect gets the typed error channel from the returned union. The README holds this wrapper once, as one function that takes the call, and an app keeps one copy of it for all its calls:
 
 ```ts
-Effect.promise((signal) => client.members.get({ id }, { signal })).pipe(
-  Effect.flatMap((a) => (a.ok ? Effect.succeed(a.data) : Effect.fail(a.error))),
-);
+const call = <D, E>(send: (options: CallOptions) => Promise<{ ok: true; data: D } | { ok: false; error: E }>) =>
+  Effect.promise((signal) => send({ signal })).pipe(
+    Effect.flatMap((a) => (a.ok ? Effect.succeed(a.data) : Effect.fail(a.error))),
+  );
+call((options) => client.members.get({ id }, options));
 ```
 
 **Trial.** A throwaway version of the generator and the runtime was run against the reference tool. Its file passed the type check, with a complete `switch` and the wrong uses refused. Calls, failures, preview and commit, pages and the stream answered as described here.
@@ -295,7 +308,7 @@ Its callers move in one change, without a layer that imitates the old class:
 1. It raises `@monotide/atip` from 0.5 and works through the breaks of 0.6.0 to 0.8.0 and of the release this one follows.
 2. `client.itemsGet(x)` becomes `client.items.get(x)`: at least 40 calls in 15 files.
 3. A `catch` that tests for a server error's class becomes a test of `ok` and a `switch` over `code`: 23 such tests. Two more test for an error of the guard, which arrives as `network` with that error in `cause`. Where a call uses `data`, the compiler finds a failure that is not looked at.
-4. At least 16 calls await the answer and ignore it. Today their failure is thrown; after the move it would be lost without a word, and the compiler does not see it. Each gets a test of `ok`, found by searching for a statement that is only an `await` of a client call.
+4. At least 16 calls await the answer and ignore it. Today their failure is thrown; after the move it would be lost without a word, and the compiler does not see it. Each gets a test of `ok`, found by searching for a statement that is only an `await` of a client call. The app also gives `onFailure` its log, so that a call added later cannot fail unseen.
 5. Its check runs `atip-client generate --check` in place of its own.
 
 **Order.** This change is released after step 2 of `schema-from-code`, in the next minor. It needs two things from it:
@@ -303,7 +316,7 @@ Its callers move in one change, without a layer that imitates the old class:
 - the package's schema module, written from the declarations. The types `Meta`, `Hint` and the error object in `@monotide/atip/client` are printed from it by the same generator, and `scripts/validate.sh` fails when they differ. No shape is written a second time by hand.
 - the readonly document types. A type test holds the client's `Meta` and error equal to them.
 
-The client cannot use those document types directly: their declarations import `effect`, which an app may not have. Work on F1 to F3 can start before, as no published schema changes. The two changes edit the same README, changelog and export list, so they are not merged side by side.
+The client cannot use those document types directly: their declarations import `effect`, which an app may not have. Work on F1 to F3 can start before, as no published schema changes. Its first step generates a client from the real catalog of the server of ours. What does not fit there changes this brief before more is built. The two changes edit the same README, changelog and export list, so they are not merged side by side.
 
 | File | Change |
 |---|---|
@@ -331,6 +344,7 @@ Source: packages/atip/src/wire.ts:14, packages/atip/src/index.ts:9; the changes 
 | F4 | every request the client makes equals what `renderHttpStep` gives for the same step; `fields` with two paths is answered; a token renewed between two calls is used | the ids `..`, `.`, `a/b` and the verb of a collection action answer `unsent`, and `fetch` was not called |
 | F4, types | an optional argument may be left out | a missing required argument, an unknown one and a wrong type fail the type check |
 | F5 | every recorded HTTP refusal of `examples/http` for an operation of the catalog arrives with its code, reason and field; a `switch` over all codes leaves `never` | a code of another operation in the `switch` fails the type check; an unlisted code arrives as `unlisted` with `answered`; a proxy's page is `foreign`; a `fetch` that throws is `network`; none of them rejects |
+| F5, observer | a call whose answer is not looked at reaches `onFailure` once, with its operation and code; a success never does | an `onFailure` that throws, or returns a promise that rejects, leaves the answer as it is and raises nothing |
 | F5, repeat | `network` on a read, and on a write with a key, is `retryable` | on a write that is neither `replay-safe` nor keyed it is not |
 | F6 | a repeat with the same key replays the first answer; a commit with the digest of the preview is carried out | `commit: true` without `planDigest` fails the type check; an old digest is `PLAN_STALE`; a key with a space is `unsent` |
 | F7 | the members of the reference tool arrive on two pages, each once | a foreign cursor yields one `CURSOR_INVALID` and ends |
@@ -343,7 +357,7 @@ Source: packages/atip/src/wire.ts:14, packages/atip/src/index.ts:9; the changes 
 
 No question needs an answer before the work starts.
 
-- **Assumption:** failures are returned. Throwing would lose the types, as a `catch` has none, and offering both would give each app two styles. The price is the ignored answer of F10.
+- **Assumption:** failures are returned. Throwing would lose the types, as a `catch` has none, and offering both would give each app two styles. The price is the ignored answer, which `onFailure` makes visible.
 - **Assumption:** functions are grouped by collection, as the ids are, and all of them are in the bundle. A trial needs about 85 B for each operation, minified; functions exported one by one would save that and give up `client.members`.
 - **Assumption:** the app may install `@monotide/atip` for its runtime. A separate package would keep `zod` and `effect` off its disk, and would add a second version to release and to match with the generated file.
 - **Assumption:** members that `fields` can cut are optional even where the call selects nothing. Two types for each such output would be exact; five of the reference tool's own operations would gain from it, and none of the server of ours, which declares no `fields`.
@@ -351,7 +365,7 @@ No question needs an answer before the work starts.
 - **Assumption:** the generated file and the runtime come from one version of the package. After an upgrade the author generates again, and `--check` says when.
 - **Assumption:** a server that serves another major contract is refused, by the generator and by the client.
 - **Assumption:** the counts for the server of ours are those of its main branch on 2026-12-23. Its calls were counted by name, so calls through a renamed function are missing.
-- **Assumption:** its real catalog generates as the reference tool's did. It was not run, as it needs that server's build.
+- **Assumption:** its real catalog generates as the reference tool's did. It was not run, as it needs that server's build; the first step of the work runs it.
 
 ## Out of scope
 
