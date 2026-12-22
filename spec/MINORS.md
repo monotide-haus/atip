@@ -47,7 +47,7 @@ The working list of each wire contract's open minor, generated from the headers 
 | `ATIP-0037` | 4.0 | draft | HTTP request |
 | `ATIP-0038` | 3.3 | draft | HTTP request order |
 | `ATIP-0039` | 2.0 | draft | MCP call |
-| `ATIP-0040` | 2.0 | draft | MCP tools |
+| `ATIP-0040` | 3.0 | draft | MCP tools |
 | `ATIP-0041` | 3.0 | draft | Preview and commit |
 | `ATIP-0042` | 1.0 | draft | Dry run |
 | `ATIP-0043` | 4.0 | draft | Idempotency keys |

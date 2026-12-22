@@ -3,6 +3,18 @@
 What each version of the contract, the Rust crates and the TypeScript package changed, newest first. Unreleased
 versions are at the top.
 
+## TypeScript 0.10.0, crate atip 0.11.0 and checker atip-check 0.15.0 (2026-12-23)
+
+Raise the library and the checker together. `L1.mcp-tools-list` compares each description with the one of the contract, so
+the checker of one side fails a tool of the other.
+
+- **An MCP tool's description no longer sends a model to the whole listing (ATIP-0040 4.1, revision 3.0; issue #230).** It
+  said to call `read` with `{"operation":"schema"}` to discover the operations, though the `enum` of `operation` names them
+  all. A model then read the whole listing before each call. The description now points at the `schema` entry of the one
+  operation, and at the listing only when no name fits. In an evaluation with one model and four requests, the runs that
+  read the whole listing went from 8 of 8 to 0 of 12, and every answer was right.
+- No operation, argument or answer changes. A tool that builds `tools/list` with the package or the crate changes nothing.
+
 ## TypeScript 0.9.2 (2026-12-23)
 
 - **A refused second run keeps an unknown key (ATIP-0043 1 step 8, revision 4.0).** A `replay-safe` operation without
