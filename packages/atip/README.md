@@ -8,7 +8,7 @@ registries and the OpenAPI 3.2.1 document from those declarations, and serves th
 the CLI (`runCli`, `acme members list`), HTTP (`fetchHandler`, `GET /v1/members`) and MCP (`mcpHandler`, three tools
 named by effect: `read`, `write`, `destructive`) bindings.
 
-Version 0.5.0 is the current release. Version 0.3.0 cut over from `atip/1` to `atip/2`; no `atip/1` API remains in the
+Version 0.6.0 is the current release. Version 0.3.0 cut over from `atip/1` to `atip/2`; no `atip/1` API remains in the
 package. Tools on `atip/1` stay on `@monotide/atip` 0.1.
 
 ## Install
@@ -130,6 +130,19 @@ the reserved argument `id`); any other verb of a collection is a custom action a
 `on: "item"` when the verb alone does not say which. The CLI joins the words (`acme members list`), HTTP derives a route
 from them (`GET /v1/members`, `POST /v1/members/purge`, `POST /v1/members/{id}/tag`), and MCP takes the id as
 `operation`.
+
+Two declarations that break the contract are refused when they are made, by an error that names the operation and the
+rule:
+
+- **A `create` whose answer can lack `id`.** A `create` answers the created item, and HTTP answers `201` with its `id` in
+  `Location` (`ATIP-0018 1.5`), so `defineTool` requires an object with a required top-level string `id`. It reads the
+  published JSON Schema of each report and artifact output and of a stream's end result, through `$ref`, `allOf` and
+  every branch of a `oneOf` or `anyOf`. With `dryRun`, one such output is enough: declare the item and the dry-run report
+  as two outputs, each with a `when`, and name the output in the handler's answer. A report output that declares `fields`
+  with `records: ""` lists `id` in `keep` (so not in `paths` or `default`), and a dry-run report without `id` declares no
+  `fields`. A `create` with `async` and a root operation named `create` are not held to this.
+- **`IDEMPOTENCY_KEY_CONFLICT` without `idempotencyKey`.** `defineOperation` refuses the code in `errors`, in a
+  validator's `error` and in a constraint's `code` of an operation that does not take the key (`ATIP-0022 5.2`).
 
 `defineCollection({ collection, summary, parent?, singleton?, item?, query? })` declares a collection (`ATIP-0022 4.1`): a
 plural noun, its summary, the parent of a nested collection (whose operations take `parent`, as in
