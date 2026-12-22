@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "SchemaPlanReview2",
+    "role": "reviewer"
+  },
+  "at": "2026-12-22T11:48:01.406296435Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "schema-from-code",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:ec17f2dc8be0e5c2f80ca2980ab7c80f0e98d7afd3d20aa13202a01a2500e42b",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "`scripts/validate.sh`, run by CI, calls `--check` in place of comparing the two schema directories. It names each file that differs. In step 1 it also runs the parity check, so a hand edit merged from another branch is reported.",
+    "prefix": "ema at run time.\n\n### F3 Drift\n\n",
+    "suffix": "\n\n### F4 Parity and step 2\n\nStep"
+  },
+  "file_ref": ".canon/changes/schema-from-code/brief.md:89",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAES7PC86B78JX24FN5BQ8H6",
+  "reviewed_sha": "4920ae6394530e1da3bdb81dbd46fa3abe0ee7af",
+  "reviewer": "SchemaPlanReview2",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "summary": "P2. In step 1 the crate copy of the schemas loses its only guard. F3 replaces the directory comparison of scripts/validate.sh with `--check`, but in step 1 the generator writes only schema-generated/ (tasks.md:51), so crates/atip/schema/ is compared with schema/ by nothing until step 2, and no crate test compares the two. A hand edit or merge there ships unnoticed. Fix: keep `diff -r schema crates/atip/schema` in validate.sh in step 1 and replace it only in the step 2 commit.",
+  "worktree_dirty": false
+}

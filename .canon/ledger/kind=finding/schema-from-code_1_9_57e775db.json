@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "SchemaPlanReview2",
+    "role": "reviewer"
+  },
+  "at": "2026-12-22T11:55:46.694521577Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "schema-from-code",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:3101b8c2d2a227b8462db710c2eb58ca63b6985bc3b15c6516fc9fff728df92d",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- F2: a second run of the generator changes nothing. After a declaration change, the schema file, its crate copy and the package module are rewritten together.",
+    "prefix": "r `$id` fails the parity check.\n",
+    "suffix": "\n- F3: after a one-byte edit of "
+  },
+  "file_ref": ".canon/changes/schema-from-code/brief.md:140",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAES7PC86B78JX24FN5BQ8H6",
+  "reviewed_sha": "4920ae6394530e1da3bdb81dbd46fa3abe0ee7af",
+  "reviewer": "SchemaPlanReview2",
+  "round": 1,
+  "schema": 3,
+  "seq": 9,
+  "severity": "note",
+  "summary": "P3. F2 has no failure case in Acceptance: both sentences are success paths. Fix: add that a declaration the generator cannot name or emit fails the run, names it and writes no file.",
+  "worktree_dirty": false
+}

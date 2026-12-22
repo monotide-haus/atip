@@ -1,0 +1,82 @@
+{
+  "schema": "prior-art-receipt/1",
+  "subsystemKind": "schema-generation",
+  "resolution": "internal-reuse",
+  "createdAt": "2026-12-22T11:33:50.471401678Z",
+  "createdBySession": "ses_1927008c6303fbf35bf6b891",
+  "canonBriefPath": ".canon/changes/schema-from-code/brief.md",
+  "canonBriefSha256": "a6581dc4813135f658c84e3ed36a084fecd24c8a874f2f3fd3abaee783570a52",
+  "vaultSearches": [
+    {
+      "query": "generate JSON Schema from code and keep verdicts equal to hand-written schemas",
+      "hitsCount": 116,
+      "decision": "referenced",
+      "reason": "Judged by the first ten hit paths: none is a design for generating these schemas, and none is adopted."
+    },
+    {
+      "query": "schema drift",
+      "hitsCount": 98,
+      "decision": "referenced",
+      "reason": "Judged by the first ten hit paths: none is a design for generating these schemas, and none is adopted."
+    },
+    {
+      "query": "parity check before deleting hand-written copy",
+      "hitsCount": 112,
+      "decision": "referenced",
+      "reason": "Judged by the first ten hit paths: none is a design for generating these schemas, and none is adopted."
+    },
+    {
+      "query": "Effect Schema JSON Schema generation atip",
+      "hitsCount": 94,
+      "decision": "referenced",
+      "reason": "Design notes behind the owner-approved two-step replacement; the brief states the decision itself."
+    }
+  ],
+  "memorySearches": [
+    {
+      "query": "Effect Schema generate JSON Schema atip",
+      "hitsCount": 10,
+      "takeaway": "The owner approved replacing the 15 hand-written schemas in two steps. Schemas are declared in Effect Schema or zod, never ajv."
+    }
+  ],
+  "siblingDocsChecked": [
+    {
+      "repo": "monotide-haus/atip",
+      "path": "decisions/D47-zod.md",
+      "sha256": "0ce224792258c52fcaa65d8383576d2cd00d657b6fbe1c01904ccafffe029e6b",
+      "decision": "referenced",
+      "reason": "zod holds the wire shapes and the schema files are normative; this change revises that part."
+    },
+    {
+      "repo": "monotide-haus/atip",
+      "path": "decisions/D51-schema-libraries.md",
+      "sha256": "caa4d722f30ad0d3f880af2881688cd82bf7bb4a13976c976ec26a3bab9b8d17",
+      "decision": "adopted",
+      "reason": "One implementation of the wire shapes inside the package, and no JSON Schema validator dependency."
+    },
+    {
+      "repo": "monotide-haus/atip",
+      "path": "decisions/D48-decisions-outside-the-spec.md",
+      "sha256": "37042e10da9c569a4141934797c85c146dd4d248bc81515898ed941867c545bc",
+      "decision": "adopted",
+      "reason": "The decision is recorded in decisions/, not in the specification text."
+    }
+  ],
+  "adoptedInternalRefs": [
+    {
+      "repo": "monotide-haus/atip",
+      "path": "scripts/contract-schemas.ts",
+      "note": "A script writes a committed file from one source and a test compares them; the generator follows this."
+    },
+    {
+      "repo": "monotide-haus/atip",
+      "path": "scripts/check.ts",
+      "note": "The zod reading of the schemas is one of the parity check's readers."
+    },
+    {
+      "repo": "monotide-haus/atip",
+      "path": "crates/atip-check/src/report.rs",
+      "note": "schemars derivation, weighed for the Rust types and not taken because of their hand-written serializers."
+    }
+  ]
+}

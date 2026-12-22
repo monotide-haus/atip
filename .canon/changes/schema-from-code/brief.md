@@ -1,105 +1,168 @@
+---
+touches: [deletion]
+waive:
+  - rule: prose.code-citation
+    section: detail
+    reason: "the published schema paths, the keyword names and the Rust type names are what these steps change"
+  - rule: prose.length
+    section: detail
+    reason: "holds the 15 published files, the measurement the approval rests on and the list of covered Rust types"
+  - rule: prose.length
+    section: brief
+    reason: "the excess is the two tables and the measurement in Step detail"
+---
 # The contract's JSON Schemas are generated from code
 
-Source: journey's decision on guillotine #814 (retire the 15 hand-written JSON Schemas in two steps; team memory MEM-VIV-2612-1555-7); GOAL.md 12.1 item 3 ("hand-written JSON Schema is dropped; the source is Effect Schema code"); GOAL.md 15.2 item 28; no deprecation window (guillotine #781, GOAL.md line 436). Design: pelago chapter 17d, sections "Schema source moves" (p1-schema-canon, p5-schema-canon).
+Source: the owner approved replacing the 15 hand-written schemas in two steps; issue monotide-haus/atip#197; decisions/D47-zod.md, decisions/D51-schema-libraries.md. Work units and verify commands: tasks.md beside this file.
 
 ## Intent
 
-atip keeps 15 hand-written JSON Schema files, 99,789 bytes. Ten of them are the wire shapes, and the same shapes are written again in zod, in Rust types, in a TypeScript bundle module and in a byte copy for the crate. People keep the places equal by hand, with three checks. journey decided to make code the source and to delete the hand-written files once generated files give the same verdicts.
+atip keeps 15 hand-written JSON Schema files, 100,033 bytes. Ten describe the wire shapes, and people write the same shapes again in zod, in Rust types, in a TypeScript module and in a copy inside the Rust crate. Three checks hold some of these pairs equal. No check compares the Rust types with the schemas.
 
 ## Desired outcome
 
-- ==**Each of the 15 schemas has one source in code, and the JSON Schema file at its path is generated from that source.**==
-- One command writes every generated file, including the copy under `crates/atip/schema/`, and the CI check fails when a committed file differs from the command's output.
-- Every example of `examples/` gets the same verdict from the generated schemas as from the hand-written ones, before any hand-written file is deleted.
-- The `$id` and the path of every published schema stay as they are, so a consumer that reads `https://atip.chorok.dev/2/<name>.schema.json` sees no change.
-- After step 2 no hand-written JSON Schema, no zod copy of the wire shapes, no bundle module and no `diff -r` check remain.
+- ==**The published JSON Schemas stay normative, and code declarations are the only place to edit them.**==
+- One command writes every schema file, the crate's copies and the package's schema module. The repository check fails when a committed file differs.
+- Every document gets the same verdict from a generated schema as from the hand-written one, before any hand-written file is deleted.
+- The `$id`, the path and the `$defs` names of every published schema stay, and the derived OpenAPI documents do not change.
+- No hand-written schema, hand-written zod wire shape or copy comparison remains.
+- A Rust wire type that differs from its schema in a member name, a required member or a listed value fails the crate's tests.
 
 ## User flow
 
-1. F1 A schema consumer (canon, a TypeScript tool, the checker) reads a published schema → sees the same `$id` and the same verdict on every example → changes nothing.
-2. F2 An atip maintainer changes a wire shape in its declaration and runs the generator → sees the schema file and its crate copy rewritten together → commits both with the declaration.
-3. F3 A maintainer edits a generated schema file by hand and pushes → sees ==**the CI check fail with the file name and the first differing line**== → edits the declaration instead.
-4. F4 The owner runs the parity check before step 2 → sees, for each of the 15 files, how many documents got the same verdict and the keyword differences left for review → deletes the hand-written files only when every file agrees.
-5. F5 A tool author runs `@journeykit/atip/validate` after step 2 → gets the same problem lines for the same bad document → keeps the test suite unchanged.
+1. F1 A schema consumer reads a published schema → sees the same `$id`, the same definition names and the same verdict on every document → changes nothing.
+2. F2 A maintainer changes a wire shape in its declaration and runs the generator → sees the schema file, its crate copy and the package module rewritten → commits them with the declaration.
+3. F3 A maintainer edits a generated file by hand and pushes → sees ==**the repository check fail with the name of the file**== → edits the declaration instead.
+4. F4 The owner runs the parity check before step 2 → sees, per schema, the documents compared and every difference → lets step 2 start.
+5. F5 A tool author takes the release after step 2 → raises the library, the checker and the package together and records the OpenAPI document again → sees the same documents rejected.
+6. F6 A maintainer changes a Rust wire type or a schema → sees the crate's tests fail with the type and member → brings the two together.
 
 ## Step detail
 
 ### F1 The source of each schema
 
-The source in code is Effect Schema for all 15, because GOAL.md 12.1 and chapter 19a make Effect Schema the source and the JSON Schema a product. Rust keeps its hand-written serde types for the envelope; the `validate` feature already holds them to the schema. Generating Rust types from the schema stays open (chapter 17d, step 6).
+All 15 are declared in Effect Schema. Titles and descriptions are kept.
 
-| # | File | Read today by | Source today | Source after | Generated to |
-| --- | --- | --- | --- | --- | --- |
-| 1 | `schema/batch-report.schema.json` | crate `schema.rs`, `wire.ts`, `fake-tool` | hand-written JSON, zod copy, byte copy | Effect Schema `batchReport`, `batchItem` in `packages/atip/src/wire/` | `schema/`, `crates/atip/schema/` |
-| 2 | `schema/catalog.schema.json` | crate `bundle.rs`, `doc.rs`, `project/builtin.rs`; `bundle.ts`; canon by URL | same | `catalogData`, `tree`, `collection`, `operation`, `argument`, `output`, `schemas`, `errors` | same |
-| 3 | `schema/cli-input.schema.json` | crate `check/examples.rs`, `wire.ts` | same | `cliInput` | same |
-| 4 | `schema/envelope.schema.json` | crate `fields.rs`, `wire.ts`; `$ref`ed by catalog and stream-line | same | `envelope`, `success`, `failure`, `meta`, `work`, `page`, `truncated`, `warning` | same |
-| 5 | `schema/error.schema.json` | crate `error.rs`, `wire.ts`; canon by URL | same | `error`, `detail`, `hint` | same |
-| 6 | `schema/guide.schema.json` | `atip-check` `guides.rs`, `catalog.ts`; canon by URL | same | `guide` | same |
-| 7 | `schema/registry-entry.schema.json` | crate `bundle.rs`, `error.rs`, `codes.ts` | same | `registryEntry`, `reasonEntry` | same |
-| 8 | `schema/step.schema.json` | `atip-check` `exchange.rs`, `bundle.rs` | same | `step` | same |
-| 9 | `schema/stream-line.schema.json` | crate `schema.rs`, `wire.ts` | same | `streamLine`, `start`, `event`, `end` | same |
-| 10 | `schema/warning-entry.schema.json` | crate `schema.rs`, `codes.ts` | same | `warningEntry` | same |
-| 11 | `decisions/decisions.schema.json` | no script reads it; `decisions.json` names it in `$schema` | hand-written JSON | Effect Schema in `scripts/schemas/decisions.ts` | `decisions/` |
-| 12 | `docs/atip.cli.schema.json` | `docs/atip.cli.json` names it in `$schema`; `cli_spec.rs` writes that file | hand-written JSON | `scripts/schemas/cli-snapshot.ts`, reusing the catalog declaration | `docs/` |
-| 13 | `spec/ATIP-0000.header.schema.json` | `scripts/specs.ts` (rule R2) | hand-written JSON | `scripts/schemas/spec-header.ts` | `spec/` |
-| 14 | `spec/registries.schema.json` | `scripts/specs.ts` (rule X1) | hand-written JSON | `scripts/schemas/registries.ts` | `spec/` |
-| 15 | `spec/status.schema.json` | `scripts/status.ts`, `scripts/validate.sh` | hand-written JSON | `scripts/schemas/status.ts` | `spec/` |
+| Published file | Declared in | Read by |
+| --- | --- | --- |
+| `schema/` `batch-report`, `catalog`, `cli-input`, `envelope`, `error`, `guide`, `registry-entry`, `step`, `stream-line`, `warning-entry` (10 files, 55,122 bytes) | `packages/atip/src/wire/`, one module per file | crate, package, checker, consumers by `$id` |
+| `decisions/decisions.schema.json` | `scripts/schemas/` | named by the decision index; no script validates with it |
+| `docs/atip.cli.schema.json` | `scripts/schemas/` | named by the CLI snapshot |
+| `spec/ATIP-0000.header.schema.json` | `scripts/schemas/` | specification check |
+| `spec/registries.schema.json` | `scripts/schemas/` | specification check |
+| `spec/status.schema.json` | `scripts/schemas/` | status check |
 
-- The wire declarations replace `packages/atip/src/wire.ts` (zod, 670 lines). The runtime validators of `@journeykit/atip/validate` read them.
-- The generator is one script, `scripts/schemas.ts`, run as `bun run scripts/schemas.ts` (write) and `bun run scripts/schemas.ts --check` (compare, no write). It writes rows 1 to 10 twice, to `schema/` and to `crates/atip/schema/`, in one run.
-- Each generated file carries a `$comment` that names the generator and says not to edit; this is the only byte-level addition the hand-written files lack.
-- The 10 files of `crates/atip/schema/` stay in the crate so `cargo package` can embed them, but they become generated outputs and not copies.
+Each published definition is one declaration, and the generator names it; a name Effect chooses itself fails the run. A reference to another file is written by `$id`. A definition that only renames or extends another stays a reference plus the added keywords.
+
+Measured with `effect` 4.2.1, the version the lock file resolves (peer range `^4.2.0`), on all ten wire files. Their 89 definitions were declared in memory from the files, then emitted.
+
+| Compared | Result |
+| --- | --- |
+| Definition names per file | 89 of 89 kept, no other name |
+| References | same targets in every file, 42 across files by `$id`, none dangling |
+| Verdicts over 34,881 documents | emitted files 0 differ, Effect decoder 0 differ |
+| Components of the package's OpenAPI bundling | 99 and 99, none lost, contents equal; its 20 tests pass |
+| Reference checker on the emitted files | 1,076 passed, 0 failed, as today |
+
+The judge was python-jsonschema 4.19.2. With `additionalProperties: false`, `not`, `propertyNames` or `patternProperties` removed, the verdicts differ, so the comparison sees each. The registry schema, with 9 `if`, kept its verdicts on 19,197 documents.
+
+The emitted files differ from the hand-written ones in spelling only:
+
+- an empty schema stands for `true`;
+- seven `oneOf` branches gain `type: object`, and three of them hold `not` under `allOf`;
+- two required members are also listed as empty properties.
+
+The declarations follow these rules:
+
+- One statement gives both the decoder and the emitted keyword for `if` and `not`.
+- Unknown members are rejected when emitting and decoding.
+- An integer is any whole number, so 1e300 passes; a number is finite.
+- String length counts code points. Effect's own maximum counts code units and turns a `oneOf` into `anyOf`.
+- Generated files carry no `$comment`: at a file's root it would enter the ten whole-file components.
 
 ### F2 Generation
 
-- `scripts/validate.sh` calls `scripts/schemas.ts --check` in place of `diff -r schema crates/atip/schema`. `--check` regenerates in memory and names the first file that differs.
-- The bundle module `packages/atip/src/contract-schemas.ts` and its writer `scripts/contract-schemas.ts` go away: the OpenAPI bundle reads the declarations.
+`scripts/schemas.ts` writes every file in one run: the schema files, the crate copies and the package's committed schema module. `--check` compares without writing. The package reads that module and never emits a schema at run time.
 
 ### F3 Drift
 
-- A generated file that differs from the generator's output fails `scripts/validate.sh` and CI. The failure names the file.
+`scripts/validate.sh`, run by CI, calls `--check` in place of comparing the two schema directories. It names each file that differs. In step 1 it also runs the parity check, so a hand edit merged from another branch is reported.
 
-### F4 The parity check and step 2
+### F4 Parity and step 2
 
-- Step 1 adds the declarations, the generator and the parity check. It writes candidate files to `schema-generated/`. `ATIP-0004` 1.1 is revised: the declarations are normative and the schema files are their products.
-- From step 1 on, nobody edits the hand-written `schema/` files. They stay published only until step 2, and the parity check fails if their verdicts and the candidates' verdicts part.
-- The parity check runs both sets over the same documents: the 1,042 JSON files of `examples/` (valid and `invalid/`), the pattern cases of `scripts/regex-cases.json`, and edge values (1e300, a negative zero, an integer above 2^53).
-- It runs in both validators the repo already has: the zod reading in `scripts/check.ts` and the crate's `jsonschema` validator (`examples_verdict`). It prints one line per file: documents compared, verdicts that differ, keywords that differ.
-- It passes only when every verdict is equal and the owner has read the keyword-difference list, committed as `schema-generated/DIFFERENCES.md`.
-- The hand-written schemas use `if` (4 places), `not` (5), `propertyNames` (4) and `patternProperties` (32). Effect Schema 4.1.2 writes the last two for records. Whether it writes `if` and `not`, or a check-level `toJsonSchema` annotation can, is not measured; step 1 starts with that measurement.
-- Step 2 is one commit. It moves the generated files to `schema/` and `crates/atip/schema/` and deletes the 15 hand-written files, `wire.ts`, `contract-schemas.ts`, its writer script, `wire-parity.test.ts`, `bundle.test.ts`, the `diff -r` block of `scripts/validate.sh` and `schema-generated/`.
-- ==**No commit has two sources: until step 2 only the declarations are edited, and from step 2 on the hand-written files do not exist.**== Rollback is to revert the step 2 commit.
+Step 1 adds the declarations, the generator and the parity check, and writes candidates to `schema-generated/`. A new decision record states that the published schemas stay normative and are edited only through the declarations. It replaces the zod wire shapes of D47; D51's single implementation inside the package holds. No specification changes.
 
-### F5 The validate entry
+The parity check compares, for each of the 15:
 
-- `envelopeProblems`, `schemaAnswerProblems`, `streamLineProblems`, `guideProblems`, `batchReportProblems`, `registryEntryProblems` and `warningEntryProblems` keep their names and return `/pointer message` lines. Their wording may change where Effect words an issue differently; the set of documents they accept does not.
+- the verdicts of the hand-written and candidate files in the checker's zod reading, the crate's validator and the specification check's reader;
+- the verdict of the Effect decoder with that of the candidate file;
+- the set of `$defs` names, where a missing or added name fails;
+- that every `$ref` resolves, within its file or across files;
+- every component the package's bundling derives from the two, where any difference fails.
+
+Its documents are the 1,074 JSON and NDJSON files of `examples/`, 848 of them invalid. It adds the repository files that follow the five other schemas, and one-step mutations of both. It adds the pattern cases of `scripts/regex-cases.json`, 1e300, negative zero and an integer above 2^53. It passes when no verdict, name, reference or component differs. Other differences between the files are listed in `schema-generated/DIFFERENCES.md`, which the owner has read.
+
+Step 2 is one commit. Generated files replace the hand-written ones at their paths. The zod wire module, its parity test, the old module writer, the directory comparison, the parity check and `schema-generated/` are deleted. A permanent test then holds the decoder equal to the published files. Rollback is a revert of that commit.
+
+==**From step 1 nobody edits a hand-written schema, and no wire shape changes until step 2 is merged.**==
+
+### F5 The validate entry and the release
+
+The seven problem functions keep their names and return `/pointer message` lines. Wording may change. They accept what the published schema accepts. The package's `Wire` export becomes Effect Schema declarations.
+
+`atip`, `atip-check` and `@monotide/atip` are released together. They move 0.8.1 to 0.8.2, 0.10.3 to 0.10.4 and 0.6.0 to 0.7.0. `@monotide/atip` 0.6.0 is the release of issue #199, which goes first. A tool author raises all three, records `openapi.json` again and regenerates clients if it changed. The package measurement predicts no change.
+
+### F6 Rust types
+
+A test compares each type with its schema. `schemars` derivation is not used:
+
+- 12 implementations write JSON by hand, and a derive reads fields, so it would describe another shape.
+- A derived schema would be a second source that still needs comparing.
+- The published crate would gain a dependency. The test adds none, and default features still link no validator.
+
+The test serializes two values of each type. One sets every member; its names must equal the schema's `properties`, and it must validate. The other holds every required member at its empty, false, default or null value; its names must equal `required`. Types that read JSON read that second document back. Variants must equal the listed values.
+
+Member types and nullability are compared only as far as those two values validate. Types are built field by field, so a new field or variant stops compilation until listed. Members never written at their default are named in the test.
+
+| Source | Types | Compared with |
+| --- | --- | --- |
+| `doc.rs` | `Binding`, `Level`, `Effect`, `Idempotency`, `ValueType`, `On`, `Rule`, `Cli`, `Argument`, `ArgumentItem`, `TreeEntry`, `QueryField`, `Relation`, `Limits`, `Query`, `CollectionDoc`, `CollectionSummary`, `TreeDoc`, `When`, `Constraint`, `Validator`, `Fields`, `Output`, `InputDoc`, `OperationDoc`, `SchemasDoc` | catalog |
+| `envelope.rs` | `WorkState`, `Work`, `Page`, `Truncated`, `Warning`, `Meta`, `Envelope`, `StreamLine` | envelope, stream line |
+| `error.rs` | `Error`, `Hint`, `CodeInfo`, `ReasonInfo`, `WarningInfo` | error, registry entry, warning entry |
+| `step.rs` | `Step` | step |
+| `plan.rs` | `Effect`, `Preview` | the preview schema written in that file |
+
+Not covered: types of those files that are never a JSON document, and `Plan`, the digest input.
 
 ## Acceptance
 
-- ==**F1: every row of the table has a declaration and a generated file at its path with the same `$id` as today.**==
-- F2: running the generator twice leaves `git status` clean; running it after a declaration change rewrites both the `schema/` file and its crate copy.
-- F3: editing one byte of a generated file makes `scripts/schemas.ts --check` exit non-zero and name the file; this has a failing test (a mutation).
-- F4: the parity check reports zero differing verdicts over the 1,042 examples and the edge values, for all 15 files, in both validators, before step 2 starts.
-- F4: a mutation that removes one `required` member from a declaration makes the parity check report the examples it now accepts.
-- F4: after step 2, `git ls-files '*.schema.json'` lists only generated files, each with the `$comment`; `scripts/validate.sh`, `cargo test --workspace` and `bun test` pass.
-- F5: the existing tests of `@journeykit/atip/validate` pass unchanged in what they accept and reject.
+- ==**F1: each of the 15 published files is generated from a declaration and keeps its `$id` and `$defs` names.**== A missing name or another `$id` fails the parity check.
+- F2: a second run of the generator changes nothing. After a declaration change, the schema file, its crate copy and the package module are rewritten together.
+- F3: after a one-byte edit of a generated file, the check exits non-zero and names the file. A test makes that edit.
+- F4: the parity check reports no differing verdict, name or component for any of the 15 before step 2 starts. Removing one required member from a declaration makes it report the documents now accepted.
+- F4: after step 2, the validation script, the Rust workspace tests and the package tests pass, and no recorded OpenAPI document has changed.
+- F5: on every example and its one-step mutations, the validate entry accepts exactly what the published file accepts. An unknown member is rejected.
+- F6: an optional property added to a schema alone fails the test with its name. A required member that serialization drops when empty fails it. The default features still link no validator.
 
 ## Questions and assumptions
 
-- Assumed: the generator can express every keyword the 10 wire schemas use. If Effect cannot write `if` or `not` exactly, the owner rewrites that part of the declaration into keywords it can write and the parity check proves the rewrite. If no rewrite keeps the verdict, step 2 stops and the owner reports.
-- Assumed: `effect` becomes a root dev dependency at 4.1.2, the version `agent-governance` runs; the `@journeykit/atip` peer range `^4.1.1` is unchanged.
-- Assumed: `Wire`, which `@journeykit/atip` exports from its root as zod shapes, becomes Effect Schema declarations. Inside the team only `/validate` is used (pelago, nabom-log, oshiz-qa); this is a breaking change of the package export and goes in `breaking-changes/atip-owner.md`.
-- Open: `zod` stays in `dependencies` for the `./zod` adapter in this change. Moving it to an optional peer is chapter 17d wait item 2 and waits for journey's answer.
-- Open: row 15 `spec/status.schema.json` is the shape effectrum also keeps a copy of, and pelago pins effectrum's copy. This change generates atip's file only; whether effectrum follows is for effectrum's owner.
-- Open: no script validates `decisions/decisions.json` today. Assumed: the generator's check also validates it, since the schema becomes cheap to read.
-- Open: the language of this brief. `canon.yaml` leaves `language` unset and the atip repo is English, so the brief is English; say if Korean is wanted.
+- Assumed: declarations written by hand reach the measured result. The measurement built them from the files.
+- Assumed: the crate's validator and OpenAPI bundling accept the emitted files. Neither was run; step 1 runs the bundling first and stops on a dangling reference.
+- Assumed: the five repository schemas emit the same way. Only the registry schema was measured, and by hand-declared shape.
+- Assumed: later `effect` 4 releases decide as 4.2.1 does.
+- Assumed: replacing the zod `Wire` export breaks the package interface; 0.7.0 and a changelog entry carry it. Importers outside this repository were not measured.
+- Assumed: issue #199 changes the package's catalog and operation checks only, so no wire shape and no published schema moves before this change starts.
+- Assumed: zod stays a dependency, because operations may be declared with it.
+- Assumed: the generator's check also validates the decision index, which no script validates today.
+- Open: another repository keeps a copy of the status schema. This change generates atip's file only.
+- Open: this brief is English like the repository, and the project configuration sets no language.
 
 ## Out of scope
 
-- Generating the Rust envelope types from the schema or the schema from Rust types.
-- Moving `zod` to an optional peer dependency, and renaming the `@journeykit` scope.
-- Changing any wire shape, any code name or any rule of the specifications; the verdicts stay the same.
-- The registry data files (`spec/registries/*.json`, the TypeScript code constants, the fixture rows), which chapter 17d step 7 generates later.
-- Switching canon, effectrum or pelago to another path or URL. Canon reads the hosted URLs, which do not change; effectrum keeps copies pinned at a commit, and a later pin bump gets the generated file at the same path. A consumer found to read a file by another path becomes a separate issue.
-- A deprecation window or a period in which both sets of files are published (guillotine #781).
+- The types of the checker's fixture file, which the issue also names; that file format has no schema.
+- Generating Rust types from schemas, or schemas from Rust types.
+- Making zod an optional dependency.
+- Changing what any document may contain, any code name or any specification.
+- The registry data files and the code constants generated from them.
+- Moving any consumer to another path or URL.
+- A deprecation window, or both sets of files published side by side.
