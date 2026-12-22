@@ -80,7 +80,7 @@ stream-exit-differs-from-end.json	cli.exit-status
 stream-missing-end.json	stream.cut-off
 stream-on-success-as-one-envelope.json	cli.stream-success-as-one-envelope
 two-documents-on-stdout.json	cli.stdout-document-count
-unexpected-operand.json	cli.unexpected-operands
+unexpected-operand.json	cli.malformed-argv
 unknown-work-exit-1.json	cli.exit-status
 wait-ends-working.json	work.wait-ends-done
 wait-without-wait.json	work.monitor-without-wait-fails
@@ -92,3 +92,8 @@ fields-meta-order.json	fields.meta-order
 id-is-verb-answered.json	id.verb-collision
 parent-is-verb-answered.json	parent.verb-collision
 fields-meta-map-keys-last.json	fields.meta-order
+malformed-argv-value-missing.json	cli.malformed-argv
+malformed-argv-value-on-switch.json	cli.malformed-argv
+malformed-argv-option-repeated.json	cli.malformed-argv
+malformed-argv-not-an-option.json	cli.malformed-argv
+malformed-argv-option-undeclared.json	cli.malformed-argv

@@ -83,7 +83,7 @@ assert.deepEqual(envelopeProblems(shown), []);
 assert.deepEqual(shown.data, { id: "7", name: "Ada" });
 
 stdout = "";
-assert.equal(await runCli(acme, ["schema", "members", "get", "--json"], io), 0);
+assert.equal(await runCli(acme, ["schema", "members.get", "--json"], io), 0);
 assert.deepEqual(schemaAnswerProblems(JSON.parse(stdout)), []);
 
 const http = fetchHandler(acme);

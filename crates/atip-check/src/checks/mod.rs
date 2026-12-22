@@ -130,7 +130,7 @@ const M: Strength = Strength::Must;
 const S: Strength = Strength::Should;
 
 /// Every check, in the order the report lists them.
-pub const CHECKS: [Def; 97] = [
+pub const CHECKS: [Def; 99] = [
     def("L0.envelope", 0, M, true, &["ATIP-0001 1"]),
     def("L0.no-null", 0, M, true, &["ATIP-0001 1.4"]),
     def("L0.compact", 0, M, true, &["ATIP-0001 1"]),
@@ -197,7 +197,7 @@ pub const CHECKS: [Def; 97] = [
         1,
         M,
         true,
-        &["ATIP-0024 1.1", "cli 6.4"],
+        &["ATIP-0024 1.1", "ATIP-0033 2.4"],
     )
     .on(CLI),
     def("L1.version", 1, M, true, &["ATIP-0035 1.1"]).on(CLI),
@@ -317,7 +317,12 @@ pub const CHECKS: [Def; 97] = [
         1,
         M,
         false,
-        &["cli 6.4", "ATIP-0034 1", "ATIP-0034 2", "ATIP-0047 1.1"],
+        &[
+            "ATIP-0033 2.4",
+            "ATIP-0034 1",
+            "ATIP-0034 2",
+            "ATIP-0047 1.1",
+        ],
     )
     .on(CLI),
     def(
@@ -328,6 +333,8 @@ pub const CHECKS: [Def; 97] = [
         &["ATIP-0033 2", "ATIP-0033 3.2"],
     )
     .on(CLI),
+    def("L1.malformed-argv", 1, M, false, &["ATIP-0033 2.4"]).on(CLI),
+    def("L1.argv-order", 1, M, false, &["ATIP-0033 2.5"]).on(CLI),
     def("L2.help-guide", 2, M, true, &["ATIP-0035 1.3"]).on(CLI),
     def("L2.destructive-preview", 2, M, false, &["ATIP-0041 1.1"]),
     def("L2.destructive-stale", 2, M, false, &["ATIP-0041 1.3"]),
@@ -336,7 +343,7 @@ pub const CHECKS: [Def; 97] = [
     def("L2.dry-run", 2, M, false, &["ATIP-0042 1"]),
     def("L1.idempotency", 1, M, false, &["ATIP-0008 3.1"]),
     def("L2.idempotency-key", 2, M, false, &["ATIP-0043 1"]),
-    def("L2.work", 2, M, false, &["ATIP-0044 1", "cli 6.2"]),
+    def("L2.work", 2, M, false, &["ATIP-0044 1"]),
     def(
         "L2.stream",
         2,

@@ -3,9 +3,10 @@
 //!
 //! clap is the one description of the syntax: `atip schema` projects the tree with the `atip` crate ([`crate::spec`]),
 //! and a request is read in the order ATIP-0034 3.2 gives: `--help` and `--version` with `--json` refused once the
-//! path resolved, the command words resolved (`OPERATION_NOT_FOUND`, `OPERATION_REQUIRED`), argv parsed by clap, then
-//! `--input` framed, merged and validated by `atip::input::read` against the operation's full argument set. Every parse
-//! failure of clap is mapped once, here, onto `INPUT_INVALID` with its reason and the argument's pointer.
+//! path resolved, a malformed argv refused by `atip::argv_refusal` (ATIP-0033 2.4 and 2.5), the command words resolved
+//! (`OPERATION_NOT_FOUND`, `OPERATION_REQUIRED`), argv parsed by clap, then `--input` framed, merged and validated by
+//! `atip::input::read` against the operation's full argument set. Clap's value, requirement and conflict failures are
+//! mapped once, here, onto `INPUT_INVALID` with its reason and the argument's pointer.
 
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -89,6 +90,8 @@ pub fn command() -> Command {
         .version(env!("CARGO_PKG_VERSION"))
         .disable_help_subcommand(true)
         .color(clap::ColorChoice::Never)
+        // a switch given again means what it means once; a valued option given again is refused before clap reads argv
+        .args_override_self(true)
         .arg(
             Arg::new("json")
                 .long("json")
@@ -157,84 +160,43 @@ fn path_words(args: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// The name of the argument a clap error context names (`--level <LEVEL>`, `--bogus-xyz`, `[OPERATION]`).
-fn argument_of(error: &clap::Error) -> Option<(String, bool)> {
+/// The name of the argument a clap error context names (`--level <LEVEL>`, `[OPERATION]`).
+fn argument_of(error: &clap::Error) -> Option<String> {
     let Some(ContextValue::String(rendered)) = error.get(ContextKind::InvalidArg) else {
         return None;
     };
     let first = rendered.split_whitespace().next().unwrap_or_default();
     let flag = first.split('=').next().unwrap_or_default();
     match flag.strip_prefix("--") {
-        Some(long) => atip::id::argument_of_flag(long)
-            .or_else(|| Some(atip::id::camel_case(long)))
-            .map(|name| (name, true)),
-        None if flag.starts_with('-') => Some((flag.trim_start_matches('-').to_string(), true)),
-        None => Some((
-            atip::id::camel_case(
-                &flag
-                    .trim_matches(|c: char| matches!(c, '[' | ']' | '<' | '>' | '.'))
-                    .to_lowercase(),
-            ),
-            false,
+        Some(long) => atip::id::argument_of_flag(long).or_else(|| Some(atip::id::camel_case(long))),
+        None if flag.starts_with('-') => Some(flag.trim_start_matches('-').to_string()),
+        None => Some(atip::id::camel_case(
+            &flag
+                .trim_matches(|c: char| matches!(c, '[' | ']' | '<' | '>' | '.'))
+                .to_lowercase(),
         )),
     }
 }
 
-/// The refusal of clap's parse failure `error` for `args`, in the operation the path resolved to.
+/// The refusal of clap's parse failure `error` for `args`, an argv `atip::argv_refusal` accepted, in the operation the
+/// path resolved to: a value, a requirement or a conflict.
 pub fn refusal_of(error: &clap::Error, args: &[String]) -> Refusal {
-    let catalog = described().catalog();
-    let words = path_words(args);
-    let resolved = match help::resolve(catalog, &words) {
-        Ok(resolved) => resolved,
-        Err(error) => return Refusal::new(None, error),
+    let id = help::resolve(described().catalog(), &path_words(args))
+        .ok()
+        .and_then(|resolved| resolved_id(&resolved));
+    let invalid = |reason: &'static str| {
+        Error::core("INPUT_INVALID", error.kind().to_string()).reason(reason)
     };
-    let id = resolved_id(&resolved);
-    let invalid = |reason: &'static str, message: String| {
-        Error::core("INPUT_INVALID", message).reason(reason)
+    let reason = match error.kind() {
+        ErrorKind::InvalidValue | ErrorKind::ValueValidation => "INVALID_VALUE",
+        ErrorKind::ArgumentConflict => "CONSTRAINT",
+        ErrorKind::MissingRequiredArgument => "MISSING_ARGUMENT",
+        _ => return Refusal::new(id, invalid("SYNTAX").field("")),
     };
-    let message = error.kind().to_string();
-    let refused = match error.kind() {
-        ErrorKind::MissingSubcommand | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand => {
-            match help::require_operation(catalog, &words) {
-                Err((_, error)) => error,
-                Ok(_) => invalid("SYNTAX", message).field(""),
-            }
-        }
-        ErrorKind::InvalidSubcommand => match help::resolve(catalog, &words) {
-            Err(error) => error,
-            Ok(_) => invalid("SYNTAX", message).field(""),
-        },
-        ErrorKind::UnknownArgument => match argument_of(error) {
-            Some((name, true)) => invalid(
-                "UNKNOWN_ARGUMENT",
-                "an argument the operation does not declare".to_string(),
-            )
-            .field(atip::pointer([name.as_str()])),
-            _ => invalid("SYNTAX", "an operand too many".to_string()).field(""),
-        },
-        ErrorKind::InvalidValue | ErrorKind::ValueValidation => {
-            let mut refused = invalid("INVALID_VALUE", message);
-            if let Some((name, _)) = argument_of(error) {
-                refused = refused.field(atip::pointer([name.as_str()]));
-            }
-            refused
-        }
-        ErrorKind::ArgumentConflict => {
-            let mut refused = invalid("CONSTRAINT", message);
-            if let Some((name, _)) = argument_of(error) {
-                refused = refused.field(atip::pointer([name.as_str()]));
-            }
-            refused
-        }
-        ErrorKind::MissingRequiredArgument => {
-            let mut refused = invalid("MISSING_ARGUMENT", message);
-            if let Some((name, _)) = argument_of(error) {
-                refused = refused.field(atip::pointer([name.as_str()]));
-            }
-            refused
-        }
-        _ => invalid("SYNTAX", message).field(""),
-    };
+    let mut refused = invalid(reason);
+    if let Some(name) = argument_of(error) {
+        refused = refused.field(atip::pointer([name.as_str()]));
+    }
     Refusal::new(id, refused)
 }
 
@@ -263,6 +225,9 @@ pub fn parse(args: &[OsString]) -> Result<Parsed, Refusal> {
             .ok()
             .and_then(|resolved| resolved_id(&resolved));
         return Err(Refusal::new(id, request.refusal(catalog, TOOL)));
+    }
+    if let Some((resolved, error)) = atip::argv_refusal(catalog, &args) {
+        return Err(Refusal::new(resolved_id(&resolved), error));
     }
     let matches = match root
         .clone()

@@ -347,7 +347,7 @@ const generate = (specs: Spec[]): Record<string, string> => {
 // ---- spec/LEVELS.md (ATIP-0009 1.2): the level of each body, and the sentences of another level ----
 // X6 reads the numbered specifications (`spec/ATIP-*.md`) and no other file of spec/. The four documents they were divided from
 // (`spec/core.md`, `spec/binding-*.md`) and the annexes have no `x-level`, so no level is theirs to state. Most of what they hold is a
-// pointer to the specification a section moved to (the two tables that have not moved, `binding-cli.md` 6.2 and 6.4, name no level).
+// pointer to the specification a section moved to.
 // The exception is the lists of what the checker verifies (`binding-mcp.md` 8.2, `binding-cli.md` 10.2): informative, they name levels
 // ("at L2", "(L1)") of checks. Those levels are the checker's, held by the table of `approaches/checker.md` 6, which `scripts/levels.ts`
 // measures against the specifications; the lists themselves are not measured, so they are kept true by review, and when a rule of the

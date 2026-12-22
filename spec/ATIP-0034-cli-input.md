@@ -10,6 +10,7 @@ registers: [cli-flags, core-codes, reasons]
 x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how one JSON document gives an operation's arguments on the command line, how it merges with argv, and how a caller renders a step into argv, moved from the CLI binding without a change of rule"}
+  - {rev: "2.0", date: "2026-12-22", class: major, author: atip-COL, reviewer: BriefReview, summary: "malformed argv is refused before `--input` is read"}
 ---
 
 # ATIP-0034: CLI input document
@@ -28,8 +29,8 @@ Shape: `schema/cli-input.schema.json`.
 1.2. A value starting with `{` or `[` is parsed as inline UTF-8 JSON; `-` reads UTF-8 from stdin until EOF; any other
 value is read as a file-system path relative to the current working directory (prefix a file literally named `{x}` as
 `./{x}`). An empty argument value, an empty file or stdin, or an unreadable file is refused with `INPUT_INVALID` (reason
-`EMPTY` or `UNREADABLE`), `field` `""`. Giving `--input` more than once or without a value is refused with
-`INPUT_INVALID` (reason `SYNTAX`).
+`EMPTY` or `UNREADABLE`), `field` `""`. `--input` given more than once or without a value is malformed argv
+(ATIP-0033 2.4).
 
 1.3. Passing `--input -` when stdin is attached to a terminal (TTY) is refused immediately with `INPUT_INVALID`,
 reason `STDIN_TTY`, `field` `""`.
@@ -57,10 +58,10 @@ item. If any control argument key appears in `--input`, the tool refuses with `I
 3.2. **Processing and merge with argv.** Steps 1–6 read no workspace state; the first failure answers with exit 2 and
 nothing changed:
 
-1. **Read and frame** `--input` (sections 1 and 2, and ATIP-0047 1.1 and 1.2): enforce `input.maxBytes` (`INPUT_TOO_LARGE`) and parse JSON (`INPUT_INVALID`
+1. **Refuse malformed argv** (ATIP-0033 2.4). Then **read and frame** `--input` (sections 1 and 2, and ATIP-0047 1.1 and 1.2): enforce `input.maxBytes` (`INPUT_TOO_LARGE`) and parse JSON (`INPUT_INVALID`
    with `EMPTY`, `UNREADABLE`, `STDIN_TTY`, `NOT_JSON`, `NOT_OBJECT`, `BATCH_UNSUPPORTED`, or `CONTROL_IN_DOCUMENT`).
 2. **Parse argv** options and positional operands according to ATIP-0033 2 (without checking `required` or `constraints` yet, so
-   that `--input` may supply required arguments such as `id`). Malformed argv refuses here with `INPUT_INVALID`.
+   that `--input` may supply required arguments such as `id`).
 3. **Compare and merge** explicit arguments given on argv with those in the `--input` document: if an argument is given
    explicitly on both argv and `--input` with different normalised values (arrays compared in element order, objects by
    members), refuse with `INPUT_CONFLICT`, `field` `"/<name>"` (`"/id"`, `"/round"`). If both give the exact same

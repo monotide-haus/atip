@@ -4,6 +4,10 @@
 
 ## Major changes
 
+- 2026-12-22 · ATIP-0002@4.0 · `INPUT_CONFLICT` is between argv and `--input`; an option given twice on argv is malformed (ATIP-0033 2.4) (author atip-COL; reviewer BriefReview)
+- 2026-12-22 · ATIP-0024@2.0 · on a binding with options, an undeclared option is refused while the request is framed, before the input document is validated (author atip-COL; reviewer BriefReview)
+- 2026-12-22 · ATIP-0033@3.0 · which argv is malformed, the reason and `field` of each case, and the order in which faults are reported; rule 5 of 5.1 is dropped, since a request that names no operation is answered so whatever options follow (author atip-COL; reviewer BriefReview)
+- 2026-12-22 · ATIP-0034@2.0 · malformed argv is refused before `--input` is read (author atip-COL; reviewer BriefReview)
 - 2026-12-06 · ATIP-0052@3.0 · 1.1 item 5: the derived document marks its selector unions so that a generated client reads a selector value a later minor adds: a oneOf whose arms are selected by a string member carries a discriminator with a default arm (Unknown, which allows only a selector no arm names, so the arms stay exclusive); enums stay closed and typed and a note names the generator options that keep unknown enum values open; the StreamItem arms are titled; the served document of an existing tool no longer equals the derivation (L1.http-openapi), so a major (author atip-COL; reviewer Pr86Review)
 - 2026-12-05 · ATIP-0001@2.0 · the rule that `meta.operation` on `OPERATION_REQUIRED` is the collection name the request named says "At L1": a collection is part of the operation ids (author atip-COL; reviewer Spec2Review; decision decisions/D63-level-is-per-sentence.md)
 - 2026-12-05 · ATIP-0002@3.0 · `received` is only for a tool's own refusal of a value it knows holds no secret; the refusals of input validation, framing and the binding carry none (ATIP-0006 1.1) (author atip-COL; reviewer Pr86Review)

@@ -439,6 +439,8 @@ fn command() -> Command {
         .version(VERSION)
         .disable_help_subcommand(true)
         .color(clap::ColorChoice::Never)
+        // a switch given again means what it means once; a valued option given again is refused before clap reads argv
+        .args_override_self(true)
         .arg(
             Arg::new("json")
                 .long("json")
@@ -736,26 +738,22 @@ fn success(operation: &str, data: Value) -> Reply {
 
 // ------------------------------------------------------------------------------------------------- argv
 
-fn argument_of(error: &clap::Error) -> Option<(String, bool)> {
+fn argument_of(error: &clap::Error) -> Option<String> {
     let Some(ContextValue::String(rendered)) = error.get(ContextKind::InvalidArg) else {
         return None;
     };
     let first = rendered.split_whitespace().next().unwrap_or_default();
     let flag = first.split('=').next().unwrap_or_default();
-    match flag.strip_prefix("--") {
-        Some(long) => Some((
-            atip::id::argument_of_flag(long).unwrap_or_else(|| atip::id::camel_case(long)),
-            true,
-        )),
-        None => Some((
-            atip::id::camel_case(
-                &flag
-                    .trim_matches(|c: char| matches!(c, '[' | ']' | '<' | '>' | '.'))
-                    .to_lowercase(),
-            ),
-            false,
-        )),
-    }
+    Some(match flag.strip_prefix("--") {
+        Some(long) => {
+            atip::id::argument_of_flag(long).unwrap_or_else(|| atip::id::camel_case(long))
+        }
+        None => atip::id::camel_case(
+            &flag
+                .trim_matches(|c: char| matches!(c, '[' | ']' | '<' | '>' | '.'))
+                .to_lowercase(),
+        ),
+    })
 }
 
 /// The `meta.operation` of a refusal after the words resolved this far.
@@ -773,56 +771,60 @@ fn path_words(args: &[String]) -> Vec<String> {
         .collect()
 }
 
+/// The refusal of clap's parse failure for `args`, an argv `atip::argv_refusal` accepted: a value or another failure.
 fn clap_refusal(error: &clap::Error, args: &[String]) -> Reply {
-    let catalog = &DESCRIBED.catalog;
-    let words = path_words(args);
-    let resolved = match help::resolve(catalog, &words) {
-        Ok(resolved) => resolved,
-        Err(mut error) => {
-            if seeded("notFoundExpectedShort")
-                && words.len() == 1
-                && error.expected_values().len() >= 2
-            {
-                let mut expected = error.expected_values().to_vec();
-                expected.pop();
-                error = error.expected(expected);
-            }
-            return failure(None, error);
-        }
+    let id = help::resolve(&DESCRIBED.catalog, &path_words(args))
+        .ok()
+        .and_then(|resolved| resolved_id(&resolved));
+    let invalid = |reason: &'static str| {
+        Error::core("INPUT_INVALID", error.kind().to_string()).reason(reason)
     };
-    let id = resolved_id(&resolved);
-    let invalid = |reason: &'static str, message: String| {
-        Error::core("INPUT_INVALID", message).reason(reason)
-    };
-    let message = error.kind().to_string();
     let error = match error.kind() {
-        ErrorKind::MissingSubcommand | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand => {
-            match help::require_operation(catalog, &words) {
-                Err((_, error)) => error,
-                Ok(_) => invalid("SYNTAX", message).field(""),
-            }
-        }
-        ErrorKind::UnknownArgument => match argument_of(error) {
-            Some((name, true)) => {
-                let refused = invalid("UNKNOWN_ARGUMENT", format!("unknown argument {name}"))
-                    .field(atip::pointer([name.as_str()]));
-                if seeded("unknownArgumentUnresolved") {
-                    return failure(None, refused);
-                }
-                refused
-            }
-            _ => invalid("SYNTAX", "an operand too many".to_string()).field(""),
-        },
         ErrorKind::InvalidValue | ErrorKind::ValueValidation => {
-            let mut refused = invalid("INVALID_VALUE", message);
-            if let Some((name, _)) = argument_of(error) {
+            let mut refused = invalid("INVALID_VALUE");
+            if let Some(name) = argument_of(error) {
                 refused = refused.field(atip::pointer([name.as_str()]));
             }
             refused
         }
-        _ => invalid("SYNTAX", message).field(""),
+        _ => invalid("SYNTAX").field(""),
     };
     failure(id.as_deref(), error)
+}
+
+/// The refusal `atip::argv_refusal` gives `args`, with the seeds that break it.
+fn argv_refused(args: &[String], resolved: &Resolved, mut error: Error) -> Reply {
+    let collection = resolved_id(resolved);
+    if seeded("bareNotFound") && args == ["--json"] {
+        return failure(
+            None,
+            Error::core("OPERATION_NOT_FOUND", "nothing named").expected(["status"]),
+        );
+    }
+    let short_of_one = match error.code() {
+        "OPERATION_NOT_FOUND" => seeded("notFoundExpectedShort") && path_words(args).len() == 1,
+        "OPERATION_REQUIRED" if collection.is_none() => seeded("bareExpectedShort"),
+        "OPERATION_REQUIRED" => seeded("collectionExpectedShort"),
+        _ => false,
+    };
+    if short_of_one && error.expected_values().len() >= 2 {
+        let mut expected = error.expected_values().to_vec();
+        expected.pop();
+        error = error.expected(expected);
+    }
+    if error.reason_name() == Some("UNKNOWN_ARGUMENT") {
+        if seeded("unknownArgumentUnresolved") {
+            return failure(None, error);
+        }
+        if seeded("unknownArgumentNoExpected") {
+            error = error.expected(Vec::<String>::new());
+        }
+    }
+    // `--input` before the closing `--json` has no value
+    if seeded("inputValueMissingUnnamed") && args.ends_with(&["--input".into(), "--json".into()]) {
+        error = Error::core("INPUT_INVALID", error.message().to_string()).field("");
+    }
+    failure(collection.as_deref(), error)
 }
 
 /// Rewrites the `--input` documents of `args` with `change`.
@@ -894,6 +896,11 @@ fn preprocess(args: &mut Vec<String>) {
     {
         args.push("--plan-digest=forced".to_string());
     }
+    if seeded("switchValueAccepted") {
+        for arg in args.iter_mut().filter(|arg| *arg == "--json=true") {
+            *arg = "--json".to_string();
+        }
+    }
 }
 
 fn answer(mut args: Vec<String>) -> Reply {
@@ -915,6 +922,28 @@ fn answer(mut args: Vec<String>) -> Reply {
             Some("items.get"),
             own("ITEM_NOT_FOUND", "there are no items"),
         );
+    }
+    if seeded("inputReadFirst")
+        && args.iter().any(|arg| arg == "--input=./missing-xyz.json")
+        && args.iter().any(|arg| arg == "--bogus-xyz")
+    {
+        return failure(
+            Some(&words.join(".")),
+            Error::core("INPUT_INVALID", "the --input source could not be read")
+                .reason("UNREADABLE")
+                .field(""),
+        );
+    }
+    if seeded("switchTwiceRefused") && args.iter().filter(|arg| *arg == "--all").count() > 1 {
+        return failure(
+            Some(&words.join(".")),
+            Error::core("INPUT_INVALID", "--all is given twice")
+                .reason("SYNTAX")
+                .field(""),
+        );
+    }
+    if let Some((resolved, error)) = atip::argv_refusal(catalog, &args) {
+        return argv_refused(&args, &resolved, error);
     }
     let matches = match described
         .root
@@ -942,32 +971,7 @@ fn answer(mut args: Vec<String>) -> Reply {
     let leaf = help::leaf(&described.root, &matches);
     let operation = match help::require_operation(catalog, &leaf.words) {
         Ok(operation) => operation,
-        Err((resolved, mut error)) => {
-            let collection = resolved_id(&resolved);
-            if seeded("bareNotFound") && collection.is_none() {
-                return failure(
-                    None,
-                    Error::core("OPERATION_NOT_FOUND", "nothing named").expected(["status"]),
-                );
-            }
-            if collection.is_none()
-                && error.expected_values().len() >= 2
-                && (seeded("bareExpectedShort") && error.code() == "OPERATION_REQUIRED")
-            {
-                let mut expected = error.expected_values().to_vec();
-                expected.pop();
-                error = error.expected(expected);
-            }
-            if seeded("collectionExpectedShort")
-                && collection.is_some()
-                && error.expected_values().len() >= 2
-            {
-                let mut expected = error.expected_values().to_vec();
-                expected.pop();
-                error = error.expected(expected);
-            }
-            return failure(collection.as_deref(), error);
-        }
+        Err((resolved, error)) => return failure(resolved_id(&resolved).as_deref(), error),
     };
     let Some(spec) = described.spec(&operation) else {
         return failure(Some(&operation), Error::core("INTERNAL", "no spec"));

@@ -15,7 +15,7 @@ rm -rf dist && ../scripts/site.sh dist
 ./node_modules/.bin/cf deploy --profile personal
 ```
 
-`status.ts --run` generates `spec/STATUS.md`, the status table the site serves as `/spec/STATUS.md`; it needs cargo. The file is not tracked, and `site.sh` copies what is there.
+`status.ts --run` generates `spec/STATUS.md`, the status table the site serves as `/spec/STATUS.md`; it needs cargo. The file is not tracked, and `site.sh` stops without it.
 
 `--profile personal` is required: the zone `chorok.dev` is in the owner's personal Cloudflare account, and outside a
 bound directory the `cf` CLI answers with the default profile. The deploy is run by hand after a change to `schema/` or

@@ -1,6 +1,6 @@
 # ATIP 2: CLI Binding (`atip/2`)
 
-Status: divided into the numbered specifications (`spec/INDEX.md`), each of which states its own status. Binding for the command-line transport of `spec/core.md`; 6.2 and 6.4 (Tables T7 and T10) have not moved and stand here.
+Status: divided into the numbered specifications (`spec/INDEX.md`), each of which states its own status. Binding for the command-line transport of `spec/core.md`.
 
 Contents: 1 Scope and mapping summary · 2 Command words, argv grammar and argument `cli` metadata · 3 Output selection,
 reserved flags and text mode · 4 Output channels and interactive limits · 5 Help, version, `schema`, `skills list` and
@@ -83,25 +83,11 @@ Moved to `ATIP-0035` 3.
 
 6.1. Moved to `ATIP-0011` 1.1.
 
-6.2. **Accepted work on the CLI (Table T7).** Starting an `async` operation exits `0` with `meta.work: {id, state:
-"working", createdAt, updatedAt}`. Running the monitor operation without `--wait` exits `0` in every state (`working`,
-`done`, `failed`, `cancelled`). Running the monitor with `--wait` (and optional `--timeout <DURATION>`) exits `0` when
-`state` reaches `"done"`, exits `1` with the tool's `<SUBJECT>_FAILED` or `<SUBJECT>_INCOMPLETE` code (`refused: false`)
-when `state` is `"failed"` or `"cancelled"`, exits `1` with the tool's `<SUBJECT>_TIMEOUT` code (`refused: false`,
-`retryable: true`) when the wait times out while still `"working"`, and exits `2` with `<SUBJECT>_NOT_FOUND` (`refused:
-true`) when the work id is unknown.
+6.2. Moved to `ATIP-0011` 2.1.
 
 6.3. Moved to `ATIP-0011` 1.2.
 
-6.4. **Framing failures (Table T10).**
-
-| Situation | CLI behaviour in JSON mode |
-|---|---|
-| Malformed argv syntax (unclosed option, unexpected operand, unknown flag, `--input` twice or without value) | Exit `2`, failure envelope with `INPUT_INVALID` (or finer replacement), reason `SYNTAX` or `UNKNOWN_ARGUMENT` |
-| `--input` payload exceeds `input.maxBytes`, batch exceeds `input.maxItems`, or query exceeds `query.limits` | Exit `2`, failure envelope with `INPUT_TOO_LARGE` (`TOO_MANY_BYTES`, `TOO_MANY_ITEMS`, or `TOO_COMPLEX`) |
-| `--input` file unreadable, stdin is a TTY with `--input -`, empty source, invalid JSON, non-object JSON, or control argument in document | Exit `2`, failure envelope with `INPUT_INVALID` and corresponding reason (`UNREADABLE`, `STDIN_TTY`, `EMPTY`, `NOT_JSON`, `NOT_OBJECT`, `BATCH_UNSUPPORTED`, `CONTROL_IN_DOCUMENT`) |
-| Argument value fails `Input` schema, `required`, `domain`, dot-segment / R2 rule on `id` or `parent`, query rules, `constraints` or `validators` | Exit `2`, failure envelope with `INPUT_INVALID` (or declared code) and JSON Pointer in `error.field` |
-| Runtime cannot start before tool code runs | Non-zero exit status, stdout empty |
+6.4. Moved to `ATIP-0011` 2.2.
 
 ## 7. `--input`, step rendering and batches
 
@@ -158,7 +144,8 @@ Moved to `ATIP-0033` 5.2, but for rule 5, whose half on batches moved to `ATIP-0
 steps through ATIP-0034 4 and additionally verifies:
 
 - the argv grammar of ATIP-0033 2 (joined and separate long options, `--` operand terminator, short options, repeatable options
-  and `cli.commaList`);
+  and `cli.commaList`), the refusal of malformed argv (ATIP-0033 2.4) and the order in which its faults are reported
+  (ATIP-0033 2.5);
 - JSON mode detection before `--` despite argv parse errors (ATIP-0010 1.4), and independence from terminal or environment
   variables (ATIP-0010 1.3);
 - exactly one compact JSON document and a trailing newline on stdout (ATIP-0010 2.1), no result or error on stderr (ATIP-0010 2.2), exit

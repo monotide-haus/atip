@@ -11,6 +11,7 @@ x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how argv names an operation and its arguments, the reserved flags and the rules a CLI catalog keeps, moved from the CLI binding and the core without a change of rule"}
   - {rev: "2.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Pr86Review, summary: "the refusal of an empty piece of a comma list carries no `received` (ATIP-0006 1.1)"}
+  - {rev: "3.0", date: "2026-12-22", class: major, author: atip-COL, reviewer: BriefReview, summary: "which argv is malformed, the reason and `field` of each case, and the order in which faults are reported; rule 5 of 5.1 is dropped, since a request that names no operation is answered so whatever options follow"}
 ---
 
 # ATIP-0033: CLI command line
@@ -84,6 +85,21 @@ option (`-f`) equals its long option and is never joined (`-f=val`) or bundled (
 `--include`) is parsed as UTF-8 JSON (refusing top-level `null`, and for `--where` refusing `null` anywhere inside,
 ATIP-0031 3). Inside an `--input` JSON document, `integer` and `number` values MUST be JSON numbers, never
 strings (ATIP-0019 1.1).
+
+2.4. **Malformed argv.** A tool MUST refuse each case of this table with exit 2 and `INPUT_INVALID`, or the finer code it registers in its place (ATIP-0002 4.2). An `INPUT_INVALID` refusal MUST carry the reason and the `field` of its case. "Before `--`" means after the command words and before the first `--` that is an element of its own.
+
+| Case | `reason` | `field` |
+|---|---|---|
+| **Value missing.** An option that takes a value ends argv, or the next element starts with `-` and is not `-` alone | `SYNTAX` | `""` |
+| **Value on a switch.** A value is joined to a `boolean` or `cli.count` option, or to `--json`, `--help` or `--version`; an empty value counts | `SYNTAX` | `""` |
+| **Option repeated.** An option that takes one value is given again, with the same value or another | `SYNTAX` | `""` |
+| **Not an option.** An element before `--` starts with `-` and is none of `-`, `--name`, `--name=value` and `-` with one letter, `name` as in 2.1 | `SYNTAX` | `""` |
+| **Option undeclared.** A long or short option that is neither an option of the operation nor a transport flag of section 4; the name of an operand is no option | `UNKNOWN_ARGUMENT` | `"/<name>"`: the camelCase name, or the letter of a short option |
+| **Operand beyond the positions.** An operand, before or after `--`, for which no `cli.position` is left | `SYNTAX` | `""` |
+
+These cases hold for `--input` as for any option that takes one value. A `boolean` option or `--json` given again means what it means once. An empty element is a word: a value or an operand.
+
+2.5. **Order.** The command words are resolved first (1.1), after any tool-wide option the tool accepts before them; an unknown word is `OPERATION_NOT_FOUND`, whatever else argv holds. With `--json`, `--help` and `--version` are answered next (ATIP-0035 1.2). A request that names no operation is then `OPERATION_REQUIRED`, whatever else argv holds. The elements before `--` are then read in order, and the first one at fault is the answer. Operands are counted last. Only an argv without a fault is read further: the source of `--input`, then the values (2.3).
 
 ## 3. Argument `cli` metadata and comma lists
 
@@ -164,10 +180,6 @@ Normative at L1, complementing ATIP-0027 and ATIP-0022 7.
    `--group REPO_GROUP`).
 4. **Relative paths.** File-system paths (`valueType: "path"`, `--input <FILE>`, and paths recorded in `meta.context`)
    are resolved and reported relative to the process's current working directory, both on argv and inside `--input`.
-5. **Tool-wide options after a collection word.** A tool-wide option (an option every operation accepts with one
-   meaning, such as `--json` or a shared context option in `tree.arguments` like `--team`) SHOULD be accepted after a
-   bare collection word as well, so that `<tool> <collection> --team core --json` refuses with `OPERATION_REQUIRED`
-   rather than `INPUT_INVALID`.
 
 ### 5.2. CLI catalog self-description rules
 

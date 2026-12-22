@@ -1,0 +1,46 @@
+{
+  "binding": "cli",
+  "tool": "acme",
+  "title": "An option without its value, answered as a success",
+  "exchanges": [
+    {
+      "request": {
+        "argv": [
+          "members",
+          "get",
+          "7",
+          "--include",
+          "--json"
+        ]
+      },
+      "response": {
+        "exit": 0,
+        "stdout": [
+          {
+            "ok": true,
+            "data": {
+              "id": "7",
+              "name": "Ada Lovelace",
+              "profile": {
+                "name": "Ada Lovelace",
+                "email": "ada@example.org",
+                "timezone": "Europe/Berlin"
+              },
+              "tags": [
+                "core"
+              ]
+            },
+            "meta": {
+              "operation": "members.get",
+              "contract": "atip/2",
+              "contractVersion": "2.0",
+              "schemaVersion": "1.0",
+              "tool": "acme",
+              "toolVersion": "1.0.0"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

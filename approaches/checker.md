@@ -418,7 +418,7 @@ only".
 |---|---|---|---|---|---|
 | L1.unknown-operation | M | I | Outcome | `expected` of that refusal is the ids valid at that position (the root entries of the tree) | ATIP-0018 1.2; ATIP-0033 1.1 |
 | L1.bare | M | I | Outcome | `expected` of that refusal is the root entries of the tree (not on MCP) | ATIP-0018 1.2; ATIP-0033 1.1 |
-| L1.unknown-argument | M | I | CLI only | the probe with an unknown option is refused as an input problem of the probe's operation | ATIP-0024 1.1; cli 6.4 |
+| L1.unknown-argument | M | I | CLI only | the probe with an undeclared long option (alone, joined to a value, before a word) and with an unused short letter is refused with `UNKNOWN_ARGUMENT`, a pointer at the name, and `expected` listing the declared arguments | ATIP-0024 1.1; ATIP-0033 2.4 |
 | L1.version | M | I | CLI only | `--version` exits 0, prints on stdout, nothing on stderr | ATIP-0035 1.1 |
 | L1.version-format | S | I | CLI only | `--version` prints one line `<tool> <version>` | ATIP-0035 1.1 |
 | L1.http-method | M | I | HTTP only | `OPTIONS` carries `Link: <{base}/{surface}/openapi.json>; rel="service-desc"`; every response on a route that takes `QUERY` (except a `401` `MISSING`) carries `Accept-Query: application/json`; `POST` to `/{surface}/openapi.json` is `405` with `Allow: GET, HEAD, OPTIONS` | ATIP-0037 2.2, 2.3; ATIP-0052 1.2 |
@@ -451,8 +451,10 @@ only".
 | L1.flag-form | M | D | CLI only | every request answers the same in its T9 form and its flag and operand form | ATIP-0034 1.1, 4 |
 | L1.input-conflict | M | D | CLI only | an argument on argv and in `--input` with different values is `INPUT_CONFLICT` at its pointer; the same value merges | ATIP-0034 3.2 |
 | L1.control-in-document | M | D | CLI only | a control argument inside `--input` is `INPUT_INVALID`, reason `CONTROL_IN_DOCUMENT` | ATIP-0019 4.2; ATIP-0034 3.1 |
-| L1.input-framing | M | D | CLI only | each framing failure of `--input` is refused at `""` with its code and reserved reason | cli 6.4, ATIP-0047 1.1; ATIP-0034 1, 2 |
-| L1.argv-grammar | M | D | CLI only | joined and separate values answer the same, operands the same after `--`, a comma list the same split and repeated, an empty piece refused | ATIP-0033 2, 3.2 |
+| L1.input-framing | M | D | CLI only | each framing failure of `--input` is refused at `""` with its code and reserved reason; `--input` without a value is `SYNTAX` | ATIP-0033 2.4; ATIP-0034 1, 2; ATIP-0047 1.1 |
+| L1.argv-grammar | M | D | CLI only | joined and separate values answer the same, operands the same after `--`, a switch given twice the same as once, a comma list the same split and repeated, an empty piece refused | ATIP-0033 2, 3.2 |
+| L1.malformed-argv | M | D | CLI only | each malformed form of argv (a value missing, a value on a switch, a valued option repeated, an element that is no option, an operand too many) is refused with `SYNTAX` at `""`, exit 2 | ATIP-0033 2.4 |
+| L1.argv-order | M | D | CLI only | of several faults the first in the fixed order is the answer: no operation named, then an undeclared option, before a missing argument, an extra operand or an unreadable `--input` | ATIP-0033 2.5 |
 | L1.http-request | M | I | HTTP only | `QUERY /{surface}/schema` with an empty body or an empty chunked body of `application/json`, and with `application/json; charset=utf-8`, answers the tree its `GET` answers | ATIP-0037 2.1, 3.3 |
 | L1.mcp-discover | M | I | MCP only | the result of `server/discover` has the `tools` capability, and the first line of its `instructions` names `read` with `{"operation":"schema"}` | ATIP-0040 3.1, ATIP-0012 3.1 |
 | L1.mcp-resolution | M | D | MCP only | a missing `operation` is `MISSING_ARGUMENT` and a number `INVALID_VALUE` at `/operation`; every operation through either other tool is `WRONG_TOOL` at `/operation`, `meta.operation` the operation, the hint the step of the operation alone naming the right tool, with no arguments; `arguments` `[]`, `"x"` and `null` are `NOT_OBJECT` at `/arguments` without `received`, an omitted one is `{}`; `arguments` longer than `input.maxBytes`, an object or a string, is `INPUT_TOO_LARGE` at `""`; two faults are answered for the earlier step of ATIP-0039 1.1 (the tool name, the operation, the effect, then `arguments`) | ATIP-0039 1.1, ATIP-0040 1.4, ATIP-0039 2.1; ATIP-0024 1.1, ATIP-0019 6.1 |
@@ -474,7 +476,7 @@ only".
 | L2.destructive-commit | M | D | Destructive | the commit step commits and its effects happen: files change, or the same preview after it answers another plan | ATIP-0041 1.3 |
 | L2.dry-run | M | D | Destructive | `dryRun: true` succeeds and changes nothing | ATIP-0042 1 |
 | L2.idempotency-key | M | D | Idempotency | a repeated key answers the first answer; a concurrent pair answers one result; another payload is `IDEMPOTENCY_KEY_CONFLICT` | ATIP-0043 1 |
-| L2.work | M | D | Work | accepted work leads with its monitor; driven to `done`, `failed` and the time limit, each ends as the core says; an unknown work id is a `NOT_FOUND` code | ATIP-0044 1; cli 6.2 |
+| L2.work | M | D | Work | accepted work leads with its monitor; driven to `done`, `failed` and the time limit, each ends as the core says; an unknown work id is a `NOT_FOUND` code | ATIP-0044 1 |
 | L2.stream | M | D | Stream | start, events and end by `atip::check::stream_problems` (on MCP the `end` line's envelope); a refusal before the stream is one plain envelope | ATIP-0045 1, 1.1; ATIP-0048 1; ATIP-0054 1.1 |
 | L2.batch | M | D | CLI only | an all-`ok` batch succeeds; a stateless failure is refused at `/<index>/…` with no `data`; a batch whose last element is not an object is `NOT_OBJECT` at `/<index>` of that element; a stop is `BATCH_INCOMPLETE` with statuses | ATIP-0047 1.2, 2 |
 | L2.skills | M | D | Guide | `skills.list` answers without state and changes nothing; `skills.get` answers each guide it lists; an unknown id is refused at `/id` with `expected` | ATIP-0046 1; ATIP-0035 3 |

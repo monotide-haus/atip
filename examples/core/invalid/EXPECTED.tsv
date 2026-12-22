@@ -437,3 +437,5 @@ schema-operation-acme.members.export.shared-argument-value-name-differs.json	cat
 schema-operation-acme.members.find.name-integer.json	cat.argument-type-differs
 schema-operation-acme.pages.label.quiet-valued.json	cat.argument-type-differs
 schema-operation-acme.deploys.history.group-same-value-name.json	cat.argument-type-differs
+schema-operation-acme.build.value-name-on-boolean.json	cat.cli-value-name
+schema-operation-acme.build.value-name-on-count.json	cat.cli-value-name

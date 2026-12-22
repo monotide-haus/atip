@@ -243,7 +243,7 @@
       }
     },
     {
-      "scenario": "report-failure-acme-members.list-details",
+      "scenario": "report-failure-acme-members.list-unknown-argument",
       "request": {
         "argv": [
           "members",
@@ -259,33 +259,26 @@
             "ok": false,
             "error": {
               "code": "INPUT_INVALID",
-              "reason": "MISSING_ARGUMENT",
-              "message": "the request has 2 problems",
-              "field": "/team",
-              "details": [
-                {
-                  "code": "INPUT_INVALID",
-                  "reason": "MISSING_ARGUMENT",
-                  "message": "team is required",
-                  "field": "/team"
-                },
-                {
-                  "code": "INPUT_INVALID",
-                  "reason": "UNKNOWN_ARGUMENT",
-                  "message": "an argument the operation does not declare",
-                  "field": "/bogus",
-                  "expected": [
-                    "team",
-                    "limit",
-                    "cursor",
-                    "all",
-                    "where",
-                    "sort",
-                    "include",
-                    "fields"
-                  ]
-                }
+              "reason": "UNKNOWN_ARGUMENT",
+              "message": "an argument the operation does not declare",
+              "field": "/bogus",
+              "expected": [
+                "team",
+                "limit",
+                "cursor",
+                "all",
+                "where",
+                "sort",
+                "include",
+                "fields"
               ],
+              "hint": {
+                "text": "the schema operation lists the arguments",
+                "operation": "schema",
+                "arguments": {
+                  "operation": "members.list"
+                }
+              },
               "retryable": false,
               "refused": true
             },
@@ -1134,6 +1127,235 @@
             },
             "meta": {
               "operation": "comments.create",
+              "contract": "atip/2",
+              "contractVersion": "2.0",
+              "schemaVersion": "1.0",
+              "tool": "acme",
+              "toolVersion": "1.0.0"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "argv": [
+          "members",
+          "list",
+          "--team",
+          "--json"
+        ]
+      },
+      "response": {
+        "exit": 2,
+        "stdout": [
+          {
+            "ok": false,
+            "error": {
+              "code": "INPUT_INVALID",
+              "reason": "SYNTAX",
+              "message": "--team takes a value",
+              "field": "",
+              "retryable": false,
+              "refused": true
+            },
+            "meta": {
+              "operation": "members.list",
+              "contract": "atip/2",
+              "contractVersion": "2.0",
+              "schemaVersion": "1.0",
+              "tool": "acme",
+              "toolVersion": "1.0.0"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "argv": [
+          "members",
+          "list",
+          "-t",
+          "core",
+          "--all=true",
+          "--json"
+        ]
+      },
+      "response": {
+        "exit": 2,
+        "stdout": [
+          {
+            "ok": false,
+            "error": {
+              "code": "INPUT_INVALID",
+              "reason": "SYNTAX",
+              "message": "--all takes no value",
+              "field": "",
+              "retryable": false,
+              "refused": true
+            },
+            "meta": {
+              "operation": "members.list",
+              "contract": "atip/2",
+              "contractVersion": "2.0",
+              "schemaVersion": "1.0",
+              "tool": "acme",
+              "toolVersion": "1.0.0"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "argv": [
+          "members",
+          "list",
+          "-t",
+          "core",
+          "--team",
+          "ops",
+          "--json"
+        ]
+      },
+      "response": {
+        "exit": 2,
+        "stdout": [
+          {
+            "ok": false,
+            "error": {
+              "code": "INPUT_INVALID",
+              "reason": "SYNTAX",
+              "message": "--team is given twice",
+              "field": "",
+              "retryable": false,
+              "refused": true
+            },
+            "meta": {
+              "operation": "members.list",
+              "contract": "atip/2",
+              "contractVersion": "2.0",
+              "schemaVersion": "1.0",
+              "tool": "acme",
+              "toolVersion": "1.0.0"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "argv": [
+          "members",
+          "list",
+          "-t=core",
+          "--json"
+        ]
+      },
+      "response": {
+        "exit": 2,
+        "stdout": [
+          {
+            "ok": false,
+            "error": {
+              "code": "INPUT_INVALID",
+              "reason": "SYNTAX",
+              "message": "a word that starts with - is no option name",
+              "field": "",
+              "retryable": false,
+              "refused": true
+            },
+            "meta": {
+              "operation": "members.list",
+              "contract": "atip/2",
+              "contractVersion": "2.0",
+              "schemaVersion": "1.0",
+              "tool": "acme",
+              "toolVersion": "1.0.0"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "argv": [
+          "members",
+          "list",
+          "-t",
+          "core",
+          "-x",
+          "--json"
+        ]
+      },
+      "response": {
+        "exit": 2,
+        "stdout": [
+          {
+            "ok": false,
+            "error": {
+              "code": "INPUT_INVALID",
+              "reason": "UNKNOWN_ARGUMENT",
+              "message": "an argument the operation does not declare",
+              "field": "/x",
+              "expected": [
+                "team",
+                "limit",
+                "cursor",
+                "all",
+                "where",
+                "sort",
+                "include",
+                "fields"
+              ],
+              "hint": {
+                "text": "the schema operation lists the arguments",
+                "operation": "schema",
+                "arguments": {
+                  "operation": "members.list"
+                }
+              },
+              "retryable": false,
+              "refused": true
+            },
+            "meta": {
+              "operation": "members.list",
+              "contract": "atip/2",
+              "contractVersion": "2.0",
+              "schemaVersion": "1.0",
+              "tool": "acme",
+              "toolVersion": "1.0.0"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "argv": [
+          "members",
+          "get",
+          "7",
+          "8",
+          "--json"
+        ]
+      },
+      "response": {
+        "exit": 2,
+        "stdout": [
+          {
+            "ok": false,
+            "error": {
+              "code": "INPUT_INVALID",
+              "reason": "SYNTAX",
+              "message": "an operand the operation does not take",
+              "field": "",
+              "retryable": false,
+              "refused": true
+            },
+            "meta": {
+              "operation": "members.get",
               "contract": "atip/2",
               "contractVersion": "2.0",
               "schemaVersion": "1.0",

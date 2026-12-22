@@ -1,0 +1,42 @@
+{
+  "binding": "cli",
+  "tool": "acme",
+  "title": "An undeclared option answered with the reason of another case",
+  "exchanges": [
+    {
+      "request": {
+        "argv": [
+          "members",
+          "get",
+          "7",
+          "-x",
+          "--json"
+        ]
+      },
+      "response": {
+        "exit": 2,
+        "stdout": [
+          {
+            "ok": false,
+            "error": {
+              "code": "INPUT_INVALID",
+              "reason": "SYNTAX",
+              "message": "-x is no option of members get",
+              "field": "",
+              "retryable": false,
+              "refused": true
+            },
+            "meta": {
+              "operation": "members.get",
+              "contract": "atip/2",
+              "contractVersion": "2.0",
+              "schemaVersion": "1.0",
+              "tool": "acme",
+              "toolVersion": "1.0.0"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

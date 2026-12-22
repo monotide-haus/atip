@@ -571,6 +571,23 @@ const relationsOf = (
   });
 };
 
+/** An argument the operation does not declare (ATIP-0002 1.1): `expected` lists the declared ones. */
+export const unknownArgument = (
+  operation: string,
+  declared: ReadonlyArray<string>,
+  field: string,
+): FailureDetails => ({
+  reason: "UNKNOWN_ARGUMENT",
+  message: "an argument the operation does not declare",
+  field,
+  expected: declared,
+  hint: {
+    text: "the schema operation lists the arguments",
+    operation: "schema",
+    arguments: { operation },
+  },
+});
+
 /**
  * Steps 2 and 3 of ATIP-0024 1.1 for one input document. Step 2 runs its classes in the fixed order of the spec, and the
  * answer is the first class that fails: (a) `query.limits` on `where` and `include`; (b) on `id`, then `parent`, the
@@ -614,18 +631,7 @@ export const validate = (
       });
   for (const key of Object.keys(document))
     if (!names.includes(key))
-      problems.push({
-        code: "INPUT_INVALID",
-        reason: "UNKNOWN_ARGUMENT",
-        message: "an argument the operation does not declare",
-        field: pointer(key),
-        expected: names,
-        hint: {
-          text: "the schema operation lists the arguments",
-          operation: "schema",
-          arguments: { operation: id },
-        },
-      });
+      problems.push({ code: "INPUT_INVALID", ...unknownArgument(id, names, pointer(key)) });
   for (const argument of args) {
     if (!Object.hasOwn(document, argument.name)) continue;
     const value = document[argument.name] as Json;

@@ -1,0 +1,63 @@
+{
+  "schema": "prior-art-receipt/1",
+  "subsystemKind": "conformance-checker",
+  "resolution": "internal-reuse",
+  "createdAt": "2026-12-22T19:07:05.962231139Z",
+  "vaultSearches": [
+    {
+      "query": "malformed argv refusal",
+      "hitsCount": 10,
+      "decision": "referenced",
+      "reason": "The hits are the split of the specification and the checker's level review of this repository. None defines which argv is malformed. The brief compares POSIX, argparse, commander, parseArgs and clap."
+    }
+  ],
+  "memorySearches": [
+    {
+      "query": "atip malformed argv SYNTAX UNKNOWN_ARGUMENT",
+      "hitsCount": 10,
+      "takeaway": "No recorded decision defines malformed argv. A recorded ruling fixes field of a batch element that is no object; this change leaves it as it is."
+    },
+    {
+      "query": "atip-check idempotency key another payload",
+      "hitsCount": 10,
+      "takeaway": "No recorded decision says how the checker makes another payload."
+    }
+  ],
+  "siblingDocsChecked": [
+    {
+      "repo": "monotide-haus/atip",
+      "path": "spec/ATIP-0033-cli-command-line.md",
+      "sha256": "d0facd2fea41054a1372997cd5249df5bf77c8e3b035fb468cdcd5a2a2a94b66",
+      "decision": "adopted",
+      "reason": "Section 2.1: the grammar a tool accepts, which does not change. The document names no malformed case; this change adds them."
+    },
+    {
+      "repo": "monotide-haus/atip",
+      "path": "spec/ATIP-0034-cli-input.md",
+      "sha256": "2bfbd862be0471b753fc3a1d71546185033928ec2236c4b44420876e185b0abb",
+      "decision": "adopted",
+      "reason": "Section 3.2: the order in which argv and the input document are read."
+    },
+    {
+      "repo": "monotide-haus/atip",
+      "path": "spec/ATIP-0024-request-processing.md",
+      "sha256": "de807dc2c536d717ab1e26ea9e238fc3387dd3662c1d425591ce2d7321c0f041",
+      "decision": "adopted",
+      "reason": "Section 1.1: input is validated before an idempotency key is reserved, so another payload must be valid."
+    },
+    {
+      "repo": "monotide-haus/atip",
+      "path": "spec/ATIP-0002-errors.md",
+      "sha256": "704b8942e289550d46b63a2dc2303c34536cb8de03ab054aeec0cd0f0816641c",
+      "decision": "adopted",
+      "reason": "Section 4: the codes and reasons the cases answer with; none is added."
+    }
+  ],
+  "adoptedInternalRefs": [
+    {
+      "repo": "monotide-haus/atip",
+      "path": "crates/atip/src/domain.rs",
+      "note": "The checker judges a changed value with the crate's own reading of a domain."
+    }
+  ]
+}
