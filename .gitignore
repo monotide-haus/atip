@@ -32,3 +32,6 @@ node_modules/
 .claude/skills/canon/
 .omp/skills/canon/
 .canon/skills/
+# the status document and its page -- generated on demand by scripts/status.ts, never committed.
+spec/status.json
+spec/STATUS.md

@@ -99,7 +99,7 @@ flowchart LR
 
 ## 5. 진행 현황
 
-- 명세와 구현 현황(생성 파일): [`spec/STATUS.md`](../spec/STATUS.md), 사이트에서는 https://atip.chorok.dev/spec/STATUS.md
+- 명세와 구현 현황(생성 파일): https://atip.chorok.dev/spec/STATUS.md
 
 ## 6. 결정 대기
 
@@ -108,7 +108,7 @@ flowchart LR
 ## 7. 더 읽을 문서
 
 - 명세 색인: `spec/INDEX.md` (ATIP-0001부터 0055까지)
-- 현황판: `spec/STATUS.md`
+- 현황판: https://atip.chorok.dev/spec/STATUS.md
 - 단계별 규칙: `spec/LEVELS.md`
 - 결정 기록: `decisions/README.md`
 - 구현 안내: `approaches/rust.md`, `approaches/typescript.md`, `approaches/checker.md`

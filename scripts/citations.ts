@@ -97,13 +97,14 @@ const SCANNED: string[] = [
   ...walk("packages/atip/test", () => true),
   ...walk("scripts", (p) => /^scripts\/[^/]+\.ts$/.test(p) && p !== "scripts/citations.ts"),
   ...walk("approaches", (p) => p.endsWith(".md")),
-  ...walk("spec", (p) => p.endsWith(".md")),
+  // STATUS.md is generated on demand from the headers and not tracked: a local copy must not change the result
+  ...walk("spec", (p) => p.endsWith(".md") && p !== "spec/STATUS.md"),
   "examples/README.md",
   "README.md",
   "CHANGELOG.md",
 ].filter((p) => existsSync(join(repo, p)) && statSync(join(repo, p)).isFile())
 /** The generated files that list revisions: a cell `1.1` is a revision, and the summaries they copy from headers say `1.2` of the specification the line names, not of the list. (A pin `ATIP-0009@1.1` is a revision anywhere: the bare rule leaves a number after `@` alone.) */
-const REVISION_LISTS = ["spec/CHANGES.md", "spec/MINORS.md", "spec/STATUS.md"]
+const REVISION_LISTS = ["spec/CHANGES.md", "spec/MINORS.md"]
 
 /** The lines of a file that carry citations: all of them, but of CHANGELOG.md only the `## Unreleased` section (the rest is history). */
 const sourceOf = (path: string): Source => {

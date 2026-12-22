@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds the static site of https://atip.chorok.dev into the directory given as $1: the published JSON Schemas under
 # /2/ (the path their $id names), and the specification under /spec/ (the documents, INDEX.md, CHANGES.md, MINORS.md,
-# LEVELS.md, STATUS.md, PARAMETERS.md, the schemas, and the registries under /spec/registries/), with an index.
+# LEVELS.md, PARAMETERS.md, STATUS.md when it was generated (site/README.md), the schemas, and the registries under
+# /spec/registries/), with an index.
 # Deployed with `cf deploy` (site/README.md).
 # The output directory must be new or empty: the script deletes nothing, so a wrong argument cannot remove a source tree.
 set -euo pipefail
