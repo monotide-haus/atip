@@ -34,7 +34,7 @@ export const frames = async function* (reply: Reply): AsyncGenerator<string, voi
       } else {
         const part = await reader.read();
         if (part.done) open = false;
-        else chunk = (decoder as TextDecoder).decode(part.value, { stream: true });
+        else chunk = (decoder as NonNullable<typeof decoder>).decode(part.value, { stream: true });
       }
       if (chunk === "") continue;
       if (cr && chunk[0] === "\n") chunk = chunk.slice(1);
