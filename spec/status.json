@@ -35,11 +35,28 @@
             "approvedAt": "2026-12-21T22:29:29Z"
           }
         ]
+      },
+      {
+        "id": "schema-from-code",
+        "status": "proposed",
+        "scenarios": 0,
+        "evidenced": 0,
+        "reviewed": 0,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "schema-from-code",
+            "brief": ".canon/changes/schema-from-code/brief.md",
+            "ticket": null,
+            "approvedAt": null
+          }
+        ]
       }
     ],
     "scenarios": {},
     "reviewedScenarios": [],
-    "inputsDigest": "ec18d0676aee83ab31f6b95a43a05cc00de82379dfe0ff2b5e8ad20216064c95"
+    "inputsDigest": "c6525c960aae08e94313f13c39da667872bf3a0a941ddc9863f0a37759648bb1"
   },
   "x-checkRun": {
     "command": "atip check --bin atip --fixture crates/atip-check/tests/self/atip.fixture.json --level L2 --deep",
