@@ -60,7 +60,7 @@ export const memberOf = (client: object, operation: string): Call | undefined =>
 /** The credential `acme` takes. */
 export const TOKEN = "Bearer example-token";
 
-export const NAMES: ReadonlyArray<string> = ["MEMBER_NOT_FOUND", "BUILD_FAILED"];
+export const NAMES: ReadonlyArray<string> = ["MEMBER_NOT_FOUND", "BUILD_FAILED", "INPUT_INVALID"];
 
 export const ROWS: Readonly<Record<string, Row>> = {
   "members.get": ["GET", "/v1/members/{id}", 1, 0, [0]],
@@ -73,7 +73,7 @@ export const ROWS: Readonly<Record<string, Row>> = {
   "comments.list": ["GET", "/v1/pages/{parent}/comments", 1, 0, []],
   "comments.get": ["GET", "/v1/pages/{parent}/comments/{id}", 1, 0, []],
   "comments.purge": ["POST", "/v1/pages/{parent}/comments/purge", 0, 0, []],
-  build: ["POST", "/v1/build", 0, 1, [1]],
+  build: ["POST", "/v1/build", 0, 1, [1, 2]],
 };
 
 export const META = { contract: "atip/2" } as const;

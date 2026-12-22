@@ -90,8 +90,8 @@ const credential = (name: string | undefined): string | undefined => {
   return value;
 };
 
-/** A source that is an address; any other is a saved file. */
-const ADDRESS = /^https?:\/\//;
+/** A source that is an address; any other is a saved file. `[/]`, since `source` writes a bare one `\/`, no escape of I-Regexp. */
+const ADDRESS = /^https?:[/]{2}[!-~]+$/;
 
 const load = async (source: string, secret: string | undefined): Promise<SavedCatalog> => {
   if (ADDRESS.test(source))
