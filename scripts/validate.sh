@@ -5,8 +5,7 @@
 # scripts/regex-cases.json (ATIP-0020 3), and the rules of ATIP-0000 11 over spec/ with scripts/specs.ts: its own fixtures
 # (scripts/fixtures/specs/), then the headers, INDEX.md, CHANGES.md, MINORS.md, LEVELS.md, the registries and the parameters of spec/, compared
 # with SPECS_BASE (default origin/main) for the rules that need a base; where CI is set a base that cannot be resolved fails.
-# It also verifies the status of the repository: spec/status.json and the page spec/STATUS.md (scripts/status.ts --check),
-# and that crates/atip/schema/, the copy of schema/ the published crate embeds, is identical to schema/ (diff -r).
+# It also checks that crates/atip/schema/, the copy of schema/ the published crate embeds, is identical to schema/ (diff -r).
 #
 #   examples/{core,cli,http,mcp}/*            must pass
 #   examples/{core,cli,http,mcp}/invalid/*    must be rejected, for the rule invalid/EXPECTED.tsv names
@@ -63,12 +62,6 @@ else
   bun run "$repo/scripts/specs.ts" "$repo"
 fi
 
-# The status: spec/status.json validates against its schema (spec/status.schema.json), equals a fresh
-# collect of the spec headers, MINORS.md and the manifests (with the canon section the file holds; canon itself is not run),
-# and spec/STATUS.md equals the page rendered from it. Each problem prints its place and the command that fixes it.
-bun run "$repo/scripts/status.ts" --check
-
-echo
 bun run "$repo/scripts/plan-digest.ts" "$repo"
 
 echo

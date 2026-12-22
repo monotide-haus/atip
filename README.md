@@ -36,7 +36,7 @@ The core says what an answer is; a binding says how it travels.
 
 ## Status
 
-See the generated [ATIP status table](spec/STATUS.md) for specifications by part and conformance level, package versions, and progress toward closing the open minor.
+See the generated [ATIP status table](https://atip.chorok.dev/spec/STATUS.md) for specifications by part and conformance level, package versions, and progress toward closing the open minor.
 [CHANGELOG.md](CHANGELOG.md) lists every version; [decisions/](decisions/README.md) holds the owner's decisions and
 their reasons, and [proposals/](proposals/) holds the design proposals (`proposals/standards-alignment.md` is the
 rationale for the `atip/2` standards-first redesign).
@@ -264,13 +264,6 @@ A release is a version bump on main and a tag. Each tag must name its package's 
 A checker release that needs a new `atip` waits for it on crates.io, so push the crate tag first or together. The
 TypeScript workflow checks, tests, builds and runs `npm publish --provenance --access public`; a version with a hyphen
 goes to the dist-tag `next`. The workflows are in `.github/workflows/`.
-
-A release PR also refreshes the verification numbers of the status: `bun scripts/status.ts --run` builds the checker, runs
-it against `atip` as the CI job does, refuses a run that did not pass and stores the result in `spec/status.json` (then
-it does what `--write` does). A PR that changes what the status shows (a header, `spec/MINORS.md` or a manifest) runs
-`bun scripts/status.ts --write`, which builds nothing and asks canon only when a canon file changed; an edit of a
-specification's body changes nothing the status shows and needs no run. `scripts/validate.sh` asks for neither the run nor
-a build.
 
 ## The checker's own claim
 

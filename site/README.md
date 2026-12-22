@@ -10,10 +10,13 @@ A static site, served as a Cloudflare Worker with static assets on the custom do
 
 ```sh
 bun install --frozen-lockfile
+bun ../scripts/status.ts --run
 rm -rf dist && ../scripts/site.sh dist
 ./node_modules/.bin/cf deploy --profile personal
 ```
 
+`status.ts --run` generates `spec/STATUS.md`, the status table the site serves as `/spec/STATUS.md`; it needs cargo. The file is not tracked, and `site.sh` copies what is there.
+
 `--profile personal` is required: the zone `chorok.dev` is in the owner's personal Cloudflare account, and outside a
 bound directory the `cf` CLI answers with the default profile. The deploy is run by hand after a change to `schema/` or
-`spec/` reaches `main`.
+`spec/` reaches `main`, and after a release, so that the status table shows the new versions.

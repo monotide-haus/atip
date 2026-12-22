@@ -27,7 +27,6 @@
     "spec/ATIP-0037-http-request.md": 1,
     "spec/ATIP-0039-mcp-call.md": 2,
     "spec/ATIP-0052-http-openapi.md": 2,
-    "spec/STATUS.md": 1,
     "spec/core.md": 1
   }
 }

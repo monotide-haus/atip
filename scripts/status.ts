@@ -1,20 +1,21 @@
 // The status of this repository, on its own status schema (spec/status.schema.json).
 //
 //   bun scripts/status.ts --write     collect, then render: writes spec/status.json and spec/STATUS.md from the specifications,
-//                                     MINORS.md, the manifests, the canon section and the run of the checker that the file holds.
-//                                     It asks canon (`bun x` reaches the pinned canon) only when a canon input changed since the
-//                                     stored section was made, and builds nothing: a PR that changes specifications runs it.
+//                                     MINORS.md, the manifests, the canon section and the run of the checker. The run is the one
+//                                     the stored spec/status.json holds, so without that file it fails and names --run. It asks
+//                                     canon (`bun x` reaches the pinned canon) only when there is no stored canon section for the
+//                                     present canon inputs, and builds nothing.
 //   bun scripts/status.ts --run       builds and runs the checker against atip (`cargo build`, then `atip check` with the built
 //                                     binary first on PATH, as the CI job "atip check of atip" does), stores the run when it
-//                                     passed, then does what --write does: a release PR runs it.
-//   bun scripts/status.ts --check     what scripts/validate.sh runs, offline: spec/status.json validates against the vendored
-//                                     schema, its stored run is well formed, a fresh collect (with the canon section and the run
-//                                     the file holds) equals it, and a fresh render of it equals spec/STATUS.md
+//                                     passed, then does what --write does. It needs no stored file.
 //   bun scripts/status.ts --render    prints the page of spec/status.json (it reads nothing else)
+//
+// Both outputs are generated on demand and not tracked. --write and --run write them only when the document validates against
+// spec/status.schema.json.
 //
 // `collect` reads the headers of spec/ATIP-*.md, spec/MINORS.md, the manifests of the Cargo workspace and of the TypeScript
 // package and the canon section. The run of the checker is the one spec/status.json holds, from the last --run: a run is
-// older than the head until someone refreshes it (a release PR at least), and the page says which checker version made it.
+// older than the files around it until someone refreshes it, and the page says which checker version made it.
 // `render` reads spec/status.json only.
 import { createHash } from "node:crypto"
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
@@ -32,9 +33,8 @@ const npmFile = "packages/atip/package.json"
 const fixtureFile = "crates/atip-check/tests/self/atip.fixture.json"
 const generatedBy = { name: "atip-status", version: "3.0.0" }
 // The canon this repository is on, and the `statusVersion` of its `canon status --json` that this collector reads.
-const canonVersion = "0.57.0"
-const canonStatusVersion = 4
-const regenerate = "run bun scripts/status.ts --write"
+const canonVersion = "0.61.2"
+const canonStatusVersion = 5
 const refreshRun = "run bun scripts/status.ts --run"
 // The run of the CI job "atip check of atip (ATIP 2.0 CLI L2)", whose result the states of the rows come from.
 const checkArgs = ["--bin", "atip", "--fixture", fixtureFile, "--level", "L2", "--deep"]
@@ -63,8 +63,8 @@ const readingGuide = [
   "- The layer summary counts the specifications of each layer: `12/30` is 12 of the 30 specifications of the layer. Governance, the specifications outside the `atip/2` contract (`wire: none`), is not counted.",
   "- An open minor closes when all its listed specifications are `candidate` ([D61](../decisions/D61-release-as-draft.md)). Each open minor is counted from [MINORS.md](MINORS.md).",
   "- The packages are the published crates of the Cargo workspace, where `publish` is read through `workspace.package` for a crate that says `publish.workspace = true`, and the npm package. A crate that is not published is left out. `atip-check` takes its state from the run above, since the run checks its binary; the other packages have none, because nothing here records a verification result for them.",
-  "- The run is kept in `x-checkRun` of [status.json](status.json), stamped with the version of `atip-check` that ran, and refreshed only by `bun scripts/status.ts --run`, which builds the checker and refuses a run that did not pass. `--write` keeps it. It may be older than the head: `scripts/validate.sh` does not ask for a new run when a crate changes, so a release PR refreshes it (README, Releases).",
-  "- What changed is read with `git diff <rev> -- spec/status.json`. The history of the specifications is in [CHANGES.md](CHANGES.md) and the decisions are in `decisions/`.",
+  "- The run is kept in `x-checkRun` of `status.json`, stamped with the version of `atip-check` that ran, and refreshed only by `bun scripts/status.ts --run`, which builds the checker and refuses a run that did not pass. `--write` keeps it, so it may be older than the head.",
+  "- The history of the specifications is in [CHANGES.md](CHANGES.md) and the decisions are in `decisions/`.",
 ]
 
 type Level = (typeof levels)[number]
@@ -208,7 +208,7 @@ function canonFiles(): string[] {
 
 /**
  * The sha256 of the lines `<sha256 of the file's bytes>  <path>` in path order over the files canon reads: the `sha256sum` of them,
- * hashed once more. A checker without canon recomputes it, so a canon section made from other files is seen.
+ * hashed once more. A stored canon section whose digest differs was made from other files, and canon is asked again.
  */
 function canonDigest(): string {
   return sha256(canonFiles().map((file) => `${sha256(readFileSync(join(repo, file)))}  ${file}\n`).join(""))
@@ -304,6 +304,11 @@ const newer = (a: string, b: string) => {
   return false
 }
 
+const show = (value: unknown) => {
+  const text = value === undefined ? "(none)" : JSON.stringify(value)
+  return text.length > 80 ? `${text.slice(0, 80)}…` : text
+}
+
 /** What a stored run must be, read without the checker: its stamp, the shape of every check, the specifications they cite and `passed`. */
 function checkRunProblems(value: unknown): string[] {
   const where = `${statusFile}: x-checkRun`
@@ -380,7 +385,7 @@ function denominators(rows: Row[]): Denominator[] {
   ]
 }
 
-/** The document, from the files, the canon section and the run of the checker. `check` passes what the committed file holds. */
+/** The document, from the files, the canon section and the run of the checker. */
 function collect(canon: Canon, run: CheckRun): Status {
   const specs = [...new Bun.Glob("spec/ATIP-*.md").scanSync({ cwd: repo })].sort().map((file) => readSpec(file, read(file)))
   const { packages: crates } = readCrates()
@@ -516,58 +521,11 @@ function render(status: Status): string {
   return `${out.join("\n")}\n`
 }
 
-// ---- check ----
-
-const show = (value: unknown) => {
-  const text = value === undefined ? "(none)" : JSON.stringify(value)
-  return text.length > 80 ? `${text.slice(0, 80)}…` : text
-}
-
-/** The places where two documents differ: `repository.layers[0].rows[1].specStatus: stored "draft", recomputed "candidate"`. */
-function differences(path: string, stored: unknown, fresh: unknown, out: string[]): void {
-  const object = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v)
-  if (object(stored) && object(fresh)) {
-    for (const key of new Set([...Object.keys(stored), ...Object.keys(fresh)])) differences(`${path}.${key}`, stored[key], fresh[key], out)
-  } else if (Array.isArray(stored) && Array.isArray(fresh)) {
-    for (let at = 0; at < Math.max(stored.length, fresh.length); at++) differences(`${path}[${at}]`, stored[at], fresh[at], out)
-  } else if (JSON.stringify(stored) !== JSON.stringify(fresh)) {
-    out.push(`${path}: stored ${show(stored)}, recomputed ${show(fresh)}`)
-  }
-}
-
-/** The problems of the committed files, each a line; empty when they are what a fresh run would write. Needs no canon and no build. */
-function check(): string[] {
-  const shown = 10
-  const schemaText = read(schemaFile)
-  if (!existsSync(join(repo, statusFile))) return [`${statusFile}: is missing; ${regenerate}`]
-  const stored = JSON.parse(read(statusFile)) as Status
-  const errors: string[] = []
-  const schema = JSON.parse(schemaText) as JO
-  validate(schema, stored as unknown as Json, schema, "", errors)
-  if (errors.length > 0) return errors.slice(0, shown).map((error) => `${statusFile}: does not validate against ${schemaFile}: ${error}`)
-  const runProblems = checkRunProblems(stored["x-checkRun"])
-  if (runProblems.length > 0) return runProblems.slice(0, shown)
-  if (stored.canon.inputsDigest !== canonDigest()) return [`${statusFile}: a canon input (canon.yaml, .canon/) changed since canon was last asked; ${regenerate}`]
-  const found: string[] = []
-  differences("", stored, collect(stored.canon, stored["x-checkRun"]), found)
-  // A specification, MINORS.md or a manifest that changed since the last collect shows as the member it moves.
-  const problems = found.slice(0, shown).map((line) => `${statusFile}: ${line.replace(/^\./, "")}; ${regenerate}`)
-  if (found.length > shown) problems.push(`${statusFile}: ${found.length - shown} more members differ; ${regenerate}`)
-  const page = existsSync(join(repo, pageFile)) ? read(pageFile) : ""
-  const fresh = render(stored)
-  if (page !== fresh) {
-    const [have, want] = [page.split("\n"), fresh.split("\n")]
-    const line = have.findIndex((text, at) => text !== want[at])
-    problems.push(`${pageFile}:${(line === -1 ? Math.min(have.length, want.length) : line) + 1}: is not the page of ${statusFile} (it has ${show(have[line])}, the page has ${show(want[line])}); ${regenerate}`)
-  }
-  return problems
-}
-
 // ---- main ----
 
 const json = (status: Status) => `${JSON.stringify(status, null, 2)}\n`
 const load = (): Status => JSON.parse(read(statusFile)) as Status
-const modes = ["--write", "--run", "--check", "--render"]
+const modes = ["--write", "--run", "--render"]
 const mode = process.argv[2]
 if (process.argv.length !== 3 || mode === undefined || !modes.includes(mode)) {
   console.error(`Usage: bun scripts/status.ts ${modes.join(" | ")}`)
@@ -579,16 +537,16 @@ try {
     const run = mode === "--run" ? runChecker() : prior?.["x-checkRun"]
     const problems = checkRunProblems(run)
     if (problems[0] !== undefined) fail(problems[0])
-    writeFileSync(join(repo, statusFile), json(collect(canonFor(prior), run as CheckRun)))
-    writeFileSync(join(repo, pageFile), render(load()))
+    const status = collect(canonFor(prior), run as CheckRun)
+    const schema = JSON.parse(read(schemaFile)) as JO
+    const errors: string[] = []
+    validate(schema, status as unknown as Json, schema, "", errors)
+    if (errors[0] !== undefined) fail(`${statusFile} would not validate against ${schemaFile}: ${errors[0]}`)
+    writeFileSync(join(repo, statusFile), json(status))
+    writeFileSync(join(repo, pageFile), render(status))
     console.log(`wrote ${statusFile} and ${pageFile}`)
-  } else if (mode === "--render") {
-    process.stdout.write(render(load()))
   } else {
-    const problems = check()
-    for (const problem of problems) console.error(`scripts/status.ts: ${problem}`)
-    if (problems.length > 0) process.exit(1)
-    console.log(`ok  ${statusFile} validates, equals a fresh collect, and ${pageFile} equals its render`)
+    process.stdout.write(render(load()))
   }
 } catch (error) {
   // A run that cannot go on (a file that is not there, canon or the build failing) is one line, not a stack.
