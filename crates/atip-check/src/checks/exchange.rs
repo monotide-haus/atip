@@ -809,6 +809,79 @@ fn identity(answer: &Answer) -> Value {
     }
 }
 
+/// Another payload than `arguments` that the operation's `Input` accepts, because a tool validates its input before it
+/// compares the key (ATIP-0024 1.1): the first of the requests `listed` that differs, else `arguments` with one value
+/// changed inside its domain. An argument without a domain goes first, and `id` and `parent` last: an object that does
+/// not exist is refused before the key is compared.
+fn other_payload(
+    declared: &[Value],
+    arguments: &Map<String, Value>,
+    listed: &[&Map<String, Value>],
+) -> Option<Map<String, Value>> {
+    let argument = |name: &str| {
+        declared
+            .iter()
+            .find(|argument| atip::catalog::name_of(argument) == name)
+    };
+    let payload = |document: &Map<String, Value>| -> Map<String, Value> {
+        document
+            .iter()
+            .filter(|(name, value)| {
+                !atip::step::is_control(name)
+                    && name.as_str() != "idempotencyKey"
+                    && !argument(name).is_some_and(|it| atip::catalog::is_default(it, value))
+            })
+            .map(|(name, value)| (name.clone(), value.clone()))
+            .collect()
+    };
+    let given = payload(arguments);
+    if let Some(other) = listed.iter().find(|other| payload(other) != given) {
+        return Some((*other).clone());
+    }
+    let mut values: Vec<_> = given
+        .iter()
+        .filter_map(|(name, value)| {
+            let argument = argument(name)?;
+            let rank = match name.as_str() {
+                "id" | "parent" => 2,
+                _ => u8::from(!argument["domain"].is_null()),
+            };
+            Some((rank, name, value_beside(argument, value)?))
+        })
+        .collect();
+    values.sort_by_key(|(rank, ..)| *rank);
+    let (_, name, value) = values.into_iter().next()?;
+    let mut other = arguments.clone();
+    other.insert(name.clone(), value);
+    Some(other)
+}
+
+/// Another value than `value` that `argument` accepts, none for a string whose domain has a `pattern` or a `format`.
+fn value_beside(argument: &Value, value: &Value) -> Option<Value> {
+    let domain = &argument["domain"];
+    let made = match value {
+        _ if atip::catalog::value_type_of(argument) == "enum" => {
+            atip::catalog::list(&argument["possibleValues"])
+                .iter()
+                .filter(|other| *other != value)
+                .cloned()
+                .collect()
+        }
+        Value::String(text) if domain["pattern"].is_null() && domain["format"].is_null() => {
+            let mut shorter = text.clone();
+            shorter.pop();
+            vec![json!(format!("{text}z")), json!(shorter)]
+        }
+        Value::Number(number) => {
+            let number = number.as_i64()?;
+            vec![json!(number + 1), json!(number - 1)]
+        }
+        _ => return None,
+    };
+    made.into_iter()
+        .find(|other| domain.is_null() || atip::domain::admits(domain, other) == Ok(true))
+}
+
 /// `L2.idempotency-key`: a repeated key with the same payload answers the first answer and changes nothing, a pair sent
 /// at once with a fresh key answers one result, and the key with another payload is `IDEMPOTENCY_KEY_CONFLICT` at
 /// `/idempotencyKey` (ATIP-0043 1).
@@ -874,21 +947,20 @@ fn idempotency_key(ctx: &mut Ctx<'_>) -> Res<()> {
                 "two requests with one fresh key at once answered two results",
             );
         }
-        let changed_payload = arguments.iter().find_map(|(name, value)| match value {
-            Value::String(text) if !atip::step::is_control(name) => {
-                Some((name.clone(), json!(format!("{text}z"))))
-            }
-            Value::Number(number) => number.as_i64().map(|n| (name.clone(), json!(n + 1))),
-            _ => None,
-        });
-        let Some((name, value)) = changed_payload else {
+        let listed: Vec<_> = entries.ok.iter().map(|ok| &ok.arguments).collect();
+        let Some(payload) = other_payload(&ctx.arguments(&op), &arguments, &listed) else {
             ctx.note(
                 ID,
-                format!("{op}: no argument to change for another payload"),
+                format!("{op}: the key with another payload was not sent: no argument has another value the checker can make, and the fixture lists no second ok request"),
             );
             continue;
         };
-        let other = ctx.send_after(&first, &keyed("atip-check-key-1").with(&name, value))?;
+        let other = ctx.send_after(
+            &first,
+            &with_env(
+                Request::new(op.clone(), payload).with("idempotencyKey", json!("atip-check-key-1")),
+            ),
+        )?;
         if other.code() != Some("IDEMPOTENCY_KEY_CONFLICT")
             || other.field() != Some("/idempotencyKey")
         {
@@ -1504,7 +1576,65 @@ fn effects(ctx: &mut Ctx<'_>) -> Res<()> {
 mod tests {
     use serde_json::json;
 
-    use super::{changed, fenced_lines, filled, step_problems};
+    use super::{changed, fenced_lines, filled, other_payload, step_problems};
+
+    #[test]
+    fn another_payload_is_one_the_input_accepts() {
+        let channel = json!({"name": "channel", "domain": {"pattern": "^ch_[0-9]{4}$"}});
+        let id = json!({"name": "id"});
+        let mode = json!({"name": "mode", "valueType": "enum", "possibleValues": ["fast", "slow"]});
+        let note = json!({"name": "note"});
+        let size =
+            json!({"name": "size", "valueType": "integer", "domain": {"minimum": 1, "maximum": 9}});
+        let code = json!({"name": "code", "domain": {"maxLength": 3}});
+        let declared = [channel, id, mode, note, size, code];
+        let other = |given: serde_json::Value, listed: serde_json::Value| {
+            let listed: Vec<_> = listed
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|it| it.as_object())
+                .collect();
+            other_payload(&declared, given.as_object().unwrap(), &listed)
+                .map(serde_json::Value::Object)
+        };
+        // a pattern sorts first and is left alone
+        assert_eq!(
+            other(json!({"channel": "ch_0001", "note": "a"}), json!([])),
+            Some(json!({"channel": "ch_0001", "note": "az"}))
+        );
+        assert_eq!(other(json!({"channel": "ch_0001"}), json!([])), None);
+        assert_eq!(
+            other(json!({"mode": "fast"}), json!([])),
+            Some(json!({"mode": "slow"}))
+        );
+        // an integer at its maximum and a string at its greatest length
+        assert_eq!(
+            other(json!({"size": 9}), json!([])),
+            Some(json!({"size": 8}))
+        );
+        assert_eq!(
+            other(json!({"code": "abc"}), json!([])),
+            Some(json!({"code": "ab"}))
+        );
+        // no domain before a domain, and an id after both
+        assert_eq!(
+            other(json!({"id": "alpha", "note": "a", "size": 3}), json!([])),
+            Some(json!({"id": "alpha", "note": "az", "size": 3}))
+        );
+        assert_eq!(
+            other(json!({"id": "alpha", "size": 3}), json!([])),
+            Some(json!({"id": "alpha", "size": 4}))
+        );
+        // the fixture's own second request, not one that differs only in its key
+        assert_eq!(
+            other(
+                json!({"channel": "ch_0001"}),
+                json!([{"channel": "ch_0001", "idempotencyKey": "k"}, {"channel": "ch_0002"}])
+            ),
+            Some(json!({"channel": "ch_0002"}))
+        );
+    }
 
     #[test]
     fn an_argument_left_at_its_default_is_not_changed_to_that_default() {

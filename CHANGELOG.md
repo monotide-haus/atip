@@ -26,6 +26,11 @@ versions are at the top.
 
 ### Checker atip-check
 
+- **`L2.idempotency-key` sends another payload that the operation's `Input` accepts (issue #213).** The check appended
+  `z` to the first string argument, so an argument with a `pattern` or an `enum`, or an integer at its maximum, was
+  answered `INPUT_INVALID` and a correct server failed. It now sends the fixture's second `ok` request of the operation
+  when that differs from the first, else it changes one value inside its domain, and never one with a `pattern`. When
+  neither is possible, the report notes that the conflict was not examined. Fix: list a second `ok` request.
 - **`serde_json` is required at 1.0.157 or later (RUSTSEC-2026-0649).** The checker no longer resolves to 1.0.131–1.0.156, the range the advisory covers.
 - **`rust-version` is 1.100.1.** The workspace toolchain moved to Rust 1.100.1 (a patch release that fixes an `Iterator` inference regression), so building the checker from source needs 1.100.1 or later. The library `atip` keeps its floor of 1.99.
 - **`REPLAYED` is accepted as the reason of the `401` for an invalid credential (ATIP-0038 Table T10 step 1, revision 3.3; issue #164).** `L0.http-authentication`, `L1.http-authentication` and the order probe of an invalid credential accept `INVALID`, `EXPIRED` or `REPLAYED`, and a `Bearer` challenge without `error="invalid_token"` is judged the same for all three.
