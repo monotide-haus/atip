@@ -231,7 +231,7 @@ const argument = Schema.toType(
 
 const fields = Schema.toType(
   Schema.Struct({
-    records: matching(/^(\/([^~]|~[01])*)*$/u).annotateKey({
+    records: matching(/^(\/([^~/]|~[01])*)*$/u).annotateKey({
       description:
         'RFC 6901 JSON pointer of the record array in data, or "" when data is the record.',
     }),

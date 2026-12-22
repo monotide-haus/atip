@@ -82,7 +82,7 @@ const page = Schema.toType(
 
 const truncated = Schema.toType(
   Schema.Struct({
-    path: matching(/^(\/([^~]|~[01])*)*$/u).annotateKey({
+    path: matching(/^(\/([^~/]|~[01])*)*$/u).annotateKey({
       description: "RFC 6901 JSON pointer into `data` of the list or value cut.",
     }),
     kept: count(),

@@ -265,7 +265,7 @@
         "path": {
           "description": "RFC 6901 JSON pointer into `data` of the list or value cut.",
           "type": "string",
-          "pattern": "^(/([^~]|~[01])*)*$"
+          "pattern": "^(/([^~/]|~[01])*)*$"
         },
         "kept": {
           "type": "integer",

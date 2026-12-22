@@ -19,7 +19,7 @@ const reason = Schema.toType(
 );
 
 const field = Schema.toType(
-  matching(/^(\/([^~]|~[01])*)*$/u).annotate({
+  matching(/^(\/([^~/]|~[01])*)*$/u).annotate({
     description:
       'An RFC 6901 JSON Pointer into the input document: `/round`, `/tags/0`, `""` for the document as a whole; in a CLI batch `/<index>` for an element and `/<index>/…` for a member of one. It names the member at fault, or the argument that is missing.',
   }),
