@@ -15,6 +15,9 @@
 //!   with the system that holds the effect or, for a `replay-safe` operation, runs the work again; overlapping repeats
 //!   start that second run once. When the tool still cannot tell, it answers with its own `…_REQUIRED` refusal and
 //!   settles `Unknown` again. [`reconciliation_problem`] is the catalog rule that such a code is declared.
+//! - **Refusal** (ATIP-0043 1 step 8): a refused request leaves its key as it found it, since nothing happened
+//!   ([`Finish::Refused`]): a key it reserved is free again ([`Settled::Released`]), and a key whose outcome is unknown
+//!   stays reserved.
 //! - **No effect, no key** (ATIP-0043 1 step 7): a dry run (`dryRun: true`) and the preview of a `destructive` operation
 //!   neither reserve a key nor are compared with one. [`run`] claims the key of whatever request it is called for, so the
 //!   tool answers such a request without calling it.
@@ -101,10 +104,13 @@ pub enum Settled {
     Known(Value),
     /// The outcome is unknown: the reservation stays bound to its payload and the next repeat reconciles.
     Unknown,
+    /// Nothing happened: the reservation is removed, so the key is free and bound to no payload.
+    Released,
 }
 
 /// Where reservations live. `claim` is atomic: two claims of one key never both get [`Claim::Start`] or
-/// [`Claim::Retry`], and a claim of a key whose holder is still running waits for it to settle.
+/// [`Claim::Retry`], and a claim of a key whose holder is still running waits for it to settle; when the holder
+/// releases the key, a claim that waited finds it free.
 pub trait Store {
     /// Claims `key` for the payload `fingerprint`.
     ///
@@ -113,7 +119,8 @@ pub trait Store {
     /// database); no work has started.
     fn claim(&self, key: &Key, fingerprint: &str) -> Result<Claim, Error>;
     /// Ends the hold of `key` that a [`Claim::Start`] or [`Claim::Retry`] gave. A store that cannot record it leaves the
-    /// reservation held by no one, which the next claim reads as an unknown outcome.
+    /// reservation held by no one, which the next claim reads as an unknown outcome. After [`Settled::Released`] nothing
+    /// of the reservation is left.
     fn settle(&self, key: &Key, settled: Settled);
 }
 
@@ -175,11 +182,18 @@ impl Store for MemoryStore {
 
     fn settle(&self, key: &Key, settled: Settled) {
         let mut entries = self.entries.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some((_, state)) = entries.get_mut(key) {
-            *state = match settled {
-                Settled::Known(answer) => State::Done(answer),
-                Settled::Unknown => State::Unknown,
-            };
+        let next = match settled {
+            Settled::Known(answer) => Some(State::Done(answer)),
+            Settled::Unknown => Some(State::Unknown),
+            Settled::Released => None,
+        };
+        if let Some(next) = next {
+            if let Some((_, state)) = entries.get_mut(key) {
+                *state = next;
+            }
+        } else {
+            // a claim that waits on this holder finds no entry and takes the key itself
+            entries.remove(key);
         }
         drop(entries);
         self.settled.notify_all();
@@ -194,6 +208,18 @@ pub enum Attempt {
     /// The earlier outcome under this key and payload is unknown: reconcile with the system that holds the effect,
     /// or, for a `replay-safe` operation, run the work again (ATIP-0043 1 step 5).
     Repeat,
+}
+
+/// What the work of a [`run`] says happened.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Finish {
+    /// The answer is how the request ended, a success or a failure that ran: every repeat gets it.
+    Known,
+    /// The request was refused (`error.refused: true`): nothing happened, so its key is free again (ATIP-0043 1
+    /// step 8). On [`Attempt::Repeat`] the key stays reserved, since the earlier outcome is still unknown.
+    Refused,
+    /// The outcome is unknown: the next repeat reconciles (step 5).
+    Unknown,
 }
 
 /// Settles a hold as `Unknown` when the work unwinds, so a waiter is never left waiting on a holder that is gone.
@@ -213,7 +239,7 @@ impl<S: Store + ?Sized> Drop for Hold<'_, S> {
 
 /// Runs a request that carries an idempotency key (ATIP-0043 1): claims `key` for `fingerprint`, replays a finished answer,
 /// refuses another payload without entering `work`, and otherwise runs `work` once per claim, which returns the answer
-/// for this request and whether its outcome is known. The answer `work` returns is this request's answer either way.
+/// for this request and how it ended ([`Finish`]). The answer `work` returns is this request's answer in every case.
 ///
 /// # Errors
 /// `IDEMPOTENCY_KEY_CONFLICT`, `field` `/idempotencyKey`, for a key reserved for another payload; the store's own error
@@ -222,7 +248,7 @@ pub fn run<S: Store + ?Sized>(
     store: &S,
     key: &Key,
     fingerprint: &str,
-    work: impl FnOnce(Attempt) -> (Value, bool),
+    work: impl FnOnce(Attempt) -> (Value, Finish),
 ) -> Result<Value, Error> {
     let attempt = match store.claim(key, fingerprint)? {
         Claim::Start => Attempt::First,
@@ -241,14 +267,15 @@ pub fn run<S: Store + ?Sized>(
         key,
         armed: true,
     };
-    let (answer, known) = work(attempt);
+    let (answer, finish) = work(attempt);
     hold.armed = false;
     store.settle(
         key,
-        if known {
-            Settled::Known(answer.clone())
-        } else {
-            Settled::Unknown
+        match finish {
+            Finish::Known => Settled::Known(answer.clone()),
+            Finish::Refused if attempt == Attempt::First => Settled::Released,
+            // a refused repeat says nothing of the first request, whose outcome stays unknown
+            Finish::Refused | Finish::Unknown => Settled::Unknown,
         },
     );
     Ok(answer)
@@ -312,7 +339,7 @@ mod tests {
             fingerprint(&object(json!({"ref": "main", "idempotencyKey": "k-1"}))).expect("digest");
         let answer = run(&store, &key, &first, |attempt| {
             assert_eq!(attempt, Attempt::First);
-            (json!({"ok": true, "data": {"id": "d-1"}}), true)
+            (json!({"ok": true, "data": {"id": "d-1"}}), Finish::Known)
         })
         .expect("runs");
         let replayed = run(&store, &key, &first, |_| {
@@ -336,7 +363,7 @@ mod tests {
         let store = MemoryStore::new();
         let payload = fingerprint(&object(json!({"ref": "main"}))).expect("digest");
         run(&store, &key(json!({"org": "acme"})), &payload, |_| {
-            (json!(1), true)
+            (json!(1), Finish::Known)
         })
         .expect("runs");
         let other = fingerprint(&object(json!({"ref": "next"}))).expect("digest");
@@ -346,7 +373,7 @@ mod tests {
                 Attempt::First,
                 "another context is another reservation"
             );
-            (json!(2), true)
+            (json!(2), Finish::Known)
         })
         .expect("runs");
         assert_eq!(answer, json!(2));
@@ -358,7 +385,10 @@ mod tests {
         let key = key(json!({}));
         let payload = fingerprint(&object(json!({"ref": "main"}))).expect("digest");
         let lost = run(&store, &key, &payload, |_| {
-            (json!({"ok": false, "error": {"code": "INTERNAL"}}), false)
+            (
+                json!({"ok": false, "error": {"code": "INTERNAL"}}),
+                Finish::Unknown,
+            )
         })
         .expect("runs");
         assert_eq!(lost["ok"], false);
@@ -369,7 +399,7 @@ mod tests {
         .unwrap_err();
         let reconciled = run(&store, &key, &payload, |attempt| {
             assert_eq!(attempt, Attempt::Repeat);
-            (json!({"ok": true}), true)
+            (json!({"ok": true}), Finish::Known)
         })
         .expect("reconciles");
         assert_eq!(
@@ -388,7 +418,7 @@ mod tests {
         let key = key(json!({}));
         let payload = fingerprint(&object(json!({"ref": "main"}))).expect("digest");
         // the first outcome is unknown, so both repeats would run the work again if the claim were not atomic
-        run(&*store, &key, &payload, |_| (json!(null), false)).expect("runs");
+        run(&*store, &key, &payload, |_| (json!(null), Finish::Unknown)).expect("runs");
         let runs = Arc::new(AtomicUsize::new(0));
         let inside = Arc::new(Barrier::new(2));
         let holder = {
@@ -405,14 +435,14 @@ mod tests {
                     inside.wait();
                     // the work ends only once the other repeat is waiting in its claim on this one
                     waiting.recv().expect("the other repeat waits");
-                    (json!("second run"), true)
+                    (json!("second run"), Finish::Known)
                 })
             })
         };
         inside.wait();
         let answer = run(&*store, &key, &payload, |_| {
             runs.fetch_add(1, Ordering::SeqCst);
-            (json!("a third run"), true)
+            (json!("a third run"), Finish::Known)
         })
         .expect("replays");
         assert_eq!(
@@ -434,6 +464,82 @@ mod tests {
             })
         }));
         unwound.unwrap_err();
+        assert_eq!(store.claim(&key, &payload).expect("claims"), Claim::Retry);
+    }
+
+    #[test]
+    fn a_refused_request_frees_the_key_for_another_payload() {
+        let store = MemoryStore::new();
+        let key = key(json!({}));
+        let stale = fingerprint(&object(json!({"planDigest": "old"}))).expect("digest");
+        run(&store, &key, &stale, |_| {
+            (json!("refused"), Finish::Refused)
+        })
+        .expect("runs");
+        let fresh = fingerprint(&object(json!({"planDigest": "new"}))).expect("digest");
+        let answer = run(&store, &key, &fresh, |attempt| {
+            assert_eq!(attempt, Attempt::First);
+            (json!("committed"), Finish::Known)
+        })
+        .expect("the key is free");
+        assert_eq!(answer, json!("committed"));
+    }
+
+    #[test]
+    fn a_request_waiting_on_a_refused_one_runs_the_work_itself() {
+        let (told, waiting) = std::sync::mpsc::channel();
+        let store = Arc::new(MemoryStore {
+            waiting: Some(told),
+            ..MemoryStore::default()
+        });
+        let key = key(json!({}));
+        let payload = fingerprint(&object(json!({"ref": "main"}))).expect("digest");
+        let inside = Arc::new(Barrier::new(2));
+        let holder = {
+            let (store, key, payload, inside) = (
+                Arc::clone(&store),
+                key.clone(),
+                payload.clone(),
+                Arc::clone(&inside),
+            );
+            thread::spawn(move || {
+                run(&*store, &key, &payload, |_| {
+                    inside.wait();
+                    // the refusal comes only once the other request is waiting in its claim on this one
+                    waiting.recv().expect("the other request waits");
+                    (json!("refused"), Finish::Refused)
+                })
+            })
+        };
+        inside.wait();
+        let answer = run(&*store, &key, &payload, |attempt| {
+            assert_eq!(attempt, Attempt::First);
+            (json!("its own run"), Finish::Known)
+        })
+        .expect("runs");
+        assert_eq!(
+            holder.join().expect("joins").expect("runs"),
+            json!("refused")
+        );
+        assert_eq!(answer, json!("its own run"));
+    }
+
+    #[test]
+    fn a_refused_repeat_of_an_unknown_outcome_keeps_the_key_bound() {
+        let store = MemoryStore::new();
+        let key = key(json!({}));
+        let payload = fingerprint(&object(json!({"ref": "main"}))).expect("digest");
+        run(&store, &key, &payload, |_| (json!(null), Finish::Unknown)).expect("runs");
+        run(&store, &key, &payload, |attempt| {
+            assert_eq!(attempt, Attempt::Repeat);
+            (json!("reconciliation required"), Finish::Refused)
+        })
+        .expect("runs");
+        let other = fingerprint(&object(json!({"ref": "next"}))).expect("digest");
+        run(&store, &key, &other, |_| {
+            unreachable!("bound to its payload")
+        })
+        .unwrap_err();
         assert_eq!(store.claim(&key, &payload).expect("claims"), Claim::Retry);
     }
 

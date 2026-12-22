@@ -8,7 +8,7 @@ registries and the OpenAPI 3.2.1 document from those declarations, and serves th
 the CLI (`runCli`, `acme members list`), HTTP (`fetchHandler`, `GET /v1/members`) and MCP (`mcpHandler`, three tools
 named by effect: `read`, `write`, `destructive`) bindings.
 
-Version 0.9.1 is the current release. Version 0.3.0 cut over from `atip/1` to `atip/2`; no `atip/1` API remains in the
+Version 0.9.2 is the current release. Version 0.3.0 cut over from `atip/1` to `atip/2`; no `atip/1` API remains in the
 package. Tools on `atip/1` stay on `@monotide/atip` 0.1.
 
 ## Install
@@ -668,7 +668,8 @@ requests waiting on it learn which (none waits forever):
 An unknown key stays reserved and bound to its payload, whatever the operation: a repeat with other arguments is
 refused with `IDEMPOTENCY_KEY_CONFLICT` and starts nothing. One repeat with the same arguments at a time claims the key
 back to in-flight; repeats that arrive meanwhile wait for it as for any key in flight. A `replay-safe` operation
-without `reconciliation` runs again under the claim, since running it again makes no further effect (`ATIP-0008 3`).
+without `reconciliation` runs again under the claim, since running it again makes no further effect (`ATIP-0008 3`);
+if that run does nothing, as when it is refused, the key stays unknown (`ATIP-0043 1` step 8).
 An operation with `reconciliation` calls `reconcile` (optional), which asks the system that holds the effect:
 `{ outcome: "done", data }` settles the key with that answer, and `{ outcome: "not-started" }` runs the work under
 the claim. `{ outcome: "unknown" }`, no `reconcile`, or a `reconcile` that breaks or fails undeclared (a returned

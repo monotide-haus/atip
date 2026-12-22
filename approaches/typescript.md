@@ -1,6 +1,6 @@
 # TypeScript, Effect 4, zod and Effect Schema: one core across CLI, HTTP and MCP
 
-Not normative. How `@monotide/atip` 0.9.1 (`packages/atip`) implements `atip/2` (contract version `2.0`) for
+Not normative. How `@monotide/atip` 0.9.2 (`packages/atip`) implements `atip/2` (contract version `2.0`) for
 TypeScript tools built on Effect 4, with operation schemas in zod 4 or Effect Schema. Normative rules live in
 `spec/core.md` (`core`), `spec/binding-cli.md` (`binding-cli`), `spec/binding-http.md` (`binding-http`),
 `spec/binding-mcp.md` (`binding-mcp`), and the numbered specifications of `spec/`, among them `spec/ATIP-0020-argument-domains.md`
@@ -14,7 +14,7 @@ description (`valueType`, `required`, `default`, `domain`, CLI flags) and once i
 side drifts, callers that trust `schema` construct requests the handler refuses, or the handler accepts values the
 published schema says are invalid.
 
-In `@monotide/atip` 0.9.1, each operation is declared once with `defineOperation(spec, handler)`. Its `input` is a zod
+In `@monotide/atip` 0.9.2, each operation is declared once with `defineOperation(spec, handler)`. Its `input` is a zod
 object (`z.object`) or an Effect Schema struct (`Schema.Struct`), one member per named argument (`ATIP-0019 1.1`); its
 outputs are zod schemas, Effect schemas or JSON Schemas as they stand ([D51](../decisions/D51-schema-libraries.md)). The
 wire shapes of the package itself (`Wire`) stay in zod ([D47](../decisions/D47-zod.md)). Effect 4 is used where
@@ -429,7 +429,10 @@ only in an argument without a schema default being absent or empty (`false`, a c
   and `unknown` (a defect or an undeclared failure after the package entered the code that makes the effect, the handler or
   a destructive operation's `commit`). `run` wraps that code in `Effect.suspend`, so a throw while it builds its effect is a defect
   too. An unknown run answers `INTERNAL`, and its key is marked unknown. A repeat claims it and reconciles, or, without
-  a `reconciliation` (a `replay-safe` operation), runs the operation again, since that makes no further effect.
+  a `reconciliation` (a `replay-safe` operation), runs the operation again, since that makes no further effect. When
+  that second run does nothing (a refusal, or a defect in `plan`), the key is marked unknown again, not released: it
+  says nothing of the first run (`ATIP-0043 1` step 8). Only a first run, and the run after a reconciler found the work
+  never started, release a key.
 - The signal for "the work cannot have started" is the handler's own answer, not a marker it must remember to call: a
   handler that knows nothing happened refuses, and anything it did not answer is unknown once it was entered. A
   `started()` marker would make every handler that forgets it release a key whose work did start.
@@ -520,10 +523,11 @@ its world and idempotency keys as files in the working directory) and `test/serv
 6. **Schema refusals (`test/schemas.test.ts`).** Each refusal of section 4 that depends on a schema library, for zod
    and Effect Schema: a check without a JSON Schema, a pattern without the `u` flag, `Schema.optional`, `Schema.Number`,
    a pattern outside I-Regexp, a list restriction, a shared argument declared twice, and published schemas outside ATIP-0022 7 rule 17.
-7. **Idempotency keys (`test/idempotency.test.ts`).** A refusal frees a key and a waiter runs; a replay-safe
-   operation's throw frees it too; a handler that broke after its effect leaves the key unknown, so a repeat is the
-   `REQUIRED` refusal and the effect ran once; requests waiting on that key are answered; a reconciler that finds the
-   work done settles the key and one that finds it never started frees it; and the declaration rules of section 4.
+7. **Idempotency keys (`test/idempotency.test.ts`).** A refusal frees a key and a waiter runs; a refused second run of
+   an unknown key keeps it; a replay-safe operation's throw frees it too; a handler that broke after its effect leaves
+   the key unknown, so a repeat is the `REQUIRED` refusal and the effect ran once; requests waiting on that key are
+   answered; a reconciler that finds the work done settles the key and one that finds it never started frees it; and
+   the declaration rules of section 4.
 
 ## 6. Known limits
 

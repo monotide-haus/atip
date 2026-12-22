@@ -124,10 +124,10 @@ export type HeldOutcome =
 /**
  * Where idempotency keys are kept (ATIP-0043 1), one `IdempotencyRow` per key. A request reserves its key, runs, then
  * finishes it one of three ways: `settle` (a terminal answer), `release` (a refusal: nothing happened, ATIP-0008 2) or
- * `markUnknown` (it broke after its work may have started). Every way out of `in-flight` gives the requests waiting
- * on the key their `HeldOutcome`: none waits forever. A repeat of an `unknown` key `claim`s it back to `in-flight`
- * before it reconciles or runs the work again, so that one repeat does so at a time, and the others wait on it as on any
- * key in flight. A store shared by processes keeps the rows where all of them see them, reserves and claims
+ * `markUnknown` (it broke after its work may have started, or a claim of an unknown key learned no more). Every way out
+ * of `in-flight` gives the requests waiting on the key their `HeldOutcome`: none waits forever. A repeat of an `unknown`
+ * key `claim`s it back to `in-flight` before it reconciles or runs the work again, so that one repeat does so at a time,
+ * and the others wait on it as on any key in flight. A store shared by processes keeps the rows where all of them see them, reserves and claims
  * atomically (a unique row per `scope`), and lets a waiter learn the outcome by watching the row; it takes a row whose
  * process died in flight for `unknown`, since that request's work may have started.
  */
@@ -1171,7 +1171,9 @@ const committedReport = (planned: unknown, value: unknown): Answer<unknown> => {
  * Runs a request whose key it holds `in-flight`, then finishes the key, whatever happens, so that no request waiting
  * on it waits forever. A refusal frees the key: nothing happened. An unknown outcome keeps the key reserved and bound
  * to its payload (ATIP-0043 1 steps 4 and 5): a repeat with another payload is refused, and one with the same payload
- * reconciles, or runs again once when the operation is `replay-safe` without a reconciliation.
+ * reconciles, or runs again once when the operation is `replay-safe` without a reconciliation. `nothingDone` is how a run
+ * that did nothing leaves the key: `release`, or `unknown` for that second run, which says nothing of the first one
+ * (step 8).
  */
 const executeHeld = async (
   core: Core,
@@ -1180,6 +1182,7 @@ const executeHeld = async (
   validated: Validated,
   context: OperationContext<unknown>,
   scope: string,
+  nothingDone: "release" | "unknown" = "release",
 ): Promise<Envelope> => {
   const store = core.idempotency as IdempotencyStore;
   let ran: Ran;
@@ -1198,8 +1201,9 @@ const executeHeld = async (
       finish: "unknown",
     };
   }
-  if (ran.finish === "settle") await store.settle(scope, ran.envelope);
-  else if (ran.finish === "unknown") await store.markUnknown(scope);
+  const finish = ran.finish === "release" ? nothingDone : ran.finish;
+  if (finish === "settle") await store.settle(scope, ran.envelope);
+  else if (finish === "unknown") await store.markUnknown(scope);
   else await store.release(scope);
   return ran.envelope;
 };
@@ -1250,11 +1254,11 @@ const executeOnce = async (
   // the key's request refused, so nothing happened: this request reserves the key anew and runs. An unknown key is
   // taken by the one repeat that claims it, and the others wait on that one as on any key in flight: it reconciles, or,
   // for a `replay-safe` operation without a reconciliation (`defineOperation` allows no other keyed operation without
-  // one), runs the work again (ATIP-0043 1 step 5)
+  // one), runs the work again (ATIP-0043 1 step 5), and the key stays unknown if that run does nothing (step 8)
   if (held.state === "released" || !(await store.claim(scope)))
     return executeOnce(core, catalog, operation, validated, context);
   if (operation.definition?.spec.reconciliation === undefined)
-    return executeHeld(core, catalog, operation, validated, context, scope);
+    return executeHeld(core, catalog, operation, validated, context, scope, "unknown");
   return reconcile(core, catalog, operation, validated, context, scope);
 };
 

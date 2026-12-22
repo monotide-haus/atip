@@ -712,10 +712,18 @@ impl Runner {
         Ok(outcome)
     }
 
-    /// Runs `calls` all at once in one fresh copy of the template: requests that meet at the same state. The number of the
+    /// Runs `calls` all at once in one copy of the template: requests that meet at the same state, that of sequence `after`
+    /// as the calls before them left it (kept, as for [`Runner::run_after`]), or else of a fresh one. The number of the
     /// sequence they ran in and one outcome each, in order; none is measured.
-    pub fn run_concurrently(&mut self, calls: &[Call]) -> Result<(usize, Vec<Outcome>), RunError> {
-        let (number, sequence) = self.sequence(false)?;
+    pub fn run_concurrently(
+        &mut self,
+        after: Option<usize>,
+        calls: &[Call],
+    ) -> Result<(usize, Vec<Outcome>), RunError> {
+        let (number, sequence) = match after {
+            Some(number) => (number, self.continued(number)),
+            None => self.sequence(false)?,
+        };
         let runner = &*self;
         let results: Vec<std::io::Result<Outcome>> = thread::scope(|scope| {
             let handles: Vec<_> = calls
