@@ -163,6 +163,83 @@ mod tests {
     }
 
     #[test]
+    fn a_recorded_answer_to_a_malformed_argv_is_the_refusal_of_its_case() {
+        let reference = super::Reference {
+            catalog: acme(),
+            ..super::Reference::default()
+        };
+        let rejected = |argv: &[&str], exit: u8, answer: Value| {
+            let mut answer = answer;
+            answer["meta"] = json!({"operation": "members.get", "contract": "atip/2", "contractVersion": "2.0",
+                "schemaVersion": "1.0", "tool": "acme", "toolVersion": "1.0.0"});
+            let file = json!({"binding": "cli", "tool": "acme", "exchanges": [
+                {"request": {"argv": argv}, "response": {"exit": exit, "stdout": [answer]}}]});
+            super::exchange_problems(&file, &reference)
+                .iter()
+                .any(|problem| rule_of(problem) == "cli.malformed-argv")
+        };
+        let refusal = |code: &str, reason: &str, field: &str| {
+            json!({"ok": false, "error": {"code": code, "message": "refused", "retryable": false,
+                "refused": true, "reason": reason, "field": field}})
+        };
+        let success = || json!({"ok": true, "data": {"id": "7"}});
+        let extra = ["members", "get", "7", "8", "--json"];
+        assert!(!rejected(&extra, 2, refusal("INPUT_INVALID", "SYNTAX", "")));
+        assert!(!rejected(
+            &extra,
+            2,
+            refusal("ARGUMENT_INVALID", "OTHER", "/id")
+        ));
+        assert!(rejected(&extra, 0, success()));
+        assert!(rejected(
+            &extra,
+            2,
+            refusal("INPUT_INVALID", "INVALID_VALUE", "")
+        ));
+        assert!(rejected(
+            &extra,
+            2,
+            refusal("INPUT_INVALID", "SYNTAX", "/id")
+        ));
+        assert!(rejected(
+            &extra,
+            2,
+            refusal("MEMBER_NOT_FOUND", "SYNTAX", "")
+        ));
+        let unknown = ["--json", "members", "get", "7", "--bogus"];
+        assert!(!rejected(
+            &unknown,
+            2,
+            refusal("INPUT_INVALID", "UNKNOWN_ARGUMENT", "/bogus")
+        ));
+        assert!(rejected(
+            &unknown,
+            2,
+            refusal("INPUT_INVALID", "SYNTAX", "")
+        ));
+        // `--help` with `--json` is answered before argv is read further (ATIP-0035 1.2): neither its form nor the id it
+        // leaves out is judged
+        let help = ["members", "get", "--help", "--json", "--bogus"];
+        let answer = refusal("INPUT_INVALID", "SYNTAX", "");
+        assert!(!rejected(&help, 2, answer));
+        let asked = json!({"binding": "cli", "tool": "acme", "exchanges": [{
+            "request": {"argv": ["members", "get", "--help", "--json"]},
+            "response": {"exit": 2, "stdout": [{"ok": false,
+                "error": {"code": "INPUT_INVALID", "message": "text for a person", "retryable": false,
+                    "refused": true, "field": "", "hint": {"text": "use schema", "operation": "schema",
+                        "arguments": {"operation": "members.get"}}},
+                "meta": {"operation": "members.get", "contract": "atip/2", "contractVersion": "2.0",
+                    "schemaVersion": "2.0", "tool": "acme", "toolVersion": "1.0.0"}}]}}]});
+        let problems = super::exchange_problems(&asked, &reference);
+        assert!(
+            !problems
+                .iter()
+                .any(|problem| rule_of(problem).starts_with("input.")),
+            "{problems:?}"
+        );
+    }
+
+    #[test]
     fn half_a_commit_may_name_the_half_it_lacks() {
         let catalog = acme();
         let refusal = json!({"ok": false, "error": {"code": "INPUT_INVALID", "message": "half a commit",

@@ -564,7 +564,7 @@ pub fn argv_document(
             continue;
         }
         let Some(argument) = spec_argument(spec, &name) else {
-            errors.push(unknown_argument(spec, &name));
+            errors.push(undeclared(spec, &name));
             continue;
         };
         let key = arg.get_id().as_str();
@@ -677,13 +677,13 @@ fn fill(
 
 // ------------------------------------------------------------------------------------------------- validation
 
-fn unknown_argument(spec: &Spec<'_>, name: &str) -> Error {
-    let expected: Vec<String> = spec.arguments.iter().map(|a| a.name.clone()).collect();
+/// The refusal of `name`, which `operation` does not declare: `expected` the declared arguments.
+pub(crate) fn unknown_argument(operation: &str, expected: Vec<String>, name: &str) -> Error {
     let suggestions = nearest(name, &expected);
     let mut arguments = Map::new();
     arguments.insert(
         "operation".to_string(),
-        Value::String(spec.operation.to_string()),
+        Value::String(operation.to_string()),
     );
     invalid(
         "UNKNOWN_ARGUMENT",
@@ -695,6 +695,11 @@ fn unknown_argument(spec: &Spec<'_>, name: &str) -> Error {
     .hint(
         Hint::operation("schema", arguments).with_text("the schema operation lists the arguments"),
     )
+}
+
+fn undeclared(spec: &Spec<'_>, name: &str) -> Error {
+    let expected = spec.arguments.iter().map(|a| a.name.clone()).collect();
+    unknown_argument(spec.operation, expected, name)
 }
 
 /// A whole number within ±(2^53−1) as the integer it is.
@@ -883,7 +888,7 @@ pub fn validate(
     let unknown: Vec<Error> = document
         .keys()
         .filter(|key| spec_argument(spec, key).is_none())
-        .map(|key| unknown_argument(spec, key))
+        .map(|key| undeclared(spec, key))
         .collect();
     missing.extend(unknown);
     missing.extend(values);

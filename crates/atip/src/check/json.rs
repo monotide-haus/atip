@@ -144,19 +144,3 @@ pub(crate) fn is_identifier(word: &str) -> bool {
         .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
-
-/// `forAgent` as the words a flag writes it in reverse: `for-agent` as `forAgent` (`-` and a lower-case letter or digit).
-pub(crate) fn camel(name: &str) -> String {
-    let mut out = String::with_capacity(name.len());
-    let mut chars = name.chars().peekable();
-    while let Some(c) = chars.next() {
-        match chars.peek() {
-            Some(next) if c == '-' && (next.is_ascii_lowercase() || next.is_ascii_digit()) => {
-                out.push(next.to_ascii_uppercase());
-                chars.next();
-            }
-            _ => out.push(c),
-        }
-    }
-    out
-}

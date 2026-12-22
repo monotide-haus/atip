@@ -34,7 +34,8 @@
 //! - [`query`]: the query profile of a request (ATIP-0031 and ATIP-0032) and the rules on `id` and `parent`, classes (a) to (d) of ATIP-0024 1.1 step 2.
 //! - [`schema`]: the contract's JSON Schemas (`schema/`), embedded, and with `validate` their validators.
 //! - [`jcs`]: RFC 8785 canonical JSON, the text a plan digest is the SHA-256 of.
-//! - [`argv`]: JSON mode, `--json` anywhere before the first `--` (ATIP-0010 1.4).
+//! - [`argv`]: JSON mode, `--json` anywhere before the first `--` (ATIP-0010 1.4), and the refusal of a malformed
+//!   command line, read against the catalog before clap (ATIP-0033 2.4 and 2.5).
 //! - [`help`]: the command words over the clap tree (`OPERATION_NOT_FOUND`, `OPERATION_REQUIRED`) and `--help --json`
 //!   and `--version --json`, refused (ATIP-0035 1.2).
 //! - [`input`]: the CLI processing of a request, framing `--input`, the argv document, the merge, the fill and the
@@ -80,9 +81,11 @@ pub mod query;
 pub mod schema;
 pub mod step;
 
-pub use argv::{argv_wants_json, json_mode, set_json_mode, wants_json};
+pub use argv::{argv_refusal, argv_wants_json, json_mode, set_json_mode, wants_json};
 pub use catalog::{derive_input, Catalog};
-pub use condition::{condition_of, is_refusal, registration_problem, Condition, CORE_CODES};
+pub use condition::{
+    condition_of, is_finer_input_code, is_refusal, registration_problem, Condition, CORE_CODES,
+};
 pub use doc::Binding;
 pub use envelope::{
     line, print_line, Envelope, Meta, Page, StreamLine, Truncated, Warning, Work, WorkState,

@@ -19,7 +19,9 @@ use super::input::{
 use super::json::{list, omit, same, text};
 use super::{bad, http_exchange, mcp_exchange, rule_of, Request};
 use crate::catalog::{Catalog, RouteSegment};
+use crate::condition::is_finer_input_code;
 use crate::doc::Binding;
+use crate::error::Error;
 use crate::http::{resolve, Target};
 use crate::id;
 use crate::schema::Shape;
@@ -48,7 +50,7 @@ const CLI_EXIT: &str = "cli.exit-status";
 const CLI_STDOUT: &str = "cli.stdout";
 const CLI_STDOUT_COUNT: &str = "cli.stdout-document-count";
 const CLI_STREAM_OUTPUT: &str = "cli.stream-success-as-one-envelope";
-const CLI_OPERANDS: &str = "cli.unexpected-operands";
+const CLI_MALFORMED: &str = "cli.malformed-argv";
 
 const REQ_REFUSAL: &str = "input.refusal-reason-differs";
 const REQ_TOO_COMPLEX: &str = "query.limit-answered-invalid";
@@ -193,8 +195,10 @@ fn requested_operation(
                 .map(|word| text(word).into_owned())
                 .collect();
             let parsed = parse_argv(catalog, &argv);
+            // a malformed argv gives no arguments an answer could be fixed by
             parsed
                 .operation
+                .filter(|_| parsed.malformed.is_none())
                 .map(|operation| (operation, Value::Object(parsed.arguments)))
         }
         "http" => {
@@ -264,14 +268,16 @@ pub fn exchange_problems(file: &Value, reference: &Reference) -> Vec<String> {
         ) {
             let words: Vec<String> = argv.iter().map(|word| text(word).into_owned()).collect();
             let parsed = parse_argv(&catalog, &words);
-            let key = json!([parsed.operation, parsed.arguments, parsed.batch]);
-            if arguments_of
-                .get(scenario)
-                .is_some_and(|first| !same(first, &key))
-            {
-                out.push(bad(ARGUMENTS_DIFFER, format!("{at}: the argv gives other arguments than an earlier exchange with the same answer")));
+            if parsed.malformed.is_none() {
+                let key = json!([parsed.operation, parsed.arguments, parsed.batch]);
+                if arguments_of
+                    .get(scenario)
+                    .is_some_and(|first| !same(first, &key))
+                {
+                    out.push(bad(ARGUMENTS_DIFFER, format!("{at}: the argv gives other arguments than an earlier exchange with the same answer")));
+                }
+                arguments_of.insert(scenario.to_string(), key);
             }
-            arguments_of.insert(scenario.to_string(), key);
         }
         let problems = match binding.as_str() {
             "cli" => cli_exchange(exchange, &catalog),
@@ -741,6 +747,20 @@ pub fn schema_answer_problems(
     }
 }
 
+/// Whether `envelope` answers a malformed argv as ATIP-0033 2.4 asks: `INPUT_INVALID` with the reason and `field` of
+/// `refusal`, or a finer code registered in its place (ATIP-0002 4.2), whose reason and `field` are its own.
+fn refuses_malformed(envelope: &Value, refusal: &Error) -> bool {
+    if envelope["ok"] != false {
+        return false;
+    }
+    let error = &envelope["error"];
+    if error["code"] == "INPUT_INVALID" {
+        return error["reason"].as_str() == refusal.reason_name()
+            && error["field"].as_str() == refusal.field_pointer();
+    }
+    is_finer_input_code(&text(&error["code"]))
+}
+
 fn cli_exchange(exchange: &Value, catalog: &Catalog) -> Vec<String> {
     let mut out = Vec::new();
     let Some(argv) = exchange["request"]["argv"]
@@ -754,13 +774,6 @@ fn cli_exchange(exchange: &Value, catalog: &Catalog) -> Vec<String> {
     };
     let words: Vec<String> = argv.iter().map(|word| text(word).into_owned()).collect();
     let parsed = parse_argv(catalog, &words);
-    out.extend(
-        parsed
-            .problems
-            .iter()
-            .filter(|problem| !problem.starts_with("INPUT_CONFLICT"))
-            .map(|problem| bad(CLI_OPERANDS, problem)),
-    );
     if !words.iter().any(|word| word == "--json") {
         out.push(bad(CLI_JSON, "the request has no --json"));
     }
@@ -821,10 +834,12 @@ fn cli_exchange(exchange: &Value, catalog: &Catalog) -> Vec<String> {
             } else {
                 out.extend(envelope_problems(catalog, envelope, Some(&request)));
             }
-            out.extend(schema_answer_problems(catalog, envelope, &parsed.arguments));
+            if !parsed.unread {
+                out.extend(schema_answer_problems(catalog, envelope, &parsed.arguments));
+            }
         } else {
             out.extend(envelope_problems(catalog, envelope, Some(&request)));
-            if let (Some(operation), None) = (operation, &parsed.batch) {
+            if let (Some(operation), None, false) = (operation, &parsed.batch, parsed.unread) {
                 out.extend(request_answer_problems(
                     catalog,
                     operation,
@@ -835,6 +850,28 @@ fn cli_exchange(exchange: &Value, catalog: &Catalog) -> Vec<String> {
         }
         envelope
     };
+    if let Some(refusal) = &parsed.malformed {
+        if !refuses_malformed(envelope, refusal) {
+            out.push(bad(
+                CLI_MALFORMED,
+                format!(
+                    "{}: the answer is INPUT_INVALID with reason {} and field \"{}\", or a finer code of its own",
+                    refusal.message(),
+                    refusal.reason_name().unwrap_or_default(),
+                    refusal.field_pointer().unwrap_or_default()
+                ),
+            ));
+        }
+    } else if envelope["ok"] == true {
+        // a success for an `--input` or a `json` word that is no JSON
+        out.extend(
+            parsed
+                .problems
+                .iter()
+                .filter(|problem| !problem.starts_with("INPUT_CONFLICT"))
+                .map(|problem| bad(REQ_ACCEPTED, problem)),
+        );
+    }
     let exit: u8 = if envelope["ok"] == true {
         0
     } else if envelope["error"]["refused"] == true {

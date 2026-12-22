@@ -6,16 +6,16 @@ ids (`[collection "."] verb`) and their renderings, the error object with `refus
 table and each binding's outcome signal (exit status, HTTP status, `isError`), steps `{operation, arguments}` and their
 three renderings, the envelope, the projection of a clap tree and a table of collections onto the catalog documents, the
 derived `Input` and query schemas, the HTTP routes and OpenAPI 3.2.1, MCP `tools/list`, tasks and the Skills extension,
-the CLI `--input` handling, the query profile, idempotency keys, cursors, plan digests, field projection, domains, and the
-contract's own JSON Schemas.
+the refusal of a malformed argv and the CLI `--input` handling, the query profile, idempotency keys, cursors, plan digests,
+field projection, domains, and the contract's own JSON Schemas.
 
 ```toml
 [dependencies]
-atip = "0.8"
+atip = "0.9"
 
 [dev-dependencies]
 # The JSON Schema validators and the document rules (`atip::schema`, `atip::check`), for the tool's tests.
-atip = { version = "0.8", features = ["validate"] }
+atip = { version = "0.9", features = ["validate"] }
 ```
 
 `atip::CONTRACT_VERSION` is the minor of `atip/2` the crate implements (`2.0`). The feature `validate` (off by default)

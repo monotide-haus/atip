@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use support::{check_deep_on, scratch, seeded_fake};
 
 /// Each seed of the fake tool and the one check it fails.
-const SEEDS: [(&str, &str); 69] = [
+const SEEDS: [(&str, &str); 74] = [
     ("extraMember", "L0.envelope"),
     ("nullHint", "L0.no-null"),
     ("indented", "L0.compact"),
@@ -26,6 +26,7 @@ const SEEDS: [(&str, &str); 69] = [
     ("notFoundExpectedShort", "L1.unknown-operation"),
     ("bareExpectedShort", "L1.bare"),
     ("unknownArgumentUnresolved", "L1.unknown-argument"),
+    ("unknownArgumentNoExpected", "L1.unknown-argument"),
     ("versionStderr", "L1.version"),
     ("versionWords", "L1.version-format"),
     ("textRefusalStdout", "L0.text-refusal"),
@@ -64,8 +65,12 @@ const SEEDS: [(&str, &str); 69] = [
     ("conflictAsInvalid", "L1.input-conflict"),
     ("controlAccepted", "L1.control-in-document"),
     ("notJsonUnreadable", "L1.input-framing"),
+    ("inputValueMissingUnnamed", "L1.input-framing"),
     ("batchElementWhole", "L2.batch"),
     ("separateValueMisread", "L1.argv-grammar"),
+    ("switchTwiceRefused", "L1.argv-grammar"),
+    ("switchValueAccepted", "L1.malformed-argv"),
+    ("inputReadFirst", "L1.argv-order"),
     ("helpNoGuide", "L2.help-guide"),
     ("previewWrites", "L2.destructive-preview"),
     ("staleAccepted", "L2.destructive-stale"),

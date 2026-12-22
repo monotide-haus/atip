@@ -905,7 +905,7 @@ fn idempotency_key(ctx: &mut Ctx<'_>) -> Res<()> {
 /// `L2.work`: accepted work answers `working` and leads with the monitor step with `wait`; that step, the worker driven to
 /// each outcome, ends `done` (a success), `failed` (a failure that ran) or by the time limit (a retryable failure that
 /// ran, `working`, the same step next); the monitor without `wait` succeeds; an unknown work id is refused with a
-/// `NOT_FOUND` code and no `meta.work` (ATIP-0044 1, CLI binding 6.2).
+/// `NOT_FOUND` code and no `meta.work` (ATIP-0044 1).
 fn work(ctx: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L2.work";
     let ops = operations_where(ctx, |op, _| op["async"]["monitor"].is_string());

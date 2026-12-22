@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use serde_json::{json, Map, Value};
 
-use super::{valid_value, Ctx, Res};
+use super::{plain, valid_value, Ctx, Res};
 use crate::driver::cli::render;
 use crate::driver::{Answer, Request};
 use crate::exec::{Call, Exit};
@@ -81,6 +81,12 @@ pub fn run_after(ctx: &mut Ctx<'_>) -> Res<()> {
     if ctx.runs("L1.argv-grammar") {
         argv_grammar(ctx)?;
     }
+    if ctx.runs("L1.malformed-argv") {
+        malformed_argv(ctx)?;
+    }
+    if ctx.runs("L1.argv-order") {
+        argv_order(ctx)?;
+    }
     if ctx.runs("L2.batch") {
         batch(ctx)?;
     }
@@ -143,9 +149,8 @@ fn text_refusal(ctx: &mut Ctx<'_>) -> Res<()> {
     Ok(())
 }
 
-/// `L1.unknown-argument` and `L0.json-mode`: the probe with an unknown option is refused as an input problem of the
-/// probe's operation, and in JSON mode with `--json` before or after the unknown option; after `--`, `--json` is an
-/// operand and selects nothing (ATIP-0010 1.4, CLI binding 6.4).
+/// `L0.json-mode` and `L1.unknown-argument`: the probe with an unknown option is refused in JSON mode with `--json`
+/// before or after the unknown option, and after `--`, `--json` is an operand and selects nothing (ATIP-0010 1.4).
 fn probe_variants(ctx: &mut Ctx<'_>) -> Res<()> {
     let Some(probe) = ctx.probe() else {
         for id in ["L1.unknown-argument", "L0.json-mode"] {
@@ -171,21 +176,6 @@ fn probe_variants(ctx: &mut Ctx<'_>) -> Res<()> {
     let after = send_call(ctx, &with(&["--bogus-xyz", "--json"]))?;
     let before = send_call(ctx, &with(&["--json", "--bogus-xyz"]))?;
     let dashed = send_call(ctx, &with(&["--", "--json"]))?;
-    let invalid = after
-        .code()
-        .and_then(atip::condition_of)
-        .is_some_and(|condition| condition == atip::Condition::Invalid);
-    if !after.refused() || !invalid || after.meta()["operation"] != probe.operation.as_str() {
-        ctx.fail_at(
-            "L1.unknown-argument",
-            &after,
-            format!(
-                "an unknown option answered {}, not an INVALID refusal of {}",
-                after.outcome_words(),
-                probe.operation
-            ),
-        );
-    }
     for answer in [&after, &before] {
         if answer.ok() != Some(false) {
             ctx.fail_at(
@@ -201,6 +191,324 @@ fn probe_variants(ctx: &mut Ctx<'_>) -> Res<()> {
             &dashed,
             "--json after -- selected JSON mode",
         );
+    }
+    if ctx.runs("L1.unknown-argument") {
+        unknown_argument(ctx, &probe, &after, with)?;
+    }
+    Ok(())
+}
+
+/// The full argument set of the operation `id`, asking `schema` for its document when discovery read none (the interface
+/// mode reads the tree alone); `None` when the tool answers neither.
+fn declared(ctx: &mut Ctx<'_>, id: &str) -> Res<Option<Vec<Value>>> {
+    if ctx.op(id).is_some() {
+        return Ok(Some(ctx.arguments(id)));
+    }
+    let mut arguments = Map::new();
+    arguments.insert("operation".to_string(), json!(id));
+    let request = plain(ctx, Request::new("schema", arguments));
+    let answer = ctx.send(&request)?;
+    Ok(ctx
+        .catalog
+        .as_ref()
+        .zip(answer.data().filter(|data| data["kind"] == "operation"))
+        .map(|(catalog, document)| catalog.full_arguments(document)))
+}
+
+/// Whether `answer` refuses a malformed argv as ATIP-0033 2.4 asks: `INPUT_INVALID` with `reason` and `field`, or a finer
+/// code in its place (ATIP-0002 4.2), whose reason is not judged. That a refusal exits 2 is `L0.outcome`'s to judge.
+fn refuses_malformed(answer: &Answer, reason: &str, field: &str) -> bool {
+    answer.refused()
+        && match answer.code() {
+            Some("INPUT_INVALID") => {
+                answer.reason() == Some(reason) && answer.field() == Some(field)
+            }
+            Some(code) => atip::is_finer_input_code(code),
+            None => false,
+        }
+}
+
+/// `L1.unknown-argument`: an option the probe's operation does not declare (long, joined to a value, with a word after
+/// it, short) is refused as `UNKNOWN_ARGUMENT` at its name, `expected` the declared arguments (ATIP-0033 2.4, ATIP-0002
+/// 1.1). `after` answered the long one alone.
+fn unknown_argument(
+    ctx: &mut Ctx<'_>,
+    probe: &Request,
+    after: &Answer,
+    with: impl Fn(&[&str]) -> Call,
+) -> Res<()> {
+    const ID: &str = "L1.unknown-argument";
+    let arguments = declared(ctx, &probe.operation)?;
+    let taken = |letter: char| {
+        arguments.iter().flatten().any(|argument| {
+            argument["cli"]["short"]
+                .as_str()
+                .is_some_and(|short| short.chars().eq([letter]))
+        })
+    };
+    let letter = ('a'..='z')
+        .rev()
+        .find(|letter| *letter != 'h' && !taken(*letter))
+        .unwrap_or('Q');
+    let short = format!("-{letter}");
+    let joined = send_call(ctx, &with(&["--bogus-xyz=1", "--json"]))?;
+    let worded = send_call(ctx, &with(&["--bogus-xyz", "xyz", "--json"]))?;
+    let lettered = send_call(ctx, &with(&[&short, "--json"]))?;
+    let names: Option<BTreeSet<&str>> = arguments
+        .as_ref()
+        .map(|arguments| arguments.iter().map(atip::catalog::name_of).collect());
+    let letter = format!("/{letter}");
+    for (answer, field) in [
+        (after, "/bogusXyz"),
+        (&*joined, "/bogusXyz"),
+        (&*worded, "/bogusXyz"),
+        (&*lettered, letter.as_str()),
+    ] {
+        if !refuses_malformed(answer, "UNKNOWN_ARGUMENT", field)
+            || answer.meta()["operation"] != probe.operation.as_str()
+        {
+            ctx.fail_at(
+                ID,
+                answer,
+                format!(
+                    "an unknown option answered {}, not INPUT_INVALID (UNKNOWN_ARGUMENT) at {field:?} of {}",
+                    answer.outcome_words(),
+                    probe.operation
+                ),
+            );
+            continue;
+        }
+        let (Some(names), Some("INPUT_INVALID")) = (&names, answer.code()) else {
+            continue;
+        };
+        let expected: BTreeSet<&str> = answer
+            .envelope()
+            .and_then(|envelope| envelope["error"]["expected"].as_array())
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect();
+        if expected != *names {
+            ctx.fail_at(
+                ID,
+                answer,
+                format!("an unknown option lists {expected:?} as expected, not the declared arguments {names:?}"),
+            );
+        }
+    }
+    Ok(())
+}
+
+/// The `read` operations of the catalog a refused argv can name, each with its full argument set.
+fn read_operations(ctx: &Ctx<'_>) -> Vec<(String, Vec<Value>)> {
+    ctx.operation_ids()
+        .into_iter()
+        .filter(|id| ctx.effect(id) == "read" && !ctx.fixture.is_not_run(id))
+        .map(|id| {
+            let arguments = ctx.arguments(&id);
+            (id, arguments)
+        })
+        .collect()
+}
+
+/// `--name` of the first argument of a read operation that `wanted` takes, with that operation.
+fn first_option(
+    operations: &[(String, Vec<Value>)],
+    wanted: impl Fn(&Value) -> bool,
+) -> Option<(&str, String)> {
+    operations.iter().find_map(|(id, arguments)| {
+        arguments
+            .iter()
+            .find(|argument| !argument["cli"]["position"].is_number() && wanted(argument))
+            .map(|argument| {
+                let flag = atip::id::flag_name(atip::catalog::name_of(argument));
+                (id.as_str(), format!("--{flag}"))
+            })
+    })
+}
+
+fn is_switch(argument: &Value) -> bool {
+    atip::catalog::value_type_of(argument) == "boolean" || argument["cli"]["count"] == true
+}
+
+/// The command words of the operation `id`, then `tail`.
+fn argv_of<S: AsRef<str>>(id: &str, tail: &[S]) -> Call {
+    Call::new(
+        atip::id::words(id)
+            .map(str::to_string)
+            .chain(tail.iter().map(|word| word.as_ref().to_string())),
+    )
+}
+
+/// The first read operation with a last position, and one word more than it has positions.
+fn operands_too_many(operations: &[(String, Vec<Value>)]) -> Option<(&str, Vec<String>)> {
+    operations.iter().find_map(|(id, arguments)| {
+        let positions = arguments
+            .iter()
+            .filter(|argument| argument["cli"]["position"].is_number());
+        let variadic = positions
+            .clone()
+            .any(|argument| argument["cli"]["variadic"] == true);
+        (!variadic).then(|| (id.as_str(), vec!["xyz".to_string(); positions.count() + 1]))
+    })
+}
+
+/// `L1.malformed-argv`: a value missing, a value on a switch (`--json=true` among them), an option given twice, an
+/// element that is no option (`--=x` among them) and an operand beyond the positions, before and after `--`, are each
+/// `SYNTAX` at `""` (ATIP-0033 2.4).
+fn malformed_argv(ctx: &mut Ctx<'_>) -> Res<()> {
+    const ID: &str = "L1.malformed-argv";
+    let operations = read_operations(ctx);
+    let Some((first, _)) = operations.first() else {
+        ctx.set(ID, CheckResult::Unsupported);
+        return Ok(());
+    };
+    let mut calls = vec![
+        argv_of(first, &["--json=true", "--json"]),
+        argv_of(first, &["--=x", "--json"]),
+        argv_of(first, &["-ab", "--json"]),
+    ];
+    match first_option(&operations, |argument| !is_switch(argument)) {
+        Some((id, flag)) => calls.push(argv_of(id, &[flag.as_str(), "--json"])),
+        None => ctx.note(ID, "unsupported: a value missing (no read operation declares an option that takes a value)"),
+    }
+    match first_option(&operations, |argument| {
+        !is_switch(argument) && !atip::catalog::is_repeatable(argument)
+    }) {
+        Some((id, flag)) => {
+            let given = format!("{flag}=xyz");
+            calls.push(argv_of(id, &[given.as_str(), given.as_str(), "--json"]));
+        }
+        None => ctx.note(ID, "unsupported: an option given twice (no read operation declares an option that takes one value)"),
+    }
+    match first_option(&operations, is_switch) {
+        Some((id, flag)) => {
+            calls.push(argv_of(id, &[format!("{flag}=true").as_str(), "--json"]));
+        }
+        None => ctx.note(ID, "unsupported: a value on a declared switch (no read operation declares a boolean or a count)"),
+    }
+    match operands_too_many(&operations) {
+        Some((id, operands)) => {
+            let mut before = operands.clone();
+            before.push("--json".to_string());
+            let mut after = vec!["--json".to_string(), "--".to_string()];
+            after.extend(operands);
+            calls.push(argv_of(id, &before));
+            calls.push(argv_of(id, &after));
+        }
+        None => ctx.note(ID, "unsupported: an operand beyond the positions (every read operation takes any number of operands)"),
+    }
+    for answer in send_calls(ctx, &calls)? {
+        if !refuses_malformed(&answer, "SYNTAX", "") {
+            ctx.fail_at(
+                ID,
+                &answer,
+                format!(
+                    "a malformed argv answered {}, not INPUT_INVALID (SYNTAX) at \"\"",
+                    answer.outcome_words()
+                ),
+            );
+        }
+    }
+    Ok(())
+}
+
+/// `L1.argv-order`: an undeclared option is `OPERATION_REQUIRED` when no operation is named, and `UNKNOWN_ARGUMENT`
+/// ahead of a required argument missing, of an operand too many and of an `--input` file that does not exist (ATIP-0033
+/// 2.5).
+fn argv_order(ctx: &mut Ctx<'_>) -> Res<()> {
+    const ID: &str = "L1.argv-order";
+    let operations = read_operations(ctx);
+    let unnamed = send_calls(ctx, &[Call::new(["--bogus-xyz", "--json"])])?.remove(0);
+    if unnamed.code() != Some("OPERATION_REQUIRED") {
+        ctx.fail_at(
+            ID,
+            &unnamed,
+            format!(
+                "an unknown option with no operation answered {}, not OPERATION_REQUIRED",
+                unnamed.outcome_words()
+            ),
+        );
+    }
+    let Some((first, _)) = operations.first() else {
+        return Ok(());
+    };
+    let mut calls = vec![argv_of(
+        first,
+        &["--input=./missing-xyz.json", "--bogus-xyz", "--json"],
+    )];
+    match operations
+        .iter()
+        .find(|(_, arguments)| arguments.iter().any(atip::catalog::is_required))
+    {
+        Some((id, _)) => calls.push(argv_of(id, &["--bogus-xyz", "--json"])),
+        None => ctx.note(ID, "unsupported: an unknown option with a required argument missing (no read operation requires one)"),
+    }
+    match operands_too_many(&operations) {
+        Some((id, mut operands)) => {
+            operands.extend(["--bogus-xyz".to_string(), "--json".to_string()]);
+            calls.push(argv_of(id, &operands));
+        }
+        None => ctx.note(ID, "unsupported: an unknown option with an operand too many (every read operation takes any number of operands)"),
+    }
+    for answer in send_calls(ctx, &calls)? {
+        if !refuses_malformed(&answer, "UNKNOWN_ARGUMENT", "/bogusXyz") {
+            ctx.fail_at(
+                ID,
+                &answer,
+                format!(
+                    "an unknown option beside another fault answered {}, not INPUT_INVALID (UNKNOWN_ARGUMENT) at \"/bogusXyz\"",
+                    answer.outcome_words()
+                ),
+            );
+        }
+    }
+    Ok(())
+}
+
+/// The switch half of `L1.argv-grammar`: a read operation answers the same with `--json` once and twice, and with a
+/// declared boolean once and twice (ATIP-0033 2.4). The words are the operation's alone, so that nothing runs long.
+fn switch_again(ctx: &mut Ctx<'_>, tried: &mut bool) -> Res<()> {
+    const ID: &str = "L1.argv-grammar";
+    let operations = read_operations(ctx);
+    let Some((first, _)) = operations.first() else {
+        return Ok(());
+    };
+    *tried = true;
+    let json = "--json".to_string();
+    let mut pairs = vec![(
+        first.as_str(),
+        vec![json.clone()],
+        vec![json.clone(), json.clone()],
+    )];
+    if let Some((id, flag)) = first_option(&operations, |argument| {
+        atip::catalog::value_type_of(argument) == "boolean"
+    }) {
+        let once = vec![flag.clone(), json.clone()];
+        let twice = vec![flag.clone(), flag, json];
+        pairs.push((id, once, twice));
+    }
+    for (id, once, twice) in pairs {
+        let answers = send_calls(ctx, &[argv_of(id, &once), argv_of(id, &twice)])?;
+        let last = send_calls(ctx, &[argv_of(id, &once)])?.remove(0);
+        let mut volatile = BTreeSet::new();
+        differences(
+            answers[0].data().unwrap_or(&Value::Null),
+            last.data().unwrap_or(&Value::Null),
+            "",
+            &mut volatile,
+        );
+        if !same_answer(&answers[0], &answers[1], &volatile) {
+            ctx.fail_at(
+                ID,
+                &answers[1],
+                format!(
+                    "a switch given twice answered {}, once {}",
+                    answers[1].outcome_words(),
+                    answers[0].outcome_words()
+                ),
+            );
+        }
     }
     Ok(())
 }
@@ -786,7 +1094,8 @@ fn control_in_document(ctx: &mut Ctx<'_>) -> Res<()> {
 }
 
 /// `L1.input-framing`: each framing failure of `--input` is refused at `""` with its code and, when the tool gives one,
-/// its reserved reason (ATIP-0034 1 and 2, CLI binding 6.4 and ATIP-0047 1.1).
+/// its reserved reason; `--input` given twice or without a value is `SYNTAX`, the reason required (ATIP-0033 2.4,
+/// ATIP-0034 1 and 2, ATIP-0047 1.1).
 fn input_framing(ctx: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L1.input-framing";
     let Some((id, _)) = ctx
@@ -841,6 +1150,7 @@ fn input_framing(ctx: &mut Ctx<'_>) -> Res<()> {
             "INPUT_INVALID",
             "SYNTAX",
         ),
+        (call(&["--input".to_string()]), "INPUT_INVALID", "SYNTAX"),
     ];
     if op["input"]["batch"] != true {
         cases.push((
@@ -865,7 +1175,13 @@ fn input_framing(ctx: &mut Ctx<'_>) -> Res<()> {
     ));
     for ((_, code, reason), answer) in cases.into_iter().zip(answers) {
         let reason_ok = answer.reason().is_none_or(|got| got == reason);
-        if answer.code() != Some(code) || answer.field() != Some("") || !reason_ok {
+        // argv at fault is answered by the table of ATIP-0033 2.4: the reason is required, a finer code takes its place
+        let right = if reason == "SYNTAX" {
+            refuses_malformed(&answer, reason, "")
+        } else {
+            answer.code() == Some(code) && answer.field() == Some("") && reason_ok
+        };
+        if !right {
             ctx.fail_at(
                 ID,
                 &answer,
@@ -952,6 +1268,7 @@ fn argv_grammar(ctx: &mut Ctx<'_>) -> Res<()> {
         }
         break;
     }
+    switch_again(ctx, &mut tried)?;
     for (id, base) in ctx.covered() {
         let full = ctx.arguments(&id);
         let Some(argument) = full

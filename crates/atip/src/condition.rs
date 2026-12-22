@@ -192,6 +192,16 @@ pub fn is_refusal(code: &str) -> Option<bool> {
     }
 }
 
+/// Whether `code` is a finer input code a tool registers in place of `INPUT_INVALID` (ATIP-0002 4.2): no core code, and
+/// of the condition `INVALID` or `REQUIRED`.
+pub fn is_finer_input_code(code: &str) -> bool {
+    core_code(code).is_none()
+        && matches!(
+            condition_of(code),
+            Some(Condition::Invalid | Condition::Required)
+        )
+}
+
 /// What is wrong with one row of the error registry (ATIP-0002 2.3, 4.1, 5.2; ATIP-0002 7 rule 13): a core code
 /// registered with another `refused` or `retryable` than the core table's; a tool's own code that is not
 /// `<SUBJECT>_<CONDITION>`; or one whose `refused` is not its condition's, or whose `retryable` is not the condition's

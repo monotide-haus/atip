@@ -3459,10 +3459,9 @@ function parseArgv(cat: Catalog, argv: string[]): Parsed {
   // a request that names no operation is answered for that, whatever else argv holds (ATIP-0033 2.5)
   if (!op) return { attempted, arguments: {} }
   const result: Parsed = { operation: id, attempted, arguments: {} }
-  // `--help` and `--version` are answered before argv is read further (ATIP-0035 1.2)
+  // `--help` and `--version` are answered before argv is read further (ATIP-0035 1.2), so no argument decides that answer
   const end = argv.indexOf("--", i)
-  const help = argv.slice(i, end < 0 ? argv.length : end).find((w) => HELP_OR_VERSION.includes(w))
-  if (help !== undefined) return { ...result, arguments: { [help.replace(/^-+/, "")]: true } }
+  if (argv.slice(i, end < 0 ? argv.length : end).some((w) => HELP_OR_VERSION.includes(w))) return { ...result, opaque: true }
   const args = fullArguments(op, cat)
   const operands = args.filter((a) => typeof prop(a.cli, "position") === "number").toSorted((a, b) => Number(prop(a.cli, "position")) - Number(prop(b.cli, "position")))
   const options = args.filter((a) => !operands.includes(a))

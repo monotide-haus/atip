@@ -73,6 +73,7 @@ const ARG_TYPE: &str = "cat.argument-type-differs";
 const ARG_UNUSED: &str = "cat.shared-argument-unused";
 const CLI_VARIADIC: &str = "cat.cli-variadic";
 const CLI_COUNT: &str = "cat.cli-count";
+const CLI_VALUE_NAME: &str = "cat.cli-value-name";
 const CLI_COMMA_LIST: &str = "cat.cli-comma-list";
 const CLI_POSITION: &str = "cat.cli-position-gap";
 const CLI_SHORT: &str = "cat.cli-short-twice";
@@ -518,6 +519,14 @@ fn argument_problems(
             out.push(bad(
                 CLI_COUNT,
                 format!("{at}: cli.count is for a single integer argument"),
+            ));
+        }
+        if cli.contains_key("valueName")
+            && (value_type == "boolean" || cli.get("count") == Some(&Value::Bool(true)))
+        {
+            out.push(bad(
+                CLI_VALUE_NAME,
+                format!("{at}: a boolean or a count takes no value and declares no cli.valueName"),
             ));
         }
         if cli.get("commaList") == Some(&Value::Bool(true)) {
@@ -2290,7 +2299,11 @@ fn registry_problems(catalog: &Catalog, out: &mut Vec<String>) {
 
 #[cfg(test)]
 mod tests {
-    use super::comma_pattern;
+    use serde_json::json;
+
+    use super::{argument_problems, comma_pattern, CLI_VALUE_NAME};
+    use crate::catalog::Catalog;
+    use crate::check::rule_of;
 
     #[test]
     fn a_comma_list_pattern_admits_a_comma_by_the_text_check_ts_reads() {
@@ -2298,5 +2311,24 @@ mod tests {
         assert!(comma_pattern("^.*$"));
         assert!(!comma_pattern("^[a-z0-9-]+$"));
         assert!(!comma_pattern("^[a-z][^,]*$"));
+    }
+
+    #[test]
+    fn a_switch_declares_no_value_name() {
+        let flagged = |argument: serde_json::Value| {
+            let mut out = Vec::new();
+            argument_problems(&Catalog::default(), &argument, "at", &mut out, None);
+            out.iter().any(|line| rule_of(line) == CLI_VALUE_NAME)
+        };
+        assert!(flagged(
+            json!({"name": "deep", "valueType": "boolean", "cli": {"valueName": "X"}})
+        ));
+        assert!(flagged(
+            json!({"name": "verbose", "valueType": "integer", "cli": {"count": true, "valueName": "N"}})
+        ));
+        assert!(!flagged(
+            json!({"name": "limit", "valueType": "integer", "cli": {"valueName": "N"}})
+        ));
+        assert!(!flagged(json!({"name": "deep", "valueType": "boolean"})));
     }
 }
