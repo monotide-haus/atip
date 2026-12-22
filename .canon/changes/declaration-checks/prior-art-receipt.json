@@ -1,0 +1,66 @@
+{
+  "schema": "prior-art-receipt/1",
+  "subsystemKind": "conformance-checker",
+  "resolution": "internal-reuse",
+  "createdAt": "2026-12-22T10:20:01.601547892Z",
+  "createdBySession": "ses_1927008c6303fbf35bf6b891",
+  "canonBriefPath": ".canon/changes/declaration-checks/brief.md",
+  "canonBriefSha256": "c7d76c299875ba052b086c451d39d61eabd2667efb9dbe538469486995ebc031",
+  "vaultSearches": [
+    {
+      "query": "ATIP create operation id Location declaration check",
+      "hitsCount": 10,
+      "decision": "referenced",
+      "reason": "No hit describes a declaration-time check of a create output's id or of an orphan IDEMPOTENCY_KEY_CONFLICT; the rules come from this repository's specifications."
+    }
+  ],
+  "memorySearches": [
+    {
+      "query": "create Location id 201 defineOperation atip",
+      "hitsCount": 10,
+      "takeaway": "No recorded decision about either check in @monotide/atip."
+    },
+    {
+      "query": "IDEMPOTENCY_KEY_CONFLICT implied code listed",
+      "hitsCount": 10,
+      "takeaway": "No recorded decision about an implied code declared without its feature."
+    }
+  ],
+  "siblingDocsChecked": [
+    {
+      "repo": "monotide-haus/atip",
+      "path": "spec/ATIP-0018-operations.md",
+      "sha256": "67b4966f1c6a194d7565fb62f0165e1c54739b3dac42bcd4b431c4f5376e476f",
+      "decision": "adopted",
+      "reason": "Section 1.5: create answers the created item carrying id, on every binding; standard verbs belong to a collection."
+    },
+    {
+      "repo": "monotide-haus/atip",
+      "path": "spec/ATIP-0014-http-status.md",
+      "sha256": "0d8a67f38148d481a7bce1bbcdee4b0c0ab3f432a4faa64a993998e38e92f1ba",
+      "decision": "adopted",
+      "reason": "Table T3: 201 with Location built from data.id."
+    },
+    {
+      "repo": "monotide-haus/atip",
+      "path": "spec/ATIP-0022-catalog.md",
+      "sha256": "e4bfebd75db3875e86ca3c2ad30a9ffc15dcae93c5915e2c1933b010422d3b74",
+      "decision": "adopted",
+      "reason": "Section 5.2: implied codes follow the declared feature and are not listed."
+    },
+    {
+      "repo": "monotide-haus/atip",
+      "path": "spec/ATIP-0043-idempotency-keys.md",
+      "sha256": "32c94d03c9808fa6fa8b9fa6ccc74044ee25e3d8d3f9134a0217770974a82267",
+      "decision": "adopted",
+      "reason": "Section 1.4: the conflict belongs to a repeat of an idempotencyKey."
+    }
+  ],
+  "adoptedInternalRefs": [
+    {
+      "repo": "monotide-haus/atip",
+      "path": "packages/atip/src/catalog.ts",
+      "note": "Reuses the published output schemas and the implied-code list the catalog already derives."
+    }
+  ]
+}

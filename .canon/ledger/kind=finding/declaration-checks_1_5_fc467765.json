@@ -1,0 +1,35 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "AtipPlanner",
+    "role": "planner",
+    "session_id": "AtipPlanner-1"
+  },
+  "at": "2026-12-22T10:19:57.627143156Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "declaration-checks",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:f6c342addc7b84ad46c0265a8986e518eb1bfc3532f81abc876f584ca50a449b",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "| File | Change |",
+    "prefix": " and 718\n\n### F6 Release 0.6.0\n\n",
+    "suffix": "\n|---|---|\n| `packages/atip/pack"
+  },
+  "file_ref": ".canon/changes/declaration-checks/brief.md:132",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "approaches/typescript.md is in the release files and the examples reason is corrected.",
+  "resolution_code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "resolution_sha": "9ac33c812572a0181f98709888330c0993a5baaa",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAEM21V5M0E4V6EJ0T2TQHHR",
+  "reviewed_sha": "9ac33c812572a0181f98709888330c0993a5baaa",
+  "reviewer": "AtipPlanReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 5,
+  "severity": "note",
+  "summary": "P3. The release file list misses approaches/typescript.md, which states the package version (lines 3 and 17, still 0.5.0) and what defineTool refuses (line 102); the minor releases 0.4.0 (6e221b3) and 0.5.0 (12255d6) updated it. Fix: add it to the F6 table with the version and the two refusals.",
+  "worktree_dirty": false
+}
