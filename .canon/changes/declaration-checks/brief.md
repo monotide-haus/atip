@@ -209,3 +209,5 @@ Source: packages/atip/test/exchanges.test.ts:153-233, examples/http/create-with-
 - The HTTP adapter answering `201` to a root `create`, and the derived OpenAPI document listing `201` for a streaming `create` that HTTP answers with `200`.
 - The entries already under Unreleased in the changelog's TypeScript section.
 - The package reads `fields` against the first output that declares it, for every answer; ATIP-0030 6 reads it against the selected output.
+
+Approved: journey 2026-12-22T10:27:23Z (approval) — "clean plan review: round 2 approve, no open blocker (review 01MAEME6DQX8FG540T8C61SQ4J)" (delegated to orchestrator secretariat under policy sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263 after review 01MAEME6DQX8FG540T8C61SQ4J) (code tree be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55) (brief sha256:b0100ef61ea2e7911e6fcd60809bdcb32bb85135df766e9e86c340db993ce87b)
