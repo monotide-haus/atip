@@ -376,3 +376,5 @@ No question needs an answer before the work starts.
 - Retrying, caching, reconnecting a stream, and hooks for a UI library.
 - Checking the data against its schema.
 - A ready-made Effect module, until a second caller on Effect asks for one.
+
+Approved: journey 2026-12-22T20:22:39Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAFNSGC28FHAHWPGR2K19PZZ)" (delegated to orchestrator secretariat under policy sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263 after review 01MAFNSGC28FHAHWPGR2K19PZZ) (code tree 92ff4e9dcd7a59a8bee35beb929b641b7a67476d) (brief sha256:6df671dfea6e07f4af228b8aecdabd8071531254f918655c2973c7391ab6442c)
