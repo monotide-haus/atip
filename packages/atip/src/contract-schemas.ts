@@ -1173,7 +1173,7 @@ export const CONTRACT_SCHEMAS: Readonly<Record<string, JsonObject>> = {
             description:
               'RFC 6901 JSON pointer of the record array in data, or "" when data is the record.',
             type: "string",
-            pattern: "^(/([^~]|~[01])*)*$",
+            pattern: "^(/([^~/]|~[01])*)*$",
           },
           paths: {
             type: "array",
@@ -1616,7 +1616,7 @@ export const CONTRACT_SCHEMAS: Readonly<Record<string, JsonObject>> = {
           path: {
             description: "RFC 6901 JSON pointer into `data` of the list or value cut.",
             type: "string",
-            pattern: "^(/([^~]|~[01])*)*$",
+            pattern: "^(/([^~/]|~[01])*)*$",
           },
           kept: {
             type: "integer",
@@ -1724,7 +1724,7 @@ export const CONTRACT_SCHEMAS: Readonly<Record<string, JsonObject>> = {
         description:
           'An RFC 6901 JSON Pointer into the input document: `/round`, `/tags/0`, `""` for the document as a whole; in a CLI batch `/<index>` for an element and `/<index>/…` for a member of one. It names the member at fault, or the argument that is missing.',
         type: "string",
-        pattern: "^(/([^~]|~[01])*)*$",
+        pattern: "^(/([^~/]|~[01])*)*$",
       },
       received: {
         description: "What was given, redacted when it may hold a secret. Never null.",
