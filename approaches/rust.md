@@ -45,7 +45,7 @@ atip
 ├── argv         JSON mode
 ├── cursor       cursors bound to the operation, its arguments, the context and the caller; the next-page step
 ├── plan         Plan, its digest (JCS, sha256:), preview, commit and preview steps, the gate, the stop part-way
-├── idempotency  idempotency keys (ATIP-0043 1): scope, payload fingerprint, atomic Store claim, replay and conflict
+├── idempotency  idempotency keys (ATIP-0043 1): scope, payload fingerprint, atomic Store claim, replay, conflict and release after a refusal
 ├── jcs          RFC 8785 canonical JSON, the text a plan digest hashes
 ├── fields       field paths, projection, meta.fields, the declaration checks (ATIP-0029 and ATIP-0030, ATIP-0032 2)
 ├── domain       the domain profile and patterns (ATIP-0020); admits without a validator

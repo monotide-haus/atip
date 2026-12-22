@@ -522,7 +522,69 @@ describe("a destructive operation's plan makes no effect (ATIP-0008 2)", () => {
   });
 });
 
-describe("a request that changes nothing uses no key (ATIP-0043 1 step 7)", () => {
+describe("a refused second run keeps an unknown key (ATIP-0043 1 steps 5 and 8)", () => {
+  test("a commit broke after it deleted: its repeat is PLAN_STALE, and another payload under the key stays a conflict", async () => {
+    const files = ["old.log"];
+    const tool = defineTool({
+      name: "files",
+      version: "1.0.0",
+      level: "L1",
+      surface: "v1",
+      idempotency: memoryIdempotencyStore(),
+      operations: [
+        defineOperation(
+          {
+            operation: "purge",
+            summary: "Delete the old files",
+            effect: "destructive",
+            idempotency: "replay-safe",
+            input: z.object({
+              commit: reserved.commit,
+              planDigest: reserved.planDigest,
+              idempotencyKey: reserved.idempotencyKey,
+            }),
+            outputs: [
+              report(
+                "Purged",
+                z.object({
+                  committed: z.boolean(),
+                  planDigest: z.string().optional(),
+                  effects: z.array(z.object({})).optional(),
+                }),
+              ),
+            ],
+            examples: [{}],
+          },
+          {
+            plan: () =>
+              Effect.succeed({
+                data: {},
+                effects: files.map((target) => ({ action: "delete", target })),
+              }),
+            commit: () =>
+              Effect.sync(() => {
+                files.length = 0;
+                throw new Error("the disk went away");
+              }),
+          },
+        ),
+      ],
+    });
+    const call = (args: JsonObject) => tool.handle("http", { operation: "purge", arguments: args });
+    const first = data(await call({})) as { planDigest: string };
+    const commit = { commit: true, planDigest: first.planDigest, idempotencyKey: "k1" };
+    expect(error(await call(commit))).toMatchObject({ code: "INTERNAL", refused: false });
+    // the second run plans what is left, so the digest of the first plan is stale
+    expect(error(await call(commit))).toMatchObject({ code: "PLAN_STALE", refused: true });
+    const next = data(await call({})) as { planDigest: string };
+    expect(error(await call({ ...commit, planDigest: next.planDigest }))).toMatchObject({
+      code: "IDEMPOTENCY_KEY_CONFLICT",
+      field: "/idempotencyKey",
+    });
+  });
+});
+
+describe("a request that changes nothing uses no key, and a refused one leaves it free (ATIP-0043 1 steps 7 and 8)", () => {
   /** A tool whose `apply` counts the writes it made and whose `drop` counts its commits. */
   const tool = () => {
     const writes = { applied: 0, dropped: 0 };
@@ -617,6 +679,19 @@ describe("a request that changes nothing uses no key (ATIP-0043 1 step 7)", () =
     expect(data(await call("drop", commit))).toMatchObject({ committed: true });
     expect(data(await call("drop"))).toMatchObject({ committed: false, planDigest });
     expect(data(await call("drop", commit))).toMatchObject({ committed: true });
+    expect(writes.dropped).toBe(1);
+  });
+
+  test("a commit refused with PLAN_STALE frees its key: the commit with the new digest runs under it", async () => {
+    const { writes, call } = tool();
+    const { planDigest } = data(await call("drop")) as { planDigest: string };
+    expect(error(await call("drop", { commit: true, planDigest: "stale" }))).toMatchObject({
+      code: "PLAN_STALE",
+      refused: true,
+    });
+    expect(data(await call("drop", { commit: true, planDigest }))).toMatchObject({
+      committed: true,
+    });
     expect(writes.dropped).toBe(1);
   });
 

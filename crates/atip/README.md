@@ -11,12 +11,16 @@ field projection, domains, and the contract's own JSON Schemas.
 
 ```toml
 [dependencies]
-atip = "0.9"
+atip = "0.10"
 
 [dev-dependencies]
 # The JSON Schema validators and the document rules (`atip::schema`, `atip::check`), for the tool's tests.
-atip = { version = "0.9", features = ["validate"] }
+atip = { version = "0.10", features = ["validate"] }
 ```
+
+`atip::idempotency::run` puts the rules of idempotency keys (ATIP-0043 1) over a `Store`: the work answers with a
+`Finish`, `Known`, `Refused` (nothing happened, so the key is free again) or `Unknown`, and the store is settled with
+the matching `Settled`, `Released` removing the reservation.
 
 `atip::CONTRACT_VERSION` is the minor of `atip/2` the crate implements (`2.0`). The feature `validate` (off by default)
 links `jsonschema`; a tool that only builds documents and refuses arguments leaves it off. A tool that still speaks

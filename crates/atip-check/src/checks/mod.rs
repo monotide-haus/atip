@@ -727,9 +727,13 @@ impl<'a> Ctx<'a> {
         Ok(answer)
     }
 
-    /// Sends `requests` at once in one fresh copy.
-    pub fn send_together(&mut self, requests: &[Request]) -> Res<Vec<Rc<Answer>>> {
-        let answers = self.driver.send_together(requests)?;
+    /// Sends `requests` at once in one copy: the one `after` ran in (kept), or else a fresh one.
+    pub fn send_together(
+        &mut self,
+        after: Option<&Answer>,
+        requests: &[Request],
+    ) -> Res<Vec<Rc<Answer>>> {
+        let answers = self.driver.send_together(after, requests)?;
         for answer in &answers {
             self.record(answer);
         }
@@ -1065,6 +1069,7 @@ impl Driver for NullDriver {
     }
     fn send_together(
         &mut self,
+        _after: Option<&Answer>,
         _requests: &[Request],
     ) -> Result<Vec<std::rc::Rc<Answer>>, RunError> {
         Err(RunError::Fixture(
