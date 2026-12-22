@@ -1,7 +1,7 @@
 schema: agent-packs/1
 packs:
   stack-standard:
-    version: 6.0.0
+    version: 6.0.3
     config:
       stackPolicy:
         waivers:
