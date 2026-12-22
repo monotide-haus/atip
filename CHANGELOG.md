@@ -3,6 +3,17 @@
 What each version of the contract, the Rust crates and the TypeScript package changed, newest first. Unreleased
 versions are at the top.
 
+## Checker atip-check 0.12.0 (unreleased)
+
+Raise `@monotide/atip` to 0.9.0 first: a tool on an earlier version whose operation takes `dryRun` and `idempotencyKey`
+fails `L2.dry-run-key`.
+
+- **`L2.dry-run-key` is new (ATIP-0043 1 step 7).** For each operation that takes both arguments, the checker sends a dry
+  run with a key, the write with the same key, then the dry run again. The write must do its work, and the key must not
+  refuse the second dry run. A Rust tool passes when it answers a dry run without calling `atip::idempotency::run`.
+- **`L2.dry-run` reads the `async` entry of the fixture.** An operation that accepts work and lists no `ok` request was
+  `unprovided`. Its start request is now sent with `dryRun: true`.
+
 ## TypeScript 0.9.0 (2026-12-23)
 
 - **A dry run uses no idempotency key (ATIP-0043 1 step 7, revision 3.0; issue #223).** A request with `dryRun: true` and

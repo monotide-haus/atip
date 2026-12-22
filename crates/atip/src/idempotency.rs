@@ -15,6 +15,9 @@
 //!   with the system that holds the effect or, for a `replay-safe` operation, runs the work again; overlapping repeats
 //!   start that second run once. When the tool still cannot tell, it answers with its own `…_REQUIRED` refusal and
 //!   settles `Unknown` again. [`reconciliation_problem`] is the catalog rule that such a code is declared.
+//! - **No effect, no key** (ATIP-0043 1 step 7): a dry run (`dryRun: true`) and the preview of a `destructive` operation
+//!   neither reserve a key nor are compared with one. [`run`] claims the key of whatever request it is called for, so the
+//!   tool answers such a request without calling it.
 //!
 //! [`run`] puts the rules together over a [`Store`]; [`MemoryStore`] is a store for one process (`Mutex` and `Condvar`).
 //! A store that outlives the process implements [`Store`] with the same atomic claim.
