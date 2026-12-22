@@ -5,7 +5,7 @@ status: draft
 requirement: optional
 binds: [tool, host]
 wire: atip/2
-depends: [ATIP-0040@2.0, ATIP-0044@1.0]
+depends: [ATIP-0040@3.0, ATIP-0044@1.0]
 x-level: L2
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how accepted work is served as an MCP task when the client declares the Tasks extension, and through the monitor when it does not, moved from the MCP binding without a change of rule"}

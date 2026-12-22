@@ -1272,7 +1272,7 @@ const UMBRELLA_INPUT: JO = {
   properties: { operation: { type: "string", "x-mcp-header": "Operation" }, arguments: { type: "object" } },
 }
 const UMBRELLA_OUTPUT: JO = { type: "object", required: ["ok", "meta"], properties: { ok: { type: "boolean" } } }
-const DISCOVER = 'Call read with {"operation":"schema"} to discover the operations.'
+const DISCOVER = 'For the arguments of an operation, call read with {"operation":"schema","arguments":{"operation":"<id>"}}. Only when no name fits, call read with {"operation":"schema"}.'
 const MCP_EFFECTS: Array<{ name: string; description: string; annotations: JO }> = [
   { name: "read", description: `read: run an operation that only reads. ${DISCOVER}`, annotations: { readOnlyHint: true } },
   { name: "write", description: `write: run an operation that writes. ${DISCOVER}`, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false } },

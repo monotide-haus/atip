@@ -28,7 +28,7 @@
           "tools": [
             {
               "name": "read",
-              "description": "read: run an operation that only reads. Call read with {\"operation\":\"schema\"} to discover the operations.",
+              "description": "read: run an operation that only reads. For the arguments of an operation, call read with {\"operation\":\"schema\",\"arguments\":{\"operation\":\"<id>\"}}. Only when no name fits, call read with {\"operation\":\"schema\"}.",
               "inputSchema": {
                 "type": "object",
                 "required": [
@@ -83,7 +83,7 @@
             },
             {
               "name": "write",
-              "description": "write: run an operation that writes. Call read with {\"operation\":\"schema\"} to discover the operations.",
+              "description": "write: run an operation that writes. For the arguments of an operation, call read with {\"operation\":\"schema\",\"arguments\":{\"operation\":\"<id>\"}}. Only when no name fits, call read with {\"operation\":\"schema\"}.",
               "inputSchema": {
                 "type": "object",
                 "required": [
@@ -129,7 +129,7 @@
             },
             {
               "name": "destructive",
-              "description": "destructive: run an operation that deletes or rewrites data; without commit it only previews. Call read with {\"operation\":\"schema\"} to discover the operations.",
+              "description": "destructive: run an operation that deletes or rewrites data; without commit it only previews. For the arguments of an operation, call read with {\"operation\":\"schema\",\"arguments\":{\"operation\":\"<id>\"}}. Only when no name fits, call read with {\"operation\":\"schema\"}.",
               "inputSchema": {
                 "type": "object",
                 "required": [

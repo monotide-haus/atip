@@ -97,7 +97,7 @@ fn description(effect: Effect) -> String {
         }
     };
     format!(
-        r#"{}: {runs}. Call read with {{"operation":"schema"}} to discover the operations."#,
+        r#"{}: {runs}. For the arguments of an operation, call read with {{"operation":"schema","arguments":{{"operation":"<id>"}}}}. Only when no name fits, call read with {{"operation":"schema"}}."#,
         tool_name(effect)
     )
 }
@@ -827,7 +827,7 @@ mod tests {
         assert_eq!(
             tools[0]["description"],
             json!(
-                r#"read: run an operation that only reads. Call read with {"operation":"schema"} to discover the operations."#
+                r#"read: run an operation that only reads. For the arguments of an operation, call read with {"operation":"schema","arguments":{"operation":"<id>"}}. Only when no name fits, call read with {"operation":"schema"}."#
             )
         );
         assert_eq!(tools[0]["annotations"], json!({"readOnlyHint": true}));

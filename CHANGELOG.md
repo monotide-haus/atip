@@ -3,7 +3,7 @@
 What each version of the contract, the Rust crates and the TypeScript package changed, newest first. Unreleased
 versions are at the top.
 
-## TypeScript 0.10.0 (unreleased)
+## TypeScript 0.11.0 (unreleased)
 
 - **A typed TypeScript client for any atip/2 server (issue #195).** `atip-client generate <url> --out <file>` reads the
   OpenAPI document and the operation documents of a running server, or a file saved with `atip-client pull`, and writes one
@@ -12,6 +12,18 @@ versions are at the top.
   imports only `@monotide/atip/client`, which has neither `effect` nor `zod` in it.
 - **`@monotide/atip/generate`** exports the two halves of the command, `readCatalog` and `clientSource`, for a script that
   has the server's handler in the same repository.
+
+## TypeScript 0.10.0, crate atip 0.11.0 and checker atip-check 0.15.0 (2026-12-23)
+
+Raise the library and the checker together. `L1.mcp-tools-list` compares each description with the one of the contract, so
+the checker of one side fails a tool of the other.
+
+- **An MCP tool's description no longer sends a model to the whole listing (ATIP-0040 4.1, revision 3.0; issue #230).** It
+  said to call `read` with `{"operation":"schema"}` to discover the operations, though the `enum` of `operation` names them
+  all. A model then read the whole listing before each call. The description now points at the `schema` entry of the one
+  operation, and at the listing only when no name fits. In an evaluation with one model and four requests, the runs that
+  read the whole listing went from 8 of 8 to 0 of 12, and every answer was right.
+- No operation, argument or answer changes. A tool that builds `tools/list` with the package or the crate changes nothing.
 
 ## TypeScript 0.9.2 (2026-12-23)
 
