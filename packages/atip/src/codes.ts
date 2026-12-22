@@ -148,6 +148,43 @@ export class ToolFailure<
   readonly details: FailureDetails<Reason>;
 }> {}
 
+/**
+ * What the defect hooks (`RequestContext.defect`, `observe` of `fetchHandler`) receive when an operation's code fails with
+ * a code the operation neither lists in `errors` nor implies (ATIP-0022 5.2), or returns `INTERNAL`: the answer is
+ * `INTERNAL` and holds nothing of the failure. `message` is one line that is safe to log. `cause` is the failure as the
+ * code returned it: written as it is to a log or a trace, it can carry a person's text or a secret, so log `operation`,
+ * `code` and `requestId`.
+ */
+export class UndeclaredFailure extends Error {
+  /** The operation id. */
+  readonly operation: string;
+  /** The undeclared code, or `(malformed code)` for a value that is no code of ATIP-0002 2.1. */
+  readonly code: string;
+  /** The request's `x-request-id`, when `requestMeta` of `fetchHandler` gave one. */
+  declare readonly requestId?: string;
+
+  constructor(operation: string, failure: ToolFailure, requestId?: string) {
+    // a cast can put any value here, such as an upstream's text, which would forge a log line or carry a secret into it
+    const raw: unknown = failure.code;
+    const code =
+      typeof raw === "string" &&
+      (isCoreCode(raw) || (raw.length <= 63 && conditionOf(raw) !== undefined))
+        ? raw
+        : "(malformed code)";
+    const what =
+      code === "INTERNAL"
+        ? "returned INTERNAL"
+        : `failed with ${code}, which the operation does not declare`;
+    super(`${operation} ${what}${requestId === undefined ? "" : ` (request ${requestId})`}`, {
+      cause: failure,
+    });
+    this.name = "UndeclaredFailure";
+    this.operation = operation;
+    this.code = code;
+    if (requestId !== undefined) this.requestId = requestId;
+  }
+}
+
 // ---------------------------------------------------------------------------------------------------- registries
 
 /** One reason of a registry row (ATIP-0002 6). */
@@ -440,8 +477,9 @@ export const SkillNotFound = defineError({
 });
 
 /**
- * The core codes as values for a handler that answers one (a `CURSOR_INVALID` its cursor check finds, an
- * `UNVERIFIABLE` check): every handler may fail with them. The registry rows come from `defineTool`.
+ * The core codes as values for a handler that answers one (a `CURSOR_INVALID` its cursor check finds, an `UNVERIFIABLE`
+ * check). The types let every handler fail with any of them; an operation answers one only when it lists it in `errors`
+ * or implies it (ATIP-0022 5.2). The registry rows come from `defineTool`.
  */
 export const CoreErrors = coreErrors("the tool");
 

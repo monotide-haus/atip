@@ -1,0 +1,33 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "UndeclaredPlanReview2",
+    "role": "reviewer",
+    "session_id": "01a29df7-c640-750b-aeb6-dab2e4450031"
+  },
+  "at": "2026-12-22T13:42:37.867276708Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "undeclared-failures",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:a46d25ca727450a26ead1e0872bb6c97600538b898c382d8c52204ceda83dd16",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "`runCli` and `mcpHandler` take no hook, and today drop every defect. With no hook, the package writes the message as one line to stderr. This holds for the CLI, MCP, HTTP without `observe` and `handle` without `defect`. The line holds the operation id and the code, never the failure's message or cause. With a hook, the package writes nothing.",
+    "prefix": "tus `500` (`200` on a stream).\n\n",
+    "suffix": "\n\nSource: packages/atip/src/core"
+  },
+  "file_ref": ".canon/changes/undeclared-failures/brief.md:83",
+  "kind": "finding",
+  "resolution_code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "resolution_sha": "4d2936d96065abe1c59037565ea9e59fe59b907d",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAEY9M509SWBNM4MA14W98HZ",
+  "reviewed_sha": "efa89da08a9bdf2a4d5d80cf3ea8b0ec31a47710",
+  "reviewer": "UndeclaredPlanReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 10,
+  "severity": "note",
+  "summary": "Where the line is written is not said. runCli takes a CliIo whose stderr a host or test replaces, and fetchHandler can run where process.stderr does not exist. Fix: the CLI writes through io.stderr; the other paths use console.error, as observe's own failure does (http.ts notify).",
+  "worktree_dirty": false
+}

@@ -52,11 +52,28 @@
             "approvedAt": "2026-12-21T22:29:29Z"
           }
         ]
+      },
+      {
+        "id": "undeclared-failures",
+        "status": "proposed",
+        "scenarios": 0,
+        "evidenced": 0,
+        "reviewed": 0,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "undeclared-failures",
+            "brief": ".canon/changes/undeclared-failures/brief.md",
+            "ticket": null,
+            "approvedAt": null
+          }
+        ]
       }
     ],
     "scenarios": {},
     "reviewedScenarios": [],
-    "inputsDigest": "22650244c45b3e1ba50e480fae4a89759ee5f0485b357019118d3abec1d31e27"
+    "inputsDigest": "ea75f48a288d7241bb8b24bf2d9843c097541912dd92a8980bd5d8de6d5a6ff6"
   },
   "x-checkRun": {
     "command": "atip check --bin atip --fixture crates/atip-check/tests/self/atip.fixture.json --level L2 --deep",
@@ -2321,7 +2338,7 @@
             "id": "packages/atip",
             "title": "@monotide/atip",
             "status": null,
-            "x-version": "0.6.0",
+            "x-version": "0.7.0",
             "x-manifest": "packages/atip/package.json"
           }
         ]

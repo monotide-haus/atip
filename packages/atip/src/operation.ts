@@ -396,11 +396,13 @@ export type Reconciled<D> =
 
 /**
  * How an operation that takes `idempotencyKey` answers a repeat of a key whose first request ended with an unknown
- * outcome (ATIP-0043 1 step 5): the handler broke after it was entered, so the work may have started.
+ * outcome (ATIP-0043 1 step 5): the handler broke after it was entered, or failed with a code the operation does not
+ * declare, so the work may have started.
  *
  * - `reconcile` asks the system that holds the effect. `done` settles the key with that answer; `not-started` frees the
- *   key and the repeat runs the work; `unknown`, a defect, or no `reconcile` refuses with `error`. A failure that ran
- *   (`refused: false`) settles the key with it; a refusal answers the repeat and keeps the key unknown.
+ *   key and the repeat runs the work; `unknown`, a defect, a returned `INTERNAL`, a code the operation does not declare,
+ *   or no `reconcile` refuses with `error`. A declared failure that ran (`refused: false`) settles the key with it; a
+ *   declared refusal answers the repeat and keeps the key unknown.
  * - `error` is the tool's registered code whose condition is `REQUIRED` (such as `RECONCILIATION_REQUIRED`): the refusal
  *   of a repeat while the outcome stays unknown. The key stays reserved.
  * - `inspect` is the durable inspection step that refusal names (`hint` and `meta.next`): a `read` operation of the
@@ -496,7 +498,9 @@ export type AnyOperation = Operation<any, any, any>;
 
 /**
  * One operation (ATIP-0018 1, ATIP-0019 1, ATIP-0022 5). A `destructive` operation takes `{ plan, commit }`; any other takes one handler.
- * The handler's error channel is the declared errors' failures and the core codes' (`CoreErrors`).
+ * The handler's error channel is the declared errors' failures and the core codes' (`CoreErrors`). The operation answers a
+ * code only when it lists it in `errors`, its validators, constraints or reconciliation, or implies it (ATIP-0022 5.2); any
+ * other, and a returned `INTERNAL`, is answered `INTERNAL` and reported as an `UndeclaredFailure`.
  */
 export function defineOperation<
   const I extends InputSchema,

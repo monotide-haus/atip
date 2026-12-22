@@ -6,8 +6,15 @@
  * Events; `openapi.json`, `/schema/errors/{CODE}` and the RFC 9727 api-catalog are the discovery routes (ATIP-0015 2.1, ATIP-0052 1.2 and 1.3).
  */
 import type { CatalogOperation } from "./catalog.ts";
-import { conditionOf, type FailureDetails, ToolFailure } from "./codes.ts";
-import { type Envelope, failureEnvelope, failureOf, schemaVersionOf, unresolved } from "./core.ts";
+import { conditionOf, type FailureDetails, ToolFailure, UndeclaredFailure } from "./codes.ts";
+import {
+  type Envelope,
+  failureEnvelope,
+  failureOf,
+  type HostContext,
+  schemaVersionOf,
+  unresolved,
+} from "./core.ts";
 import { splitFieldList } from "./fields.ts";
 import { compact, isJsonObject, type Json, type JsonObject } from "./json.ts";
 import { splitId } from "./operation.ts";
@@ -63,7 +70,13 @@ export interface Observation {
   readonly status: number;
   /** The `error.code` of a failure envelope; absent on a success and on a response without an envelope. */
   readonly code?: string;
-  /** The first value a handler, a `context` resolver, `authorize`, `authenticate` or `requestMeta` threw while this request ran; the answer to the caller says `INTERNAL` and nothing more. */
+  /**
+   * The first value a handler, a `context` resolver, `authorize`, `authenticate` or `requestMeta` threw while this request
+   * ran, or the `UndeclaredFailure` of a handler, `context` resolver, `plan`, `commit` or reconciler that failed with a code
+   * its operation does not declare or returned `INTERNAL`. The answer to the caller says `INTERNAL` and nothing more (after a
+   * reconciler, the operation's `REQUIRED` code). The `cause` of an `UndeclaredFailure` is the raw failure: written as it is
+   * to a log or a trace, it can carry a person's text or a secret, so log `operation`, `code` and `requestId`.
+   */
   readonly error?: unknown;
 }
 
@@ -74,6 +87,8 @@ interface Scope {
   operation?: string;
   code?: string;
   streaming: boolean;
+  /** Whether `observe` was called: what is reported after that reaches it no more. */
+  observed: boolean;
   readonly defects: Array<unknown>;
   /** `performance.now()` when `fetchHandler` received the request: where `bodyTimeout` is counted from. */
   readonly started: number;
@@ -83,6 +98,21 @@ interface Scope {
 
 /** A tool's extension member of `meta` (ATIP-0001 1.5): `x-` and a lowercase name. */
 const EXTENSION_MEMBER = /^x-[a-z][a-z0-9-]*$/u;
+
+/** An `x-request-id` that names a request in an `UndeclaredFailure`: any other value could forge a log line or carry a secret. */
+const REQUEST_ID = /^[A-Za-z0-9._:-]{1,128}$/u;
+
+/** Whether `thrown` is an `UndeclaredFailure` or holds one along `cause`: printed, it would show the raw failure. */
+const holdsUndeclared = (thrown: unknown): boolean => {
+  const seen = new Set<object>();
+  let link = thrown;
+  while (typeof link === "object" && link !== null && !seen.has(link)) {
+    if (link instanceof UndeclaredFailure) return true;
+    seen.add(link);
+    link = "cause" in link ? link.cause : undefined;
+  }
+  return false;
+};
 
 export interface FetchHandlerOptions {
   /** The URL path prefix the tool is served under (`/api`; `""` at the root). */
@@ -112,12 +142,17 @@ export interface FetchHandlerOptions {
    * Members added to the `meta` of every envelope and problem the request is answered with (the `end` result of a
    * stream included), such as `x-request-id`. A key outside `^x-[a-z][a-z0-9-]*$` is a defect of the host: it cannot be
    * seen when the handler is defined, so the request is answered `500` `INTERNAL`, without the members, and `observe` is told.
+   * An `x-request-id` of 1 to 128 letters, digits, `.`, `_`, `:` and `-` is the `requestId` of an `UndeclaredFailure`.
    */
   readonly requestMeta?: (request: Request) => Record<`x-${string}`, Json>;
   /**
    * Called once per request when its response has been built (once the stream has ended, failed or been cancelled by its client, for a stream: exactly once), with the
-   * operation it resolved to, the status, the `error.code` of a failure and, when a defect occurred, the first value thrown.
-   * It cannot change the response: what it returns is dropped, and a throw is reported on `console.error` and goes no further.
+   * operation it resolved to, the status, the `error.code` of a failure and, when a defect occurred, the first value thrown
+   * or the `UndeclaredFailure`. It cannot change the response: what it returns is dropped, and a throw is reported on
+   * `console.error` and goes no further, without the thrown value when that is or wraps an `UndeclaredFailure`. An `UndeclaredFailure` it does not take (no `observe`, a throw of it, or a failure
+   * after the client had cancelled a stream) is written as one line on `console.error`. Its `cause` is the raw failure:
+   * written as it is to a log or a trace, it can carry a person's text or a secret, so log `operation`, `code` and
+   * `requestId`.
    */
   readonly observe?: (event: Observation) => void;
   /**
@@ -287,6 +322,7 @@ export const fetchHandler = (
    */
   const notify = (scope: Scope, status: number): void => {
     if (options.observe === undefined) return;
+    scope.observed = true;
     try {
       options.observe({
         request: scope.request,
@@ -296,7 +332,12 @@ export const fetchHandler = (
         ...(scope.defects.length === 0 ? {} : { error: scope.defects[0] }),
       });
     } catch (thrown) {
-      console.error("@monotide/atip: observe threw; the response is unchanged", thrown);
+      console.error(
+        "@monotide/atip: observe threw; the response is unchanged",
+        ...(holdsUndeclared(thrown) ? [] : [thrown]),
+      );
+      const [first] = scope.defects;
+      if (first instanceof UndeclaredFailure) console.error(first.message);
     }
   };
 
@@ -884,15 +925,19 @@ export const fetchHandler = (
       );
     }
     const args: JsonObject = { ...resolved.params, ...document, ...(body as JsonObject) };
-    const answer = await tool.handle(
-      "http",
-      { operation: id, arguments: args },
-      {
-        bytes,
-        ...(caller === undefined ? {} : { caller }),
-        defect: (error) => void scope.defects.push(error),
+    const requestId = scope.extra["x-request-id"];
+    const context: HostContext = {
+      bytes,
+      ...(caller === undefined ? {} : { caller }),
+      ...(typeof requestId === "string" && REQUEST_ID.test(requestId) ? { requestId } : {}),
+      defect: (error) => {
+        // `observe` will not get this one: there is none, or a client that cancelled a stream had it called already
+        if (error instanceof UndeclaredFailure && (options.observe === undefined || scope.observed))
+          console.error(error.message);
+        else scope.defects.push(error);
       },
-    );
+    };
+    const answer = await tool.handle("http", { operation: id, arguments: args }, context);
     if (answer.kind === "stream") return sse(answer.lines);
     return answerEnvelope(request, route, operation, args, answer.envelope, url);
   };
@@ -902,6 +947,7 @@ export const fetchHandler = (
       request,
       extra: {},
       streaming: false,
+      observed: false,
       defects: [],
       started: performance.now(),
     };

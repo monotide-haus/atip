@@ -221,6 +221,22 @@ describe("zod arguments", () => {
     );
   });
 
+  test("a part of a template literal is not sent on its own, so an undefined part defines", () => {
+    const code = z
+      .templateLiteral(["a", z.literal("b").or(z.undefined())])
+      .optional()
+      .describe("A code");
+    expect(() => tool(z.object({ code }))).not.toThrow();
+  });
+
+  test("a flag on a part of a template literal is refused", () => {
+    const code = z
+      .templateLiteral(["a", z.string().regex(/^b$/i)])
+      .optional()
+      .describe("A code");
+    expect(() => tool(z.object({ code }))).toThrow(/argument code: .* has the flag i/);
+  });
+
   test("a shared argument declared otherwise is refused", () => {
     const team = zodShared("team", z.string().describe("The team"));
     const operation = (id: string, input: InputSchema) =>
