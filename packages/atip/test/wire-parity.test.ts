@@ -14,8 +14,8 @@ import { z } from "zod";
 import { Wire, wireProblems } from "../src/wire.ts";
 
 // ---- the contract schemas, bundled and read with zod ----
-// Ported from scripts/check.ts (`walkSchemas`, `bundle`, `rewrite`, `withUnicodePatterns`, `compile`): it reads
-// process.argv[2] at load, so it cannot be imported. Keep the two in step.
+// Ported from scripts/zod-reading.ts (`walkSchemas`, `bundle`, `rewrite`, `withUnicodePatterns`, `compile`), which the
+// package's own type check does not cover. Keep the two in step.
 
 type J = string | number | boolean | null | J[] | { [key: string]: J };
 type JO = { [key: string]: J };
@@ -509,4 +509,33 @@ describe(`zod and JSON Schema agree on ${examples.reduce((n, f) => n + f.docs.le
           });
       }
     });
+});
+
+describe("the JSON pointer pattern (RFC 6901 3)", () => {
+  const patterns = new Set<string>();
+  for (const def of Object.values(defs))
+    walkSchemas(def, (node) => {
+      if (isStr(node.pattern) && node.pattern.includes("~[01]")) patterns.add(node.pattern);
+    });
+  const [source, ...others] = [...patterns];
+  const published = new RegExp(String(source), "u");
+  const verdicts = (field: string) => [
+    published.test(field),
+    Wire.warning.safeParse({ code: "NOTED", message: "noted", field }).success,
+  ];
+
+  test("the published schemas write it one way", () => {
+    expect(source).toBeString();
+    expect(others).toEqual([]);
+  });
+  for (const pointer of ["", "/", "//", "/a//b", "/a~0b", "/a~1b", "/tags/0"])
+    test(`${JSON.stringify(pointer)} is a pointer`, () =>
+      expect(verdicts(pointer)).toEqual([true, true]));
+  for (const other of ["a", "/~", "/~2", "/a/~"])
+    test(`${JSON.stringify(other)} is none`, () => expect(verdicts(other)).toEqual([false, false]));
+  test("a run of slashes before a fault is refused at once (issue #227)", () => {
+    const started = performance.now();
+    expect(verdicts(`${"/".repeat(40)}~`)).toEqual([false, false]);
+    expect(performance.now() - started).toBeLessThan(100);
+  });
 });

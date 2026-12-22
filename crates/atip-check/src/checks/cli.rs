@@ -1095,7 +1095,7 @@ fn control_in_document(ctx: &mut Ctx<'_>) -> Res<()> {
 
 /// `L1.input-framing`: each framing failure of `--input` is refused at `""` with its code and, when the tool gives one,
 /// its reserved reason; `--input` given twice or without a value is `SYNTAX`, the reason required (ATIP-0033 2.4,
-/// ATIP-0034 1 and 2, ATIP-0047 1.1).
+/// ATIP-0034 1 and 2).
 fn input_framing(ctx: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L1.input-framing";
     let Some((id, _)) = ctx

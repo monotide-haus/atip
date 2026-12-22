@@ -99,7 +99,7 @@ Moved to `ATIP-0034` 1.
 
 7.2.1. Moved to `ATIP-0034` 2.1.
 
-7.2.2. Moved to `ATIP-0047` 1.1.
+7.2.2. Moved to `ATIP-0034` 2.2 and `ATIP-0047` 1.1.
 
 ### 7.3. Control arguments and merging `--input` with argv
 

@@ -3,6 +3,53 @@
 What each version of the contract, the Rust crates and the TypeScript package changed, newest first. Unreleased
 versions are at the top.
 
+## TypeScript 0.9.1 (2026-12-23)
+
+- **A destructive commit may carry an idempotency key that its preview did not (ATIP-0041 1.2; issue #231).** The plan
+  digest covered `idempotencyKey`, so a preview without a key and its commit with one were refused with `PLAN_STALE`
+  every time. The digest now leaves the key out. An operation whose plan gives its own `digest` is not affected. What
+  changes for callers: a digest from a preview with a key that 0.9.0 or earlier answered is stale. Fix: preview again.
+- **The JSON pointer pattern reads any text in linear time (issue #227)**, as in crate `atip` 0.9.1.
+
+## Crate atip 0.9.1 (2026-12-23)
+
+- **The JSON pointer pattern of the schemas reads any text in linear time (issue #227).** `^(/([^~]|~[01])*)*$` could
+  split a run of slashes in every way, so 26 slashes and a `~` took half a second and each slash more doubled it. The
+  pattern is now `^(/([^~/]|~[01])*)*$` in `catalog.schema.json`, `envelope.schema.json` and `error.schema.json`. It
+  accepts the same texts.
+- **The dry run and the preview of an `async` operation are ordinary answers (ATIP-0044 1.1).**
+  `atip::check::envelope_problems` required `meta.work` and the monitor step of them, as of accepted work. It now
+  reports `meta.work` on them, as `work.on-other-operation`.
+- **`atip::idempotency` says that a dry run takes no key (ATIP-0043 1 step 7).** `run` claims the key of any request it
+  is called for, so a tool answers a dry run without calling it. No code changes.
+
+## Checker atip-check 0.12.0 (2026-12-23)
+
+Raise `@monotide/atip` to 0.9.0 first: a tool on an earlier version whose operation takes `dryRun` and `idempotencyKey`
+fails `L2.dry-run-key`.
+
+- **`L2.dry-run-key` is new (ATIP-0043 1 step 7).** For each operation that takes both arguments, the checker sends a dry
+  run with a key, the write with the same key, then the dry run again. The write must do its work, and the key must not
+  refuse the second dry run. A Rust tool passes when it answers a dry run without calling `atip::idempotency::run`.
+- **`L2.dry-run` reads the `async` entry of the fixture.** An operation that accepts work and lists no `ok` request was
+  `unprovided`. Its start request is now sent with `dryRun: true`.
+- **`L2.work` no longer fails a dry run or a preview of an operation that accepts work (ATIP-0044 1.1).** It fails one
+  that carries `meta.work`.
+
+## TypeScript 0.9.0 (2026-12-23)
+
+- **A dry run uses no idempotency key (ATIP-0043 1 step 7, revision 3.0; issue #223).** A request with `dryRun: true` and
+  an `idempotencyKey` reserved the key and settled it with the dry-run report, so the write under the same key was refused
+  with `IDEMPOTENCY_KEY_CONFLICT`. Now a dry run, and the preview of a `destructive` operation, neither reserves the key
+  nor is compared with it. What changes for callers:
+  - A repeat of a dry run runs again and reports the state of now, where it replayed the first report.
+  - A dry run under the key of a write that is done is answered, where it was a conflict.
+  - A key that 0.8.0 settled with a dry run stays bound to it in a store that persists. Fix: use a new key for the write.
+- **`extensions` of a failure puts the tool's own members in `error` (ATIP-0004 3.1; issue #224).**
+  `Blocked.fail({ message, extensions: { "x-acme-blocked-by": ["take_1"] } })` answers `error["x-acme-blocked-by"]`, and
+  an item of `details` takes `extensions` too. The Rust crate has it as `Error::extension`. A name outside
+  `^x-[a-z][a-z0-9-]*$` is a defect: `INTERNAL`, and the defect hook gets the name.
+
 ## Crate atip 0.9.0 (2026-12-22)
 
 **Raising the version alone keeps the old answers: a clap tool makes three edits.**

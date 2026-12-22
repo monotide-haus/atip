@@ -5,7 +5,7 @@ status: draft
 requirement: mandatory
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0037@1.0]
+depends: [ATIP-0037@4.0, ATIP-0009@2.0]
 registers: [reasons]
 x-level: L0
 revisions:

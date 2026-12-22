@@ -5,7 +5,7 @@ status: draft
 requirement: optional
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0005@1.0, ATIP-0007@1.0, ATIP-0021@1.0, ATIP-0022@1.0]
+depends: [ATIP-0005@1.0, ATIP-0007@1.1, ATIP-0021@1.1, ATIP-0022@1.0]
 registers: [meta-members, reserved-arguments, unknown-values]
 x-level: L2
 revisions:
@@ -23,7 +23,7 @@ The key words MUST, MUST NOT, REQUIRED, SHOULD, SHOULD NOT, RECOMMENDED, MAY and
 1.1. **Starting accepted work.** An operation finishes its work before answering unless its operation document declares
 `async: {monitor: "<operation_id>"}` (ATIP-0022 5.1). The named monitor MUST be a `read` operation in the same catalog that
 reports or waits for the started work (typically the item's `get` operation, such as `deploys.get` for
-`deploys.create`). Because the work is found by its `id` alone (the monitor step below, and a task on MCP), the monitor
+`deploys.create`). Because the work is found by its `id` alone (the monitor step below, and any handle a binding gives the work), the monitor
 MUST require no argument other than `id`: it is no operation of a collection with `parent`, and none of its other
 arguments is required. When an operation with `async` accepts work:
 

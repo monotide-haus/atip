@@ -1,4 +1,4 @@
-//! One JSON-RPC request and response of the MCP binding (ATIP-0039, ATIP-0040, ATIP-0012 2.4 and 3.1, ATIP-0013 3, ATIP-0025 3.2, ATIP-0046 1, ATIP-0053 to ATIP-0055): the protocol fields, discovery,
+//! One JSON-RPC request and response of the MCP binding (ATIP-0039, ATIP-0040, ATIP-0012 2.4 and 3.1, ATIP-0013 3, ATIP-0022 1.1, ATIP-0025 2.1, ATIP-0046 1, ATIP-0053 to ATIP-0055): the protocol fields, discovery,
 //! `tools/list`, the umbrella tools, tasks and the Skills extension.
 
 use std::collections::BTreeSet;

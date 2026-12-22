@@ -5,12 +5,13 @@ status: draft
 requirement: optional
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0007@1.0, ATIP-0021@1.0, ATIP-0022@1.0]
+depends: [ATIP-0007@1.1, ATIP-0021@1.1, ATIP-0022@1.0]
 registers: [core-codes, reserved-arguments]
 x-level: L2
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how a caller makes a write safe to repeat with a key of its own: `idempotencyKey`, moved from the core without a change of rule"}
   - {rev: "2.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Pr86Review, summary: "the `message` of `IDEMPOTENCY_KEY_CONFLICT` names no key (ATIP-0006 1.1)"}
+  - {rev: "3.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: DryRunKeyReview, summary: "1 step 7: a request that changes nothing, a dry run or a preview, neither reserves its key nor is compared with it (issue #223)"}
 ---
 
 # ATIP-0043: Idempotency keys
@@ -46,3 +47,6 @@ reserved argument `idempotencyKey` (ATIP-0019 4.1); when `idempotencyKey` is giv
    only once (step 2).
 6. **Retention.** Keys are retained at least until their work finishes; callers MUST NOT reuse a key for new work after
    its documented retention window.
+7. **No effect, no key.** A request that changes nothing by its arguments, a dry run (ATIP-0042 1) or a preview
+   (ATIP-0041 1.1), neither reserves its key nor is compared with one: it is answered as if it gave none. The same key
+   then starts the work the caller tried out.

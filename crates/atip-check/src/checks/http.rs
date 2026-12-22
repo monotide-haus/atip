@@ -1,4 +1,4 @@
-//! The checks of the HTTP binding alone (ATIP-0037, ATIP-0038, ATIP-0014 to ATIP-0017, ATIP-0025 3.1, ATIP-0046, ATIP-0049 to ATIP-0052): what a route, a method, a media type, a credential, a
+//! The checks of the HTTP binding alone (ATIP-0037, ATIP-0038, ATIP-0014 to ATIP-0017, ATIP-0022 1.1, ATIP-0025 2.1, ATIP-0046, ATIP-0049 to ATIP-0052): what a route, a method, a media type, a credential, a
 //! status and an event stream add to the core. The requests the rendering of ATIP-0037 Table T9 never makes (another method,
 //! another media type, a query string, a body that is not JSON or too long, a missing or invalid credential, two of
 //! those at once) go through [`HttpDriver::send_raw`]; the statuses, the media types, the headers and the event streams

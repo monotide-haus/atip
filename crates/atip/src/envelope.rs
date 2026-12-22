@@ -422,6 +422,10 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    #[cfg(feature = "validate")]
+    use crate::schema::drift::{chooses, holds, lists, variants};
+    #[cfg(feature = "validate")]
+    use crate::schema::Shape;
 
     fn meta() -> Meta {
         Meta::new("acme", "1.0.0", "1.0").operation("deploys.create")
@@ -495,5 +499,248 @@ mod tests {
         );
         let end: StreamLine = StreamLine::End(Box::new(Envelope::success(json!({}), meta)));
         assert!(line(&end).starts_with(r#"{"type":"end","result":{"ok":true"#));
+    }
+
+    #[cfg(feature = "validate")]
+    fn full_meta() -> Meta {
+        Meta {
+            operation: Some("deploys.create".to_string()),
+            contract: CONTRACT,
+            contract_version: CONTRACT_VERSION,
+            schema_version: "1.0".to_string(),
+            tool: "acme".to_string(),
+            tool_version: "1.0.0".to_string(),
+            output: Some("Deployment".to_string()),
+            work: Some(full_work()),
+            context: Some(Map::from_iter([("team".to_string(), json!("core"))])),
+            next: vec![Step::new("deploys.get", Map::new())],
+            warnings: vec![full_warning()],
+            coverage: Some(json!({"pages": 1})),
+            page: Some(full_page()),
+            truncated: Some(full_truncated()),
+            fields: vec!["id".to_string()],
+            extensions: BTreeMap::from([("x-acme".to_string(), json!(1))]),
+        }
+    }
+
+    /// `meta` with every optional member absent and every required string empty.
+    #[cfg(feature = "validate")]
+    fn empty_meta() -> Meta {
+        Meta {
+            operation: None,
+            contract: CONTRACT,
+            contract_version: CONTRACT_VERSION,
+            schema_version: String::new(),
+            tool: String::new(),
+            tool_version: String::new(),
+            output: None,
+            work: None,
+            context: None,
+            next: Vec::new(),
+            warnings: Vec::new(),
+            coverage: None,
+            page: None,
+            truncated: None,
+            fields: Vec::new(),
+            extensions: BTreeMap::new(),
+        }
+    }
+
+    #[cfg(feature = "validate")]
+    fn full_work() -> Work {
+        Work {
+            id: "d-7f3a".to_string(),
+            state: WorkState::Working,
+            created_at: "2026-12-01T10:00:00Z".to_string(),
+            updated_at: "2026-12-01T10:00:00Z".to_string(),
+        }
+    }
+
+    #[cfg(feature = "validate")]
+    fn full_warning() -> Warning {
+        Warning {
+            code: "PAGE_DEPRECATED".to_string(),
+            message: "the page is old".to_string(),
+            field: Some("/id".to_string()),
+        }
+    }
+
+    #[cfg(feature = "validate")]
+    fn full_page() -> Page {
+        Page {
+            returned: 1,
+            next_cursor: Some("c2".to_string()),
+            total: Some(2),
+        }
+    }
+
+    #[cfg(feature = "validate")]
+    fn full_truncated() -> Truncated {
+        Truncated {
+            path: "/items".to_string(),
+            kept: 1,
+            total: Some(2),
+            bytes: Some(10),
+            max_bytes: Some(10),
+        }
+    }
+
+    #[cfg(feature = "validate")]
+    #[test]
+    fn meta_and_its_parts_write_the_members_of_their_schemas() {
+        lists(
+            "WorkState",
+            Shape::Envelope,
+            &["/$defs/work/properties/state"],
+            &variants!(WorkState: Working Done Failed Cancelled),
+        );
+        holds(
+            "Meta",
+            (Shape::Envelope, "/$defs/meta"),
+            &full_meta(),
+            &empty_meta(),
+            &[],
+        );
+        holds(
+            "Work",
+            (Shape::Envelope, "/$defs/work"),
+            &full_work(),
+            &Work {
+                id: String::new(),
+                state: WorkState::Working,
+                created_at: String::new(),
+                updated_at: String::new(),
+            },
+            &[],
+        );
+        holds(
+            "Page",
+            (Shape::Envelope, "/$defs/page"),
+            &full_page(),
+            &Page {
+                returned: 0,
+                next_cursor: None,
+                total: None,
+            },
+            &[],
+        );
+        holds(
+            "Truncated",
+            (Shape::Envelope, "/$defs/truncated"),
+            &full_truncated(),
+            &Truncated {
+                path: String::new(),
+                kept: 0,
+                total: None,
+                bytes: None,
+                max_bytes: None,
+            },
+            &[],
+        );
+        holds(
+            "Warning",
+            (Shape::Envelope, "/$defs/warning"),
+            &full_warning(),
+            &Warning {
+                code: String::new(),
+                message: String::new(),
+                field: None,
+            },
+            &[],
+        );
+    }
+
+    #[cfg(feature = "validate")]
+    #[test]
+    fn an_envelope_and_a_stream_line_write_the_members_of_their_schemas() {
+        let failed = || Error::core("INPUT_INVALID", "no");
+        let success: Envelope = Envelope::Success {
+            data: json!({}),
+            meta: full_meta(),
+        };
+        let failure = Envelope::Failure {
+            error: failed(),
+            data: Some(json!({})),
+            meta: full_meta(),
+        };
+        holds(
+            "Envelope::Success",
+            (Shape::Envelope, "/$defs/success"),
+            &success,
+            &Envelope::Success {
+                data: Value::Null,
+                meta: empty_meta(),
+            },
+            &[],
+        );
+        holds(
+            "Envelope::Failure",
+            (Shape::Envelope, "/$defs/failure"),
+            &failure,
+            &Envelope::Failure {
+                error: failed(),
+                data: None,
+                meta: empty_meta(),
+            },
+            &[],
+        );
+        let defs: Vec<&str> = [&success, &failure]
+            .iter()
+            .map(|envelope| match envelope {
+                Envelope::Success { .. } => "#/$defs/success",
+                Envelope::Failure { .. } => "#/$defs/failure",
+            })
+            .collect();
+        chooses("Envelope", Shape::Envelope, "", &defs);
+
+        let start: StreamLine = StreamLine::Start {
+            operation: "build".to_string(),
+            tool: "acme".to_string(),
+            tool_version: "1.0.0".to_string(),
+            schema_version: "1.0".to_string(),
+            output: Some("Line".to_string()),
+        };
+        let event: StreamLine = StreamLine::Event(json!({"step": "compile"}));
+        let end: StreamLine = StreamLine::End(Box::new(success));
+        holds(
+            "StreamLine::Start",
+            (Shape::StreamLine, "/$defs/start"),
+            &start,
+            &StreamLine::Start {
+                operation: String::new(),
+                tool: String::new(),
+                tool_version: String::new(),
+                schema_version: String::new(),
+                output: None,
+            },
+            &[],
+        );
+        holds(
+            "StreamLine::Event",
+            (Shape::StreamLine, "/$defs/event"),
+            &event,
+            &StreamLine::Event(Value::Null),
+            // the crate numbers no event
+            &["id"],
+        );
+        holds(
+            "StreamLine::End",
+            (Shape::StreamLine, "/$defs/end"),
+            &end,
+            &StreamLine::End(Box::new(Envelope::Success {
+                data: Value::Null,
+                meta: empty_meta(),
+            })),
+            &[],
+        );
+        let defs: Vec<&str> = [&start, &event, &end]
+            .iter()
+            .map(|line| match line {
+                StreamLine::Start { .. } => "#/$defs/start",
+                StreamLine::Event(_) => "#/$defs/event",
+                StreamLine::End(_) => "#/$defs/end",
+            })
+            .collect();
+        chooses("StreamLine", Shape::StreamLine, "", &defs);
     }
 }

@@ -5,7 +5,7 @@ status: draft
 requirement: mandatory
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0018@1.0]
+depends: [ATIP-0018@3.0, ATIP-0022@1.0]
 registers: [catalog-rules, core-codes, reasons, unknown-values]
 x-level: L1
 revisions:

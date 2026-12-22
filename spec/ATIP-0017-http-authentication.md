@@ -5,7 +5,7 @@ status: draft
 requirement: optional
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0007@1.0, ATIP-0015@1.0]
+depends: [ATIP-0007@1.1, ATIP-0015@2.1, ATIP-0038@3.3]
 x-level: L0
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how a credential arrives over HTTP, the `WWW-Authenticate` challenge and the single `401` answer, moved from the HTTP binding without a change of rule"}

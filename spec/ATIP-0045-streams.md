@@ -39,5 +39,4 @@ rollback nor automatic resumption.
 
 1.3. **Pre-stream refusal.** A refusal (`error.refused: true`) detected before the stream begins is returned as a
 single ordinary failure envelope with no `start` item; any failure after `start` is emitted inside the `end` item's
-`result`. Each binding specifies how `start`, `event` and `end` items are framed on the wire (ATIP-0048 1,
-ATIP-0050 1, ATIP-0054 1).
+`result`. Each binding specifies how the items are framed.

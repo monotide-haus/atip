@@ -1,4 +1,4 @@
-//! The checks of the MCP binding alone (ATIP-0039, ATIP-0040, ATIP-0012 2.4 and 3.1, ATIP-0013 3, ATIP-0025 3.2, ATIP-0046 1, ATIP-0053 to ATIP-0055): what the three umbrella tools, the tool result, the
+//! The checks of the MCP binding alone (ATIP-0039, ATIP-0040, ATIP-0012 2.4 and 3.1, ATIP-0013 3, ATIP-0022 1.1, ATIP-0025 2.1, ATIP-0046 1, ATIP-0053 to ATIP-0055): what the three umbrella tools, the tool result, the
 //! JSON-RPC framing, `server/discover` and its instructions, progress notifications, the Skills and Tasks extensions and
 //! MCP `2026-07-28` alone add to the core. The calls the rendering of ATIP-0040 Table T9 never makes (another tool, a missing
 //! operation, an operation through the tool of another effect, `arguments` that is no object or too long, a

@@ -5,7 +5,7 @@ status: draft
 requirement: mandatory
 binds: [caller]
 wire: atip/2
-depends: [ATIP-0002@1.0, ATIP-0004@1.0]
+depends: [ATIP-0002@4.0, ATIP-0004@3.1]
 x-level: L0
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: caller tolerance, moved from the core without a change of rule"}

@@ -1,0 +1,290 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atip.chorok.dev/2/envelope.schema.json",
+  "title": "atip/2 envelope",
+  "description": "The one JSON document every operation answers on every binding (core: the envelope): the stdout line of the CLI, the HTTP response body (a success as it is, a failure inside an RFC 9457 problem object whose extension members are these members), the MCP `structuredContent`. `ok` is true exactly when the outcome is a success (exit 0, status 200, 201 or 202, `isError` false). A failure with `error.refused: true` carries no `data`. Closed for tools of the current minor; callers read it open.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/success"
+    },
+    {
+      "$ref": "#/$defs/failure"
+    }
+  ],
+  "$defs": {
+    "success": {
+      "type": "object",
+      "required": [
+        "ok",
+        "data",
+        "meta"
+      ],
+      "properties": {
+        "ok": {
+          "const": true
+        },
+        "data": {
+          "description": "The output. Its JSON Schema is the schemaRef of the output meta.output names (or of the operation's only output)."
+        },
+        "meta": {
+          "$ref": "#/$defs/meta"
+        }
+      },
+      "additionalProperties": false
+    },
+    "failure": {
+      "type": "object",
+      "required": [
+        "ok",
+        "error",
+        "meta"
+      ],
+      "properties": {
+        "ok": {
+          "const": false
+        },
+        "error": {
+          "$ref": "https://atip.chorok.dev/2/error.schema.json"
+        },
+        "data": {
+          "description": "The partial output of an operation that ran (`error.refused` false): a failed check's findings, a stopped batch's report. Never on a refusal."
+        },
+        "meta": {
+          "$ref": "#/$defs/meta"
+        }
+      },
+      "additionalProperties": false
+    },
+    "meta": {
+      "type": "object",
+      "required": [
+        "contract",
+        "contractVersion",
+        "schemaVersion",
+        "tool",
+        "toolVersion"
+      ],
+      "properties": {
+        "operation": {
+          "$ref": "https://atip.chorok.dev/2/step.schema.json#/$defs/operationId"
+        },
+        "contract": {
+          "$ref": "#/$defs/contract"
+        },
+        "contractVersion": {
+          "$ref": "#/$defs/contractVersion"
+        },
+        "schemaVersion": {
+          "$ref": "#/$defs/schemaVersion"
+        },
+        "tool": {
+          "$ref": "#/$defs/tool"
+        },
+        "toolVersion": {
+          "$ref": "#/$defs/toolVersion"
+        },
+        "output": {
+          "$ref": "#/$defs/outputName"
+        },
+        "context": {
+          "description": "Keys: camelCase names of the arguments that select context; values: the values the operation used.",
+          "type": "object",
+          "additionalProperties": {
+            "not": {
+              "type": "null"
+            }
+          },
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^([a-z][a-zA-Z0-9]*|x-[a-z][a-z0-9-]*)$"
+          }
+        },
+        "next": {
+          "description": "Steps a caller can run as they stand, best first, on success and on failure.",
+          "type": "array",
+          "items": {
+            "$ref": "https://atip.chorok.dev/2/step.schema.json"
+          }
+        },
+        "work": {
+          "$ref": "#/$defs/work"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/warning"
+          },
+          "minItems": 1
+        },
+        "coverage": {
+          "description": "What a check or listing examined.",
+          "type": "object"
+        },
+        "page": {
+          "$ref": "#/$defs/page"
+        },
+        "fields": {
+          "description": "The field paths `data` was projected to with `fields`, the always-kept ones included.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fieldPath"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "truncated": {
+          "$ref": "#/$defs/truncated"
+        }
+      },
+      "patternProperties": {
+        "^x-[a-z][a-z0-9-]*$": {}
+      },
+      "additionalProperties": false
+    },
+    "contract": {
+      "const": "atip/2"
+    },
+    "contractVersion": {
+      "description": "The contract minor the tool implements, `2.<minor>`.",
+      "type": "string",
+      "pattern": "^2\\.(0|[1-9][0-9]*)$"
+    },
+    "schemaVersion": {
+      "description": "<major>.<minor>. Minor: additive. Major: breaking. On a `schema` answer, the contract minor.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "tool": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "toolVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "outputName": {
+      "description": "The name, in the operation's `schemas`, of the output schema `data` follows.",
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9]*$"
+    },
+    "fieldPath": {
+      "description": "A path into a record (ATIP-0029 1): `name`, `.name` and `[]` after a name; a member whose name is not an identifier is a bracketed key `[\"…\"]`, the empty name included and U+0000 excluded; inside the quotes only `\\\"` and `\\\\` are escapes. Brackets are valid only for such names, which a script checks.",
+      "type": "string",
+      "pattern": "^([A-Za-z_][A-Za-z0-9_]*|\\[\"(?:[^\"\\\\\\u0000]|\\\\[\"\\\\])*\"\\])(\\[\\])?((\\.[A-Za-z_][A-Za-z0-9_]*|\\[\"(?:[^\"\\\\\\u0000]|\\\\[\"\\\\])*\"\\])(\\[\\])?)*$"
+    },
+    "timestamp": {
+      "description": "An RFC 3339 date-time.",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)(\\.[0-9]+)?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$"
+    },
+    "work": {
+      "description": "Accepted work and every non-refusal answer of its monitor (core: accepted work). `state` is `working`, `done`, `failed` or `cancelled`; a caller treats an unknown value as `working`.",
+      "type": "object",
+      "required": [
+        "id",
+        "state",
+        "createdAt",
+        "updatedAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "working",
+            "done",
+            "failed",
+            "cancelled"
+          ]
+        },
+        "createdAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "updatedAt": {
+          "$ref": "#/$defs/timestamp"
+        }
+      },
+      "patternProperties": {
+        "^x-[a-z][a-z0-9-]*$": {}
+      },
+      "additionalProperties": false
+    },
+    "warning": {
+      "type": "object",
+      "required": [
+        "code",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "$ref": "https://atip.chorok.dev/2/error.schema.json#/$defs/code"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "field": {
+          "$ref": "https://atip.chorok.dev/2/error.schema.json#/$defs/field"
+        }
+      },
+      "additionalProperties": false
+    },
+    "page": {
+      "description": "Paging. nextCursor is present exactly when more items follow, and then `meta.next` holds the same step with `cursor`.",
+      "type": "object",
+      "required": [
+        "returned"
+      ],
+      "properties": {
+        "returned": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "nextCursor": {
+          "type": "string",
+          "minLength": 1
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "truncated": {
+      "description": "An answer cut by size.",
+      "type": "object",
+      "required": [
+        "path",
+        "kept"
+      ],
+      "properties": {
+        "path": {
+          "description": "RFC 6901 JSON pointer into `data` of the list or value cut.",
+          "type": "string",
+          "pattern": "^(/([^~/]|~[01])*)*$"
+        },
+        "kept": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxBytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

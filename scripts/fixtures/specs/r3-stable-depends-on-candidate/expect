@@ -1,1 +1,2 @@
 R3 spec/ATIP-0000-grammar.md: is stable and depends on ATIP-0002, which is candidate
+R3 spec/: the group ATIP-0000, ATIP-0002 has more than one status: ATIP-0000 stable, ATIP-0002 candidate

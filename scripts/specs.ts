@@ -159,6 +159,8 @@ const validate = (schema: Json, value: Json, root: JO, path: string, out: string
 type Spec = { file: string; id: string; header: JO; body: string; offset: number; problems: string[] }
 const STATUS_RANK: Record<string, number> = { draft: 0, candidate: 1, stable: 2 }
 const STABILITY_RANK: Record<string, number> = { alpha: 0, beta: 1, stable: 2 }
+/** The statuses from `candidate` on that are not a withdrawn stub: they need a conformance artefact (R7) and name the current MAJOR of a dependency (R3). */
+const FROM_CANDIDATE = ["candidate", "stable", "deprecated"]
 const statusOf = (s: Spec): string => asString(s.header["status"])
 const revisionsOf = (s: Spec): JO[] => asList(s.header["revisions"]).filter(isObject)
 const lastRev = (s: Spec): string => asString(revisionsOf(s).at(-1)?.["rev"])
@@ -174,6 +176,34 @@ const loadSpecs = (root: Root): Spec[] =>
       const id = typeof header["id"] === "string" ? header["id"] : (/^([A-Z]{2,4}-\d{4})/.exec(file)?.[1] ?? file)
       return { file, id, header, body: fm.body, offset: fm.offset, problems: fm.error === undefined ? [] : [fm.error] }
     })
+
+/** The groups of ATIP-0000 3.9, read from `depends`: the specifications that depend on each other, directly or through others. */
+const groupsOf = (byId: Map<string, Spec>): Spec[][] => {
+  const reaches = new Map<string, Set<string>>()
+  for (const [id, spec] of byId) {
+    const seen = new Set<string>()
+    const next = [spec]
+    for (let at = next.pop(); at !== undefined; at = next.pop()) {
+      for (const dep of listOf(at.header["depends"])) {
+        const target = byId.get(dep.split("@")[0] ?? "")
+        if (target === undefined || seen.has(target.id)) continue
+        seen.add(target.id)
+        next.push(target)
+      }
+    }
+    reaches.set(id, seen)
+  }
+  const groups: Spec[][] = []
+  const grouped = new Set<string>()
+  for (const id of [...byId.keys()].sort()) {
+    if (grouped.has(id)) continue
+    const members = [...(reaches.get(id) ?? [])].filter((other) => reaches.get(other)?.has(id) === true).sort()
+    if (members.length < 2) continue
+    for (const member of members) grouped.add(member)
+    groups.push(members.flatMap((member) => byId.get(member) ?? []))
+  }
+  return groups
+}
 
 // ---- the registries of a set ----
 type Row = { key: string; spec: string; anchor?: string; state: string; stability: string; levels: JO; "replaced-by"?: string; data?: JO }
@@ -656,11 +686,18 @@ const check = (head: Root, base: Root | undefined, schemas: Root, slugs: string[
   for (const s of specs) {
     const pins = revisionsOf(s).flatMap((r) => asList(r["pins"]).filter(isObject).filter((p) => asString(p["commit"]) !== "").map((p) => asString(p["spec"])))
     for (const dep of listOf(s.header["depends"])) {
-      const id = dep.split("@")[0] ?? ""
+      const [id = "", rev = ""] = dep.split("@")
       if (mine(id)) {
         const target = byId.get(id)
-        if (target === undefined) bad("R3", `spec/${s.file}`, `depends ${dep}, which is no file of this repository`)
-        else if (statusOf(s) === "stable" && ["draft", "candidate"].includes(statusOf(target))) bad("R3", `spec/${s.file}`, `is stable and depends on ${id}, which is ${statusOf(target)}`)
+        if (target === undefined) {
+          bad("R3", `spec/${s.file}`, `depends ${dep}, which is no file of this repository`)
+          continue
+        }
+        if (statusOf(s) === "stable" && ["draft", "candidate"].includes(statusOf(target))) bad("R3", `spec/${s.file}`, `is stable and depends on ${id}, which is ${statusOf(target)}`)
+        // ATIP-0000 3.10
+        const current = lastRev(target)
+        if (!revisionsOf(target).some((e) => asString(e["rev"]) === rev)) bad("R3", `spec/${s.file}`, `depends ${dep}, a revision ${id} has not reached: its revision is ${current}`)
+        else if (FROM_CANDIDATE.includes(statusOf(s)) && rev.split(".")[0] !== current.split(".")[0]) bad("R3", `spec/${s.file}`, `is ${statusOf(s)} and depends ${dep}, of an old MAJOR: the revision of ${id} is ${current}`)
       } else if (!pins.includes(dep)) bad("R3", `spec/${s.file}`, `depends ${dep} of another repository, and no revision entry pins it with that repository's commit`)
     }
     for (const member of ["replaces", "replaced-by"]) {
@@ -670,6 +707,12 @@ const check = (head: Root, base: Root | undefined, schemas: Root, slugs: string[
         } else if (!pins.some((p) => p.startsWith(`${id}@`))) bad("R3", `spec/${s.file}`, `${member} ${id} of another repository, and no revision entry pins it with that repository's commit`)
       }
     }
+  }
+  // ATIP-0000 3.9: the members of a group that are draft, candidate or stable have one status
+  for (const group of groupsOf(byId)) {
+    const ids = group.map((s) => s.id).join(", ")
+    notes.push(`group ${ids}`)
+    if (new Set(group.map(statusOf).filter((status) => STATUS_RANK[status] !== undefined)).size > 1) bad("R3", "spec/", `the group ${ids} has more than one status: ${group.map((s) => `${s.id} ${statusOf(s)}`).join(", ")}`)
   }
 
   // R5
@@ -757,7 +800,7 @@ const check = (head: Root, base: Root | undefined, schemas: Root, slugs: string[
 
   // R7
   for (const s of specs) {
-    if (!["candidate", "stable", "deprecated"].includes(statusOf(s))) continue
+    if (!FROM_CANDIDATE.includes(statusOf(s))) continue
     const conformance = asString(s.header["conformance"])
     if (conformance === "") bad("R7", `spec/${s.file}`, `is ${statusOf(s)} and has no conformance`)
     else if (!exists(conformance)) bad("R7", `spec/${s.file}`, `conformance names ${conformance}, which does not exist`)

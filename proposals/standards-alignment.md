@@ -1423,7 +1423,7 @@ result, the smaller `outputSchema`, `x-mcp-header`.
 | # | Question | Recommendation |
 |---|---|---|
 | O1 | `operation` as an `enum` in each MCP tool's `inputSchema` (6.7) | Adopt, with the list derived from the catalog and its `cacheScope` following the caller's authorisation |
-| O2 | MCP tools grouped by effect (D50) or by domain, as the team's CLI tool groups them today | Decide after both are measured by the same script on real sessions (6.7) |
+| O2 | MCP tools grouped by effect (D50) or by domain, as the team's CLI tool groups them today | Settled on 2026-12-22: by effect ([decisions/D67](../decisions/D67-mcp-tools-stay-by-effect.md)). The measurement this proposal asked for was not made |
 
 ## 12. Sources
 

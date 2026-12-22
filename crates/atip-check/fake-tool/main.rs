@@ -425,6 +425,7 @@ fn command() -> Command {
             Command::new("create")
                 .about("Start a job, which a worker runs")
                 .arg(string("name", "The job's name"))
+                .arg(reserved("dry_run"))
                 .arg(reserved("idempotency_key")),
         )
         .subcommand(
@@ -590,7 +591,7 @@ fn table() -> Table {
                 .monitor("jobs.get")
                 .errors(["RECONCILIATION_REQUIRED"])
                 .report("JobAccepted")
-                .schema("JobAccepted", object(&["id", "name"], json!({"id": {"type": "string"}, "name": {"type": "string"}})))
+                .schema("JobAccepted", object(&["id", "name"], json!({"id": {"type": "string"}, "name": {"type": "string"}, "dryRun": {"type": "boolean"}})))
                 .argument("name", ArgRow::new().required(true).domain(name_domain))
                 .example(json!({"name": "build"})),
         )
@@ -1662,6 +1663,17 @@ fn jobs_create(request: &atip::input::Request) -> Reply {
         .unwrap_or_default()
         .to_string();
     let outcome = std::env::var("FAKE_WORKER").unwrap_or_else(|_| "done".to_string());
+    let dry = args.get("dryRun") == Some(&Value::Bool(true));
+    let tried = || {
+        success(
+            OPERATION,
+            json!({"id": work_id(), "name": name, "dryRun": true}),
+        )
+    };
+    // ATIP-0043 1 step 7: a dry run takes no key
+    if dry && !(seeded("dryRunKeyed") && args.contains_key("idempotencyKey")) {
+        return tried();
+    }
     let Some(given) = args
         .get("idempotencyKey")
         .and_then(Value::as_str)
@@ -1683,6 +1695,9 @@ fn jobs_create(request: &atip::input::Request) -> Reply {
     // the job a key starts is named by its reservation, so that a repeat after an unknown outcome can look it up
     let job = format!("k-{}", &key.as_str()[..32]);
     let ran = idempotency::run(&keys::FileStore::default(), &key, &fingerprint, |attempt| {
+        if dry {
+            return (json!(true), true);
+        }
         let recorded = match attempt {
             Attempt::First => record(&job, &name, &outcome).is_ok(),
             // the job is the effect: the repeat reconciles by looking it up
@@ -1696,6 +1711,7 @@ fn jobs_create(request: &atip::input::Request) -> Reply {
     });
     match ran {
         Err(error) => failure(Some(OPERATION), error),
+        Ok(Value::Bool(_)) => tried(),
         Ok(Value::String(job)) => match stored(&job) {
             Some(stored) => accepted(&job, &name, &stored),
             None => failure(

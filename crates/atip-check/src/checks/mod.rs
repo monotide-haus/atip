@@ -130,7 +130,7 @@ const M: Strength = Strength::Must;
 const S: Strength = Strength::Should;
 
 /// Every check, in the order the report lists them.
-pub const CHECKS: [Def; 99] = [
+pub const CHECKS: [Def; 100] = [
     def("L0.envelope", 0, M, true, &["ATIP-0001 1"]),
     def("L0.no-null", 0, M, true, &["ATIP-0001 1.4"]),
     def("L0.compact", 0, M, true, &["ATIP-0001 1"]),
@@ -317,12 +317,7 @@ pub const CHECKS: [Def; 99] = [
         1,
         M,
         false,
-        &[
-            "ATIP-0033 2.4",
-            "ATIP-0034 1",
-            "ATIP-0034 2",
-            "ATIP-0047 1.1",
-        ],
+        &["ATIP-0033 2.4", "ATIP-0034 1", "ATIP-0034 2"],
     )
     .on(CLI),
     def(
@@ -341,6 +336,7 @@ pub const CHECKS: [Def; 99] = [
     def("L2.destructive-half", 2, M, false, &["ATIP-0041 1.3"]),
     def("L2.destructive-commit", 2, M, false, &["ATIP-0041 1.3"]),
     def("L2.dry-run", 2, M, false, &["ATIP-0042 1"]),
+    def("L2.dry-run-key", 2, M, false, &["ATIP-0043 1"]),
     def("L1.idempotency", 1, M, false, &["ATIP-0008 3.1"]),
     def("L2.idempotency-key", 2, M, false, &["ATIP-0043 1"]),
     def("L2.work", 2, M, false, &["ATIP-0044 1"]),
@@ -1313,6 +1309,7 @@ fn report(ctx: Ctx<'_>, mode: Mode, binding: &'static str) -> Report {
             "L2.destructive-half",
             "L2.destructive-commit",
             "L2.dry-run",
+            "L2.dry-run-key",
             "L2.idempotency-key",
             "L2.work",
             "L2.stream",

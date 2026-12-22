@@ -10,6 +10,7 @@ registers: [catalog-rules, meta-members, reserved-arguments]
 x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how a caller selects the members of `data` it wants and how the tool projects them, moved from the core and Annexes F and S without a change of rule; the clauses on relations of F4 rules 1 and 5, which `ATIP-0032` 2 states in its rules 1, 3 and 6, are dropped, and the two of F5 are in `ATIP-0032` 4"}
+  - {rev: "2.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: BriefReview, summary: "6: the rule on a batch input, which selects the batch output and reads `fields` against it, moved to `ATIP-0047` 2.4"}
 ---
 
 # ATIP-0030: Field selection
@@ -96,9 +97,7 @@ Every other schema (a leaf, a member kept whole, a member outside every declared
 
 Selection is declared per output: an operation whose answer takes one of two shapes declares two report outputs, each
 with its own `fields`, and `fields` is read against the output the request selects. An output whose root or record
-schema is a union other than the nullable form of section 5 declares no `fields`. On the CLI (ATIP-0047 2),
-a batch input selects the batch output: `fields` is read against that output's `fields`, as paths into the batch
-report, and is refused with `INPUT_INVALID` when that output declares none.
+schema is a union other than the nullable form of section 5 declares no `fields`.
 
 ## 7. Field selection in the catalog
 

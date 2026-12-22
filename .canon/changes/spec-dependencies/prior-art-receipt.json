@@ -1,0 +1,56 @@
+{
+  "schema": "prior-art-receipt/1",
+  "subsystemKind": "conformance-checker",
+  "resolution": "internal-reuse",
+  "createdAt": "2026-12-22T20:20:12.179928Z",
+  "vaultSearches": [
+    {
+      "query": "numbered specifications dependency",
+      "hitsCount": 10,
+      "decision": "referenced",
+      "reason": "The first hits are measurements of this repository: which specifications name one of a higher level. The brief starts from the contradiction rows that came out of them and compares how the IETF, W3C and others treat documents that depend on each other."
+    }
+  ],
+  "memorySearches": [
+    {
+      "query": "numbered specifications depends status gate",
+      "hitsCount": 10,
+      "takeaway": "The packages are released while the specifications are drafts. No recorded decision says how specifications that depend on each other change status."
+    },
+    {
+      "query": "specification dependency cycle normative reference",
+      "hitsCount": 10,
+      "takeaway": "No recorded decision tells a dependency from a mention. A recorded rule asks to follow widely used conventions and to add few of our own."
+    }
+  ],
+  "siblingDocsChecked": [
+    {
+      "repo": "monotide-haus/atip",
+      "path": "spec/ATIP-0000.md",
+      "sha256": "fb6115107f7369d762bee1a32f0db8f8ee6b1fa78729e3940a6fe75d54a23f9a",
+      "decision": "adopted",
+      "reason": "Sections 3, 4 and R3 hold the rules on `depends` and status. This change adds to them."
+    },
+    {
+      "repo": "monotide-haus/atip",
+      "path": "decisions/D57-numbered-specifications.md",
+      "sha256": "43312a88828e0dfd6c57d7a15d9c39f587e4c3694d4bfa50435290c9a5093cad",
+      "decision": "adopted",
+      "reason": "Why each specification has its own number, revision and status."
+    },
+    {
+      "repo": "monotide-haus/atip",
+      "path": "decisions/D58-spec-split.md",
+      "sha256": "6153cc9abaf7e6adcd3f2476f06715803500fe8882566ae0323fe9e9603ce03a",
+      "decision": "adopted",
+      "reason": "How the text was divided; the cycles this change settles came from it."
+    }
+  ],
+  "adoptedInternalRefs": [
+    {
+      "repo": "monotide-haus/atip",
+      "path": "scripts/specs.ts",
+      "note": "The existing check of the headers computes the groups; no second script is added."
+    }
+  ]
+}

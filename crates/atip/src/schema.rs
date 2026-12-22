@@ -228,3 +228,209 @@ mod tests {
         assert!(def_problems(Shape::Envelope, "nothing", &json!({})).is_none());
     }
 }
+
+/// How the drift tests of the wire types compare a type with its schema. Each test sits in the module of its types and
+/// builds them field by field, so that a new field or variant stops compilation until it is listed.
+#[cfg(all(test, feature = "validate"))]
+pub(crate) mod drift {
+    use std::collections::BTreeSet;
+
+    use serde::Serialize;
+    use serde_json::{json, Value};
+
+    use super::{compile, problems_of, Shape};
+
+    /// The variants of an enum, each listed once: a variant that is not listed here does not compile.
+    macro_rules! variants {
+        ($type:ident: $($variant:ident)+) => {{
+            let _: fn($type) = |variant| match variant {
+                $($type::$variant)|+ => {}
+            };
+            [$($type::$variant),+]
+        }};
+    }
+    pub(crate) use variants;
+
+    /// The `$ref` of the schema at `pointer` of `shape` (`""` for the whole file).
+    fn reference(shape: Shape, pointer: &str) -> Value {
+        json!({ "$ref": format!("{}#{pointer}", shape.id()) })
+    }
+
+    /// The schema at `pointer` of `shape`, as the file writes it.
+    fn node(shape: Shape, pointer: &str) -> Value {
+        let file: Value =
+            serde_json::from_str(shape.text()).expect("an embedded contract schema is JSON");
+        file.pointer(pointer)
+            .unwrap_or_else(|| panic!("{} has nothing at {pointer}", shape.stem()))
+            .clone()
+    }
+
+    /// The names of the members a document writes, extension members (`x-`) aside.
+    fn members(document: &Value) -> BTreeSet<&str> {
+        document
+            .as_object()
+            .expect("a document of this type is an object")
+            .keys()
+            .map(String::as_str)
+            .filter(|name| !name.starts_with("x-"))
+            .collect()
+    }
+
+    /// Compares the type `name` with the object schema at `pointer` of `shape`; see [`holds_schema`].
+    #[track_caller]
+    pub(crate) fn holds<T: Serialize + ?Sized>(
+        name: &str,
+        (shape, pointer): (Shape, &str),
+        full: &T,
+        empty: &T,
+        never: &[&str],
+    ) {
+        holds_schema(
+            name,
+            &node(shape, pointer),
+            &reference(shape, pointer),
+            full,
+            empty,
+            never,
+        );
+    }
+
+    /// Compares the type `name` with the object schema `node`, which `schema` validates.
+    ///
+    /// `full` sets every member: it validates, and it writes every property of the schema but the ones of `never`, which
+    /// the type leaves out at their default. `empty` holds every required member at its empty, false, default or null
+    /// value: it writes the required members and no other, none of them of a JSON type the schema refuses.
+    #[track_caller]
+    pub(crate) fn holds_schema<T: Serialize + ?Sized>(
+        name: &str,
+        node: &Value,
+        schema: &Value,
+        full: &T,
+        empty: &T,
+        never: &[&str],
+    ) {
+        let validator = compile(schema).expect("a contract schema compiles");
+        let properties: BTreeSet<&str> = node["properties"]
+            .as_object()
+            .expect("the schema names its members")
+            .keys()
+            .map(String::as_str)
+            .collect();
+        let required: BTreeSet<&str> = node["required"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect();
+
+        let full = serde_json::to_value(full).expect("the type serializes");
+        let written = members(&full);
+        for member in &properties {
+            assert!(
+                written.contains(member) != never.contains(member),
+                "{name}: the schema has `{member}`, which the type {}",
+                if never.contains(member) {
+                    "writes although the test says it never does"
+                } else {
+                    "does not write"
+                }
+            );
+        }
+        for member in &written {
+            assert!(
+                properties.contains(member),
+                "{name}: the type writes `{member}`, which the schema does not have"
+            );
+        }
+        assert_eq!(
+            problems_of(&validator, &full),
+            Vec::<String>::new(),
+            "{name}: {full}"
+        );
+
+        let empty = serde_json::to_value(empty).expect("the type serializes");
+        let written = members(&empty);
+        for member in &required {
+            assert!(
+                written.contains(member),
+                "{name}: the schema requires `{member}`, which the type leaves out when it is empty"
+            );
+        }
+        for member in &written {
+            assert!(
+                required.contains(member),
+                "{name}: the type writes `{member}` when it is empty, which the schema does not require"
+            );
+        }
+        let mistyped: Vec<String> = validator
+            .iter_errors(&empty)
+            .filter(|error| error.schema_path().to_string().ends_with("/type"))
+            .map(|error| format!("{} {error}", error.instance_path()))
+            .collect();
+        assert_eq!(mistyped, Vec::<String>::new(), "{name}: {empty}");
+    }
+
+    /// The variants of the type `name` are the values the schemas at `pointers` of `shape` list, by `enum` or `const`.
+    #[track_caller]
+    pub(crate) fn lists<T: Serialize>(name: &str, shape: Shape, pointers: &[&str], variants: &[T]) {
+        let mut listed = BTreeSet::new();
+        for pointer in pointers {
+            let node = node(shape, pointer);
+            let values = node["enum"]
+                .as_array()
+                .cloned()
+                .unwrap_or_else(|| vec![node["const"].clone()]);
+            listed.extend(values.iter().map(Value::to_string));
+        }
+        let written: BTreeSet<String> = variants
+            .iter()
+            .map(|variant| {
+                serde_json::to_value(variant)
+                    .expect("a variant serializes")
+                    .to_string()
+            })
+            .collect();
+        for value in &listed {
+            assert!(
+                written.contains(value),
+                "{name}: the schema lists {value}, which no variant writes"
+            );
+        }
+        for value in &written {
+            assert!(
+                listed.contains(value),
+                "{name}: a variant writes {value}, which the schema does not list"
+            );
+        }
+    }
+
+    /// The alternatives of the `oneOf` at `pointer` of `shape` are the references `variants`, one for each variant of
+    /// the type `name`.
+    #[track_caller]
+    pub(crate) fn chooses(name: &str, shape: Shape, pointer: &str, variants: &[&str]) {
+        let node = node(shape, pointer);
+        let listed: BTreeSet<&str> = node["oneOf"]
+            .as_array()
+            .expect("the schema has alternatives")
+            .iter()
+            .filter_map(|one| one["$ref"].as_str())
+            .collect();
+        assert_eq!(
+            listed,
+            variants.iter().copied().collect::<BTreeSet<_>>(),
+            "{name}: the alternatives of the schema and the variants of the type"
+        );
+    }
+
+    /// `document` validates against the schema at `pointer` of `shape`.
+    #[track_caller]
+    pub(crate) fn validates<T: Serialize>(shape: Shape, pointer: &str, document: &T) {
+        let validator = compile(&reference(shape, pointer)).expect("a contract schema compiles");
+        let value = serde_json::to_value(document).expect("the type serializes");
+        assert_eq!(
+            problems_of(&validator, &value),
+            Vec::<String>::new(),
+            "{value}"
+        );
+    }
+}

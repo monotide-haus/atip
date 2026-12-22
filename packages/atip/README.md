@@ -8,7 +8,7 @@ registries and the OpenAPI 3.2.1 document from those declarations, and serves th
 the CLI (`runCli`, `acme members list`), HTTP (`fetchHandler`, `GET /v1/members`) and MCP (`mcpHandler`, three tools
 named by effect: `read`, `write`, `destructive`) bindings.
 
-Version 0.8.0 is the current release. Version 0.3.0 cut over from `atip/1` to `atip/2`; no `atip/1` API remains in the
+Version 0.9.1 is the current release. Version 0.3.0 cut over from `atip/1` to `atip/2`; no `atip/1` API remains in the
 package. Tools on `atip/1` stay on `@monotide/atip` 0.1.
 
 ## Install
@@ -406,14 +406,16 @@ export const MemberArchived = defineWarning({
 ```
 
 - **Failing in a handler.** Call `MemberNotFound.fail({ message, reason?, field?, hint?, expected?, received?,
-  suggestions?, details?, data?, next?, warnings?, work?, retryAfter? })` to return a typed `Effect` failure. If the
+  suggestions?, details?, extensions?, data?, next?, warnings?, work?, retryAfter? })` to return a typed `Effect` failure. If the
   error declares `reasons`, TypeScript restricts `reason` to its keys. On a refusal (`refused: true`), `data` and
   `meta.work` are never emitted (`ATIP-0002 1.3`, `9.3`). On a retryable code, `retryAfter` is `error.retryAfter`, the
   seconds after which a repeat may succeed, and over HTTP also the `Retry-After` header (`ATIP-0014 3`). A
   `FAILED` code that reports a negative verdict of an operation that ran to completion declares `verdict: true`
   (`ATIP-0002 5.1`). `received` is for a refusal of a value the tool knows holds no secret: the package itself sets none, and
   repeats no value of the request in a `message`, `hint`, `suggestions` or `details` it writes (`ATIP-0006 1.1`), so a
-  `received` of yours is the only echo an answer carries. The steps the package writes (`meta.next`, the hint of `PLAN_STALE`, the next page of a
+  `received` of yours is the only echo an answer carries. `extensions` holds your own members of the error object, for a
+  caller that knows this tool: `extensions: { "x-acme-blocked-by": ["take_1"] }` is `error["x-acme-blocked-by"]`
+  (`ATIP-0004 3.1`). An item of `details` takes it too. A name outside `^x-[a-z][a-z0-9-]*$` is a defect. The steps the package writes (`meta.next`, the hint of `PLAN_STALE`, the next page of a
   listing) carry the request's validated arguments so that a caller can follow them: a tool whose operation takes a secret argument
   must not rely on them, and should keep that operation out of paging and of a destructive preview (`ATIP-0006 1.1`). The hint of
   `CURSOR_INVALID` is prose.
@@ -562,7 +564,8 @@ const memberPurge = defineOperation(
 
 - When called without `commit: true`, the core runs `plan`, computes `planDigest` (`sha256:<hex>` over RFC 8785 JCS
   canonical JSON via `planDigest` / `canonicalJson`, unless `plan.digest` provides one from a backend), and returns a
-  preview envelope with `committed: false`, `planDigest`, `effects`, and the commit step in `meta.next[0]`.
+  preview envelope with `committed: false`, `planDigest`, `effects`, and the commit step in `meta.next[0]`. The digest
+  leaves `idempotencyKey` out, so a commit may carry a key that its preview did not.
 - When called with `commit: true` and `planDigest`, the core re-runs `plan` first. If the digest differs from
   `args.planDigest`, it refuses with `PLAN_STALE` before `commit` runs. If it matches, it runs `commit` and sets
   `committed: true` on the report.
@@ -639,7 +642,8 @@ const tool = defineTool({
 Keys are scoped to `[tool, operation, caller, context, idempotencyKey]` (`ATIP-0043 1`, `ATIP-0007 2.1`), the context being what
 the operation's `context` resolver returned (see Answers, paging and next steps). Repeating a request with the same
 key and the same document replays the settled envelope; reusing the key with another document is refused with
-`IDEMPOTENCY_KEY_CONFLICT`.
+`IDEMPOTENCY_KEY_CONFLICT`. A request that changes nothing, with `dryRun: true` or a destructive operation's preview, uses
+no key (`ATIP-0043 1` step 7): it always runs, and the same key then starts the write.
 
 A key is bound to the input document as the caller sent it (`ATIP-0043 1` step 1), not to decoded values, so another
 date, set, `bigint` or `fields` is another request. `idempotencyKey` is left out, and an absent argument is filled with

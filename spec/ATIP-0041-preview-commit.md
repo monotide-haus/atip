@@ -5,7 +5,7 @@ status: draft
 requirement: mandatory
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0021@1.0, ATIP-0023@1.0]
+depends: [ATIP-0021@1.1, ATIP-0023@1.0]
 registers: [core-codes, reserved-arguments]
 x-level: L2
 revisions:
@@ -55,7 +55,7 @@ a change detected after some effects have already occurred is reported as a stop
 true`) with a code of its own rather than acting unchecked.
 
 1.4. **Sole authorisation.** Nothing other than `commit: true` with a matching `planDigest` authorises a destructive
-operation on any binding: no other argument, HTTP conditional header (`If-Match`), environment variable or interactive
+operation on any binding: no other argument, request header, environment variable or interactive
 prompt. An operation that only a human may run SHOULD refuse automated callers with a `DENIED` code and a `hint` for the
 person.
 

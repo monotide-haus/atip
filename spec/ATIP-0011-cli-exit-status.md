@@ -5,7 +5,7 @@ status: draft
 requirement: mandatory
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0002@1.0]
+depends: [ATIP-0002@4.0]
 x-level: L0
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how `ok` and `error.refused` map to the exit status, moved from the CLI binding without a change of rule"}
@@ -54,6 +54,6 @@ temporary resources it claimed and retain default `SIGPIPE` behaviour.
 |---|---|---|
 | At L1: malformed argv | `2`, `INPUT_INVALID`, `SYNTAX` or `UNKNOWN_ARGUMENT` by case | ATIP-0033 2.4 |
 | At L1: `--input` over `input.maxBytes`, or a query over `query.limits`; at L2: a batch over `input.maxItems` | `2`, `INPUT_TOO_LARGE`, `TOO_MANY_BYTES`, `TOO_COMPLEX` or `TOO_MANY_ITEMS` | ATIP-0034 1.4, ATIP-0031 4, ATIP-0047 2.1 |
-| At L1: `--input` unreadable, a terminal, empty, no JSON, no object, a batch not taken, or holding a control argument | `2`, `INPUT_INVALID` with the reason of the case | ATIP-0034 1.2, 1.3 and 3.1, ATIP-0002 4.3, ATIP-0047 1.1 |
+| At L1: `--input` unreadable, a terminal, empty, no JSON, no object, a batch not taken, or holding a control argument | `2`, `INPUT_INVALID` with the reason of the case | ATIP-0034 1.2, 1.3, 2.2 and 3.1, ATIP-0002 4.3 |
 | At L1: a value, a constraint or a validator fails | `2`, `INPUT_INVALID` or the declared code, with a pointer | ATIP-0034 3.2 step 5 |
 | The runtime cannot start | not `0`, stdout empty | ATIP-0010 2.5 |

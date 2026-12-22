@@ -5,12 +5,13 @@ status: draft
 requirement: mandatory
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0002@1.0]
+depends: [ATIP-0002@4.0]
 registers: [http-status]
 x-level: L0
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: which status code and headers an HTTP answer has, by outcome and condition, moved from the HTTP binding without a change of rule"}
   - {rev: "1.1", date: "2026-12-05", class: minor, author: atip-COL, reviewer: Pr86Review, summary: "a framing failure row for a request body not complete in time, 408 Request Timeout with Connection: close (ATIP-0038 2.1); note 1 names the reason BODY_TIMEOUT as the 408 of INPUT_INVALID"}
+  - {rev: "2.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: BriefReview, summary: "3.2: every `401 Unauthorized` is exempt from `Accept-Query`, whatever its reason, as `ATIP-0037` 2.2 says"}
 ---
 
 # ATIP-0014: HTTP status
@@ -79,8 +80,8 @@ its registered `verdict` (ATIP-0002 2, 4, 5), and is never chosen ad hoc at a ca
 | `UNAVAILABLE` (temporary overload, maintenance, held lock, unreachable backend) | `true` | `503 Service Unavailable` | `Content-Type: application/problem+json`, `Cache-Control: no-store`; `Retry-After: <error.retryAfter>` when `error.retryAfter` is present |
 | `TIMEOUT` (monitor with `wait: true` whose wait timed out, ATIP-0051 1.2) | `false` | `504 Gateway Timeout` | `Content-Type: application/problem+json`, `Cache-Control: no-store`; `Retry-After: <error.retryAfter>` when `error.retryAfter` is present |
 
-3.2. Every response from a route that accepts `QUERY`, except a `401 Unauthorized` response with `reason: "MISSING"` (ATIP-0017 2.1),
-also includes `Accept-Query: application/json` (ATIP-0037 2.2).
+3.2. Every response from a route that accepts `QUERY`, except a `401 Unauthorized` response, `AUTHENTICATION_REQUIRED`
+with any reason (ATIP-0038 1 steps 1, 3 and 5), also includes `Accept-Query: application/json` (ATIP-0037 2.2).
 
 ## 4. Status and header semantics notes
 

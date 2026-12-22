@@ -1,0 +1,20 @@
+{
+  "actor": {
+    "agent_id": "DependsPlanner",
+    "role": "planner"
+  },
+  "at": "2026-12-22T13:42:48.210652712Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_ids": [
+    "spec-dependencies"
+  ],
+  "digest": "sha256:8fcc3c7ad13389518aa71fd5c046004590c7fe86e5f4f424f8802983b7a5cdd0",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "spec-dependencies",
+  "summary": "How ATIP-0000 depends states that specifications rest on each other, and how such specifications change status",
+  "title": "Dependencies between specifications"
+}

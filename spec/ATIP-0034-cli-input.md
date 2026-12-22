@@ -5,12 +5,13 @@ status: draft
 requirement: mandatory
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0033@1.0, ATIP-0024@1.0, ATIP-0021@1.0]
+depends: [ATIP-0033@3.0, ATIP-0024@2.0, ATIP-0021@1.1]
 registers: [cli-flags, core-codes, reasons]
 x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how one JSON document gives an operation's arguments on the command line, how it merges with argv, and how a caller renders a step into argv, moved from the CLI binding without a change of rule"}
   - {rev: "2.0", date: "2026-12-22", class: major, author: atip-COL, reviewer: BriefReview, summary: "malformed argv is refused before `--input` is read"}
+  - {rev: "3.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: BriefReview, summary: "2.2 states the refusal of a batch by an operation without batch input, and of a value that is neither an object nor an array, moved from `ATIP-0047` 1"}
 ---
 
 # ATIP-0034: CLI input document
@@ -46,7 +47,10 @@ in an `operands` array. Values follow ATIP-0019 1.1: numbers are JSON numbers (n
 are `true` or `false`, repeatable arguments are arrays, and `null` is refused except inside a `json` argument value
 (and inside `where`, `null` is refused too, ATIP-0031 3).
 
-2.2. The batch forms of `--input`, a JSON array of objects or NDJSON, are stated in ATIP-0047 1.1.
+2.2. **Batches.** A payload that is a JSON array, or more than one white-space-separated JSON value (NDJSON), is a
+batch. An operation that does not declare `input.batch: true` refuses it with `INPUT_INVALID`, reason
+`BATCH_UNSUPPORTED`, `field` `""`. One JSON value that is neither an object nor an array is refused with `NOT_OBJECT`,
+`field` `""`. What an operation that declares it does is in ATIP-0047.
 
 ## 3. Control arguments and merging `--input` with argv
 
@@ -58,7 +62,7 @@ item. If any control argument key appears in `--input`, the tool refuses with `I
 3.2. **Processing and merge with argv.** Steps 1–6 read no workspace state; the first failure answers with exit 2 and
 nothing changed:
 
-1. **Refuse malformed argv** (ATIP-0033 2.4). Then **read and frame** `--input` (sections 1 and 2, and ATIP-0047 1.1 and 1.2): enforce `input.maxBytes` (`INPUT_TOO_LARGE`) and parse JSON (`INPUT_INVALID`
+1. **Refuse malformed argv** (ATIP-0033 2.4). Then **read and frame** `--input` (sections 1 and 2, and ATIP-0047 1.2 for a batch the operation takes): enforce `input.maxBytes` (`INPUT_TOO_LARGE`) and parse JSON (`INPUT_INVALID`
    with `EMPTY`, `UNREADABLE`, `STDIN_TTY`, `NOT_JSON`, `NOT_OBJECT`, `BATCH_UNSUPPORTED`, or `CONTROL_IN_DOCUMENT`).
 2. **Parse argv** options and positional operands according to ATIP-0033 2 (without checking `required` or `constraints` yet, so
    that `--input` may supply required arguments such as `id`).

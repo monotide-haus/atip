@@ -5,7 +5,7 @@ status: draft
 requirement: optional
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0034@1.0]
+depends: [ATIP-0034@3.0]
 registers: [core-codes, reasons, unknown-values]
 x-level: L2
 revisions:
@@ -13,6 +13,7 @@ revisions:
   - {rev: "2.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D63-level-is-per-sentence.md, summary: "the refusal of a batch passed to an operation that declares no batch input, and the rule that an operation has a batch output and `input.maxItems` exactly when it declares `input.batch`, say \"At L1\": they bind the operation and its catalog entry, not only a tool that offers batches"}
   - {rev: "3.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Pr86Review, decision: decisions/D66-batch-element-field.md, summary: "a batch with an element that is not an object is refused with `NOT_OBJECT` and `field` `\"/<index>\"` of the first such element, no longer `\"\"`; an element of an NDJSON batch is any JSON value"}
   - {rev: "3.1", date: "2026-12-05", class: minor, author: atip-COL, reviewer: Pr86Review, summary: "the order of the two refusals of the framing of a batch is stated: the elements are read in order and the first fault, a NOT_OBJECT element or a control argument inside an object, is the one refused; both runtimes already did so"}
+  - {rev: "4.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: BriefReview, summary: "the refusal of a batch an operation does not take moved to `ATIP-0034` 2.2; 2.4 states which output a batch selects, from `ATIP-0001` 1.7 and `ATIP-0030` 6"}
 ---
 
 # ATIP-0047: CLI batches
@@ -25,15 +26,14 @@ Shape: `schema/batch-report.schema.json`.
 
 ## 1. Batch input
 
-1.1. The document of one invocation is in `ATIP-0034` 2.1. A JSON array, or a file or stdin containing more than one whitespace-separated JSON value (NDJSON),
-is a **batch** (section 2), and each element of it is one input document. At L1, passing an array or NDJSON to an operation that does not declare `input.batch: true` is refused
-with `INPUT_INVALID`, reason `BATCH_UNSUPPORTED`, `field` `""`.
+1.1. The document of one invocation is in `ATIP-0034` 2.1, and which payload is a batch (section 2) in `ATIP-0034` 2.2.
+Each element of a batch is one input document.
 
 1.2. A batch one of whose elements is not a JSON object is refused in the framing of the document (`ATIP-0034` 3.2 step 1), before any
 element is preflighted, with `INPUT_INVALID`, reason `NOT_OBJECT`, `field` `"/<index>"` naming the first such element, as
 `BATCH_INCOMPLETE` names `"/<index>"` (2.2). The elements are read in order and the first fault of the framing is the one refused: an
 element that is not an object (`NOT_OBJECT`) or an object that holds a control argument (`CONTROL_IN_DOCUMENT` at `"/<index>/<key>"`,
-`ATIP-0034` 3.1), so `[{"limit": 1}, 3]` is refused at `"/0/limit"`, not at `"/1"`. A document that is neither an object nor an array is refused with `NOT_OBJECT`, `field` `""`.
+`ATIP-0034` 3.1), so `[{"limit": 1}, 3]` is refused at `"/0/limit"`, not at `"/1"`.
 
 ## 2. Batches
 
@@ -54,10 +54,13 @@ Execution then runs items sequentially in index order (`0`, `1`, …) and stops 
 2.3. A batch is not an atomic transaction: items before a failed item retain their effects, and the failed item's own
 `error.refused` states whether that item refused before making effects (`true`) or failed during execution (`false`).
 
-The rest of what a batch touches is in other specifications, and stays there: the marker `batch: true` of an output is in `ATIP-0022` 5.3, the version of the output that a failed batch answers with is in `ATIP-0001` 1.7, and the selection of `fields` by a batch input is in `ATIP-0030` 6.
+2.4. **The output of a batch.** A batch selects the output with `batch: true`, and no other request does. A failure
+without `data` carries that output's version for a batch, and for any other request the version of the first output
+without `batch: true` (ATIP-0001 1.7). A batch reads `fields` against its output's `fields`, as paths into the batch
+report, and refuses it with `INPUT_INVALID` when that output declares none.
+
+The marker `batch: true` of an output is in `ATIP-0022` 5.3, which owns the document that holds it.
 
 ## 3. Batches in the CLI catalog
-
-This is the half of rule 5 of `ATIP-0033` 5.2 that concerns batches; the half on `mediaType` is in `ATIP-0036` 2.
 
 At L1, an operation has an output with `batch: true` if and only if `input.batch` is `true`, and `input.maxItems` is present if and only if `input.batch` is `true`; a `destructive` operation never has `input.batch: true`.

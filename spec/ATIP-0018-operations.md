@@ -5,7 +5,7 @@ status: draft
 requirement: mandatory
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0008@1.0]
+depends: [ATIP-0008@2.0, ATIP-0022@1.0]
 registers: [catalog-rules, core-codes, reserved-arguments]
 x-level: L1
 revisions:
@@ -140,11 +140,10 @@ collection `skills` declares no `item`, because ATIP-0046 1 fixes its documents.
      `update` and `delete` have `effect: "write"` or `"destructive"`; `get`, `update`, `delete` and any action with
      `on: "item"` on a non-singleton collection include `"id"` (required) in their full argument set; `delete` takes no
      arguments other than `id` (and `parent` when the collection has a parent), control arguments (`commit`,
-     `planDigest`) and `idempotencyKey` (never `dryRun`); `dryRun` is declared only on `write` operations whose HTTP
-     method carries a body (`create`, `update`, a `write` action or a `write` root operation, ATIP-0042 1); a
-     `list` output's schema is an object requiring `items` (an array of the collection's item schema, where a
-     collection's item object is described by its declared `item` schema or otherwise by its `get` operation's output
-     schema, and `skills` declares no `item`, 1.5, ATIP-0022 4.1, ATIP-0046 1); every action on a collection declares
+     `planDigest`) and `idempotencyKey` (never `dryRun`); `dryRun` is declared only on a `write` operation other than
+     `delete` (ATIP-0042 1); a `list` output's schema is an object requiring `items` (an array of the collection's item
+     schema, where a collection's item object is described by its declared `item` schema or otherwise by its `get`
+     operation's output schema, and `skills` declares no `item`, 1.5, ATIP-0022 4.1, ATIP-0046 1); every action on a collection declares
      `on` (`"collection"` or `"item"`) in both its tree entry and its operation document, and standard verbs and root
      operations omit `on`.
    - **R2:** No example or default `id` equals the verb of an action with `on: "collection"` on that collection, and no

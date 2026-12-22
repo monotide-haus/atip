@@ -4,6 +4,13 @@
 
 ## Major changes
 
+- 2026-12-23 · ATIP-0000@2.0 · 3.8 to 3.10: a dependency is told from a mention; specifications that depend on each other are a group with one status; a dependency names a revision that was reached and, from `candidate` on, the current MAJOR; R3 refuses a group of mixed statuses and such a revision (author atip-COL; reviewer BriefReview)
+- 2026-12-23 · ATIP-0001@3.0 · 1.7: a failure without `data` carries the version of the first output declared unless another specification selects one; the sentence on a batch moved to `ATIP-0047` 2.4 (author atip-COL; reviewer BriefReview)
+- 2026-12-23 · ATIP-0014@2.0 · 3.2: every `401 Unauthorized` is exempt from `Accept-Query`, whatever its reason, as `ATIP-0037` 2.2 says (author atip-COL; reviewer BriefReview)
+- 2026-12-23 · ATIP-0030@2.0 · 6: the rule on a batch input, which selects the batch output and reads `fields` against it, moved to `ATIP-0047` 2.4 (author atip-COL; reviewer BriefReview)
+- 2026-12-23 · ATIP-0034@3.0 · 2.2 states the refusal of a batch by an operation without batch input, and of a value that is neither an object nor an array, moved from `ATIP-0047` 1 (author atip-COL; reviewer BriefReview)
+- 2026-12-23 · ATIP-0043@3.0 · 1 step 7: a request that changes nothing, a dry run or a preview, neither reserves its key nor is compared with it (issue #223) (author atip-COL; reviewer DryRunKeyReview)
+- 2026-12-23 · ATIP-0047@4.0 · the refusal of a batch an operation does not take moved to `ATIP-0034` 2.2; 2.4 states which output a batch selects, from `ATIP-0001` 1.7 and `ATIP-0030` 6 (author atip-COL; reviewer BriefReview)
 - 2026-12-22 · ATIP-0002@4.0 · `INPUT_CONFLICT` is between argv and `--input`; an option given twice on argv is malformed (ATIP-0033 2.4) (author atip-COL; reviewer BriefReview)
 - 2026-12-22 · ATIP-0024@2.0 · on a binding with options, an undeclared option is refused while the request is framed, before the input document is validated (author atip-COL; reviewer BriefReview)
 - 2026-12-22 · ATIP-0033@3.0 · which argv is malformed, the reason and `field` of each case, and the order in which faults are reported; rule 5 of 5.1 is dropped, since a request that names no operation is answered so whatever options follow (author atip-COL; reviewer BriefReview)
@@ -101,6 +108,7 @@
 
 ## Minor changes
 
+- 2026-12-23 · ATIP-0021@1.1 · 2.1: a binding may except the hint of a refusal it makes before the arguments are read (author atip-COL; reviewer BriefReview)
 - 2026-12-22 · ATIP-0025@1.1 · exempt built-in `schema` operation `examples` from cross-binding catalog parity because each binding's examples name operations and collections reachable on that binding (issue #200) (author atip-COL; reviewer PendingReview)
 - 2026-12-17 · ATIP-0045@1.1 · add optional single-line `id` on `event` items for resumable streams (author atip-COL; reviewer PendingReview)
 - 2026-12-17 · ATIP-0050@1.1 · emit SSE `id:` when `event.id` is set and define `Last-Event-ID` resumption with `CURSOR_INVALID` pre-stream refusal (author atip-COL; reviewer PendingReview)

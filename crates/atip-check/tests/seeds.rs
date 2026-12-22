@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use support::{check_deep_on, scratch, seeded_fake};
 
 /// Each seed of the fake tool and the one check it fails.
-const SEEDS: [(&str, &str); 74] = [
+const SEEDS: [(&str, &str); 75] = [
     ("extraMember", "L0.envelope"),
     ("nullHint", "L0.no-null"),
     ("indented", "L0.compact"),
@@ -77,6 +77,7 @@ const SEEDS: [(&str, &str); 74] = [
     ("halfCommits", "L2.destructive-half"),
     ("commitNoop", "L2.destructive-commit"),
     ("dryRunWrites", "L2.dry-run"),
+    ("dryRunKeyed", "L2.dry-run-key"),
     ("addAppends", "L1.idempotency"),
     ("keyIgnored", "L2.idempotency-key"),
     ("waitDoneFails", "L2.work"),

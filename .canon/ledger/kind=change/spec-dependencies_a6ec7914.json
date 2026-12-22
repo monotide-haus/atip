@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon-plan-import-canon"
+  },
+  "at": "2026-12-22T13:42:48.210652712Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "spec-dependencies",
+  "digest": "sha256:458bfbf51f46448b11563988596f353428845a45f3f6fb37e44854a8b9f69ac8",
+  "kind": "change",
+  "schema": 3,
+  "status": "proposed",
+  "subject_ids": [
+    "spec-dependencies"
+  ],
+  "summary": "State the dependencies between specifications, cycles included",
+  "title": "spec-dependencies"
+}

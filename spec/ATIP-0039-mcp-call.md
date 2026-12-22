@@ -5,7 +5,7 @@ status: draft
 requirement: mandatory
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0013@1.0, ATIP-0024@1.0]
+depends: [ATIP-0013@2.0, ATIP-0024@2.0]
 x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how a `tools/call` carries `{operation, arguments}` and the order in which the server resolves it, moved from the MCP binding without a change of rule"}
@@ -22,14 +22,14 @@ The key words MUST, MUST NOT, REQUIRED, SHOULD, SHOULD NOT, RECOMMENDED, MAY and
 
 1.1. A `tools/call` that carries the protocol fields of ATIP-0012 2 is resolved in this order, and the first failure answers:
 
-1. Moved to `ATIP-0040` 1.2.
+1. A tool name the server does not have is refused (ATIP-0040 1.2).
 2. `params.arguments.operation` is missing or is not a string: a tool result with `isError: true` and a failure
    envelope `INPUT_INVALID`, reason `MISSING_ARGUMENT` or `INVALID_VALUE`, `field` `"/operation"`.
 3. `operation` is not in the MCP catalog, or names a collection without a verb: a tool result with `isError: true` and
    an ordinary failure envelope, `OPERATION_NOT_FOUND` or `OPERATION_REQUIRED`, `error.refused: true`, `error.expected`
    listing the ids valid at that position (ATIP-0018 1.2). `meta.operation` is omitted on `OPERATION_NOT_FOUND`;
    on `OPERATION_REQUIRED` it is the name of the collection (ATIP-0001 1.5).
-4. Moved to `ATIP-0040` 1.3.
+4. An operation the called tool does not serve is refused (ATIP-0040 1.4).
 5. `params.arguments.arguments`, serialised as compact UTF-8 JSON (`{}` when it is omitted), is longer than the
    operation's `input.maxBytes`: a tool result with `isError: true` and a failure envelope `INPUT_TOO_LARGE`, reason
    `TOO_MANY_BYTES`, `field` `""`, `meta.operation` the operation (ATIP-0019 6.1). As on HTTP (ATIP-0038 Table T10 step 9), the size is judged once the operation resolved and before the input document is read.

@@ -11,6 +11,7 @@ x-level: L0
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: response envelope, moved from the core without a change of rule"}
   - {rev: "2.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D63-level-is-per-sentence.md, summary: "the rule that `meta.operation` on `OPERATION_REQUIRED` is the collection name the request named says \"At L1\": a collection is part of the operation ids"}
+  - {rev: "3.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: BriefReview, summary: "1.7: a failure without `data` carries the version of the first output declared unless another specification selects one; the sentence on a batch moved to `ATIP-0047` 2.4"}
 ---
 
 # ATIP-0001: Response envelope
@@ -60,5 +61,5 @@ as its output schema declares.
 context.
 
 1.7. **Version of `data`.** `meta.schemaVersion` is the version of the output schema `data` follows; on a failure
-without `data`, the version of the output the request would have produced (on the CLI, the batch output for a batch,
-else the first non-batch output); `"1.0"` before an operation resolves.
+without `data`, the version of the output the request would have produced (the first output declared, unless another
+specification selects one); `"1.0"` before an operation resolves.

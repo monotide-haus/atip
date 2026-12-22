@@ -1,4 +1,4 @@
-<!-- 생성됨: decisions.json에서 생성한다. 손으로 고치지 않는다. -->
+<!-- 생성됨: decisions.json에서 `pack-docs render`가 만든다. 손으로 고치지 않는다. -->
 
 # ATIP decisions
 
@@ -72,3 +72,5 @@
 | <a id="decisions-D64"></a>D64 | 2026-12-03 | 2.0 (draft) | `id` and `parent` admit `:` and `@`: the pattern is `^[A-Za-z0-9._~:@-]+$` | D64-id-admits-colon-and-at.md |
 | <a id="decisions-D65"></a>D65 | 2026-12-03 | 2.0 (draft) | Four levels the design table did not settle: effects at L0, MCP discovery from L1, the registry URL a MUST from L1, paging mandatory | D65-four-level-rows.md |
 | <a id="decisions-D66"></a>D66 | 2026-12-05 | 2.0 (draft) | A CLI batch element that is not an object is named: `field` is `"/<index>"` | D66-batch-element-field.md |
+| <a id="decisions-D67"></a>D67 | 2026-12-22 | 2.0 (draft) | MCP tools stay grouped by effect | D67-mcp-tools-stay-by-effect.md |
+| <a id="decisions-D68"></a>D68 | 2026-12-23 | 2.0 (draft) | The published JSON Schemas stay normative and are edited only through their declarations | D68-schemas-from-declarations.md |
