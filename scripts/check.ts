@@ -3099,7 +3099,13 @@ function workProblems(cat: Catalog, op: JO, env: JO, request: Request | undefine
   const isMonitor = monitors.includes(String(op.operation))
   const refused = isObject(env.error) && env.error.refused === true
   if (work && Date.parse(String(work.updatedAt)) < Date.parse(String(work.createdAt))) out.push(bad(WRK.stamps, "meta.work.updatedAt is before createdAt"))
-  if (isObject(op.async) && env.ok === true) {
+  // a preview or a dry run starts no work (ATIP-0044 1.1); without its request, an answer without work of an operation that takes dryRun may be one
+  const tried =
+    (op.effect === "destructive" && prop(env.data, "committed") === false) ||
+    (request ? request.arguments.dryRun === true : !work && fullArguments(op, cat).some((a) => a.name === "dryRun"))
+  if (isObject(op.async) && env.ok === true && tried) {
+    if (work) out.push(bad(WRK.stray, "meta.work on a preview or a dry run, which starts no work"))
+  } else if (isObject(op.async) && env.ok === true) {
     if (!work || work.state !== "working") out.push(bad(WRK.accepted, "an accepted answer carries meta.work with state working, never done"))
     const step = objects(meta.next)[0]
     const a = step && isObject(step.arguments) ? step.arguments : {}

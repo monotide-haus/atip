@@ -359,7 +359,7 @@ which the driver renders for its binding:
 | `operations.<id>.preview` | Preview requests of a destructive operation (`L2.destructive-*`). |
 | `operations.<id>.allowedEffects` | Paths a successful `read` with an `effectNote` may change (`L0.effects`). |
 | `operations.<id>.batchFailsAt` | Batches that stop during execution at `index` (`L2.batch`). |
-| `operations.<id>.async` | The request that starts accepted work, the variable the tool's test build reads to pick its worker's outcome, and the outcomes that worker supports (`L2.work`). |
+| `operations.<id>.async` | The request that starts accepted work, the variable the tool's test build reads to pick its worker's outcome, and the outcomes that worker supports (`L2.work`). `L2.dry-run`, `L2.dry-run-key` and `L2.idempotency-key` send this request, else the first `ok` one. |
 | `search` | Queries whose expected operation is among the first five of the `schema` search (`L1.search`). |
 
 Every request's `operation` must be the key it is listed under, and every key an operation of the catalog
@@ -475,6 +475,7 @@ only".
 | L2.destructive-half | M | D | Destructive | half a commit (`commit` without `planDigest`, or the reverse) is refused | ATIP-0041 1.3 |
 | L2.destructive-commit | M | D | Destructive | the commit step commits and its effects happen: files change, or the same preview after it answers another plan | ATIP-0041 1.3 |
 | L2.dry-run | M | D | Destructive | `dryRun: true` succeeds and changes nothing | ATIP-0042 1 |
+| L2.dry-run-key | M | D | Idempotency | for an operation that takes `dryRun` and `idempotencyKey`: the write under the key of a dry run does its work, and a dry run under the key of that write is not `IDEMPOTENCY_KEY_CONFLICT`. The preview of a `destructive` operation, which step 7 covers too, is not sent | ATIP-0043 1 |
 | L2.idempotency-key | M | D | Idempotency | a repeated key answers the first answer; a concurrent pair answers one result; another payload is `IDEMPOTENCY_KEY_CONFLICT` | ATIP-0043 1 |
 | L2.work | M | D | Work | accepted work leads with its monitor; driven to `done`, `failed` and the time limit, each ends as the core says; an unknown work id is a `NOT_FOUND` code | ATIP-0044 1 |
 | L2.stream | M | D | Stream | start, events and end by `atip::check::stream_problems` (on MCP the `end` line's envelope); a refusal before the stream is one plain envelope | ATIP-0045 1, 1.1; ATIP-0048 1; ATIP-0054 1.1 |

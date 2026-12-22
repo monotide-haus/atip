@@ -3,12 +3,30 @@
 What each version of the contract, the Rust crates and the TypeScript package changed, newest first. Unreleased
 versions are at the top.
 
-## Schemas, unreleased
+## Crate atip 0.9.1 (unreleased)
 
-- **The JSON pointer pattern reads any text in linear time (issue #227).** `^(/([^~]|~[01])*)*$` could split a run of
-  slashes in every way, so 26 slashes and a `~` took half a second and each slash more doubled it. The pattern is now
-  `^(/([^~/]|~[01])*)*$` in `catalog.schema.json`, `envelope.schema.json`, `error.schema.json` and the TypeScript
-  package. It accepts the same texts: no document changes its verdict. The next release of each package carries it.
+- **The JSON pointer pattern of the schemas reads any text in linear time (issue #227).** `^(/([^~]|~[01])*)*$` could
+  split a run of slashes in every way, so 26 slashes and a `~` took half a second and each slash more doubled it. The
+  pattern is now `^(/([^~/]|~[01])*)*$` in `catalog.schema.json`, `envelope.schema.json` and `error.schema.json`. It
+  accepts the same texts. The next release of `@monotide/atip` carries it too.
+- **The dry run and the preview of an `async` operation are ordinary answers (ATIP-0044 1.1).**
+  `atip::check::envelope_problems` required `meta.work` and the monitor step of them, as of accepted work. It now
+  reports `meta.work` on them, as `work.on-other-operation`.
+- **`atip::idempotency` says that a dry run takes no key (ATIP-0043 1 step 7).** `run` claims the key of any request it
+  is called for, so a tool answers a dry run without calling it. No code changes.
+
+## Checker atip-check 0.12.0 (unreleased)
+
+Raise `@monotide/atip` to 0.9.0 first: a tool on an earlier version whose operation takes `dryRun` and `idempotencyKey`
+fails `L2.dry-run-key`.
+
+- **`L2.dry-run-key` is new (ATIP-0043 1 step 7).** For each operation that takes both arguments, the checker sends a dry
+  run with a key, the write with the same key, then the dry run again. The write must do its work, and the key must not
+  refuse the second dry run. A Rust tool passes when it answers a dry run without calling `atip::idempotency::run`.
+- **`L2.dry-run` reads the `async` entry of the fixture.** An operation that accepts work and lists no `ok` request was
+  `unprovided`. Its start request is now sent with `dryRun: true`.
+- **`L2.work` no longer fails a dry run or a preview of an operation that accepts work (ATIP-0044 1.1).** It fails one
+  that carries `meta.work`.
 
 ## TypeScript 0.9.0 (2026-12-23)
 

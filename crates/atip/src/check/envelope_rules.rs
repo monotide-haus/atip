@@ -1635,7 +1635,27 @@ fn work_problems(
         }
     }
     let first = list(&meta["next"]).iter().find(|step| step.is_object());
-    if operation["async"].is_object() && envelope["ok"] == true {
+    // a preview or a dry run starts no work (ATIP-0044 1.1); without its request, an answer without work of an operation
+    // that takes `dryRun` may be one
+    let tried = operation["effect"] == "destructive" && envelope["data"]["committed"] == false
+        || match request {
+            Some(request) => request.arguments.get("dryRun") == Some(&Value::Bool(true)),
+            None => {
+                work.is_none()
+                    && catalog
+                        .full_arguments(operation)
+                        .iter()
+                        .any(|argument| argument["name"] == "dryRun")
+            }
+        };
+    if operation["async"].is_object() && envelope["ok"] == true && tried {
+        if work.is_some() {
+            out.push(bad(
+                WORK_STRAY,
+                "meta.work on a preview or a dry run, which starts no work",
+            ));
+        }
+    } else if operation["async"].is_object() && envelope["ok"] == true {
         if !work.is_some_and(|work| work["state"] == "working") {
             out.push(bad(
                 WORK_ACCEPTED,
@@ -2261,6 +2281,66 @@ mod tests {
         assert_eq!(cursor_step(page_problems(&page(commit), None)), 0);
         let next_page = json!([{"operation": "items.prune", "arguments": {"cursor": "c3"}}]);
         assert_eq!(cursor_step(page_problems(&page(next_page), None)), 1);
+    }
+
+    #[test]
+    fn a_preview_or_a_dry_run_of_an_async_operation_carries_no_work() {
+        let mut catalog = Catalog::new("fake", "1.0.0");
+        for (operation, effect, arguments) in [
+            ("jobs.create", "write", json!(["dryRun"])),
+            ("jobs.start", "write", json!([])),
+            ("jobs.purge", "destructive", json!(["commit"])),
+        ] {
+            catalog.insert(json!({"kind": "operation", "operation": operation, "summary": "s", "effect": effect,
+                "on": "collection", "async": {"monitor": "jobs.get"}, "arguments": arguments}));
+        }
+        let rules = |operation: &str,
+                     data: serde_json::Value,
+                     work: bool,
+                     arguments: Option<serde_json::Value>| {
+            let mut answer = success(json!({"operation": operation}));
+            answer["data"] = data;
+            if work {
+                answer["meta"]["work"] = json!({"id": "w-1", "state": "working",
+                    "createdAt": "2026-12-01T09:00:00Z", "updatedAt": "2026-12-01T09:00:00Z"});
+                answer["meta"]["next"] =
+                    json!([{"operation": "jobs.get", "arguments": {"id": "w-1", "wait": true}}]);
+            }
+            let request = arguments.map(|arguments| Request {
+                operation: Some(operation.to_string()),
+                attempted: Some(operation.to_string()),
+                arguments: arguments.as_object().cloned().expect("object"),
+                batch: None,
+            });
+            let operation = &catalog.operations[operation];
+            super::work_problems(&catalog, operation, &answer, request.as_ref())
+                .iter()
+                .map(|line| rule_of(line).to_string())
+                .collect::<Vec<_>>()
+        };
+        let accepted = [
+            "work.accepted-not-working",
+            "work.accepted-next-not-monitor",
+        ];
+        let dry = || Some(json!({"dryRun": true}));
+        let plan = || json!({"committed": false});
+        assert!(rules("jobs.create", json!({}), false, dry()).is_empty());
+        assert!(rules("jobs.create", json!({}), false, None).is_empty());
+        assert!(rules("jobs.create", json!({}), true, Some(json!({}))).is_empty());
+        assert!(rules("jobs.purge", plan(), false, Some(json!({}))).is_empty());
+        assert_eq!(
+            rules("jobs.create", json!({}), true, dry()),
+            ["work.on-other-operation"]
+        );
+        assert_eq!(
+            rules("jobs.purge", plan(), true, Some(json!({}))),
+            ["work.on-other-operation"]
+        );
+        assert_eq!(
+            rules("jobs.create", json!({}), false, Some(json!({}))),
+            accepted
+        );
+        assert_eq!(rules("jobs.start", json!({}), false, None), accepted);
     }
 
     #[test]

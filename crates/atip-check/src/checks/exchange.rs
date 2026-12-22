@@ -30,6 +30,9 @@ pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
     if ctx.runs("L2.dry-run") {
         dry_run(ctx)?;
     }
+    if ctx.runs("L2.dry-run-key") {
+        dry_run_key(ctx)?;
+    }
     if ctx.runs("L1.idempotency") {
         idempotency(ctx)?;
     }
@@ -594,11 +597,28 @@ pub(crate) fn check_static(ctx: &mut Ctx<'_>) {
             ctx.set(ID, CheckResult::Unsupported);
         } else {
             for op in ops {
-                if ctx.fixture.entries(&op).ok.is_empty() {
+                if listed_request(ctx, &op).is_none() {
                     missing(
                         ctx,
                         ID,
-                        format!("{op} takes dryRun and the fixture lists no ok request of it"),
+                        format!("{op} takes dryRun and the fixture lists no request of it"),
+                    );
+                }
+            }
+        }
+    }
+    if ctx.runs("L2.dry-run-key") {
+        const ID: &str = "L2.dry-run-key";
+        let ops = operations_where(ctx, takes_dry_run_and_key);
+        if ops.is_empty() {
+            ctx.set(ID, CheckResult::Unsupported);
+        } else {
+            for op in ops {
+                if listed_request(ctx, &op).is_none() {
+                    missing(
+                        ctx,
+                        ID,
+                        format!("{op} takes dryRun and idempotencyKey and the fixture lists no request of it"),
                     );
                 }
             }
@@ -611,8 +631,7 @@ pub(crate) fn check_static(ctx: &mut Ctx<'_>) {
             ctx.set(ID, CheckResult::Unsupported);
         } else {
             for op in ops {
-                let entries = ctx.fixture.entries(&op);
-                if entries.asynchronous.is_none() && entries.ok.is_empty() {
+                if listed_request(ctx, &op).is_none() {
                     missing(
                         ctx,
                         ID,
@@ -690,24 +709,108 @@ fn dry_run(ctx: &mut Ctx<'_>) -> Res<()> {
         return Ok(());
     }
     for op in ops {
-        let Some(invocation) = ctx.fixture.entries(&op).ok.first().cloned() else {
+        let Some(request) = listed_request(ctx, &op) else {
             missing(
                 ctx,
                 ID,
-                format!("{op} takes dryRun and the fixture lists no ok request of it"),
+                format!("{op} takes dryRun and the fixture lists no request of it"),
             );
             continue;
         };
-        let answer = ctx.send(
-            &Request::new(op, invocation.arguments)
-                .with("dryRun", json!(true))
-                .measured(),
-        )?;
+        let answer = ctx.send(&request.with("dryRun", json!(true)).measured())?;
         if ctx.listed_ok(ID, &answer) && !answer.changes.is_empty() {
             ctx.fail_at(
                 ID,
                 &answer,
                 format!("a dry run changed {}", answer.changes.join(", ")),
+            );
+        }
+    }
+    Ok(())
+}
+
+/// The request of `op` that does its work: the start of its accepted work, whose worker ends `done`, else its first `ok`
+/// request.
+fn listed_request(ctx: &Ctx<'_>, op: &str) -> Option<Request> {
+    let entries = ctx.fixture.entries(op);
+    match (&entries.asynchronous, entries.ok.first()) {
+        (Some(asynchronous), _) => Some(
+            Request::new(op.to_string(), asynchronous.start.arguments.clone())
+                .with_env(&asynchronous.worker, "done"),
+        ),
+        (None, Some(invocation)) => {
+            Some(Request::new(op.to_string(), invocation.arguments.clone()))
+        }
+        (None, None) => None,
+    }
+}
+
+fn takes_dry_run_and_key(_: &Value, arguments: &[Value]) -> bool {
+    takes(arguments, "dryRun") && takes(arguments, "idempotencyKey")
+}
+
+/// `L2.dry-run-key`: a dry run neither reserves its `idempotencyKey` nor is compared with one: the write under the key of
+/// a dry run does the work, and a dry run under the key of a write is no `IDEMPOTENCY_KEY_CONFLICT` (ATIP-0043 1 step 7).
+fn dry_run_key(ctx: &mut Ctx<'_>) -> Res<()> {
+    const ID: &str = "L2.dry-run-key";
+    let ops = operations_where(ctx, takes_dry_run_and_key);
+    if ops.is_empty() {
+        ctx.set(ID, CheckResult::Unsupported);
+        return Ok(());
+    }
+    for op in ops {
+        let Some(request) = listed_request(ctx, &op) else {
+            missing(
+                ctx,
+                ID,
+                format!(
+                    "{op} takes dryRun and idempotencyKey and the fixture lists no request of it"
+                ),
+            );
+            continue;
+        };
+        let write = request
+            .clone()
+            .with("idempotencyKey", json!("atip-check-key-3"));
+        let dry = write.clone().with("dryRun", json!(true));
+        let tried = ctx.send(&dry)?;
+        ctx.keep(&tried);
+        if !ctx.listed_ok(ID, &tried) {
+            continue;
+        }
+        let done = ctx.send_after(&tried, &write.measured())?;
+        if !done.succeeded() {
+            ctx.fail_at(
+                ID,
+                &done,
+                format!(
+                    "the write under the key of a dry run answered {}, not its own answer",
+                    done.outcome_words()
+                ),
+            );
+            continue;
+        }
+        if done.changes.is_empty() && identity(&done) == identity(&tried) {
+            // The report of the dry run may be a replay, or what this write answers anyway: a write without a key tells.
+            let plain = ctx.send(&request.measured())?;
+            if plain.succeeded()
+                && (!plain.changes.is_empty() || identity(&plain) != identity(&tried))
+            {
+                ctx.fail_at(
+                    ID,
+                    &done,
+                    "the write under the key of a dry run answered the dry run's report and did nothing",
+                );
+                continue;
+            }
+        }
+        // the state has changed, so the dry run may be refused by a precondition: only the key must not refuse it
+        let again = ctx.send_after(&tried, &dry)?;
+        if again.code() == Some("IDEMPOTENCY_KEY_CONFLICT") {
+            ctx.fail_at(
+                ID,
+                &again,
+                "a dry run under the key of a write was compared with the write",
             );
         }
     }
@@ -893,29 +996,15 @@ fn idempotency_key(ctx: &mut Ctx<'_>) -> Res<()> {
         return Ok(());
     }
     for op in ops {
-        let entries = ctx.fixture.entries(&op).clone();
-        let (arguments, env) = match (&entries.asynchronous, entries.ok.first()) {
-            (Some(asynchronous), _) => (
-                asynchronous.start.arguments.clone(),
-                Some((asynchronous.worker.clone(), "done")),
-            ),
-            (None, Some(invocation)) => (invocation.arguments.clone(), None),
-            (None, None) => {
-                missing(
-                    ctx,
-                    ID,
-                    format!("{op} takes idempotencyKey and the fixture lists no request of it"),
-                );
-                continue;
-            }
+        let Some(request) = listed_request(ctx, &op) else {
+            missing(
+                ctx,
+                ID,
+                format!("{op} takes idempotencyKey and the fixture lists no request of it"),
+            );
+            continue;
         };
-        let with_env = |request: Request| match &env {
-            Some((name, value)) => request.with_env(name, value),
-            None => request,
-        };
-        let keyed = |key: &str| {
-            with_env(Request::new(op.clone(), arguments.clone()).with("idempotencyKey", json!(key)))
-        };
+        let keyed = |key: &str| request.clone().with("idempotencyKey", json!(key));
         let first = ctx.send(&keyed("atip-check-key-1"))?;
         ctx.keep(&first);
         if !ctx.listed_ok(ID, &first) {
@@ -947,19 +1036,20 @@ fn idempotency_key(ctx: &mut Ctx<'_>) -> Res<()> {
                 "two requests with one fresh key at once answered two results",
             );
         }
-        let listed: Vec<_> = entries.ok.iter().map(|ok| &ok.arguments).collect();
-        let Some(payload) = other_payload(&ctx.arguments(&op), &arguments, &listed) else {
+        let ok = ctx.fixture.entries(&op).ok.clone();
+        let listed: Vec<_> = ok.iter().map(|ok| &ok.arguments).collect();
+        let Some(payload) = other_payload(&ctx.arguments(&op), &request.arguments, &listed) else {
             ctx.note(
                 ID,
                 format!("{op}: the key with another payload was not sent: no argument has another value the checker can make, and the fixture lists no second ok request"),
             );
             continue;
         };
+        let mut other = request.clone();
+        other.arguments = payload;
         let other = ctx.send_after(
             &first,
-            &with_env(
-                Request::new(op.clone(), payload).with("idempotencyKey", json!("atip-check-key-1")),
-            ),
+            &other.with("idempotencyKey", json!("atip-check-key-1")),
         )?;
         if other.code() != Some("IDEMPOTENCY_KEY_CONFLICT")
             || other.field() != Some("/idempotencyKey")
