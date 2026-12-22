@@ -227,7 +227,7 @@ export const connect = <Client>(
           body[name] = args[name];
       if (method === "GET" && Object.keys(body).length > 0) init.method = "QUERY";
       url =
-        options.baseUrl.replace(/\/+$/, "") +
+        options.baseUrl.replace(/\/$/, "") +
         target +
         (query.length > 0 ? `?${query.join("&")}` : "");
       for (const given of [

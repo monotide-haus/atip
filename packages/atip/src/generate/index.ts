@@ -130,7 +130,7 @@ export const readCatalog = async (options: {
   /** Headers of every request, such as `authorization`. */
   readonly headers?: Readonly<Record<string, string>>;
 }): Promise<SavedCatalog> => {
-  const base = options.url.replace(/\/+$/, "");
+  const base = options.url.replace(/\/$/, "");
 
   /** One request: a `GET`, or with `body` a `QUERY`. What was thrown is left out of a failure: it may quote a header. */
   const ask = async (url: string, body?: JsonObject, operation?: string) => {
