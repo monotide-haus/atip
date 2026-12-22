@@ -8,7 +8,7 @@ registries and the OpenAPI 3.2.1 document from those declarations, and serves th
 the CLI (`runCli`, `acme members list`), HTTP (`fetchHandler`, `GET /v1/members`) and MCP (`mcpHandler`, three tools
 named by effect: `read`, `write`, `destructive`) bindings.
 
-Version 0.9.0 is the current release. Version 0.3.0 cut over from `atip/1` to `atip/2`; no `atip/1` API remains in the
+Version 0.9.1 is the current release. Version 0.3.0 cut over from `atip/1` to `atip/2`; no `atip/1` API remains in the
 package. Tools on `atip/1` stay on `@monotide/atip` 0.1.
 
 ## Install
@@ -564,7 +564,8 @@ const memberPurge = defineOperation(
 
 - When called without `commit: true`, the core runs `plan`, computes `planDigest` (`sha256:<hex>` over RFC 8785 JCS
   canonical JSON via `planDigest` / `canonicalJson`, unless `plan.digest` provides one from a backend), and returns a
-  preview envelope with `committed: false`, `planDigest`, `effects`, and the commit step in `meta.next[0]`.
+  preview envelope with `committed: false`, `planDigest`, `effects`, and the commit step in `meta.next[0]`. The digest
+  leaves `idempotencyKey` out, so a commit may carry a key that its preview did not.
 - When called with `commit: true` and `planDigest`, the core re-runs `plan` first. If the digest differs from
   `args.planDigest`, it refuses with `PLAN_STALE` before `commit` runs. If it matches, it runs `commit` and sets
   `committed: true` on the report.

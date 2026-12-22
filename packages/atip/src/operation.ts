@@ -362,7 +362,7 @@ export interface Plan<D> {
   /** The report of the preview without `committed`, `planDigest` and `effects`, which the package adds. */
   readonly data: Unset<D, "committed" | "planDigest" | "effects">;
   readonly effects: ReadonlyArray<JsonObject>;
-  /** A digest a remote backend computed; absent, the package computes it over the plan and the arguments. */
+  /** A digest a remote backend computed; absent, the package computes it over the plan and the arguments but the key. */
   readonly digest?: string;
   /** The message of `PLAN_STALE` when this plan's digest is not the one committed. */
   readonly staleMessage?: string;

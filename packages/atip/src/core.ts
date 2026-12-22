@@ -1113,9 +1113,11 @@ const execute = async (
   if (planned.kind === "failure") return ran(planned, "release");
   const plan = planned.value as Plan<Record<string, Json>>;
   const preview = withoutCommit(validated.echo);
+  // the key determines no effect, so a preview without it covers the commit that carries it (ATIP-0041 1.2)
+  const { idempotencyKey: _key, ...inputs } = preview;
   const digest =
     plan.digest ??
-    planDigest({ operation: id, arguments: preview, effects: plan.effects, data: plan.data });
+    planDigest({ operation: id, arguments: inputs, effects: plan.effects, data: plan.data });
   if (values["commit"] !== true)
     return ran(
       {
