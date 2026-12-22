@@ -185,6 +185,8 @@ describe("a composed answer is an object with a required string id in every case
     ["an id that is a string const", withId({ const: "t1" })],
     ["an id that is a string enum", withId({ enum: ["t1", "t2"] })],
     ["an id that is a union of strings", withId({ anyOf: [text, { const: "t1" }] })],
+    ["an item whose type is an array of one", { ...object, type: ["object"] }],
+    ["an id whose type is an array of one", withId({ type: ["string"] })],
   ])("%s is defined", (_, schema) => {
     expect(defined(schema, named)).not.toThrow();
   });

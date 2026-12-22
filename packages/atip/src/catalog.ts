@@ -396,15 +396,20 @@ const states = (
   );
 };
 
+/** Whether a schema's `type` is exactly this one, written as a string or as an array of one. */
+const isType = (node: JsonObject, type: string): boolean =>
+  node["type"] === type ||
+  (Array.isArray(node["type"]) && node["type"].length === 1 && node["type"][0] === type);
+
 const isString = (node: JsonObject): boolean =>
-  node["type"] === "string" ||
+  isType(node, "string") ||
   typeof node["const"] === "string" ||
   (Array.isArray(node["enum"]) && node["enum"].every((value) => typeof value === "string"));
 
 /** Whether the schema named `name` admits only objects with a required string `id`. */
 const carriesId = (schemas: JsonObject, name: string): boolean =>
   [
-    (node: JsonObject) => node["type"] === "object",
+    (node: JsonObject) => isType(node, "object"),
     (node: JsonObject) => Array.isArray(node["required"]) && node["required"].includes("id"),
     (node: JsonObject) =>
       isJsonObject(node["properties"]) && states(schemas, node["properties"]["id"], isString),
