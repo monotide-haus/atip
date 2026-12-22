@@ -11,6 +11,7 @@ import {
   type JsonObject,
   type JsonSchema,
   pointerTokens,
+  setMember,
 } from "./json.ts";
 
 export interface FieldStep {
@@ -426,7 +427,7 @@ const projectAt = (record: Json, recordPath: string, plan: Selection): Json => {
         const scope = scopeOf(plan, at);
         if (!scope.present) continue;
         // the member takes its place now, so the projection keeps the record's member order
-        out[key] = member;
+        setMember(out, key, member);
         if (!scope.whole)
           pending.push({ value: member, path: at, put: (member_) => (out[key] = member_) });
       }

@@ -11,6 +11,7 @@
     "STREAM_EVENT_ID_PATTERN",
     "SkillNotFound",
     "ToolFailure",
+    "UndeclaredFailure",
     "Unverifiable",
     "Wire",
     "answer",

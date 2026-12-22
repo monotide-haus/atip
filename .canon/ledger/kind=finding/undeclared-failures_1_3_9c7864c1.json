@@ -1,0 +1,34 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "UndeclaredPlanReview2",
+    "role": "reviewer",
+    "session_id": "01a29df7-c640-750b-aeb6-dab2e4450031"
+  },
+  "at": "2026-12-22T13:41:12.302923345Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "undeclared-failures",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:00a97b54d421bf8358fddd7dbbce67a587ba139a80111447f63b76ba7ee067c5",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "| F7 | optional members, literals, an open map and a member named `examples` define | each F7 row two levels down, and a hand-written deep `anyOf`, throw and name the member |",
+    "prefix": "her shape fails the typecheck |\n",
+    "suffix": "\n| F8 | a conforming document re"
+  },
+  "file_ref": ".canon/changes/undeclared-failures/brief.md:210",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "resolution_sha": "4d2936d96065abe1c59037565ea9e59fe59b907d",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAEY9M509SWBNM4MA14W98HZ",
+  "reviewed_sha": "efa89da08a9bdf2a4d5d80cf3ea8b0ec31a47710",
+  "reviewer": "UndeclaredPlanReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "summary": "The F7 passing case 'an open map' cannot pass on zod. z.record(z.string(), X) is emitted by zod 4.6.7 as {type: object, propertyNames: {type: string}, additionalProperties: X}; propertyNames is outside the domain profile and is not an annotation the F6 rule drops, so defineTool throws for the ordinary open map (an env table, labels). Fix: say that a propertyNames of just {type: string} is dropped, and that a key check (z.record with an enum or a checked key, Effect patternProperties) is refused, with its F7 row.",
+  "worktree_dirty": false
+}

@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "UndeclaredPlanReview2",
+    "role": "reviewer",
+    "session_id": "01a29df7-c640-750b-aeb6-dab2e4450031"
+  },
+  "at": "2026-12-22T13:44:46.914171631Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "undeclared-failures",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:18ba320c480e9838850227abd2f1d86259e7d9e06cfb7f9bd050164280a7d43b",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- **Patterns:** two spellings are rewritten to the profile's own, with the same meaning: `\\d` to `[0-9]`, and a group `(?:` to `(`. Nothing else in a pattern changes.",
+    "prefix": "se them; `z.object` drops them.\n",
+    "suffix": "\n\nThe pattern rule covers every "
+  },
+  "file_ref": ".canon/changes/undeclared-failures/brief.md:166",
+  "introduced_by": "4d2936d96065abe1c59037565ea9e59fe59b907d",
+  "kind": "finding",
+  "review_id": "01MAEZVSYCWS69VS3D6MXHBMZS",
+  "reviewed_sha": "4d2936d96065abe1c59037565ea9e59fe59b907d",
+  "reviewer": "UndeclaredPlanReview2",
+  "round": 2,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "summary": "F6 says the rewriting keeps the meaning and nothing else changes, but a zod regex loses its i, m and s flags in the published JSON Schema, and the zod adapter does not report that. /^id-\\d+$/i is refused by defineTool today because of \\d; after the rewriting it defines as ^id-[0-9]+$, and the domain check then refuses \"ID-1\", which the author schema accepts. /^\\d+$/m behaves alike. Effect already refuses a flagged pattern as left out. Fix: in F6/F7, a zod regex with the i, m or s flag is not rewritten or is refused, naming the flag, and F7 has its row and case.",
+  "worktree_dirty": false
+}

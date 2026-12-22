@@ -10,7 +10,7 @@
  */
 import type { Schema } from "effect";
 import type { z } from "zod";
-import type { Json, JsonObject } from "./json.ts";
+import { type Json, type JsonObject, sameJson } from "./json.ts";
 
 /** The metadata key of the package's own tags on an argument schema. */
 export const TAG_KEY = "x-atip";
@@ -20,13 +20,13 @@ export const META_KEYS: ReadonlyArray<string> = ["description", "cli", "defaultN
 
 /**
  * A tag the package puts on an argument schema: a shared argument (`tree.arguments`), a reserved one, a `path`, or a
- * `json` argument with its domain.
+ * `json` argument, with the domain its author wrote or, without one, the domain its schema publishes.
  */
 export type Tag =
   | { readonly kind: "shared"; readonly name: string }
   | { readonly kind: "reserved"; readonly name: string }
   | { readonly kind: "path" }
-  | { readonly kind: "json"; readonly domain: JsonObject };
+  | { readonly kind: "json"; readonly domain?: JsonObject };
 
 /** 1 to 255 printable ASCII characters, no space, no control character (ATIP-0019 4.1). */
 export const IDEMPOTENCY_KEY_PATTERN = "^[!-~]{1,255}$";
@@ -45,6 +45,50 @@ export interface JsonSchemaForm {
   readonly root: JsonObject;
   readonly defs: Readonly<Record<string, JsonObject>>;
 }
+
+/** What of an argument schema no domain can state, and at which member of the argument (`""` is the argument itself). */
+export interface Refusal {
+  readonly member: string;
+  readonly reason: string;
+}
+
+/** A check the JSON Schema of `library` leaves out; `fix` says what to write instead. */
+export const leftOut = (library: string, check: string, fix = "make it a validator"): string =>
+  `its ${library} schema checks ${check}, which its JSON Schema leaves out; a domain states every check (ATIP-0020 2), so ${fix}`;
+
+/** Why a pattern is refused for its flags: JSON Schema has none, and `i`, `m` and `s` change what a pattern matches. */
+export const flagProblem = (source: string, flags: string): string | undefined => {
+  const flag = /[ims]/.exec(flags)?.[0];
+  return flag === undefined
+    ? undefined
+    : `its pattern /${source}/${flags} has the flag ${flag}, which a domain cannot state (ATIP-0020 3); write both cases, as in [Aa], and drop the flag`;
+};
+
+/** Why a schema, `what`, is refused when a caller sends it: it takes no JSON value. */
+export const noJsonForm = (what: string): string =>
+  `${what} has no JSON form on the wire side, so a domain cannot say what to send; convert from a string or a list`;
+
+/** Bounds two schemas that both apply may each state: the tighter one is their intersection. */
+const LOWER = ["minimum", "exclusiveMinimum", "minLength", "minItems", "minProperties"];
+const UPPER = ["maximum", "exclusiveMaximum", "maxLength", "maxItems", "maxProperties"];
+
+/** `node` with the keywords of `other` merged in, or `undefined` when a keyword of both differs in a way a merge cannot say. */
+export const merge = (
+  node: Readonly<Record<string, Json>>,
+  other: JsonObject,
+): Record<string, Json> | undefined => {
+  const out: Record<string, Json> = { ...node };
+  for (const [key, value] of Object.entries(other)) {
+    const held = out[key];
+    if (held === undefined || sameJson(held, value)) out[key] = value;
+    else if (typeof held === "number" && typeof value === "number" && LOWER.includes(key))
+      out[key] = Math.max(held, value);
+    else if (typeof held === "number" && typeof value === "number" && UPPER.includes(key))
+      out[key] = Math.min(held, value);
+    else return undefined;
+  }
+  return out;
+};
 
 /** One schema library, as the package uses it. */
 export interface SchemaAdapter {
@@ -65,8 +109,11 @@ export interface SchemaAdapter {
   objectOf(name: string, field: unknown): unknown;
   /** Metadata (`META_KEYS`) the library keeps outside the JSON Schema it publishes. */
   metadata(field: unknown): Readonly<Record<string, unknown>>;
-  /** A check of an argument schema its JSON Schema leaves out, by name; `undefined` when every check is published. */
-  unpublished(field: unknown): string | undefined;
+  /**
+   * What the JSON Schema of an argument schema does not say, read from the schema itself, at any depth: a check it
+   * leaves out, a pattern flag, a member with no JSON form. `undefined` when it says everything.
+   */
+  unpublished(field: unknown): Refusal | undefined;
 }
 
 interface StandardResult {

@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "UndeclaredPlanReview",
+    "role": "reviewer",
+    "session_id": "01a29dde-9f66-77e1-bc57-23173e924e9b"
+  },
+  "at": "2026-12-22T13:18:03.135761611Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "undeclared-failures",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:a750baa8f083ade927657b3339f4e86c1e145cc3881c3c4eafa680c17c69e3be",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- **Decoding:** reads the same wire form that was published. A `Schema.Date` or `Schema.BigInt` member is sent as its JSON string. zod has no such form, so F7 refuses `z.date()`.",
+    "prefix": "gets the schema's decoded type.\n",
+    "suffix": "\n- **References:** a schema with"
+  },
+  "file_ref": ".canon/changes/undeclared-failures/brief.md:139",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAEY9M509SWBNM4MA14W98HZ",
+  "reviewed_sha": "efa89da08a9bdf2a4d5d80cf3ea8b0ec31a47710",
+  "reviewer": "UndeclaredPlanReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "summary": "A keyed write can be silently lost or crash once a nested member decodes to Date or BigInt. Lines 139 and F3: the idempotency fingerprint is sortedJson of the decoded values (packages/atip/src/core.ts:1150-1155, json.ts writeSorted), where every Date, Set and Map is written as {} and a BigInt makes JSON.stringify throw. Reproduced on the current core with a top-level Schema.DateFromString argument: the same key with another date answered the first result and the handler ran once, instead of IDEMPOTENCY_KEY_CONFLICT. F6 puts such values inside a json argument, so a caller loses the second write (ATIP-0043 1 steps 1, 3 and 4). Fix: state that the fingerprint is taken from the wire document with its defaults filled, never from decoded values; say in the changelog what happens to keys stored before the upgrade; add acceptance cases: same key with another nested date is refused with IDEMPOTENCY_KEY_CONFLICT, and a keyed request with a BigInt member runs.",
+  "worktree_dirty": false
+}

@@ -5,10 +5,17 @@
  * the domain profile of ATIP-0020, and decodes an input document for the handler.
  */
 import { propertySchema } from "./input.ts";
-import { domainProblem, orderedDomain } from "./domain.ts";
+import { domainProblem, memberNamed, orderedDomain, profilePattern } from "./domain.ts";
 import { effectAdapter } from "./effect.ts";
 import { walkRefs } from "./fields.ts";
-import { isJson, isJsonObject, type Json, type JsonObject, sameJson } from "./json.ts";
+import {
+  isJson,
+  isJsonObject,
+  type Json,
+  type JsonObject,
+  pointerTokens,
+  sameJson,
+} from "./json.ts";
 import {
   type ArgumentDocument,
   type CliFacts,
@@ -20,6 +27,7 @@ import {
   type DecodeIssue,
   type InputSchema,
   type JsonSchemaForm,
+  merge,
   META_KEYS,
   type OutputSchema,
   type SchemaAdapter,
@@ -161,6 +169,121 @@ const tagOf = (node: JsonObject | undefined): Tag | undefined => {
   return isJsonObject(tag) ? (tag as unknown as Tag) : undefined;
 };
 
+/** The member `name` of a decoded document: `undefined` when it has none or the document did not decode. */
+const memberOf = (adapter: SchemaAdapter, object: unknown, name: string, document: object) => {
+  const decoded = adapter.decode(object, document);
+  return "value" in decoded ? (decoded.value as Record<string, unknown>)[name] : undefined;
+};
+
+/** How one argument of an input schema decodes on its own: what a key's fingerprint fills in (ATIP-0043 1 step 1). */
+export interface ArgumentDecoding {
+  /** Present when decoding a document without the argument gives it a value. */
+  readonly schemaDefault?: { readonly value: unknown };
+  /** Whether sending `value` as the argument gives the handler that same value. */
+  decodesToItself(value: Json): boolean;
+}
+
+const decodings = new WeakMap<InputSchema, ReadonlyMap<string, ArgumentDecoding>>();
+
+/** The decoding of the argument `name`, or `undefined` when the input schema has no such member. */
+export const argumentDecoding = (
+  input: InputSchema,
+  name: string,
+): ArgumentDecoding | undefined => {
+  let known = decodings.get(input);
+  if (known === undefined) {
+    const { adapter, fields } = inputOf(input);
+    known = new Map(
+      fields.map(([member, field]) => {
+        const object = adapter.objectOf(member, field);
+        const value = memberOf(adapter, object, member, {});
+        const decoding: ArgumentDecoding = {
+          ...(value === undefined ? {} : { schemaDefault: { value } }),
+          decodesToItself: (sent) => {
+            if (!isJson(sent)) return false;
+            const got = memberOf(adapter, object, member, { [member]: sent });
+            return isJson(got) && sameJson(got, sent);
+          },
+        };
+        return [member, decoding];
+      }),
+    );
+    decodings.set(input, known);
+  }
+  return known.get(name);
+};
+
+/**
+ * The keys of a member's JSON Schema that restrict nothing and that a domain leaves out: annotations but `title` and
+ * `description`, metadata keys and `x-` members (ATIP-0020 2 keeps `$comment` and `format`).
+ */
+const droppedInside = (key: string): boolean =>
+  key === "readOnly" ||
+  key === "writeOnly" ||
+  (notDomain(key) && key !== "title" && key !== "description");
+
+/** Keywords that hold one schema, and a member segment each; a list or a map of schemas holds one per entry. */
+const ONE_SCHEMA: Readonly<Record<string, string>> = {
+  items: "[]",
+  additionalProperties: "[member]",
+  propertyNames: "[key]",
+};
+const SCHEMA_LISTS = new Set(["allOf", "anyOf", "oneOf", "prefixItems"]);
+const SCHEMA_MAPS = new Set(["properties", "patternProperties"]);
+
+/** Whether a schema of a map's keys says only that they are strings, which every key is. */
+const restrictsNoKey = (keys: Json | undefined): boolean =>
+  isJsonObject(keys) &&
+  keys["type"] === "string" &&
+  Object.keys(keys).every((key) => ["type", "title", "description"].includes(key));
+
+/**
+ * The domain a member's JSON Schema states, at every depth: each `$ref` replaced by its definition (a domain holds no
+ * reference, ATIP-0020 2) and what restricts nothing left out. Every other keyword stays, for `domainProblem` to judge.
+ * Throws on a reference that cannot be replaced: a recursive schema's.
+ */
+const inlined = (
+  node: JsonObject,
+  defs: Readonly<Record<string, JsonObject>>,
+  open: ReadonlySet<string>,
+  member: string,
+  refuse: (member: string, why: string) => never,
+): Record<string, Json> => {
+  const inside = (child: Json, segment: string): Json =>
+    isJsonObject(child) ? inlined(child, defs, open, member + segment, refuse) : child;
+  const out: Record<string, Json> = {};
+  for (const [key, value] of Object.entries(node)) {
+    if (key === "$ref" || droppedInside(key)) continue;
+    const segment = ONE_SCHEMA[key];
+    if (segment !== undefined) out[key] = inside(value, segment);
+    else if (SCHEMA_LISTS.has(key) && Array.isArray(value))
+      out[key] = value.map((child: Json) => inside(child, ""));
+    else if (SCHEMA_MAPS.has(key) && isJsonObject(value))
+      out[key] = Object.fromEntries(
+        Object.entries(value).map(([name, child]) => [name, inside(child, `.${name}`)]),
+      );
+    else out[key] = value;
+  }
+  if (restrictsNoKey(out["propertyNames"])) delete out["propertyNames"];
+  const ref = node["$ref"];
+  if (typeof ref !== "string") return out;
+  const name = ref.startsWith("#/$defs/") ? pointerTokens(ref.slice(1))[1] : undefined;
+  const def = name === undefined ? undefined : defs[name];
+  if (name === undefined || def === undefined || open.has(name))
+    return refuse(member, "it is a recursive schema, whose reference cannot be replaced");
+  const target = inlined(def, defs, new Set(open).add(name), member, refuse);
+  // what the reference's own place says about the value wins over the definition; a second restriction applies too
+  for (const key of ["title", "description", "$comment"])
+    if (out[key] !== undefined) delete target[key];
+  return (
+    merge(target, out) ??
+    refuse(
+      member,
+      "its schema restricts a reference again, and a domain has no allOf (ATIP-0020 2)",
+    )
+  );
+};
+
 /**
  * The argument object one member of an input schema derives under `name` (ATIP-0019 5.1), whatever its library: the value
  * type and domain from the member's JSON Schema, `required` and `default` from decoding a document without it, `help`
@@ -172,6 +295,7 @@ const deriveArgument = (
   name: string,
   field: unknown,
   property: JsonObject,
+  defs: Readonly<Record<string, JsonObject>>,
   meta: Readonly<Record<string, unknown>>,
 ): ArgumentDocument => {
   if (!ARGUMENT_NAME.test(name) || name.endsWith("Id"))
@@ -185,21 +309,18 @@ const deriveArgument = (
   // required and the default: what decoding a document without the argument gives, twice, so a default computed at
   // each decoding shows itself
   const empty = adapter.decode(object, {});
-  const again = adapter.decode(object, {});
   let optional = false;
   let hasDefault = false;
   let defaultValue: unknown;
   if ("value" in empty) {
-    const value = empty.value as Record<string, unknown>;
-    if (Object.hasOwn(value, name) && value[name] !== undefined) {
-      hasDefault = true;
-      defaultValue = value[name];
-    } else optional = true;
+    defaultValue = (empty.value as Record<string, unknown>)[name];
+    if (defaultValue === undefined) optional = true;
+    else hasDefault = true;
   }
   if (
     hasDefault &&
     isJson(defaultValue) &&
-    !("value" in again && sameJson((again.value as Record<string, unknown>)[name], defaultValue))
+    !sameJson(memberOf(adapter, object, name, {}), defaultValue)
   )
     throw new Error(
       `${where}: its default differs from one decoding to the next; a catalog states one default, so make the argument optional and say what the handler uses in defaultNote`,
@@ -208,15 +329,27 @@ const deriveArgument = (
   let possibleValues: ReadonlyArray<string> | undefined;
   let repeatable = false;
   let domain: Record<string, Json> = {};
+  // a hand-written domain stands as written; every other argument's schema is read for what its JSON Schema does not say
+  const written = tag?.kind === "json" ? tag.domain : undefined;
+  if (written === undefined) {
+    const refusal = adapter.unpublished(field);
+    if (refusal !== undefined)
+      throw new Error(`${where}: ${memberNamed(refusal.member)}${refusal.reason}`);
+  }
   if (tag?.kind === "json") {
     valueType = "json";
-    domain = { ...tag.domain };
+    if (written !== undefined) domain = { ...written };
+    else {
+      domain = inlined(property, defs, new Set(), "", (member, why) => {
+        const any = adapter.library === "zod" ? "z.unknown()" : "Schema.Unknown";
+        throw new Error(
+          `${where}: ${memberNamed(member)}${why}; hand-write a domain, or use ${any} for any JSON`,
+        );
+      });
+      // the argument's own description is its help
+      delete domain["description"];
+    }
   } else {
-    const unpublished = adapter.unpublished(field);
-    if (unpublished !== undefined)
-      throw new Error(
-        `${where}: its ${adapter.library} schema checks ${unpublished}, which its JSON Schema leaves out; a domain states every check (ATIP-0020 2), so make it a validator`,
-      );
     let element: JsonObject = property;
     if (element["type"] === "array" && isJsonObject(element["items"])) {
       // a repeatable argument restricts each value; a restriction of the list (minItems, uniqueItems) has no domain
@@ -316,9 +449,12 @@ export const argumentEntries = (
   const shared: Array<ArgumentDocument> = [];
   for (const [name, field] of fields) {
     const where = `${operation}: argument ${name}`;
-    const properties = adapter.jsonSchema(adapter.objectOf(name, field), "argument").root[
-      "properties"
-    ];
+    const { root, defs } = adapter.jsonSchema(adapter.objectOf(name, field), "argument");
+    for (const schema of [root, ...Object.values(defs)])
+      walkRefs(schema, (node) => {
+        if (typeof node["pattern"] === "string") node["pattern"] = profilePattern(node["pattern"]);
+      });
+    const properties = root["properties"];
     const property =
       isJsonObject(properties) && isJsonObject(properties[name]) ? properties[name] : {};
     // metadata: what the JSON Schema carries, then what the library keeps beside it
@@ -331,10 +467,10 @@ export const argumentEntries = (
       entries.push(name);
       // a reserved argument in its fixed shape is named, never derived: it has no help of its own (ATIP-0019 3.1)
       if (tag.kind === "shared")
-        shared.push(deriveArgument(adapter, where, name, field, property, meta));
+        shared.push(deriveArgument(adapter, where, name, field, property, defs, meta));
       continue;
     }
-    const document = deriveArgument(adapter, where, name, field, property, meta);
+    const document = deriveArgument(adapter, where, name, field, property, defs, meta);
     const fixed = RESERVED[name];
     if (fixed !== undefined && (document.valueType ?? "string") !== fixed.valueType)
       throw new Error(
