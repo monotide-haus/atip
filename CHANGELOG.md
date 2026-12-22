@@ -37,7 +37,8 @@ operation and the rule, and must change before it upgrades.
   (`{ channel: { id } }`). One branch of a `oneOf` or `anyOf` that lacks it is enough. With `dryRun`, one output that has
   it is enough. Fix: answer the created item as an object with `id` at the top level. The rule reads the published JSON
   Schema, so `id` must be required and a string there: a zod `.transform()` publishes no type until
-  `.pipe(z.string())` follows it, and an `id` with a decoding default is published as optional.
+  `.pipe(z.string())` follows it, and an Effect Schema `id` with a decoding default is published as optional (a zod
+  `.default()` stays required and passes).
 - **Field selection cannot drop that `id` (ATIP-0030 1.1).** A report output of such a `create` that declares `fields`
   with `records: ""` must list `id` in `fields.keep`. Fix: list `id` in `keep` and remove it from `paths` and `default`
   (`?fields=id` still works). A dry-run report without `id` cannot keep it: drop its `fields`.
@@ -47,7 +48,9 @@ operation and the rule, and must change before it upgrades.
   answers `INTERNAL`.
 - **`IDEMPOTENCY_KEY_CONFLICT` is declared only with `idempotencyKey` (ATIP-0022 5.2, ATIP-0043 1 step 4).**
   `defineOperation` refuses the code in `errors`, in a validator's `error` and in a constraint's `code` of an operation
-  that does not take the key. Fix: drop the code, or take `reserved.idempotencyKey`.
+  that does not take the key. Fix: drop the code, or take `reserved.idempotencyKey`. An operation that takes the key and
+  is neither `read` nor `replay-safe` also declares `reconciliation`; a stream operation cannot take the key, so it
+  drops the code.
 
 ## Checker atip-check 0.10.3 (2026-12-22)
 
