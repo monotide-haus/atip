@@ -49,14 +49,14 @@
             "change": "schema-from-code",
             "brief": ".canon/changes/schema-from-code/brief.md",
             "ticket": null,
-            "approvedAt": null
+            "approvedAt": "2026-12-22T13:31:28Z"
           }
         ]
       }
     ],
     "scenarios": {},
     "reviewedScenarios": [],
-    "inputsDigest": "c6525c960aae08e94313f13c39da667872bf3a0a941ddc9863f0a37759648bb1"
+    "inputsDigest": "782d0d44f9c019c839588ddb1665331ba4fc9bf9acff9eba2484d11ee59c36bd"
   },
   "x-checkRun": {
     "command": "atip check --bin atip --fixture crates/atip-check/tests/self/atip.fixture.json --level L2 --deep",
