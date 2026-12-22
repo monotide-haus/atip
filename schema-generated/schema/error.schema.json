@@ -1,0 +1,203 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atip.chorok.dev/2/error.schema.json",
+  "title": "atip/2 error object",
+  "description": "The `error` member of a failure envelope (core: errors). Optional members are omitted when absent, never null. `refused` says whether the operation ran: true means it did not start and nothing changed; false means it ran and the answer is negative or incomplete. Which of the two a code has follows from its condition, checked by scripts/check.ts. Closed for tools of the current minor; callers read it open.",
+  "type": "object",
+  "required": [
+    "code",
+    "message",
+    "retryable",
+    "refused"
+  ],
+  "properties": {
+    "code": {
+      "$ref": "#/$defs/code"
+    },
+    "reason": {
+      "$ref": "#/$defs/reason"
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1
+    },
+    "retryable": {
+      "type": "boolean"
+    },
+    "retryAfter": {
+      "description": "Seconds after which the caller may repeat the request; only when `retryable` is true. On HTTP it is also the `Retry-After` header.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "refused": {
+      "type": "boolean"
+    },
+    "hint": {
+      "$ref": "#/$defs/hint"
+    },
+    "field": {
+      "$ref": "#/$defs/field"
+    },
+    "expected": {
+      "description": "The valid set, when there is one.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    },
+    "received": {
+      "$ref": "#/$defs/received"
+    },
+    "suggestions": {
+      "description": "Close matches from `expected`, best first.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    },
+    "details": {
+      "description": "Only when one input yields several errors; each item is one of them.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/detail"
+      },
+      "minItems": 2
+    }
+  },
+  "patternProperties": {
+    "^x-[a-z][a-z0-9-]*$": {}
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "code": {
+      "description": "UPPER_SNAKE_CASE, registered in the tool's error registry.",
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$"
+    },
+    "reason": {
+      "description": "Which of the situations registered under the error's code this is; registered in that code's registry entry.",
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$"
+    },
+    "field": {
+      "description": "An RFC 6901 JSON Pointer into the input document: `/round`, `/tags/0`, `\"\"` for the document as a whole; in a CLI batch `/<index>` for an element and `/<index>/…` for a member of one. It names the member at fault, or the argument that is missing.",
+      "type": "string",
+      "pattern": "^(/([^~]|~[01])*)*$"
+    },
+    "received": {
+      "description": "What was given, redacted when it may hold a secret. Never null.",
+      "type": [
+        "string",
+        "number",
+        "boolean",
+        "array",
+        "object"
+      ]
+    },
+    "hint": {
+      "description": "What to do next. Either one sentence (`text`), or a step: `operation` and its `arguments`, with `text` optionally saying why. `missing` names the arguments the tool could not fill; a caller supplies them before it runs the step, and a step with `missing` never appears in `meta.next`.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/hintText"
+        },
+        {
+          "$ref": "#/$defs/hintStep"
+        }
+      ]
+    },
+    "hintText": {
+      "type": "object",
+      "required": [
+        "text"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "patternProperties": {
+        "^x-[a-z][a-z0-9-]*$": {}
+      },
+      "additionalProperties": false
+    },
+    "hintStep": {
+      "type": "object",
+      "required": [
+        "operation"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "operation": {
+          "$ref": "https://atip.chorok.dev/2/step.schema.json#/$defs/operationId"
+        },
+        "arguments": {
+          "$ref": "https://atip.chorok.dev/2/step.schema.json#/$defs/arguments"
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "$ref": "https://atip.chorok.dev/2/step.schema.json#/$defs/argumentName"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "patternProperties": {
+        "^x-[a-z][a-z0-9-]*$": {}
+      },
+      "additionalProperties": false
+    },
+    "detail": {
+      "type": "object",
+      "required": [
+        "code",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/code"
+        },
+        "reason": {
+          "$ref": "#/$defs/reason"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hint": {
+          "$ref": "#/$defs/hint"
+        },
+        "field": {
+          "$ref": "#/$defs/field"
+        },
+        "expected": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "received": {
+          "$ref": "#/$defs/received"
+        },
+        "suggestions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        }
+      },
+      "patternProperties": {
+        "^x-[a-z][a-z0-9-]*$": {}
+      },
+      "additionalProperties": false
+    }
+  }
+}

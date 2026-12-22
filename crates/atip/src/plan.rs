@@ -408,6 +408,8 @@ pub fn stopped_by_changed_plan(
 mod tests {
     use super::*;
     use crate::error::ReasonInfo;
+    #[cfg(feature = "validate")]
+    use crate::schema::drift::holds_schema;
 
     fn map(value: Value) -> Map<String, Value> {
         value.as_object().cloned().expect("an object")
@@ -710,5 +712,46 @@ mod tests {
             Vec::<String>::new(),
             "{value}"
         );
+    }
+
+    #[cfg(feature = "validate")]
+    #[test]
+    fn a_preview_and_its_effects_write_the_members_of_their_schema() {
+        let schema = preview_schema();
+        let effect = Effect {
+            action: "delete".to_string(),
+            path: Some("members/2019-11.jsonl".to_string()),
+            record: Some("member 41".to_string()),
+            detail: Some(json!("412 records")),
+            extensions: BTreeMap::from([("x-acme".to_string(), json!(1))]),
+        };
+        let empty = Effect {
+            action: String::new(),
+            path: None,
+            record: None,
+            detail: None,
+            extensions: BTreeMap::new(),
+        };
+        let items = &schema["properties"]["effects"]["items"];
+        holds_schema("Effect", items, items, &effect, &empty, &[]);
+        holds_schema(
+            "Preview",
+            &schema,
+            &schema,
+            &Preview {
+                plan_digest: "sha256:aa".to_string(),
+                effects: vec![effect],
+                committed: true,
+            },
+            &Preview {
+                plan_digest: String::new(),
+                effects: Vec::new(),
+                committed: false,
+            },
+            &[],
+        );
+        let read: Effect = serde_json::from_value(serde_json::to_value(&empty).expect("JSON"))
+            .expect("an effect reads");
+        assert_eq!(read, empty);
     }
 }

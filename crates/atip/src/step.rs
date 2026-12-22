@@ -327,6 +327,10 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    #[cfg(feature = "validate")]
+    use crate::schema::drift::holds;
+    #[cfg(feature = "validate")]
+    use crate::schema::Shape;
 
     #[test]
     fn the_id_pattern_admits_colon_and_at_and_no_other_delimiter() {
@@ -527,5 +531,31 @@ mod tests {
             json!({"name": "read", "arguments": {"operation": "deploys.get",
                 "arguments": {"id": "d-7f3a", "wait": true}}})
         );
+    }
+
+    #[cfg(feature = "validate")]
+    #[test]
+    fn a_step_writes_the_members_of_its_schema_and_reads_them_back() {
+        let empty = Step {
+            operation: String::new(),
+            arguments: Map::new(),
+            reason: None,
+            extensions: BTreeMap::new(),
+        };
+        holds(
+            "Step",
+            (Shape::Step, ""),
+            &Step {
+                operation: "members.get".to_string(),
+                arguments: Map::from_iter([("id".to_string(), json!("41"))]),
+                reason: Some("Read the member.".to_string()),
+                extensions: BTreeMap::from([("x-acme".to_string(), json!(1))]),
+            },
+            &empty,
+            &[],
+        );
+        let read: Step = serde_json::from_value(serde_json::to_value(&empty).expect("JSON"))
+            .expect("a step reads");
+        assert_eq!(read, empty);
     }
 }

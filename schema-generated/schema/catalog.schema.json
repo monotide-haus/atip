@@ -1,0 +1,1411 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atip.chorok.dev/2/catalog.schema.json",
+  "title": "atip/2 catalog (the `schema` operation's answers)",
+  "description": "A successful answer of the `schema` operation (core: self-description). `data.kind` selects one of eight documents: `tree`, `collection`, `operation`, `schemas`, `errors`, `error`, `warnings` and `warning`. The catalog a binding serves describes exactly the operations reachable through that binding; the `cli` members of arguments and the `input.batch`, `input.maxItems`, `artifact` and `batch` members appear only in a CLI catalog. A member at its default is absent. The conditional rules are closed branches here (an output's kind, a constraint's rule, an argument's value type); the rest of the self-description rules (ATIP-0022 7) are checked by scripts/check.ts. Level-neutral: rules that apply only at L2 are checked by the L2 checker. Closed for tools of the current minor; callers read it open.",
+  "allOf": [
+    {
+      "$ref": "https://atip.chorok.dev/2/envelope.schema.json#/$defs/success"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "meta": {
+          "type": "object",
+          "required": [
+            "operation"
+          ],
+          "properties": {
+            "operation": {
+              "const": "schema"
+            }
+          }
+        },
+        "data": {
+          "$ref": "#/$defs/data"
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "data": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/tree"
+        },
+        {
+          "$ref": "#/$defs/collection"
+        },
+        {
+          "$ref": "#/$defs/operation"
+        },
+        {
+          "$ref": "#/$defs/schemas"
+        },
+        {
+          "$ref": "#/$defs/errors"
+        },
+        {
+          "$ref": "#/$defs/error"
+        },
+        {
+          "$ref": "#/$defs/warnings"
+        },
+        {
+          "$ref": "#/$defs/warning"
+        }
+      ]
+    },
+    "operationId": {
+      "$ref": "https://atip.chorok.dev/2/step.schema.json#/$defs/operationId"
+    },
+    "argumentName": {
+      "$ref": "https://atip.chorok.dev/2/step.schema.json#/$defs/argumentName"
+    },
+    "inputDocument": {
+      "$ref": "https://atip.chorok.dev/2/step.schema.json#/$defs/arguments"
+    },
+    "effect": {
+      "enum": [
+        "read",
+        "write",
+        "destructive"
+      ]
+    },
+    "idempotency": {
+      "enum": [
+        "replay-safe",
+        "content-keyed",
+        "appends",
+        "once"
+      ]
+    },
+    "binding": {
+      "enum": [
+        "cli",
+        "http",
+        "mcp"
+      ]
+    },
+    "level": {
+      "enum": [
+        "L1",
+        "L2"
+      ]
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "on": {
+      "description": "Where a custom action acts: on the collection, or on one item of it (`id`). The five standard verbs and root operations have no `on`.",
+      "enum": [
+        "collection",
+        "item"
+      ]
+    },
+    "word": {
+      "$ref": "https://atip.chorok.dev/2/step.schema.json#/$defs/word"
+    },
+    "surface": {
+      "description": "The tool's surface version segment, the first path segment on HTTP.",
+      "type": "string",
+      "pattern": "^v[1-9][0-9]*$"
+    },
+    "treeEntry": {
+      "description": "One operation of the tree or of a collection document: its id, summary and effect, and `on` for a custom action of a collection.",
+      "type": "object",
+      "required": [
+        "operation",
+        "summary",
+        "effect"
+      ],
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/operationId"
+        },
+        "summary": {
+          "$ref": "#/$defs/summary"
+        },
+        "effect": {
+          "$ref": "#/$defs/effect"
+        },
+        "on": {
+          "$ref": "#/$defs/on"
+        }
+      },
+      "patternProperties": {
+        "^x-[a-z][a-z0-9-]*$": {}
+      },
+      "additionalProperties": false
+    },
+    "collectionSummary": {
+      "description": "One collection of the tree: the members the collection document repeats.",
+      "type": "object",
+      "required": [
+        "collection",
+        "summary"
+      ],
+      "properties": {
+        "collection": {
+          "$ref": "#/$defs/word"
+        },
+        "summary": {
+          "$ref": "#/$defs/summary"
+        },
+        "parent": {
+          "description": "The parent collection; one level of nesting.",
+          "$ref": "#/$defs/word"
+        },
+        "singleton": {
+          "description": "The one instance of its kind in the tool, or in each item of its parent. Default false, omitted.",
+          "type": "boolean"
+        },
+        "item": {
+          "description": "The item's JSON Schema in the `schemas` answers of the collection's operations.",
+          "$ref": "#/$defs/schemaRef"
+        },
+        "query": {
+          "$ref": "#/$defs/query"
+        }
+      },
+      "patternProperties": {
+        "^x-[a-z][a-z0-9-]*$": {}
+      },
+      "additionalProperties": false
+    },
+    "tree": {
+      "type": "object",
+      "required": [
+        "kind",
+        "binding",
+        "level",
+        "surface",
+        "operations"
+      ],
+      "properties": {
+        "kind": {
+          "const": "tree"
+        },
+        "binding": {
+          "$ref": "#/$defs/binding"
+        },
+        "level": {
+          "$ref": "#/$defs/level"
+        },
+        "surface": {
+          "$ref": "#/$defs/surface"
+        },
+        "arguments": {
+          "description": "The arguments operations share, defined once; an operation names them by string. Absent when none.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/argument"
+          },
+          "minItems": 1
+        },
+        "collections": {
+          "description": "Every collection once, a parent before its children, in a stable order. Required when an operation belongs to a collection.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/collectionSummary"
+          },
+          "minItems": 1
+        },
+        "query": {
+          "description": "Present only on a `schema` answer to `search`; `operations` is then ranked best first and may be empty.",
+          "type": "string",
+          "minLength": 1
+        },
+        "operations": {
+          "description": "Every operation once, in a stable order, `schema` included (and `skills.list` and `skills.get` at L2). Without `query` at least one.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/treeEntry"
+          }
+        }
+      },
+      "patternProperties": {
+        "^x-[a-z][a-z0-9-]*$": {}
+      },
+      "additionalProperties": false
+    },
+    "collection": {
+      "description": "One stored collection: its members, its `query` registry and its operations.",
+      "type": "object",
+      "required": [
+        "kind",
+        "collection",
+        "summary",
+        "operations"
+      ],
+      "properties": {
+        "kind": {
+          "const": "collection"
+        },
+        "collection": {
+          "$ref": "#/$defs/word"
+        },
+        "summary": {
+          "$ref": "#/$defs/summary"
+        },
+        "parent": {
+          "$ref": "#/$defs/word"
+        },
+        "singleton": {
+          "type": "boolean"
+        },
+        "item": {
+          "$ref": "#/$defs/schemaRef"
+        },
+        "query": {
+          "$ref": "#/$defs/query"
+        },
+        "operations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/treeEntry"
+          },
+          "minItems": 1
+        }
+      },
+      "patternProperties": {
+        "^x-[a-z][a-z0-9-]*$": {}
+      },
+      "additionalProperties": false
+    },
+    "operator": {
+      "enum": [
+        "$eq",
+        "$ne",
+        "$lt",
+        "$lte",
+        "$gt",
+        "$gte",
+        "$in",
+        "$nin",
+        "$exists",
+        "$contains",
+        "$startsWith"
+      ]
+    },
+    "query": {
+      "description": "The query profile of a collection (ATIP-0031, ATIP-0032): its queryable fields, includable relations and the limits of a query.",
+      "type": "object",
+      "required": [
+        "fields",
+        "limits"
+      ],
+      "properties": {
+        "defaultSort": {
+          "description": "The sort used when the request gives none: field paths with an optional leading `-`, each sortable or `id`.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/queryField"
+          },
+          "minItems": 1
+        },
+        "relations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/queryRelation"
+          },
+          "minItems": 1
+        },
+        "limits": {
+          "$ref": "#/$defs/queryLimits"
+        }
+      },
+      "patternProperties": {
+        "^x-[a-z][a-z0-9-]*$": {}
+      },
+      "additionalProperties": false
+    },
+    "queryField": {
+      "description": "One queryable field. `path` and `json` values are never queryable; `enum` has `possibleValues` and no other type has them.",
+      "type": "object",
+      "required": [
+        "name",
+        "operators",
+        "help"
+      ],
+      "properties": {
+        "name": {
+          "description": "A field path (ATIP-0029 1) into the collection's item.",
+          "$ref": "https://atip.chorok.dev/2/envelope.schema.json#/$defs/fieldPath"
+        },
+        "valueType": {
+          "enum": [
+            "boolean",
+            "integer",
+            "number",
+            "string",
+            "enum"
+          ],
+          "default": "string"
+        },
+        "possibleValues": {
+          "$ref": "#/$defs/possibleValues"
+        },
+        "domain": {
+          "$ref": "#/$defs/domain"
+        },
+        "repeatable": {
+          "type": "boolean",
+          "default": false
+        },
+        "operators": {
+          "description": "The comparison operators the field takes: a non-empty subset of the row of ATIP-0031 2 for its type.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/operator"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "sortable": {
+          "type": "boolean",
+          "default": false
+        },
+        "help": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "patternProperties": {
+        "^x-[a-z][a-z0-9-]*$": {}
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "valueType": {
+                  "enum": [
+                    "boolean",
+                    "integer",
+                    "number",
+                    "string"
+                  ]
+                }
+              },
+              "allOf": [
+                {
+                  "not": {
+                    "type": "object",
+                    "required": [
+                      "possibleValues"
+                    ],
+                    "properties": {
+                      "possibleValues": {}
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "object",
+              "required": [
+                "valueType",
+                "possibleValues"
+              ],
+              "properties": {
+                "valueType": {
+                  "const": "enum"
+                },
+                "possibleValues": {}
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "queryRelation": {
+      "description": "A relation `include` embeds: `name` is the member of the item that holds the related item (or, with `many`, items) of `collection`.",
+      "type": "object",
+      "required": [
+        "name",
+        "collection"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "collection": {
+          "$ref": "#/$defs/word"
+        },
+        "many": {
+          "type": "boolean",
+          "default": false
+        },
+        "maxLimit": {
+          "description": "Bounds `include.<relation>.limit`; required with `many: true` and absent otherwise (a pairing scripts/check.ts judges).",
+          "type": "integer",
+          "minimum": 1
+        },
+        "fields": {
+          "description": "Paths into the target item that narrow the selectable paths and are the default selection.",
+          "type": "array",
+          "items": {
+            "$ref": "https://atip.chorok.dev/2/envelope.schema.json#/$defs/fieldPath"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "patternProperties": {
+        "^x-[a-z][a-z0-9-]*$": {}
+      },
+      "additionalProperties": false
+    },
+    "queryLimits": {
+      "description": "The bounds of a query, all positive: the logical depth and the comparison conditions of `where`, the length of each list in it, and the page size.",
+      "type": "object",
+      "required": [
+        "depth",
+        "conditions",
+        "listItems",
+        "maxLimit"
+      ],
+      "properties": {
+        "depth": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "conditions": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "listItems": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxLimit": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "patternProperties": {
+        "^x-[a-z][a-z0-9-]*$": {}
+      },
+      "additionalProperties": false
+    },
+    "errors": {
+      "type": "object",
+      "required": [
+        "kind",
+        "errors"
+      ],
+      "properties": {
+        "kind": {
+          "const": "errors"
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "$ref": "https://atip.chorok.dev/2/registry-entry.schema.json"
+          },
+          "minItems": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "error": {
+      "type": "object",
+      "required": [
+        "kind",
+        "error"
+      ],
+      "properties": {
+        "kind": {
+          "const": "error"
+        },
+        "error": {
+          "$ref": "https://atip.chorok.dev/2/registry-entry.schema.json"
+        }
+      },
+      "additionalProperties": false
+    },
+    "warnings": {
+      "description": "The warning registry.",
+      "type": "object",
+      "required": [
+        "kind",
+        "warnings"
+      ],
+      "properties": {
+        "kind": {
+          "const": "warnings"
+        },
+        "warnings": {
+          "description": "The warning registry; empty when the tool registers no warning code.",
+          "type": "array",
+          "items": {
+            "$ref": "https://atip.chorok.dev/2/warning-entry.schema.json"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "warning": {
+      "description": "One warning registry entry.",
+      "type": "object",
+      "required": [
+        "kind",
+        "warning"
+      ],
+      "properties": {
+        "kind": {
+          "const": "warning"
+        },
+        "warning": {
+          "$ref": "https://atip.chorok.dev/2/warning-entry.schema.json"
+        }
+      },
+      "additionalProperties": false
+    },
+    "schemas": {
+      "description": "The JSON Schemas an operation document's refs reach, the derived `Input` schema, and the `rejects` of its validators.",
+      "type": "object",
+      "required": [
+        "kind",
+        "operation",
+        "schemas"
+      ],
+      "properties": {
+        "kind": {
+          "const": "schemas"
+        },
+        "operation": {
+          "$ref": "#/$defs/operationId"
+        },
+        "schemas": {
+          "$ref": "#/$defs/schemaMap"
+        },
+        "rejects": {
+          "description": "One list per validator of the operation document, in its order: complete input documents that satisfy every declared requirement, constraint and domain and that the validator refuses.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/inputDocument"
+            },
+            "minItems": 1
+          },
+          "minItems": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "schemaMap": {
+      "description": "JSON Schemas keyed by name; `#/schemas/X` resolves against this object. `Input` is the derived input schema.",
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "object",
+          "boolean"
+        ]
+      },
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9]*$"
+      },
+      "minProperties": 1
+    },
+    "operation": {
+      "type": "object",
+      "required": [
+        "kind",
+        "operation",
+        "summary",
+        "effect",
+        "outputs",
+        "input",
+        "examples"
+      ],
+      "properties": {
+        "kind": {
+          "const": "operation"
+        },
+        "operation": {
+          "$ref": "#/$defs/operationId"
+        },
+        "summary": {
+          "$ref": "#/$defs/summary"
+        },
+        "effect": {
+          "$ref": "#/$defs/effect"
+        },
+        "on": {
+          "$ref": "#/$defs/on"
+        },
+        "idempotency": {
+          "$ref": "#/$defs/idempotency"
+        },
+        "effectNote": {
+          "description": "Effects of a successful run the effect class does not say. Never permits a refusal or preview to write.",
+          "type": "string",
+          "minLength": 1
+        },
+        "async": {
+          "description": "The operation starts work it does not finish; its answer is accepted, not done. `monitor` is the tool's own `read` operation that reports or waits for that work.",
+          "type": "object",
+          "required": [
+            "monitor"
+          ],
+          "properties": {
+            "monitor": {
+              "$ref": "#/$defs/operationId"
+            }
+          },
+          "patternProperties": {
+            "^x-[a-z][a-z0-9-]*$": {}
+          },
+          "additionalProperties": false
+        },
+        "arguments": {
+          "description": "The operation's own arguments in full, and the names of the shared (tree) and reserved arguments it takes. The reserved arguments its document implies are not listed.",
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/argument"
+              },
+              {
+                "$ref": "#/$defs/argumentName"
+              }
+            ]
+          },
+          "minItems": 1
+        },
+        "constraints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/constraint"
+          },
+          "minItems": 1
+        },
+        "validators": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/validator"
+          },
+          "minItems": 1
+        },
+        "errors": {
+          "description": "Every error code the operation can emit, except the implied ones.",
+          "type": "array",
+          "items": {
+            "$ref": "https://atip.chorok.dev/2/error.schema.json#/$defs/code"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "outputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/output"
+          },
+          "minItems": 1
+        },
+        "input": {
+          "$ref": "#/$defs/input"
+        },
+        "examples": {
+          "description": "Complete input documents that satisfy the operation's requirements, without placeholders.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inputDocument"
+          },
+          "minItems": 1
+        }
+      },
+      "patternProperties": {
+        "^x-[a-z][a-z0-9-]*$": {}
+      },
+      "additionalProperties": false
+    },
+    "argument": {
+      "description": "One argument. `name` is the camelCase key of the input document. The value types are closed branches: `enum` has `possibleValues` and no other type has them; `boolean` is never required or repeatable and its default is false (absent).",
+      "type": "object",
+      "required": [
+        "name",
+        "help"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/argumentName"
+        },
+        "valueType": {
+          "enum": [
+            "boolean",
+            "integer",
+            "number",
+            "string",
+            "path",
+            "enum",
+            "json"
+          ],
+          "default": "string"
+        },
+        "possibleValues": {
+          "$ref": "#/$defs/possibleValues"
+        },
+        "required": {
+          "type": "boolean",
+          "default": false
+        },
+        "repeatable": {
+          "type": "boolean",
+          "default": false
+        },
+        "default": {
+          "description": "The typed value used when the argument is absent; absent when there is none, or when it is computed (see defaultNote).",
+          "default": null
+        },
+        "defaultNote": {
+          "type": "string",
+          "minLength": 1
+        },
+        "domain": {
+          "$ref": "#/$defs/domain"
+        },
+        "help": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cli": {
+          "$ref": "#/$defs/cli"
+        }
+      },
+      "patternProperties": {
+        "^x-[a-z][a-z0-9-]*$": {}
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "oneOf": [
+            {
+              "description": "A string, path, integer, number or json argument.",
+              "type": "object",
+              "properties": {
+                "valueType": {
+                  "enum": [
+                    "integer",
+                    "number",
+                    "string",
+                    "path",
+                    "json"
+                  ]
+                }
+              },
+              "allOf": [
+                {
+                  "not": {
+                    "type": "object",
+                    "required": [
+                      "possibleValues"
+                    ],
+                    "properties": {
+                      "possibleValues": {}
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "description": "An enum argument.",
+              "type": "object",
+              "required": [
+                "valueType",
+                "possibleValues"
+              ],
+              "properties": {
+                "valueType": {
+                  "const": "enum"
+                },
+                "possibleValues": {}
+              }
+            },
+            {
+              "description": "A boolean argument.",
+              "type": "object",
+              "required": [
+                "valueType"
+              ],
+              "properties": {
+                "valueType": {
+                  "const": "boolean"
+                },
+                "required": {
+                  "const": false
+                },
+                "repeatable": {
+                  "const": false
+                }
+              },
+              "allOf": [
+                {
+                  "not": {
+                    "type": "object",
+                    "required": [
+                      "possibleValues"
+                    ],
+                    "properties": {
+                      "possibleValues": {}
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "cli": {
+      "description": "An argument's command-line facts, which the other bindings ignore and the catalogs they serve leave out.",
+      "type": "object",
+      "properties": {
+        "position": {
+          "description": "The place among the operands, from 0; makes the argument an operand.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "variadic": {
+          "description": "The operand takes the rest of the words (an array).",
+          "type": "boolean",
+          "default": false
+        },
+        "short": {
+          "type": "string",
+          "pattern": "^[a-zA-Z]$"
+        },
+        "valueName": {
+          "description": "The placeholder shown in help: upper case, with the separators of composite placeholders. Default: the argument name in upper snake case.",
+          "type": "string",
+          "pattern": "^[A-Z0-9_|:=@.-]*[A-Z][A-Z0-9_|:=@.-]*$"
+        },
+        "env": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]*$"
+        },
+        "commaList": {
+          "description": "One argv value of this repeatable argument is a comma-separated list.",
+          "type": "boolean",
+          "default": false
+        },
+        "count": {
+          "description": "An integer argument given by repeating its flag (`-vv`).",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "patternProperties": {
+        "^x-[a-z][a-z0-9-]*$": {}
+      },
+      "additionalProperties": false,
+      "minProperties": 1
+    },
+    "possibleValues": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "domain": {
+      "description": "The interoperable domain profile (ATIP-0020 2 and 3, ATIP-0019 2): which keywords fit which valueType, safe-integer bounds and the I-Regexp form of `pattern` are checked by scripts/check.ts.",
+      "$ref": "#/$defs/domainNode",
+      "minProperties": 1
+    },
+    "domainNode": {
+      "type": "object",
+      "properties": {
+        "minimum": {
+          "type": "number"
+        },
+        "maximum": {
+          "type": "number"
+        },
+        "exclusiveMinimum": {
+          "type": "number"
+        },
+        "exclusiveMaximum": {
+          "type": "number"
+        },
+        "multipleOf": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "minLength": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxLength": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pattern": {
+          "description": "`^`, an I-Regexp (RFC 9485) body with the restrictions of ATIP-0020 3, and `$`.",
+          "type": "string",
+          "pattern": "^\\^.*\\$$"
+        },
+        "type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/jsonType"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/jsonType"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          ]
+        },
+        "enum": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/scalar"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "const": {
+          "$ref": "#/$defs/scalar"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/domainNode"
+          }
+        },
+        "required": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "additionalProperties": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/domainNode"
+            }
+          ]
+        },
+        "items": {
+          "$ref": "#/$defs/domainNode"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "$comment": {
+          "type": "string"
+        },
+        "format": {
+          "description": "An annotation only: it asserts nothing (ATIP-0020 2).",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "jsonType": {
+      "enum": [
+        "null",
+        "boolean",
+        "object",
+        "array",
+        "number",
+        "string",
+        "integer"
+      ]
+    },
+    "scalar": {
+      "type": [
+        "null",
+        "boolean",
+        "number",
+        "string"
+      ]
+    },
+    "constraint": {
+      "description": "A stateless relation between arguments. `atLeastOne`, `exactlyOne` and `atMostOne` take `names`; `requires` takes `if` and `require`; `forbids` takes `if` and `forbid`.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/constraintNames"
+        },
+        {
+          "$ref": "#/$defs/constraintRequires"
+        },
+        {
+          "$ref": "#/$defs/constraintForbids"
+        }
+      ]
+    },
+    "constraintCondition": {
+      "description": "When the argument `name` is given (with a value in `in`, when present).",
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/argumentName"
+        },
+        "in": {
+          "type": "array",
+          "items": {
+            "type": [
+              "string",
+              "number"
+            ]
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "constraintNames": {
+      "type": "object",
+      "required": [
+        "rule",
+        "names"
+      ],
+      "properties": {
+        "rule": {
+          "enum": [
+            "atLeastOne",
+            "exactlyOne",
+            "atMostOne"
+          ]
+        },
+        "names": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/argumentName"
+          },
+          "minItems": 2,
+          "uniqueItems": true
+        },
+        "code": {
+          "$ref": "https://atip.chorok.dev/2/error.schema.json#/$defs/code"
+        },
+        "help": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "patternProperties": {
+        "^x-[a-z][a-z0-9-]*$": {}
+      },
+      "additionalProperties": false
+    },
+    "constraintRequires": {
+      "type": "object",
+      "required": [
+        "rule",
+        "if",
+        "require"
+      ],
+      "properties": {
+        "rule": {
+          "const": "requires"
+        },
+        "if": {
+          "$ref": "#/$defs/constraintCondition"
+        },
+        "require": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/argumentName"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "code": {
+          "$ref": "https://atip.chorok.dev/2/error.schema.json#/$defs/code"
+        },
+        "help": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "patternProperties": {
+        "^x-[a-z][a-z0-9-]*$": {}
+      },
+      "additionalProperties": false
+    },
+    "constraintForbids": {
+      "type": "object",
+      "required": [
+        "rule",
+        "if",
+        "forbid"
+      ],
+      "properties": {
+        "rule": {
+          "const": "forbids"
+        },
+        "if": {
+          "$ref": "#/$defs/constraintCondition"
+        },
+        "forbid": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/argumentName"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "code": {
+          "$ref": "https://atip.chorok.dev/2/error.schema.json#/$defs/code"
+        },
+        "help": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "patternProperties": {
+        "^x-[a-z][a-z0-9-]*$": {}
+      },
+      "additionalProperties": false
+    },
+    "validator": {
+      "description": "A stateless check outside the domain profile and the constraint vocabulary.",
+      "type": "object",
+      "required": [
+        "arguments",
+        "code",
+        "description"
+      ],
+      "properties": {
+        "arguments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/argumentName"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "code": {
+          "$ref": "https://atip.chorok.dev/2/error.schema.json#/$defs/code"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "patternProperties": {
+        "^x-[a-z][a-z0-9-]*$": {}
+      },
+      "additionalProperties": false
+    },
+    "schemaRef": {
+      "type": "string",
+      "pattern": "^#/schemas/[A-Za-z][A-Za-z0-9]*$"
+    },
+    "schemaVersion": {
+      "$ref": "https://atip.chorok.dev/2/envelope.schema.json#/$defs/schemaVersion"
+    },
+    "when": {
+      "description": "Which request selects this output, in words, over the arguments (`quiet is true`).",
+      "type": "string",
+      "minLength": 1
+    },
+    "fields": {
+      "description": "Field selection (ATIP-0029, ATIP-0030).",
+      "type": "object",
+      "required": [
+        "records",
+        "paths"
+      ],
+      "properties": {
+        "records": {
+          "description": "RFC 6901 JSON pointer of the record array in data, or \"\" when data is the record.",
+          "type": "string",
+          "pattern": "^(/([^~]|~[01])*)*$"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "$ref": "https://atip.chorok.dev/2/envelope.schema.json#/$defs/fieldPath"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "keep": {
+          "type": "array",
+          "items": {
+            "$ref": "https://atip.chorok.dev/2/envelope.schema.json#/$defs/fieldPath"
+          },
+          "uniqueItems": true
+        },
+        "default": {
+          "type": "array",
+          "items": {
+            "$ref": "https://atip.chorok.dev/2/envelope.schema.json#/$defs/fieldPath"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "output": {
+      "description": "One form an operation answers. A `report` (the default) has no `mediaType` and no `eventRef`; a `stream` has `eventRef`; an `artifact` (CLI text mode only) has `mediaType`.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/outputReport"
+        },
+        {
+          "$ref": "#/$defs/outputStream"
+        },
+        {
+          "$ref": "#/$defs/outputArtifact"
+        }
+      ]
+    },
+    "outputReport": {
+      "type": "object",
+      "required": [
+        "schemaRef"
+      ],
+      "properties": {
+        "kind": {
+          "const": "report"
+        },
+        "schemaRef": {
+          "description": "The JSON Schema of `data`; `#/schemas/X` resolves in the schemas answer.",
+          "$ref": "#/$defs/schemaRef"
+        },
+        "schemaVersion": {
+          "$ref": "#/$defs/schemaVersion",
+          "default": "1.0"
+        },
+        "batch": {
+          "description": "A batch's output (CLI binding only).",
+          "type": "boolean"
+        },
+        "when": {
+          "$ref": "#/$defs/when"
+        },
+        "fields": {
+          "$ref": "#/$defs/fields"
+        }
+      },
+      "patternProperties": {
+        "^x-[a-z][a-z0-9-]*$": {}
+      },
+      "additionalProperties": false
+    },
+    "outputStream": {
+      "type": "object",
+      "required": [
+        "kind",
+        "schemaRef",
+        "eventRef"
+      ],
+      "properties": {
+        "kind": {
+          "const": "stream"
+        },
+        "schemaRef": {
+          "description": "The JSON Schema of the end line's result `data`.",
+          "$ref": "#/$defs/schemaRef"
+        },
+        "eventRef": {
+          "description": "The JSON Schema of an event line's `data`.",
+          "$ref": "#/$defs/schemaRef"
+        },
+        "schemaVersion": {
+          "$ref": "#/$defs/schemaVersion",
+          "default": "1.0"
+        },
+        "when": {
+          "$ref": "#/$defs/when"
+        }
+      },
+      "patternProperties": {
+        "^x-[a-z][a-z0-9-]*$": {}
+      },
+      "additionalProperties": false
+    },
+    "outputArtifact": {
+      "type": "object",
+      "required": [
+        "kind",
+        "schemaRef",
+        "mediaType"
+      ],
+      "properties": {
+        "kind": {
+          "const": "artifact"
+        },
+        "schemaRef": {
+          "$ref": "#/$defs/schemaRef"
+        },
+        "mediaType": {
+          "description": "The bytes the CLI prints in text mode; an envelope with `--json`.",
+          "type": "string",
+          "pattern": "^[a-z]+/[a-zA-Z0-9.+-]+$"
+        },
+        "schemaVersion": {
+          "$ref": "#/$defs/schemaVersion",
+          "default": "1.0"
+        },
+        "when": {
+          "$ref": "#/$defs/when"
+        }
+      },
+      "patternProperties": {
+        "^x-[a-z][a-z0-9-]*$": {}
+      },
+      "additionalProperties": false
+    },
+    "input": {
+      "description": "`maxBytes` bounds every request body and every `--input`. A batch (CLI only) declares `batch: true` and `maxItems`.",
+      "type": "object",
+      "required": [
+        "maxBytes"
+      ],
+      "properties": {
+        "batch": {
+          "type": "boolean",
+          "default": false
+        },
+        "maxBytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxItems": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

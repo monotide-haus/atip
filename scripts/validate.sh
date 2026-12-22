@@ -5,17 +5,20 @@
 # scripts/regex-cases.json (ATIP-0020 3), and the rules of ATIP-0000 11 over spec/ with scripts/specs.ts: its own fixtures
 # (scripts/fixtures/specs/), then the headers, INDEX.md, CHANGES.md, MINORS.md, LEVELS.md, the registries and the parameters of spec/, compared
 # with SPECS_BASE (default origin/main) for the rules that need a base; where CI is set a base that cannot be resolved fails.
-# It also checks that crates/atip/schema/, the copy of schema/ the published crate embeds, is identical to schema/ (diff -r).
+# It also checks that crates/atip/schema/, the copy of schema/ the published crate embeds, is identical to schema/ (diff -r),
+# that schema-generated/ is what the schema declarations write (scripts/schemas.ts --check), and that each generated schema
+# gives every document the verdict of the hand-written one (scripts/schema-parity.ts, and crates/atip/tests/schema_parity.rs
+# for the crate's validator).
 #
 #   examples/{core,cli,http,mcp}/*            must pass
 #   examples/{core,cli,http,mcp}/invalid/*    must be rejected, for the rule invalid/EXPECTED.tsv names
 #
-# Needs bun. scripts/check.ts runs in place with the zod installed in the root Bun workspace. When node_modules/zod
-# or node_modules/.bin/tsc is missing, it is installed from the root lockfile (bun install --frozen-lockfile), with
+# Needs bun. scripts/check.ts runs in place with the zod installed in the root Bun workspace. When node_modules/zod,
+# node_modules/effect or node_modules/.bin/tsc is missing, it is installed from the root lockfile (bun install --frozen-lockfile), with
 # Bun's cache in a scratch directory under $TMPDIR; point TMPDIR at a scratch volume if the default temporary directory is
 # not where it belongs. With cargo on PATH it also builds crates/regex-parity through the Cargo workspace (build output
 # where CARGO_TARGET_DIR points, default ./target; crates from the lock file) and checks the Rust column of
-# scripts/regex-cases.json; without cargo that half is reported as skipped.
+# scripts/regex-cases.json and runs crates/atip/tests/schema_parity.rs; without cargo both are reported as skipped.
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
@@ -23,7 +26,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 export BUN_INSTALL_CACHE_DIR="${BUN_INSTALL_CACHE_DIR:-$work/bun-cache}"
 
-if [ ! -d "$repo/node_modules/zod" ] || [ ! -x "$repo/node_modules/.bin/tsc" ]; then
+if [ ! -d "$repo/node_modules/zod" ] || [ ! -d "$repo/node_modules/effect" ] || [ ! -x "$repo/node_modules/.bin/tsc" ]; then
   (cd "$repo" && bun install --frozen-lockfile >/dev/null)
 fi
 # bun runs the scripts without checking their types; scripts/tsconfig.json does, with the tsc installed in the workspace
@@ -37,6 +40,19 @@ if ! (cd "$repo" && diff -r schema crates/atip/schema); then
   exit 1
 fi
 echo "ok  crates/atip/schema/ is identical to schema/"
+
+echo
+# the schemas generated from declarations (schema-generated/) are what their declarations write, and give every document the
+# verdict of the hand-written ones (scripts/schemas.ts, scripts/schema-parity.ts; D68); each script's self-test comes first
+bun run "$repo/scripts/schemas.ts" --self-test
+bun run "$repo/scripts/schemas.ts" --check
+bun run "$repo/scripts/schema-parity.ts" --self-test
+bun run "$repo/scripts/schema-parity.ts"
+if command -v cargo >/dev/null 2>&1; then
+  cargo test --quiet --locked --manifest-path "$repo/Cargo.toml" -p atip --features validate --test schema_parity -- --ignored
+else
+  echo "skipped: no cargo, so the crate's validator was not given the documents of the schema parity check"
+fi
 
 echo
 # every citation of a spec section resolves (scripts/citations.ts)

@@ -470,6 +470,13 @@
       "version": "2.0 (draft)",
       "title": "MCP tools stay grouped by effect",
       "file": "D67-mcp-tools-stay-by-effect.md"
+    },
+    {
+      "id": "D68",
+      "date": "2026-12-23",
+      "version": "2.0 (draft)",
+      "title": "The published JSON Schemas stay normative and are edited only through their declarations",
+      "file": "D68-schemas-from-declarations.md"
     }
   ]
 }

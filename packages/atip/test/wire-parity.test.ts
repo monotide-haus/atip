@@ -14,8 +14,8 @@ import { z } from "zod";
 import { Wire, wireProblems } from "../src/wire.ts";
 
 // ---- the contract schemas, bundled and read with zod ----
-// Ported from scripts/check.ts (`walkSchemas`, `bundle`, `rewrite`, `withUnicodePatterns`, `compile`): it reads
-// process.argv[2] at load, so it cannot be imported. Keep the two in step.
+// Ported from scripts/zod-reading.ts (`walkSchemas`, `bundle`, `rewrite`, `withUnicodePatterns`, `compile`), which the
+// package's own type check does not cover. Keep the two in step.
 
 type J = string | number | boolean | null | J[] | { [key: string]: J };
 type JO = { [key: string]: J };

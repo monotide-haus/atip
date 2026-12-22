@@ -952,6 +952,10 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    #[cfg(feature = "validate")]
+    use crate::schema::drift::{chooses, holds, lists, validates, variants};
+    #[cfg(feature = "validate")]
+    use crate::schema::Shape;
 
     #[test]
     fn an_argument_leaves_out_every_member_at_its_default() {
@@ -1100,6 +1104,554 @@ mod tests {
             json!({"kind": "operation", "operation": "members.get", "summary": "Show", "effect": "read",
                 "arguments": ["id"], "outputs": [{"schemaRef": "#/schemas/Member"}], "input": {"maxBytes": 4096},
                 "examples": [{}]})
+        );
+    }
+
+    fn extensions() -> BTreeMap<String, Value> {
+        BTreeMap::from([("x-acme".to_string(), json!(1))])
+    }
+
+    fn full_argument() -> Argument {
+        Argument {
+            name: "format".to_string(),
+            value_type: ValueType::Enum,
+            possible_values: vec!["csv".to_string()],
+            required: true,
+            repeatable: true,
+            default: Some(json!("csv")),
+            default_note: Some("From the file name.".to_string()),
+            domain: Some(json!({"minLength": 1})),
+            help: "The format".to_string(),
+            cli: Some(full_cli()),
+            extensions: extensions(),
+        }
+    }
+
+    fn full_cli() -> Cli {
+        Cli {
+            position: Some(0),
+            variadic: true,
+            short: Some('f'),
+            value_name: Some("FORMAT".to_string()),
+            env: Some("ACME_FORMAT".to_string()),
+            comma_list: true,
+            count: true,
+            extensions: extensions(),
+        }
+    }
+
+    fn full_query() -> Query {
+        Query {
+            default_sort: vec!["-name".to_string()],
+            fields: vec![QueryField {
+                name: "name".to_string(),
+                value_type: ValueType::Enum,
+                possible_values: vec!["a".to_string()],
+                domain: Some(json!({"minLength": 1})),
+                repeatable: true,
+                operators: vec!["$eq".to_string()],
+                sortable: true,
+                help: "The name".to_string(),
+            }],
+            relations: vec![Relation {
+                name: "owner".to_string(),
+                collection: "members".to_string(),
+                many: true,
+                max_limit: Some(10),
+                fields: Some(vec!["name".to_string()]),
+            }],
+            limits: Limits {
+                depth: 1,
+                conditions: 1,
+                list_items: 1,
+                max_limit: 1,
+            },
+        }
+    }
+
+    fn full_collection() -> CollectionDoc {
+        CollectionDoc {
+            collection: "pages".to_string(),
+            summary: "Pages".to_string(),
+            parent: Some("sites".to_string()),
+            singleton: true,
+            item: Some(schema_ref("Page")),
+            query: Some(full_query()),
+            operations: vec![TreeEntry {
+                operation: "pages.get".to_string(),
+                summary: "Read a page".to_string(),
+                effect: Effect::Read,
+                on: Some(On::Item),
+            }],
+            extensions: extensions(),
+        }
+    }
+
+    fn empty_collection() -> CollectionDoc {
+        CollectionDoc {
+            collection: String::new(),
+            summary: String::new(),
+            parent: None,
+            singleton: false,
+            item: None,
+            query: None,
+            operations: Vec::new(),
+            extensions: BTreeMap::new(),
+        }
+    }
+
+    #[cfg(feature = "validate")]
+    #[test]
+    fn every_value_of_an_enum_is_one_the_catalog_schema_lists() {
+        lists(
+            "Binding",
+            Shape::Catalog,
+            &["/$defs/binding"],
+            &variants!(Binding: Cli Http Mcp),
+        );
+        lists(
+            "Level",
+            Shape::Catalog,
+            &["/$defs/level"],
+            &variants!(Level: L1 L2),
+        );
+        lists(
+            "Effect",
+            Shape::Catalog,
+            &["/$defs/effect"],
+            &variants!(Effect: Read Write Destructive),
+        );
+        lists(
+            "Idempotency",
+            Shape::Catalog,
+            &["/$defs/idempotency"],
+            &variants!(Idempotency: ReplaySafe ContentKeyed Appends Once),
+        );
+        lists(
+            "ValueType",
+            Shape::Catalog,
+            &["/$defs/argument/properties/valueType"],
+            &variants!(ValueType: Boolean Integer Number String Path Enum Json),
+        );
+        lists(
+            "On",
+            Shape::Catalog,
+            &["/$defs/on"],
+            &variants!(On: Collection Item),
+        );
+        lists(
+            "Rule",
+            Shape::Catalog,
+            &[
+                "/$defs/constraintNames/properties/rule",
+                "/$defs/constraintRequires/properties/rule",
+                "/$defs/constraintForbids/properties/rule",
+            ],
+            &variants!(Rule: AtLeastOne ExactlyOne AtMostOne Requires Forbids),
+        );
+    }
+
+    #[cfg(feature = "validate")]
+    #[test]
+    fn the_arguments_of_an_operation_write_the_members_of_their_schemas() {
+        holds(
+            "Argument",
+            (Shape::Catalog, "/$defs/argument"),
+            &full_argument(),
+            &Argument {
+                name: String::new(),
+                value_type: ValueType::String,
+                possible_values: Vec::new(),
+                required: false,
+                repeatable: false,
+                default: None,
+                default_note: None,
+                domain: None,
+                help: String::new(),
+                cli: None,
+                extensions: BTreeMap::new(),
+            },
+            &[],
+        );
+        holds(
+            "Cli",
+            (Shape::Catalog, "/$defs/cli"),
+            &full_cli(),
+            &Cli {
+                position: None,
+                variadic: false,
+                short: None,
+                value_name: None,
+                env: None,
+                comma_list: false,
+                count: false,
+                extensions: BTreeMap::new(),
+            },
+            &[],
+        );
+        let items = [
+            ArgumentItem::Defined(Box::new(full_argument())),
+            ArgumentItem::Named("limit".to_string()),
+        ];
+        for item in &items {
+            let def = match item {
+                ArgumentItem::Defined(_) => "/$defs/argument",
+                ArgumentItem::Named(_) => "/$defs/argumentName",
+            };
+            validates(Shape::Catalog, def, item);
+        }
+        chooses(
+            "ArgumentItem",
+            Shape::Catalog,
+            "/$defs/operation/properties/arguments/items",
+            &["#/$defs/argument", "#/$defs/argumentName"],
+        );
+    }
+
+    #[cfg(feature = "validate")]
+    #[test]
+    fn a_collection_and_its_query_write_the_members_of_their_schemas() {
+        let full = full_collection();
+        holds(
+            "CollectionDoc",
+            (Shape::Catalog, "/$defs/collection"),
+            &full,
+            &empty_collection(),
+            &[],
+        );
+        holds(
+            "CollectionSummary",
+            (Shape::Catalog, "/$defs/collectionSummary"),
+            &full.summary_value(),
+            &empty_collection().summary_value(),
+            &[],
+        );
+        holds(
+            "TreeEntry",
+            (Shape::Catalog, "/$defs/treeEntry"),
+            &full.operations[0],
+            &TreeEntry {
+                operation: String::new(),
+                summary: String::new(),
+                effect: Effect::Read,
+                on: None,
+            },
+            &[],
+        );
+        let query = full_query();
+        holds(
+            "Query",
+            (Shape::Catalog, "/$defs/query"),
+            &query,
+            &Query {
+                default_sort: Vec::new(),
+                fields: Vec::new(),
+                relations: Vec::new(),
+                limits: query.limits,
+            },
+            &[],
+        );
+        holds(
+            "QueryField",
+            (Shape::Catalog, "/$defs/queryField"),
+            &query.fields[0],
+            &QueryField {
+                name: String::new(),
+                value_type: ValueType::String,
+                possible_values: Vec::new(),
+                domain: None,
+                repeatable: false,
+                operators: Vec::new(),
+                sortable: false,
+                help: String::new(),
+            },
+            &[],
+        );
+        holds(
+            "Relation",
+            (Shape::Catalog, "/$defs/queryRelation"),
+            &query.relations[0],
+            &Relation {
+                name: String::new(),
+                collection: String::new(),
+                many: false,
+                max_limit: None,
+                fields: None,
+            },
+            &[],
+        );
+        holds(
+            "Limits",
+            (Shape::Catalog, "/$defs/queryLimits"),
+            &query.limits,
+            &Limits {
+                depth: 0,
+                conditions: 0,
+                list_items: 0,
+                max_limit: 0,
+            },
+            &[],
+        );
+    }
+
+    #[cfg(feature = "validate")]
+    #[test]
+    fn the_tree_and_the_schemas_documents_write_the_members_of_their_schemas() {
+        holds(
+            "TreeDoc",
+            (Shape::Catalog, "/$defs/tree"),
+            &TreeDoc {
+                binding: Binding::Cli,
+                level: Level::L2,
+                surface: "v1".to_string(),
+                arguments: vec![full_argument()],
+                collections: vec![full_collection()],
+                query: Some("read a page".to_string()),
+                operations: full_collection().operations,
+                extensions: extensions(),
+            },
+            &TreeDoc {
+                binding: Binding::Cli,
+                level: Level::L1,
+                surface: String::new(),
+                arguments: Vec::new(),
+                collections: Vec::new(),
+                query: None,
+                operations: Vec::new(),
+                extensions: BTreeMap::new(),
+            },
+            &[],
+        );
+        let input = Map::from_iter([("format".to_string(), json!("csv"))]);
+        holds(
+            "SchemasDoc",
+            (Shape::Catalog, "/$defs/schemas"),
+            &SchemasDoc {
+                operation: "pages.get".to_string(),
+                schemas: Map::from_iter([("Input".to_string(), json!({"type": "object"}))]),
+                rejects: vec![vec![input]],
+            },
+            &SchemasDoc {
+                operation: String::new(),
+                schemas: Map::new(),
+                rejects: Vec::new(),
+            },
+            &[],
+        );
+    }
+
+    #[cfg(feature = "validate")]
+    #[test]
+    fn an_operation_and_its_parts_write_the_members_of_their_schemas() {
+        let fields = Fields {
+            records: "/items".to_string(),
+            paths: vec!["name".to_string()],
+            keep: vec!["id".to_string()],
+            default: vec!["name".to_string()],
+        };
+        holds(
+            "Fields",
+            (Shape::Catalog, "/$defs/fields"),
+            &fields,
+            &Fields {
+                records: String::new(),
+                paths: Vec::new(),
+                keep: Vec::new(),
+                default: Vec::new(),
+            },
+            &[],
+        );
+
+        let report = Output::Report {
+            schema_ref: schema_ref("Page"),
+            schema_version: "1.1".to_string(),
+            batch: true,
+            when: Some("quiet is true".to_string()),
+            fields: Some(fields),
+        };
+        let stream = Output::Stream {
+            schema_ref: schema_ref("Page"),
+            event_ref: schema_ref("Line"),
+            schema_version: "1.1".to_string(),
+            when: Some("follow is true".to_string()),
+        };
+        let artifact = Output::Artifact {
+            schema_ref: schema_ref("Page"),
+            media_type: "text/csv".to_string(),
+            schema_version: "1.1".to_string(),
+            when: Some("raw is true".to_string()),
+        };
+        holds(
+            "Output::Report",
+            (Shape::Catalog, "/$defs/outputReport"),
+            &report,
+            &Output::Report {
+                schema_ref: String::new(),
+                schema_version: "1.0".to_string(),
+                batch: false,
+                when: None,
+                fields: None,
+            },
+            // `report` is the default kind
+            &["kind"],
+        );
+        holds(
+            "Output::Stream",
+            (Shape::Catalog, "/$defs/outputStream"),
+            &stream,
+            &Output::Stream {
+                schema_ref: String::new(),
+                event_ref: String::new(),
+                schema_version: "1.0".to_string(),
+                when: None,
+            },
+            &[],
+        );
+        holds(
+            "Output::Artifact",
+            (Shape::Catalog, "/$defs/outputArtifact"),
+            &artifact,
+            &Output::Artifact {
+                schema_ref: String::new(),
+                media_type: String::new(),
+                schema_version: "1.0".to_string(),
+                when: None,
+            },
+            &[],
+        );
+        let outputs = [report, stream, artifact];
+        let defs: Vec<&str> = outputs
+            .iter()
+            .map(|output| match output {
+                Output::Report { .. } => "#/$defs/outputReport",
+                Output::Stream { .. } => "#/$defs/outputStream",
+                Output::Artifact { .. } => "#/$defs/outputArtifact",
+            })
+            .collect();
+        chooses("Output", Shape::Catalog, "/$defs/output", &defs);
+
+        let when = When {
+            name: "format".to_string(),
+            values: vec![json!("csv")],
+        };
+        holds(
+            "When",
+            (Shape::Catalog, "/$defs/constraintCondition"),
+            &when,
+            &When {
+                name: String::new(),
+                values: Vec::new(),
+            },
+            &[],
+        );
+        let constraint = |rule, when: Option<When>, full: bool| Constraint {
+            rule,
+            names: if full && when.is_none() {
+                vec!["from".to_string(), "to".to_string()]
+            } else {
+                Vec::new()
+            },
+            targets: if full && when.is_some() {
+                vec!["delimiter".to_string()]
+            } else {
+                Vec::new()
+            },
+            when,
+            code: full.then(|| "INPUT_CONFLICT".to_string()),
+            help: full.then(|| "Give one.".to_string()),
+            extensions: if full { extensions() } else { BTreeMap::new() },
+        };
+        for (def, rule, condition) in [
+            ("/$defs/constraintNames", Rule::AtMostOne, None),
+            (
+                "/$defs/constraintRequires",
+                Rule::Requires,
+                Some(when.clone()),
+            ),
+            ("/$defs/constraintForbids", Rule::Forbids, Some(when)),
+        ] {
+            holds(
+                "Constraint",
+                (Shape::Catalog, def),
+                &constraint(rule, condition.clone(), true),
+                &constraint(rule, condition, false),
+                &[],
+            );
+        }
+
+        let validator = Validator {
+            arguments: vec!["from".to_string()],
+            code: "RANGE_INVALID".to_string(),
+            description: "from is before to".to_string(),
+            extensions: extensions(),
+        };
+        holds(
+            "Validator",
+            (Shape::Catalog, "/$defs/validator"),
+            &validator,
+            &Validator {
+                arguments: Vec::new(),
+                code: String::new(),
+                description: String::new(),
+                extensions: BTreeMap::new(),
+            },
+            &[],
+        );
+        let input = InputDoc {
+            max_bytes: 1024,
+            batch: true,
+            max_items: Some(10),
+        };
+        let empty_input = InputDoc {
+            max_bytes: 0,
+            batch: false,
+            max_items: None,
+        };
+        holds(
+            "InputDoc",
+            (Shape::Catalog, "/$defs/input"),
+            &input,
+            &empty_input,
+            &[],
+        );
+        holds(
+            "OperationDoc",
+            (Shape::Catalog, "/$defs/operation"),
+            &OperationDoc {
+                operation: "pages.delete".to_string(),
+                summary: "Delete a page".to_string(),
+                effect: Effect::Destructive,
+                on: Some(On::Item),
+                idempotency: Some(Idempotency::Once),
+                effect_note: Some("Its history goes too.".to_string()),
+                monitor: Some("jobs.get".to_string()),
+                arguments: vec![ArgumentItem::Named("id".to_string())],
+                constraints: vec![constraint(Rule::AtMostOne, None, true)],
+                validators: vec![validator],
+                errors: vec!["PAGE_NOT_FOUND".to_string()],
+                outputs: outputs.to_vec(),
+                input,
+                examples: vec![Map::new()],
+                extensions: extensions(),
+            },
+            &OperationDoc {
+                operation: String::new(),
+                summary: String::new(),
+                effect: Effect::Read,
+                on: None,
+                idempotency: None,
+                effect_note: None,
+                monitor: None,
+                arguments: Vec::new(),
+                constraints: Vec::new(),
+                validators: Vec::new(),
+                errors: Vec::new(),
+                outputs: Vec::new(),
+                input: empty_input,
+                examples: Vec::new(),
+                extensions: BTreeMap::new(),
+            },
+            &[],
         );
     }
 }

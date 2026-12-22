@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "SchemaPlanReview2",
+    "role": "reviewer"
+  },
+  "at": "2026-12-22T11:49:56.635448681Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "schema-from-code",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:bfdd16b2a9ef90459463000caa21260c0db317a62ce624d11fc5f495fb3e3322",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "The seven problem functions keep their names and return `/pointer message` lines. Wording may change. They accept what the published schema accepts. The package's `Wire` export becomes Effect Schema declarations.",
+    "prefix": "validate entry and the release\n\n",
+    "suffix": "\n\n`atip`, `atip-check` and `@mon"
+  },
+  "file_ref": ".canon/changes/schema-from-code/brief.md:111",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAES7PC86B78JX24FN5BQ8H6",
+  "reviewed_sha": "4920ae6394530e1da3bdb81dbd46fa3abe0ee7af",
+  "reviewer": "SchemaPlanReview2",
+  "round": 1,
+  "schema": 3,
+  "seq": 4,
+  "severity": "should_fix",
+  "summary": "P2. The break of the package interface is wider than the `Wire` export and no unit owns the rest. packages/atip/src/index.ts re-exports all of wire.ts, which also exports `wireProblems` (its parameter is a zod type), `isValidStreamEventId` (used by core.ts and http.ts), `STREAM_EVENT_ID_PATTERN`, `Json` and about 33 document types such as Envelope, Meta and CliInput, derived from the zod shapes. Neither the brief nor U1/U2 says where these go, and export-surface.json and exports.test.ts do not guard the types, so they can disappear with every verify command green. Fix: state which are kept and which change, assign them to src/wire/index.ts, add the types to the public type check, and name each break in the changelog.",
+  "worktree_dirty": false
+}
