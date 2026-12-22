@@ -1,0 +1,66 @@
+{
+  "schema": "prior-art-receipt/1",
+  "subsystemKind": "conformance-checker",
+  "resolution": "internal-reuse",
+  "createdAt": "2026-12-22T19:05:59.984833589Z",
+  "createdBySession": "ses_9791dfe28056f869540c1f13",
+  "canonBriefPath": ".canon/changes/malformed-argv/brief.md",
+  "canonBriefSha256": "e55a0d1931fb6d3f20dbf3c2f88a96ded8c2a22788b0fbc7fea2784f72435bd3",
+  "vaultSearches": [
+    {
+      "query": "malformed argv refusal",
+      "hitsCount": 10,
+      "decision": "referenced",
+      "reason": "The hits are the split of the specification and the checker's level review of this repository. None defines which argv is malformed. The brief compares POSIX, argparse, commander, parseArgs and clap."
+    }
+  ],
+  "memorySearches": [
+    {
+      "query": "atip malformed argv SYNTAX UNKNOWN_ARGUMENT",
+      "hitsCount": 10,
+      "takeaway": "No recorded decision defines malformed argv. A recorded ruling fixes field of a batch element that is no object; this change leaves it as it is."
+    },
+    {
+      "query": "atip-check idempotency key another payload",
+      "hitsCount": 10,
+      "takeaway": "No recorded decision says how the checker makes another payload."
+    }
+  ],
+  "siblingDocsChecked": [
+    {
+      "repo": "monotide-haus/atip",
+      "path": "spec/ATIP-0033-cli-command-line.md",
+      "sha256": "1957b1d1c1690c2c734a3b65f9f6c080354b427d989d752b7cf795763d888e97",
+      "decision": "adopted",
+      "reason": "Sections 2.4 and 2.5 hold the cases and their order."
+    },
+    {
+      "repo": "monotide-haus/atip",
+      "path": "spec/ATIP-0034-cli-input.md",
+      "sha256": "c5207e9278c0361b17910055dcb01614e95b86c0e70bd8c815b006f7f8f614c2",
+      "decision": "adopted",
+      "reason": "Section 3.2: the order of the refusals of a command line and its input document."
+    },
+    {
+      "repo": "monotide-haus/atip",
+      "path": "spec/ATIP-0024-request-processing.md",
+      "sha256": "24c03dbad399788d45df96c9bb410528e4e70d9f47cefc493079030ec25dad02",
+      "decision": "adopted",
+      "reason": "Section 1.1: input is validated before an idempotency key is reserved, so another payload must be valid."
+    },
+    {
+      "repo": "monotide-haus/atip",
+      "path": "spec/ATIP-0002-errors.md",
+      "sha256": "70ec4b8022ca2073cd64a860345ac52fae2725490dad0c37bd1807edfb14d0f1",
+      "decision": "adopted",
+      "reason": "Section 4: the codes and reasons the cases answer with; none is added."
+    }
+  ],
+  "adoptedInternalRefs": [
+    {
+      "repo": "monotide-haus/atip",
+      "path": "crates/atip/src/domain.rs",
+      "note": "The checker judges a changed value with the crate's own reading of a domain."
+    }
+  ]
+}
