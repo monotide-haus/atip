@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "SchemaPlanReview3",
+    "role": "reviewer",
+    "session_id": "01a29de7-69a7-71bc-96a2-c16620407757"
+  },
+  "at": "2026-12-22T13:24:50.095654030Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "schema-from-code",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:48d167e1a2294fddcf473cd5bbc79944447275b974fe5c29b2e8447a57ddeedb",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "Its documents are the 1,074 JSON and NDJSON files of `examples/`, 848 of them invalid. It adds the repository files that follow the five other schemas, and one-step mutations of both. It adds the pattern cases of `scripts/regex-cases.json`, 1e300, negative zero and an integer above 2^53. It passes when no `$id`, verdict, name, reference or component differs. Other differences between the files are listed in `schema-generated/DIFFERENCES.md`, which the owner has read.",
+    "prefix": "o, where any difference fails.\n\n",
+    "suffix": "\n\nThe parity script writes those"
+  },
+  "file_ref": ".canon/changes/schema-from-code/brief.md:111",
+  "kind": "finding",
+  "review_id": "01MAEYQS5QS7SP59NPN7YQGDCQ",
+  "reviewed_sha": "9fc8f3761da6085639ad5dd944162f7232296b13",
+  "reviewer": "SchemaPlanReview3",
+  "round": 3,
+  "schema": 3,
+  "seq": 2,
+  "severity": "note",
+  "summary": "P3. No unit writes schema-generated/DIFFERENCES.md, and a hand-written one sits in the directory where `--check` fails on a file with no declaration (brief.md:93). Harm: the list the owner is to read before step 2 may be missed or may fail validate.sh. Fix: have U3 name the script that writes it, and exempt it from `--check`.",
+  "worktree_dirty": false
+}

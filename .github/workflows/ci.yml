@@ -3,8 +3,10 @@ name: CI
 # One job per OS, the same steps `just ci` runs locally, in the same order:
 #   scripts/validate.sh                      the examples against the schemas, the spec's cross-references, the rules of ATIP-0000 11
 #                                            over spec/ (against SPECS_BASE), the schema copy of crates/atip/schema/ against
-#                                            schema/, the plan digest vectors and the Rust column of the pattern record
-#                                            (crates/regex-parity)
+#                                            schema/, schema-generated/ against its declarations and against the hand-written
+#                                            schemas (scripts/schemas.ts, scripts/schema-parity.ts and
+#                                            crates/atip/tests/schema_parity.rs), the plan digest vectors and the Rust column of
+#                                            the pattern record (crates/regex-parity)
 #   scripts/check_visibility.sh              no pub(super) / pub(in ..) in crate sources
 #   cargo fmt --check                        formatting
 #   cargo clippy --workspace -D warnings     lints (the lint set is [workspace.lints] in Cargo.toml; docs/rust-coding-rules.md),

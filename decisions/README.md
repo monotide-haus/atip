@@ -8,6 +8,6 @@ to [D44](decisions.gen.md#decisions-D44) is kept as taken, so a section number i
 took it; the `atip/1` spec is at the tag `v1.6.2`, and the guide that mapped the 1.2 sections to the 1.3 ones went with
 it. Non-normative documents cite a record as `decisions/D<n>` ([D48](decisions.gen.md#decisions-D48)).
 
-The canonical index of decision records lives in [decisions.json](decisions.json), validated by
-[decisions.schema.json](decisions.schema.json), and the generated table of all records is in
-[decisions.gen.md](decisions.gen.md).
+The canonical index of decision records lives in [decisions.json](decisions.json), in the shape of
+[decisions.schema.json](decisions.schema.json), which `bun run scripts/schemas.ts --check` holds it to
+([D68](decisions.gen.md#decisions-D68)), and the generated table of all records is in [decisions.gen.md](decisions.gen.md).
