@@ -74,7 +74,7 @@ The rule judges the failure of five pieces of an operation's code: the handler, 
 Every other code is undeclared, core codes included. Examples are `UNVERIFIABLE`, `PLAN_STALE` without `commit`, and a code only another operation or `defineTool({ errors })` lists. To answer one, the operation lists it in `errors`. The core's own refusals are not judged.
 
 - **One set on every binding:** it is read from the CLI catalog. The HTTP and MCP catalogs drop `input.batch`, and would refuse `BATCH_INCOMPLETE` there alone.
-- **A returned `INTERNAL`** is implied, so the message and data its author wrote pass as today. Only a reconciler may not answer it (F3).
+- **A returned `INTERNAL`** keeps its code, which is implied, and nothing else. It is answered, logged and keyed as an undeclared failure (F2, F3), also when the operation lists it. Its text is usually that of an error the code caught, and a caller can do nothing with it.
 
 Source: packages/atip/src/core.ts:245-246 and 776-788, packages/atip/src/catalog.ts:261-280, 556-572 and 842-856, ATIP-0022 5.2
 
@@ -87,9 +87,12 @@ The defect hook receives one `UndeclaredFailure`, a new export of `@monotide/ati
 - `operation`: the operation id;
 - `code`: the undeclared code, or `(malformed code)` for a value that is neither a core code nor within the grammar and the 63 characters of ATIP-0002 2.1;
 - `cause`: the failure as the code returned it, raw code included;
-- `message`: `<operation> failed with <code>, which the operation does not declare`.
+- `requestId`: the request's `x-request-id`, when the host gives one; the package never makes one;
+- `message`: `<operation> failed with <code>, which the operation does not declare`, or `<operation> returned INTERNAL`; then ` (request <id>)` when there is an id.
 
 A cast can carry any string as a code, such as text of an upstream answer. The placeholder keeps it from breaking or forging a log line, or carrying a secret into it.
+
+`requestId` is the `x-request-id` member of what `requestMeta` of `fetchHandler` returned for the request. Only 1 to 128 letters, digits, `.`, `_`, `:` and `-` are taken, for the same reason. The CLI, MCP and `handle` have no such member, so it is absent there.
 
 The hooks keep their signatures: `defect` of `handle` and `handleBatch`, and `observe` of `fetchHandler`. Its event carries the value as `error`. Its `code` and `status` are those of the answer: `INTERNAL` with `500`, or with `200` on a stream. After a reconciler they are the `REQUIRED` code and its status (F3).
 
@@ -103,13 +106,15 @@ Each undeclared failure is logged once:
 
 The line never holds the failure's own message or `cause`. The CLI writes it through the `stderr` of its `CliIo`, every other path through `console.error`, as the report of an `observe` that throws is written today. That report stays, beside the line.
 
+The documentation of both hooks warns that `cause` is the raw error: written as it is to a log or a trace, it can carry a person's text or a secret. A log takes `operation`, `code` and `requestId`.
+
 Source: packages/atip/src/core.ts:757-788, packages/atip/src/http.ts:57-68, 284-301, 467-515 and 887-895, packages/atip/src/cli.ts:17 and 560-564, packages/atip/src/mcp.ts:201 and 424-428, packages/atip/src/codes.ts:33, ATIP-0002 2.1
 
 ### F3 Idempotency keys
 
 | Code that fails undeclared | Answer | Key |
 |---|---|---|
-| handler or `commit` | `INTERNAL` | `unknown`, as after a throw, whatever the code's condition says |
+| handler or `commit`, a returned `INTERNAL` included | `INTERNAL` | `unknown`, as after a throw, whatever the code's condition says |
 | `plan` | `INTERNAL` | released: a plan makes no effect |
 | `context` resolver | `INTERNAL` | none reserved yet |
 | reconciler, a returned `INTERNAL` included | the operation's `REQUIRED` code, as when a reconciler throws | stays `unknown` |
@@ -222,6 +227,7 @@ Source: packages/atip/src/core.ts:642-687
 | a code of another operation or of `defineTool({ errors })` is answered | `INTERNAL` | list the error in the operation's `errors` |
 | a core code the operation neither implies nor lists is answered | `INTERNAL` | list it, such as `CoreErrors.UNVERIFIABLE` |
 | a code in no registry is `INTERNAL` with its message and data | `INTERNAL` without them | define and list it |
+| an `INTERNAL` a handler returns keeps its message and data, and settles the key | the fixed message, no data, and the key stays `unknown` | declare a code of your own for what a caller can act on |
 | a reconciler's `INTERNAL` settles the key | the `REQUIRED` refusal; the key stays `unknown` | answer `unknown`, or a declared code |
 | a domain keyword outside the profile, deep down, is accepted | `defineTool` throws | remove it or make it a validator |
 | a zod pattern with the flag `i`, `m` or `s` is published without it, on a plain argument too | `defineTool` throws, naming the flag | write both cases, as in `[Aa]`, and drop the flag |
@@ -304,6 +310,8 @@ Source: monotide-haus/atip#211, packages/atip/src/core.ts:393-397 and 1139-1165,
 |---|---|---|
 | F1 | declared, validator and `CURSOR_INVALID` (with `cursor`) codes are answered; `BATCH_INCOMPLETE` of a batch operation is answered on HTTP as on the CLI | another operation's code, unlisted `UNVERIFIABLE` and an unregistered code answer `INTERNAL`, from handler, `context`, `plan` and `commit` |
 | F2 | `defect` and `observe` receive operation, code and cause once; stderr stays empty | with no hook (`stderr` of `CliIo`, `console.error` for MCP and HTTP), one line names both |
+| F2, returned `INTERNAL` | the answer has the fixed message, and the hook gets the `UndeclaredFailure` once | neither the answer nor the line holds the message or data the handler wrote; a keyed repeat does not get a stored `500` |
+| F2, request id | with `x-request-id` from `requestMeta`, the hook's value and the line hold it | without one, or with one outside the grammar, `requestId` is absent and the line has no request part |
 | F2, hook missed | a stream read to its end is observed with the failure, and stderr stays empty | the client cancels after the first event and the handler then fails undeclared: `observe` ran once without it, and stderr has one line; a hook that throws: one line for the failure |
 | F2, content | a well-formed code is printed | a code with a line break is printed as `(malformed code)`, on one line; no answer or line holds the failure's message or data |
 | F3 | a declared refusal releases a key; a declared `FAILED` settles it | after an undeclared refusal of the handler, and of `commit`, the key is `unknown` and the repeat reconciles; after one of `plan`, the key is released and the repeat runs |
