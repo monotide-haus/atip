@@ -13,6 +13,39 @@ versions are at the top.
 - **`@monotide/atip/generate`** exports the two halves of the command, `readCatalog` and `clientSource`, for a script that
   has the server's handler in the same repository.
 
+## TypeScript 0.9.2 (2026-12-23)
+
+- **A refused second run keeps an unknown key (ATIP-0043 1 step 8, revision 4.0).** A `replay-safe` operation without
+  `reconciliation` runs again when a repeat finds the outcome under its key unknown. When that run was refused, as a
+  destructive commit is with `PLAN_STALE` after the first one already deleted, the key was released, and another payload
+  under it started new work. The key now stays unknown. What changes for callers: the commit of a new preview under that
+  key is `IDEMPOTENCY_KEY_CONFLICT`. Fix: see what the first request did, then use a new key. A refused first request
+  still leaves its key free.
+
+## Checker atip-check 0.14.0 (2026-12-23)
+
+A Rust tool raises the crate `atip` to 0.10.0 first: on an earlier version, a `destructive` operation that takes
+`idempotencyKey` fails `L2.destructive-key`.
+
+- **`L2.destructive-key` sends three more exchanges (ATIP-0043 1 steps 2 to 4 and 8; issues #235 and #236).** Two commits
+  of one plan with one fresh key at once must both answer the one commit. A commit of another plan under the key of a
+  commit must be `IDEMPOTENCY_KEY_CONFLICT` at `/idempotencyKey`. After a commit refused for a stale digest, the commit
+  with the right digest under the same key must commit. A tool author reserves the key atomically before the work, lets
+  a repeat wait for it, and frees the key of a refused request.
+- **For a user of the library:** `Driver::send_together` and `Runner::run_concurrently` take the copy to continue, or
+  none for a fresh one.
+
+## Crate atip 0.10.0 (2026-12-23)
+
+- **A refused request leaves its key free (ATIP-0043 1 step 8, revision 4.0; issue #235).** `idempotency::run` settled
+  every key as known or unknown, so a commit refused with `PLAN_STALE` kept its key, and the commit of the next preview
+  under it was `IDEMPOTENCY_KEY_CONFLICT`. A refused request now releases the key it reserved; a refused repeat of an
+  unknown outcome keeps it.
+- **What changes for a tool author.** The work of `run` returns `(Value, Finish)` instead of `(Value, bool)`: for `true`
+  give `Finish::Known`, for `false` `Finish::Unknown`, and for a refusal (`error.refused: true`) `Finish::Refused`.
+  `Settled` has the new variant `Released`: a `Store` of its own removes the reservation on it, and a claim that waited
+  on the holder then finds the key free.
+
 ## Checker atip-check 0.13.0 (2026-12-23)
 
 Raise `@monotide/atip` to 0.9.1 first: a tool on an earlier version with a `destructive` operation that takes

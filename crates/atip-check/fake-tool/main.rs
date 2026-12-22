@@ -32,7 +32,7 @@ use atip::doc::{
     Argument, Constraint, Fields, Idempotency, InputDoc, Level, On, OperationDoc, Output, Validator,
 };
 use atip::help::{self, Resolved};
-use atip::idempotency::{self, Attempt};
+use atip::idempotency::{self, Attempt, Finish};
 use atip::input::{Process, Received};
 use atip::{
     ArgRow, CodeInfo, Collection, Condition, Envelope, Error, Meta, Op, ReasonInfo, Step, Table,
@@ -1580,16 +1580,26 @@ fn items_purge(request: &atip::input::Request) -> Reply {
     else {
         return purge(request);
     };
-    let Some((key, fingerprint)) = reservation(OPERATION, given, args) else {
+    let mut payload = args.clone();
+    // seeded: the key is not bound to the digest, so a commit of another plan replays the first
+    if seeded("digestUnbound") {
+        payload.remove("planDigest");
+    }
+    let Some((key, fingerprint)) = reservation(OPERATION, given, &payload) else {
         return failure(Some(OPERATION), Error::core("INTERNAL", "no digest"));
     };
     let mut first = None;
     let ran = idempotency::run(&keys::FileStore::default(), &key, &fingerprint, |_| {
         let reply = purge(request);
-        // a refusal did nothing, so a repeat runs again
         let answer = match &reply {
-            Reply::One(Envelope::Success { data, .. }) => (data.clone(), true),
-            _ => (Value::Null, false),
+            Reply::One(Envelope::Success { data, .. }) => (data.clone(), Finish::Known),
+            // a refusal did nothing, so its key is free for the commit of the next preview
+            Reply::One(Envelope::Failure { error, .. })
+                if error.refused() && !seeded("refusedKeyKept") =>
+            {
+                (Value::Null, Finish::Refused)
+            }
+            _ => (Value::Null, Finish::Unknown),
         };
         first = Some(reply);
         answer
@@ -1738,7 +1748,7 @@ fn jobs_create(request: &atip::input::Request) -> Reply {
     let job = format!("k-{}", &key.as_str()[..32]);
     let ran = idempotency::run(&keys::FileStore::default(), &key, &fingerprint, |attempt| {
         if dry {
-            return (json!(true), true);
+            return (json!(true), Finish::Known);
         }
         let recorded = match attempt {
             Attempt::First => record(&job, &name, &outcome).is_ok(),
@@ -1746,9 +1756,9 @@ fn jobs_create(request: &atip::input::Request) -> Reply {
             Attempt::Repeat => stored(&job).is_some(),
         };
         if recorded {
-            (json!(job), true)
+            (json!(job), Finish::Known)
         } else {
-            (Value::Null, false)
+            (Value::Null, Finish::Unknown)
         }
     });
     match ran {

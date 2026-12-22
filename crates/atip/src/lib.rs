@@ -47,7 +47,7 @@
 //! - [`plan`]: the plan of a destructive operation, its digest, the preview and commit steps, the gate and the stop
 //!   part-way (ATIP-0041 1, ATIP-0002 3.2).
 //! - [`idempotency`]: idempotency keys (ATIP-0043 1): the scope, the payload fingerprint, the atomic claim of a [`Store`],
-//!   replay and conflict.
+//!   replay, conflict and the release of a refused request's key.
 //! - [`fields`]: field selection and the two scopes of projection, and the checks of a `fields` declaration (ATIP-0030,
 //!   ATIP-0029 1, ATIP-0032 2).
 //! - `check` (feature `validate`): the rules of the core and the three bindings that JSON Schema cannot state, over

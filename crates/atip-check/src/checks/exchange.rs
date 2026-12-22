@@ -2,6 +2,7 @@
 //! commit, dry run, idempotency, accepted work, streams, the guide, search and the effects of what changes nothing.
 
 use std::collections::BTreeSet;
+use std::rc::Rc;
 
 use serde_json::{json, Map, Value};
 
@@ -27,7 +28,7 @@ pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
     if ctx.runs("L2.destructive-preview") {
         destructive(ctx)?;
     }
-    if ctx.runs("L2.destructive-key") {
+    if ctx.runs(DESTRUCTIVE_KEY) {
         destructive_key(ctx)?;
     }
     if ctx.runs("L2.dry-run") {
@@ -489,9 +490,7 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
                 continue;
             };
             let digest = data["planDigest"].as_str().unwrap_or_default();
-            let mut stale = digest.to_string();
-            let last = stale.pop().unwrap_or('0');
-            stale.push(if last == '0' { '1' } else { '0' });
+            let stale = stale_digest(digest);
             let refused = ctx.send(&Request::step(&commit).with("planDigest", json!(stale)))?;
             let leads = refused.next(0).is_some_and(|step| {
                 step.operation == op
@@ -528,11 +527,7 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
                 }
             }
             let committed = ctx.send_after(&preview, &Request::step(&commit).measured())?;
-            if !committed.succeeded()
-                || committed
-                    .data()
-                    .is_none_or(|data| data["committed"] != true)
-            {
+            if !has_committed(&committed) {
                 ctx.fail_at(
                     IDS[3],
                     &committed,
@@ -564,92 +559,194 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
     Ok(())
 }
 
+/// `digest` with its last character changed: the digest of a plan that is gone.
+fn stale_digest(digest: &str) -> String {
+    let mut stale = digest.to_string();
+    let last = stale.pop().unwrap_or('0');
+    stale.push(if last == '0' { '1' } else { '0' });
+    stale
+}
+
+/// Whether `answer` reports a commit that was carried out.
+fn has_committed(answer: &Answer) -> bool {
+    answer.succeeded() && answer.data().is_some_and(|data| data["committed"] == true)
+}
+
 fn commits_with_key(op: &Value, arguments: &[Value]) -> bool {
     op["effect"] == "destructive" && takes(arguments, "idempotencyKey")
 }
 
+const DESTRUCTIVE_KEY: &str = "L2.destructive-key";
+
 /// `L2.destructive-key`: the key of a destructive operation is the commit's. A preview neither reserves it nor is compared
 /// with it (ATIP-0043 1 step 7) and the plan digest does not cover it (ATIP-0041 1.2), so a commit with a key follows a
-/// preview with that key and a preview without one; the commit repeated with its key answers the first answer
-/// (ATIP-0043 1 step 3).
+/// preview with that key and a preview without one. The key then keeps the rules of ATIP-0043 1: the commit repeated
+/// answers the first answer (step 3), a commit of another plan is a conflict (step 4), two commits at once run once
+/// (steps 2 and 3), and a refused commit leaves the key free (step 8).
 fn destructive_key(ctx: &mut Ctx<'_>) -> Res<()> {
-    const ID: &str = "L2.destructive-key";
-    const KEY: &str = "atip-check-key-4";
     let ops = operations_where(ctx, commits_with_key);
     if ops.is_empty() {
-        ctx.set(ID, CheckResult::Unsupported);
+        ctx.set(DESTRUCTIVE_KEY, CheckResult::Unsupported);
         return Ok(());
     }
     for op in ops {
         let Some(invocation) = ctx.fixture.entries(&op).preview.first().cloned() else {
             missing(
                 ctx,
-                ID,
+                DESTRUCTIVE_KEY,
                 format!("{op} is destructive and the fixture lists no preview of it"),
             );
             continue;
         };
         let plain = Request::new(op, invocation.arguments);
-        let keyed = plain.clone().with("idempotencyKey", json!(KEY));
-        for (previewed, how) in [
-            (plain, "without a key"),
-            (keyed.clone(), "with the same key"),
-        ] {
-            let preview = ctx.send(&previewed)?;
-            ctx.keep(&preview);
-            if !ctx.listed_ok(ID, &preview) {
-                continue;
-            }
-            let digest = preview.data().map(|data| data["planDigest"].clone());
-            let commit = keyed
-                .clone()
-                .with("commit", json!(true))
-                .with("planDigest", digest.unwrap_or_default());
-            let committed = ctx.send_after(&preview, &commit)?;
-            if committed
-                .data()
-                .is_none_or(|data| data["committed"] != true)
-            {
-                ctx.fail_at(
-                    ID,
-                    &committed,
-                    format!(
-                        "a commit with a key after a preview {how} answered {}, not committed: true",
-                        committed.outcome_words()
-                    ),
-                );
-                continue;
-            }
-            let repeat = ctx.send_after(&preview, &commit.measured())?;
-            if !repeat.succeeded() || identity(&repeat) != identity(&committed) {
-                ctx.fail_at(
-                    ID,
-                    &repeat,
-                    format!(
-                        "the commit repeated with its key answered {}, not the first answer",
-                        repeat.outcome_words()
-                    ),
-                );
-            } else if !repeat.changes.is_empty() {
-                ctx.fail_at(
-                    ID,
-                    &repeat,
-                    format!(
-                        "the commit repeated with its key changed {}",
-                        repeat.changes.join(", ")
-                    ),
-                );
-            }
-            // the state has changed, so the preview may be refused by a precondition: only the key must not refuse it
-            let again = ctx.send_after(&preview, &keyed)?;
-            if again.code() == Some("IDEMPOTENCY_KEY_CONFLICT") {
-                ctx.fail_at(
-                    ID,
-                    &again,
-                    "a preview under the key of a commit was compared with the commit",
-                );
-            }
-        }
+        let keyed = plain
+            .clone()
+            .with("idempotencyKey", json!("atip-check-key-4"));
+        keyed_commit(ctx, &plain, &keyed, "without a key")?;
+        keyed_commit(ctx, &keyed, &keyed, "with the same key")?;
+        commits_at_once(ctx, &plain)?;
+        commit_after_refusal(ctx, &plain)?;
+    }
+    Ok(())
+}
+
+/// The answer of the preview `request`, in a copy kept for what follows it; `None` when it did not succeed.
+fn kept_preview(ctx: &mut Ctx<'_>, request: &Request) -> Res<Option<Rc<Answer>>> {
+    let preview = ctx.send(request)?;
+    ctx.keep(&preview);
+    Ok(ctx.listed_ok(DESTRUCTIVE_KEY, &preview).then_some(preview))
+}
+
+fn plan_digest(preview: &Answer) -> &str {
+    preview
+        .data()
+        .and_then(|data| data["planDigest"].as_str())
+        .unwrap_or_default()
+}
+
+/// The commit step of the preview `request` for the plan of `digest`.
+fn commit_of(request: &Request, digest: &str) -> Request {
+    request
+        .clone()
+        .with("commit", json!(true))
+        .with("planDigest", json!(digest))
+}
+
+/// After the preview `previewed`, the commit of `keyed` commits, its repeat answers the first answer, a commit of another
+/// plan under its key is refused as a conflict, and a preview under its key is not.
+fn keyed_commit(ctx: &mut Ctx<'_>, previewed: &Request, keyed: &Request, how: &str) -> Res<()> {
+    let Some(preview) = kept_preview(ctx, previewed)? else {
+        return Ok(());
+    };
+    let digest = plan_digest(&preview);
+    let commit = commit_of(keyed, digest);
+    let committed = ctx.send_after(&preview, &commit)?;
+    if !has_committed(&committed) {
+        ctx.fail_at(
+            DESTRUCTIVE_KEY,
+            &committed,
+            format!(
+                "a commit with a key after a preview {how} answered {}, not committed: true",
+                committed.outcome_words()
+            ),
+        );
+        return Ok(());
+    }
+    let repeat = ctx.send_after(&preview, &commit.measured())?;
+    if !repeat.succeeded() || identity(&repeat) != identity(&committed) {
+        ctx.fail_at(
+            DESTRUCTIVE_KEY,
+            &repeat,
+            format!(
+                "the commit repeated with its key answered {}, not the first answer",
+                repeat.outcome_words()
+            ),
+        );
+    } else if !repeat.changes.is_empty() {
+        ctx.fail_at(
+            DESTRUCTIVE_KEY,
+            &repeat,
+            format!(
+                "the commit repeated with its key changed {}",
+                repeat.changes.join(", ")
+            ),
+        );
+    }
+    // another digest is another payload, refused for the key before the plan is compared
+    let other = ctx.send_after(&preview, &commit_of(keyed, &stale_digest(digest)))?;
+    if other.code() != Some("IDEMPOTENCY_KEY_CONFLICT") || other.field() != Some("/idempotencyKey")
+    {
+        ctx.fail_at(
+            DESTRUCTIVE_KEY,
+            &other,
+            format!(
+                "a commit of another plan under the key of a commit answered {}, not IDEMPOTENCY_KEY_CONFLICT at /idempotencyKey",
+                other.outcome_words()
+            ),
+        );
+    }
+    // the state has changed, so the preview may be refused by a precondition: only the key must not refuse it
+    let again = ctx.send_after(&preview, keyed)?;
+    if again.code() == Some("IDEMPOTENCY_KEY_CONFLICT") {
+        ctx.fail_at(
+            DESTRUCTIVE_KEY,
+            &again,
+            "a preview under the key of a commit was compared with the commit",
+        );
+    }
+    Ok(())
+}
+
+/// Two commits of one plan at once with a fresh key both answer the one commit (ATIP-0043 1 steps 2 and 3).
+fn commits_at_once(ctx: &mut Ctx<'_>, plain: &Request) -> Res<()> {
+    // the pair joins the preview's copy: a plan may name what only that copy holds, such as a path or a time
+    let Some(preview) = kept_preview(ctx, plain)? else {
+        return Ok(());
+    };
+    let keyed = plain
+        .clone()
+        .with("idempotencyKey", json!("atip-check-key-5"));
+    let commit = commit_of(&keyed, plan_digest(&preview));
+    let pair = ctx.send_together(Some(&preview), &[commit.clone(), commit])?;
+    if pair.iter().any(|answer| !has_committed(answer)) || identity(&pair[0]) != identity(&pair[1])
+    {
+        ctx.fail_at(
+            DESTRUCTIVE_KEY,
+            &pair[1],
+            format!(
+                "two commits with one fresh key at once answered {} and {}, not one commit",
+                pair[0].outcome_words(),
+                pair[1].outcome_words()
+            ),
+        );
+    }
+    Ok(())
+}
+
+/// A commit refused for a stale digest leaves its key free: the commit with the right digest under the same key commits
+/// (ATIP-0043 1 step 8). A tool that does not refuse the stale digest is `L2.destructive-stale`'s.
+fn commit_after_refusal(ctx: &mut Ctx<'_>, plain: &Request) -> Res<()> {
+    let Some(preview) = kept_preview(ctx, plain)? else {
+        return Ok(());
+    };
+    let keyed = plain
+        .clone()
+        .with("idempotencyKey", json!("atip-check-key-6"));
+    let digest = plan_digest(&preview);
+    let refused = ctx.send_after(&preview, &commit_of(&keyed, &stale_digest(digest)))?;
+    if !refused.refused() {
+        return Ok(());
+    }
+    let committed = ctx.send_after(&preview, &commit_of(&keyed, digest))?;
+    if !has_committed(&committed) {
+        ctx.fail_at(
+            DESTRUCTIVE_KEY,
+            &committed,
+            format!(
+                "a commit under the key of a refused commit answered {}, not committed: true",
+                committed.outcome_words()
+            ),
+        );
     }
     Ok(())
 }
@@ -683,17 +780,16 @@ pub(crate) fn check_static(ctx: &mut Ctx<'_>) {
             }
         }
     }
-    if ctx.runs("L2.destructive-key") {
-        const ID: &str = "L2.destructive-key";
+    if ctx.runs(DESTRUCTIVE_KEY) {
         let ops = operations_where(ctx, commits_with_key);
         if ops.is_empty() {
-            ctx.set(ID, CheckResult::Unsupported);
+            ctx.set(DESTRUCTIVE_KEY, CheckResult::Unsupported);
         } else {
             for op in ops {
                 if ctx.fixture.entries(&op).preview.is_empty() {
                     missing(
                         ctx,
-                        ID,
+                        DESTRUCTIVE_KEY,
                         format!("{op} is destructive and the fixture lists no preview of it"),
                     );
                 }
@@ -1142,7 +1238,8 @@ fn idempotency_key(ctx: &mut Ctx<'_>) -> Res<()> {
                 format!("the repeated key changed {}", repeat.changes.join(", ")),
             );
         }
-        let pair = ctx.send_together(&[keyed("atip-check-key-2"), keyed("atip-check-key-2")])?;
+        let twice = [keyed("atip-check-key-2"), keyed("atip-check-key-2")];
+        let pair = ctx.send_together(None, &twice)?;
         if pair.iter().any(|answer| !answer.succeeded()) || identity(&pair[0]) != identity(&pair[1])
         {
             ctx.fail_at(

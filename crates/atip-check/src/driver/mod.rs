@@ -470,11 +470,16 @@ pub trait Driver {
     /// As [`Driver::send`].
     fn send_after(&mut self, earlier: &Answer, request: &Request) -> Result<Rc<Answer>, RunError>;
 
-    /// Sends `requests` at the same moment in one fresh copy; the answers in order, none measured.
+    /// Sends `requests` at the same moment in one copy: the one `after` ran in, as that request left it (kept, as for
+    /// [`Driver::send_after`]), or else a fresh one; the answers in order, none measured.
     ///
     /// # Errors
     /// As [`Driver::send`].
-    fn send_together(&mut self, requests: &[Request]) -> Result<Vec<Rc<Answer>>, RunError>;
+    fn send_together(
+        &mut self,
+        after: Option<&Answer>,
+        requests: &[Request],
+    ) -> Result<Vec<Rc<Answer>>, RunError>;
 
     /// Keeps the copy `answer` ran in until the run ends, for a request that continues it.
     fn keep(&mut self, answer: &Answer);

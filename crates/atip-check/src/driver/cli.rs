@@ -263,9 +263,14 @@ impl Driver for CliDriver {
         )))
     }
 
-    fn send_together(&mut self, requests: &[Request]) -> Result<Vec<Rc<Answer>>, RunError> {
+    fn send_together(
+        &mut self,
+        after: Option<&Answer>,
+        requests: &[Request],
+    ) -> Result<Vec<Rc<Answer>>, RunError> {
         let calls: Vec<Call> = requests.iter().map(Self::call_of).collect();
-        let (_, outcomes) = self.runner.run_concurrently(&calls)?;
+        let after = after.map(|answer| answer.sequence);
+        let (_, outcomes) = self.runner.run_concurrently(after, &calls)?;
         Ok(requests
             .iter()
             .zip(outcomes)

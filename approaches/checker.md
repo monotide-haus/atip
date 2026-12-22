@@ -120,7 +120,7 @@ request travels.
   sent, the status, the headers and the body; on MCP the JSON-RPC request as sent, its response, and the notifications
   and requests the server sent while it was open.
 - The driver sends one request, many in fresh copies at once, one after another in a copy kept from an earlier answer
-  (a preview and its commit, a page and the next page), and several at the same moment in one copy (two requests with
+  (a preview and its commit, a page and the next page), and several at the same moment in one copy, fresh or kept (two requests with
   one idempotency key). It reports the state of a copy, and judges the binding's outcome rule (ATIP-0011 Table T3, ATIP-0014 Table T3, ATIP-0013 Table T3) for an answer.
 - The checks of one binding alone reach the driver of that binding directly (on the CLI: the terminal runs, the flag
   form, the text mode; on HTTP: another method, another media type, a query string, a body that is not JSON or too
@@ -476,7 +476,7 @@ only".
 | L2.destructive-commit | M | D | Destructive | the commit step commits and its effects happen: files change, or the same preview after it answers another plan | ATIP-0041 1.3 |
 | L2.dry-run | M | D | Destructive | `dryRun: true` succeeds and changes nothing | ATIP-0042 1 |
 | L2.dry-run-key | M | D | Idempotency | for an operation that takes `dryRun` and `idempotencyKey`: the write under the key of a dry run does its work, and a dry run under the key of that write is not `IDEMPOTENCY_KEY_CONFLICT` | ATIP-0043 1 |
-| L2.destructive-key | M | D | Idempotency | for a `destructive` operation that takes `idempotencyKey`: a commit with a key commits after a preview without one and after a preview with the same one; the commit repeated with its key answers the first answer; a preview under the key of a commit is not `IDEMPOTENCY_KEY_CONFLICT` | ATIP-0043 1; ATIP-0041 1.2 |
+| L2.destructive-key | M | D | Idempotency | for a `destructive` operation that takes `idempotencyKey`: a commit with a key commits after a preview without one and after a preview with the same one; the commit repeated with its key answers the first answer; a commit of another plan under its key is `IDEMPOTENCY_KEY_CONFLICT`; a preview under the key of a commit is not; two commits of one plan with one fresh key at once answer one commit; after a commit refused for a stale digest, the commit with the right digest under the same key commits | ATIP-0043 1; ATIP-0041 1.2 |
 | L2.idempotency-key | M | D | Idempotency | for an operation that is not `destructive`: a repeated key answers the first answer; a concurrent pair answers one result; another payload is `IDEMPOTENCY_KEY_CONFLICT` | ATIP-0043 1 |
 | L2.work | M | D | Work | accepted work leads with its monitor; driven to `done`, `failed` and the time limit, each ends as the core says; an unknown work id is a `NOT_FOUND` code | ATIP-0044 1 |
 | L2.stream | M | D | Stream | start, events and end by `atip::check::stream_problems` (on MCP the `end` line's envelope); a refusal before the stream is one plain envelope | ATIP-0045 1, 1.1; ATIP-0048 1; ATIP-0054 1.1 |

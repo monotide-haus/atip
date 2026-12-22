@@ -788,6 +788,13 @@ impl McpDriver {
         Ok(number)
     }
 
+    /// The running server of sequence `number`, which a request is about to join.
+    fn running_server(&self, number: usize) -> &Server {
+        self.servers.get(&number).unwrap_or_else(|| {
+            panic!("sequence {number} was not kept: a request that continues a sequence needs `Driver::keep`")
+        })
+    }
+
     /// The server `raw` goes to in `state`: the shared one, or one in a fresh copy started with `raw.env`.
     fn server_for(&mut self, state: State, raw: &Raw) -> Result<usize, RunError> {
         if state == State::Shared {
@@ -941,25 +948,31 @@ impl Driver for McpDriver {
     fn send_after(&mut self, earlier: &Answer, request: &Request) -> Result<Rc<Answer>, RunError> {
         let number = earlier.sequence;
         let context = self.context();
-        let server = self.servers.get(&number).unwrap_or_else(|| {
-            panic!("sequence {number} was not kept: a request that continues a sequence needs `Driver::keep`")
-        });
+        let server = self.running_server(number);
         let answer = context.send_in(server, number, request, true)?;
         Ok(Rc::new(answer))
     }
 
-    fn send_together(&mut self, requests: &[Request]) -> Result<Vec<Rc<Answer>>, RunError> {
-        self.settle();
-        let (number, root) = self.runner.open(false)?;
+    fn send_together(
+        &mut self,
+        after: Option<&Answer>,
+        requests: &[Request],
+    ) -> Result<Vec<Rc<Answer>>, RunError> {
+        let number = match after {
+            Some(earlier) => earlier.sequence,
+            None => {
+                let env = requests
+                    .first()
+                    .map_or_default(|request| request.env.clone());
+                self.fresh_server(&env)?
+            }
+        };
         let context = self.context();
-        let env = requests
-            .first()
-            .map_or_default(|request| request.env.clone());
-        let server = context.start(&root, &env, false)?;
+        let server = self.running_server(number);
         let answers: Vec<Result<Answer, RunError>> = thread::scope(|scope| {
             let handles: Vec<_> = requests
                 .iter()
-                .map(|request| scope.spawn(|| context.send_in(&server, number, request, false)))
+                .map(|request| scope.spawn(|| context.send_in(server, number, request, false)))
                 .collect();
             handles
                 .into_iter()
@@ -970,7 +983,6 @@ impl Driver for McpDriver {
                 })
                 .collect()
         });
-        self.servers.insert(number, server);
         answers
             .into_iter()
             .map(|answer| answer.map(Rc::new))
