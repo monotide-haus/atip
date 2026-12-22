@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon-plan-import-canon"
+  },
+  "at": "2026-12-22T11:52:38.231240976Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "undeclared-failures",
+  "digest": "sha256:ae8e72ab6a689f911a999ba359493e67e8551f4039c3a0ba58383bd366babefb",
+  "kind": "change",
+  "schema": 3,
+  "status": "proposed",
+  "subject_ids": [
+    "undeclared-failures"
+  ],
+  "summary": "Answer an undeclared failure as a defect, and take a nested object argument from its schema",
+  "title": "undeclared-failures"
+}
