@@ -527,6 +527,105 @@ describe("a destructive operation's plan makes no effect (ATIP-0008 2)", () => {
   });
 });
 
+describe("a request that changes nothing uses no key (ATIP-0043 1 step 7)", () => {
+  /** A tool whose `apply` counts the writes it made and whose `drop` counts its commits. */
+  const tool = () => {
+    const writes = { applied: 0, dropped: 0 };
+    const keyed = { idempotencyKey: reserved.idempotencyKey };
+    const Applied = z.object({ applied: z.boolean() });
+    const acme = defineTool({
+      name: "acme",
+      version: "1.0.0",
+      level: "L1",
+      surface: "v1",
+      idempotency: memoryIdempotencyStore(),
+      operations: [
+        defineOperation(
+          {
+            operation: "apply",
+            summary: "Apply a change",
+            effect: "write",
+            idempotency: "replay-safe",
+            input: z.object({ ...keyed, dryRun: reserved.dryRun }),
+            outputs: [report("Applied", Applied)],
+            examples: [{}],
+          },
+          (args) =>
+            Effect.sync(() => {
+              if (args.dryRun !== true) writes.applied += 1;
+              return { applied: args.dryRun !== true };
+            }),
+        ),
+        defineOperation(
+          {
+            operation: "drop",
+            summary: "Drop everything",
+            effect: "destructive",
+            idempotency: "replay-safe",
+            input: z.object({
+              ...keyed,
+              commit: reserved.commit,
+              planDigest: reserved.planDigest,
+            }),
+            outputs: [
+              report(
+                "Dropped",
+                z.object({
+                  name: z.string(),
+                  committed: z.boolean(),
+                  planDigest: z.string().optional(),
+                  effects: z.array(z.object({})).optional(),
+                }),
+              ),
+            ],
+            examples: [{}],
+          },
+          {
+            plan: () =>
+              Effect.succeed({
+                data: { name: "all" },
+                effects: [{ action: "drop", record: "everything" }],
+              }),
+            commit: () =>
+              Effect.sync(() => {
+                writes.dropped += 1;
+                return { name: "all" };
+              }),
+          },
+        ),
+      ],
+    });
+    const call = (operation: string, args: JsonObject = {}) =>
+      acme.handle("http", { operation, arguments: { idempotencyKey: "k1", ...args } });
+    return { writes, call };
+  };
+
+  test("a dry run leaves the key free: the write under the same key runs", async () => {
+    const { writes, call } = tool();
+    expect(data(await call("apply", { dryRun: true }))).toEqual({ applied: false });
+    expect(data(await call("apply"))).toEqual({ applied: true });
+    expect(writes.applied).toBe(1);
+  });
+
+  test("a dry run after the write is answered as a dry run, and a repeat of the write still replays", async () => {
+    const { writes, call } = tool();
+    await call("apply");
+    expect(data(await call("apply", { dryRun: true }))).toEqual({ applied: false });
+    expect(data(await call("apply"))).toEqual({ applied: true });
+    expect(writes.applied).toBe(1);
+  });
+
+  test("a preview after the commit is answered as a preview, and a repeat of the commit still replays", async () => {
+    const { writes, call } = tool();
+    const { planDigest } = data(await call("drop")) as { planDigest: string };
+    const commit = { commit: true, planDigest };
+    expect(data(await call("drop", commit))).toMatchObject({ committed: true });
+    expect(data(await call("drop"))).toMatchObject({ committed: false, planDigest });
+    expect(data(await call("drop", commit))).toMatchObject({ committed: true });
+    expect(writes.dropped).toBe(1);
+  });
+});
+
 describe("what defineOperation and defineTool refuse (ATIP-0043 1 step 5)", () => {
   const job = (spec: Record<string, unknown>) =>
     defineOperation(
