@@ -1,7 +1,7 @@
 schema: agent-packs/1
 packs:
   stack-standard:
-    version: 2.0.1
+    version: 6.0.0
     config:
       stackPolicy:
         waivers:
@@ -9,6 +9,8 @@ packs:
             reason: "Public library exposes both @monotide/atip/zod and @monotide/atip/effect entrypoints via Standard Schema (decisions/D51-schema-libraries.md)."
             issue: monotide-haus/atip#191
             expires: "2027-06-17"
+            observed: "stack-single-schema|package.json|devDependencies|zod|second-schema-tool; stack-single-schema|packages/atip/package.json|dependencies|zod|second-schema-tool"
+            rawFailures: 2
   docs:
     version: 3.1.0
     config:
