@@ -7578,7 +7578,7 @@
                   },
                   "records": {
                     "description": "RFC 6901 JSON pointer of the record array in data, or \"\" when data is the record.",
-                    "pattern": "^(/([^~]|~[01])*)*$",
+                    "pattern": "^(/([^~/]|~[01])*)*$",
                     "type": "string"
                   }
                 },
