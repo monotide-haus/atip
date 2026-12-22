@@ -153,11 +153,10 @@ const verdict = (
     return failed("foreign", `the answer (${status}) is no atip/2 envelope`, safe, { status });
   if (ok === true) return { ok, data: data as Json, meta };
   const sent = error as WireError;
+  const unlisted = { ...sent, code: "unlisted" as const, answered: sent.code };
   return {
     ok: false,
-    error: listed.some((index) => names[index] === sent.code)
-      ? sent
-      : { ...sent, code: "unlisted", answered: sent.code },
+    error: listed.some((index) => names[index] === sent.code) ? sent : unlisted,
     ...(data === undefined ? {} : { data }),
     meta,
   };
