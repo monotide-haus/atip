@@ -220,3 +220,5 @@ Each row of the proposal gets one sentence that says so. The generated index, ch
 - The level questions of C3 and the other restatements listed in C6.
 - A generated list of every citation in the repository.
 - Any change to a schema, a code, a reason or an answer.
+
+Approved: journey 2026-12-22T20:24:51Z (approval) — "clean plan review: round 2 approve, no open blocker (review 01MAFPQJ5XVPDMZSW1M8JQCTST)" (delegated to orchestrator secretariat under policy sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263 after review 01MAFPQJ5XVPDMZSW1M8JQCTST) (code tree 0ff7eafaff39145e096a10fa3efc3451b3f38fb6) (brief sha256:6888d86d76eac102b5b97f77bf33bf0ce04ef14ea299f3846fecaac8e95f274f)
