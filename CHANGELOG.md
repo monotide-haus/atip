@@ -3,6 +3,20 @@
 What each version of the contract, the Rust crates and the TypeScript package changed, newest first. Unreleased
 versions are at the top.
 
+## TypeScript 0.9.0 (2026-12-23)
+
+- **A dry run uses no idempotency key (ATIP-0043 1 step 7, revision 3.0; issue #223).** A request with `dryRun: true` and
+  an `idempotencyKey` reserved the key and settled it with the dry-run report, so the write under the same key was refused
+  with `IDEMPOTENCY_KEY_CONFLICT`. Now a dry run, and the preview of a `destructive` operation, neither reserves the key
+  nor is compared with it. What changes for callers:
+  - A repeat of a dry run runs again and reports the state of now, where it replayed the first report.
+  - A dry run under the key of a write that is done is answered, where it was a conflict.
+  - A key that 0.8.0 settled with a dry run stays bound to it in a store that persists. Fix: use a new key for the write.
+- **`extensions` of a failure puts the tool's own members in `error` (ATIP-0004 3.1; issue #224).**
+  `Blocked.fail({ message, extensions: { "x-acme-blocked-by": ["take_1"] } })` answers `error["x-acme-blocked-by"]`, and
+  an item of `details` takes `extensions` too. The Rust crate has it as `Error::extension`. A name outside
+  `^x-[a-z][a-z0-9-]*$` is a defect: `INTERNAL`, and the defect hook gets the name.
+
 ## Crate atip 0.9.0 (2026-12-22)
 
 **Raising the version alone keeps the old answers: a clap tool makes three edits.**

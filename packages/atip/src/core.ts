@@ -306,9 +306,11 @@ const errorObject = (core: Core, failure: ToolFailure): JsonObject => {
               ...(detail.suggestions === undefined || detail.suggestions.length === 0
                 ? {}
                 : { suggestions: [...detail.suggestions] }),
+              ...detail.extensions,
             };
           }),
         }),
+    ...details.extensions,
   };
 };
 
@@ -944,6 +946,15 @@ const resolveContext = async (
   return outcome.value;
 };
 
+/** Whether a request makes no effect: a dry run (ATIP-0042 1), or a destructive operation's preview (ATIP-0041 1.1). */
+const changesNothing = (operation: CatalogOperation, validated: Validated): boolean => {
+  const values = validated.values as Record<string, unknown>;
+  return (
+    values["dryRun"] === true ||
+    (operation.definition?.spec.effect === "destructive" && values["commit"] !== true)
+  );
+};
+
 /** The success envelope of a handler's value (ATIP-0001 1): projection, page step, work and monitor steps. */
 const successEnvelope = (
   catalog: Catalog,
@@ -958,12 +969,8 @@ const successEnvelope = (
   let data = answer.data as Json;
   const next: Array<Step> = [...(extras.next ?? [])];
   let work: Required<NonNullable<AnswerExtras["work"]>> | undefined;
-  const values = validated.values as Record<string, unknown>;
-  // a dry run or a preview makes no effect (ATIP-0041 1, ATIP-0042 1), so it accepts no work, even of an operation that does
-  const previewing =
-    values["dryRun"] === true ||
-    (definition?.spec.effect === "destructive" && values["commit"] !== true);
-  if (definition?.spec.async !== undefined && !previewing) {
+  // a dry run or a preview accepts no work, even of an operation that does
+  if (definition?.spec.async !== undefined && !changesNothing(operation, validated)) {
     if (extras.work === undefined)
       return failureOf("INTERNAL", { message: `${id} accepted work without answering its id` });
     work = { ...extras.work, state: "working" };
@@ -1197,7 +1204,8 @@ const executeHeld = async (
 
 /**
  * An answer with idempotency (ATIP-0043 1): a repeat returns the first answer, another payload under the key is refused,
- * and a repeat of a key whose first outcome is unknown reconciles or is refused.
+ * and a repeat of a key whose first outcome is unknown reconciles or is refused. A request that changes nothing uses no
+ * key (step 7).
  */
 const executeOnce = async (
   core: Core,
@@ -1208,7 +1216,7 @@ const executeOnce = async (
 ): Promise<Envelope> => {
   const key = validated.echo["idempotencyKey"];
   const store = core.idempotency;
-  if (typeof key !== "string" || store === undefined)
+  if (typeof key !== "string" || store === undefined || changesNothing(operation, validated))
     return (await execute(core, catalog, operation, validated, context)).envelope;
   const id = operation.document["operation"] as string;
   // the context joins the scope in its canonical form: one key in two contexts is two keys (ATIP-0043 1 step 1)

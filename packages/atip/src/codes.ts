@@ -89,6 +89,11 @@ export interface Warning {
   readonly field?: string;
 }
 
+/** Tool extension members of an error object (ATIP-0004 3.1): names of `^x-[a-z][a-z0-9-]*$`, such as `x-acme-blocked-by`. */
+export type ErrorExtensions = Readonly<Record<`x-${string}`, Json>>;
+
+const EXTENSION_MEMBER = /^x-[a-z][a-z0-9-]*$/u;
+
 /** One item of `error.details` (ATIP-0002 1.1). */
 export interface ErrorDetail {
   readonly code: string;
@@ -99,6 +104,7 @@ export interface ErrorDetail {
   readonly expected?: ReadonlyArray<string>;
   readonly received?: Json;
   readonly suggestions?: ReadonlyArray<string>;
+  readonly extensions?: ErrorExtensions;
 }
 
 /** The state of accepted work (ATIP-0044 1.2); a caller reads an unknown state as `working`. */
@@ -118,6 +124,8 @@ export interface FailureDetails<Reason extends string = string> {
   readonly suggestions?: ReadonlyArray<string>;
   /** Every problem of one input when it has several, the failure's own first (ATIP-0002 1.1). */
   readonly details?: ReadonlyArray<ErrorDetail>;
+  /** `x-` members of the error object itself: what a caller of this tool reads besides the contract's members (ATIP-0004 3.1). */
+  readonly extensions?: ErrorExtensions;
   /** The partial report of an operation that ran (`refused: false` only, ATIP-0002 1.3). */
   readonly data?: unknown;
   readonly next?: ReadonlyArray<Step>;
@@ -279,8 +287,15 @@ export const defineError = <const Code extends string, const Reason extends stri
     fix: definition.fix,
     ...(reasons.length > 0 ? { reasons } : {}),
   };
-  const make = (details: FailureDetails<Reason>) =>
-    new ToolFailure<Code, Reason>({ code, details });
+  const make = (details: FailureDetails<Reason>) => {
+    for (const { extensions } of [details, ...(details.details ?? [])])
+      for (const name of Object.keys(extensions ?? {}))
+        if (!EXTENSION_MEMBER.test(name))
+          throw new Error(
+            `${code}: ${name} is no extension member of an error (${EXTENSION_MEMBER.source}, ATIP-0004 3.1)`,
+          );
+    return new ToolFailure<Code, Reason>({ code, details });
+  };
   return { code, entry, make, fail: (details) => Effect.fail(make(details)) };
 };
 
