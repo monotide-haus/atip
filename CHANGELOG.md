@@ -3,6 +3,18 @@
 What each version of the contract, the Rust crates and the TypeScript package changed, newest first. Unreleased
 versions are at the top.
 
+## Checker atip-check 0.13.0 (2026-12-23)
+
+Raise `@monotide/atip` to 0.9.1 first: a tool on an earlier version with a `destructive` operation that takes
+`idempotencyKey` fails `L2.destructive-key`.
+
+- **`L2.destructive-key` is new (ATIP-0043 1 steps 3 and 7, ATIP-0041 1.2; issue #232).** For each `destructive`
+  operation that takes `idempotencyKey`, the checker commits with a key after a preview without one, and after a preview
+  with the same one. Both must commit, and the commit repeated with its key must answer the first answer. A Rust tool
+  claims the key for the commit alone, before it recomputes the plan, and leaves the key out of `Plan::inputs`.
+- **`L2.idempotency-key` no longer judges a `destructive` operation.** It read only the `ok` and `async` entries of the
+  fixture, so an operation with `preview` entries alone was `unprovided`.
+
 ## TypeScript 0.9.1 (2026-12-23)
 
 - **A destructive commit may carry an idempotency key that its preview did not (ATIP-0041 1.2; issue #231).** The plan

@@ -417,7 +417,8 @@ fn command() -> Command {
                         .value_parser(value_parser!(u64)),
                 )
                 .arg(reserved("commit"))
-                .arg(reserved("plan_digest")),
+                .arg(reserved("plan_digest"))
+                .arg(reserved("idempotency_key")),
         );
     let jobs = Command::new("jobs")
         .about("Jobs: create, get")
@@ -1556,7 +1557,51 @@ fn batch(operation: &str, requests: &[atip::input::Request]) -> Reply {
     }
 }
 
+/// The reservation of the key `given` for `operation`, and the fingerprint of the payload `args` it is bound to. ATIP-0043
+/// 1 is the crate's: the fake declares no context and has one caller, and supplies only the store.
+fn reservation(
+    operation: &str,
+    given: &str,
+    args: &Map<String, Value>,
+) -> Option<(idempotency::Key, String)> {
+    let key = idempotency::Key::new(TOOL, operation, &Map::new(), None, given).ok()?;
+    Some((key, idempotency::fingerprint(args).ok()?))
+}
+
 fn items_purge(request: &atip::input::Request) -> Reply {
+    const OPERATION: &str = "items.purge";
+    let args = &request.arguments;
+    // the key is the commit's: a preview takes none (ATIP-0043 1 step 7)
+    let commits = args.get("commit") == Some(&Value::Bool(true));
+    let Some(given) = args
+        .get("idempotencyKey")
+        .and_then(Value::as_str)
+        .filter(|_| (commits && !seeded("commitKeyIgnored")) || seeded("previewKeyed"))
+    else {
+        return purge(request);
+    };
+    let Some((key, fingerprint)) = reservation(OPERATION, given, args) else {
+        return failure(Some(OPERATION), Error::core("INTERNAL", "no digest"));
+    };
+    let mut first = None;
+    let ran = idempotency::run(&keys::FileStore::default(), &key, &fingerprint, |_| {
+        let reply = purge(request);
+        // a refusal did nothing, so a repeat runs again
+        let answer = match &reply {
+            Reply::One(Envelope::Success { data, .. }) => (data.clone(), true),
+            _ => (Value::Null, false),
+        };
+        first = Some(reply);
+        answer
+    });
+    match (first, ran) {
+        (Some(reply), _) => reply,
+        (None, Ok(replayed)) => success(OPERATION, replayed),
+        (None, Err(error)) => failure(Some(OPERATION), error),
+    }
+}
+
+fn purge(request: &atip::input::Request) -> Reply {
     const OPERATION: &str = "items.purge";
     let args = &request.arguments;
     let below = args.get("below").and_then(Value::as_u64).unwrap_or(0);
@@ -1573,13 +1618,14 @@ fn items_purge(request: &atip::input::Request) -> Reply {
             )
         })
         .collect();
-    let plan = atip::Plan::new(
-        effects,
-        json!({"below": below})
-            .as_object()
-            .cloned()
-            .unwrap_or_default(),
-    );
+    let mut inputs = Map::from_iter([("below".to_string(), json!(below))]);
+    if let Some(key) = args
+        .get("idempotencyKey")
+        .filter(|_| seeded("digestCoversKey"))
+    {
+        inputs.insert("idempotencyKey".to_string(), key.clone());
+    }
+    let plan = atip::Plan::new(effects, inputs);
     let (Ok(preview), Ok(digest)) = (plan.preview(), plan.digest()) else {
         return failure(Some(OPERATION), Error::core("INTERNAL", "no digest"));
     };
@@ -1685,11 +1731,7 @@ fn jobs_create(request: &atip::input::Request) -> Reply {
             Err(error) => failure(Some(OPERATION), error),
         };
     };
-    // ATIP-0043 1 is the crate's: the fake declares no context and has one caller, and supplies only the store
-    let (Ok(key), Ok(fingerprint)) = (
-        idempotency::Key::new(TOOL, OPERATION, &Map::new(), None, given),
-        idempotency::fingerprint(args),
-    ) else {
+    let Some((key, fingerprint)) = reservation(OPERATION, given, args) else {
         return failure(Some(OPERATION), Error::core("INTERNAL", "no digest"));
     };
     // the job a key starts is named by its reservation, so that a repeat after an unknown outcome can look it up
