@@ -508,13 +508,8 @@ describe("a destructive operation's plan makes no effect (ATIP-0008 2)", () => {
         ),
       ],
     });
-    // the digest covers the arguments of the preview, the key among them (ATIP-0041 1.2)
-    const planDigest = planDigestOf({
-      operation: "purge",
-      arguments: { idempotencyKey: "k1" },
-      effects,
-      data: {},
-    });
+    // the digest covers the arguments of the preview but the key, which determines no effect (ATIP-0041 1.2)
+    const planDigest = planDigestOf({ operation: "purge", arguments: {}, effects, data: {} });
     broken = true;
     const commit = {
       operation: "purge",
@@ -597,7 +592,7 @@ describe("a request that changes nothing uses no key (ATIP-0043 1 step 7)", () =
     });
     const call = (operation: string, args: JsonObject = {}) =>
       acme.handle("http", { operation, arguments: { idempotencyKey: "k1", ...args } });
-    return { writes, call };
+    return { writes, call, acme };
   };
 
   test("a dry run leaves the key free: the write under the same key runs", async () => {
@@ -624,6 +619,19 @@ describe("a request that changes nothing uses no key (ATIP-0043 1 step 7)", () =
     expect(data(await call("drop", commit))).toMatchObject({ committed: true });
     expect(writes.dropped).toBe(1);
   });
+
+  for (const binding of ["cli", "http", "mcp"] as const)
+    test(`a commit takes a key its preview did not carry, and another than its preview carried, over ${binding} (issue #231)`, async () => {
+      for (const given of [{}, { idempotencyKey: "preview" }]) {
+        const { writes, acme } = tool();
+        const preview = await acme.handle(binding, { operation: "drop", arguments: given });
+        const { planDigest } = data(preview) as { planDigest: string };
+        const commit = { commit: true, planDigest, idempotencyKey: "commit" };
+        const committed = await acme.handle(binding, { operation: "drop", arguments: commit });
+        expect(data(committed)).toMatchObject({ committed: true });
+        expect(writes.dropped).toBe(1);
+      }
+    });
 });
 
 describe("what defineOperation and defineTool refuse (ATIP-0043 1 step 5)", () => {

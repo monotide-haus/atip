@@ -120,7 +120,8 @@ impl Effect {
 pub struct Plan {
     /// Every effect the commit would make, in the order it makes them (the order is part of the digest).
     pub effects: Vec<Effect>,
-    /// What determines the effects: the normalised arguments, and a digest of each state and file content the plan read.
+    /// What determines the effects: the normalised arguments without `idempotencyKey`, `commit` and `planDigest`, and a
+    /// digest of each state and file content the plan read.
     /// A JSON object whose content the tool decides; the crate does not look inside it.
     pub inputs: Map<String, Value>,
 }

@@ -3,19 +3,27 @@
 What each version of the contract, the Rust crates and the TypeScript package changed, newest first. Unreleased
 versions are at the top.
 
-## Crate atip 0.9.1 (unreleased)
+## TypeScript 0.9.1 (2026-12-23)
+
+- **A destructive commit may carry an idempotency key that its preview did not (ATIP-0041 1.2; issue #231).** The plan
+  digest covered `idempotencyKey`, so a preview without a key and its commit with one were refused with `PLAN_STALE`
+  every time. The digest now leaves the key out. An operation whose plan gives its own `digest` is not affected. What
+  changes for callers: a digest from a preview with a key that 0.9.0 or earlier answered is stale. Fix: preview again.
+- **The JSON pointer pattern reads any text in linear time (issue #227)**, as in crate `atip` 0.9.1.
+
+## Crate atip 0.9.1 (2026-12-23)
 
 - **The JSON pointer pattern of the schemas reads any text in linear time (issue #227).** `^(/([^~]|~[01])*)*$` could
   split a run of slashes in every way, so 26 slashes and a `~` took half a second and each slash more doubled it. The
   pattern is now `^(/([^~/]|~[01])*)*$` in `catalog.schema.json`, `envelope.schema.json` and `error.schema.json`. It
-  accepts the same texts. The next release of `@monotide/atip` carries it too.
+  accepts the same texts.
 - **The dry run and the preview of an `async` operation are ordinary answers (ATIP-0044 1.1).**
   `atip::check::envelope_problems` required `meta.work` and the monitor step of them, as of accepted work. It now
   reports `meta.work` on them, as `work.on-other-operation`.
 - **`atip::idempotency` says that a dry run takes no key (ATIP-0043 1 step 7).** `run` claims the key of any request it
   is called for, so a tool answers a dry run without calling it. No code changes.
 
-## Checker atip-check 0.12.0 (unreleased)
+## Checker atip-check 0.12.0 (2026-12-23)
 
 Raise `@monotide/atip` to 0.9.0 first: a tool on an earlier version whose operation takes `dryRun` and `idempotencyKey`
 fails `L2.dry-run-key`.
