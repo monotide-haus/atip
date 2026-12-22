@@ -9,7 +9,7 @@ The working list of each wire contract's open minor, generated from the headers 
 | Specification | Revision | Status | Title |
 | --- | --- | --- | --- |
 | `ATIP-0001` | 2.0 | draft | Response envelope |
-| `ATIP-0002` | 3.1 | draft | Errors |
+| `ATIP-0002` | 4.0 | draft | Errors |
 | `ATIP-0003` | 1.0 | draft | Warnings |
 | `ATIP-0004` | 3.1 | draft | Versions |
 | `ATIP-0005` | 1.0 | draft | Caller tolerance |
@@ -31,7 +31,7 @@ The working list of each wire contract's open minor, generated from the headers 
 | `ATIP-0021` | 1.0 | draft | Steps |
 | `ATIP-0022` | 1.0 | draft | Catalog |
 | `ATIP-0023` | 1.0 | draft | Argument constraints |
-| `ATIP-0024` | 1.1 | draft | Request processing |
+| `ATIP-0024` | 2.0 | draft | Request processing |
 | `ATIP-0025` | 1.1 | draft | Binding projection |
 | `ATIP-0026` | 1.0 | draft | Catalog search |
 | `ATIP-0027` | 2.0 | draft | Operation design |
@@ -40,8 +40,8 @@ The working list of each wire contract's open minor, generated from the headers 
 | `ATIP-0030` | 1.0 | draft | Field selection |
 | `ATIP-0031` | 1.0 | draft | Query profile |
 | `ATIP-0032` | 1.0 | draft | Included relations |
-| `ATIP-0033` | 2.0 | draft | CLI command line |
-| `ATIP-0034` | 1.0 | draft | CLI input document |
+| `ATIP-0033` | 3.0 | draft | CLI command line |
+| `ATIP-0034` | 2.0 | draft | CLI input document |
 | `ATIP-0035` | 2.0 | draft | CLI help and discovery |
 | `ATIP-0036` | 1.0 | draft | CLI artifacts |
 | `ATIP-0037` | 4.0 | draft | HTTP request |

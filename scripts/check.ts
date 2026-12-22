@@ -2083,6 +2083,7 @@ const CAT = {
   argUnused: rule("cat.shared-argument-unused"),
   cliVariadic: rule("cat.cli-variadic"),
   cliCount: rule("cat.cli-count"),
+  cliValueName: rule("cat.cli-value-name"),
   cliCommaList: rule("cat.cli-comma-list"),
   cliPosition: rule("cat.cli-position-gap"),
   cliShort: rule("cat.cli-short-twice"),
@@ -2186,6 +2187,7 @@ function argumentProblems(cat: Catalog, a: JO, where: string, out: string[], op?
   if (cli) {
     if (cli.variadic === true && (cli.position === undefined || !argRepeatable(a))) out.push(bad(CAT.cliVariadic, `${where}: cli.variadic needs cli.position and a repeatable argument`))
     if (cli.count === true && (type !== "integer" || argRepeatable(a))) out.push(bad(CAT.cliCount, `${where}: cli.count is for a single integer argument`))
+    if (cli.valueName !== undefined && (type === "boolean" || cli.count === true)) out.push(bad(CAT.cliValueName, `${where}: a boolean or cli.count argument has no value and declares no cli.valueName (ATIP-0033 5.2 rule 3)`))
     if (cli.commaList === true) {
       if (!argRepeatable(a) || !["string", "integer", "number", "path", "enum"].includes(type)) out.push(bad(CAT.cliCommaList, `${where}: cli.commaList needs a repeatable string, integer, number, path or enum argument`))
       if (asList(a.possibleValues).some((v) => String(v).includes(","))) out.push(bad(CAT.cliCommaList, `${where}: a comma list's values hold no comma`))
@@ -3417,23 +3419,34 @@ function renderCliForms(cat: Catalog, step: JO): string[][] {
   return [form(true), form(false)]
 }
 
-type Parsed = { operation?: string; attempted: string; arguments: JO; batch?: JO[]; problems: string[] }
+/** Why an argv is malformed: the reason and `field` of its case (ATIP-0033 2.4). */
+type Malformed = { reason: "SYNTAX" | "UNKNOWN_ARGUMENT"; field: string; why: string }
 /**
- * The input document a CLI argv gives (CLI binding): the words of the id, flags by their kebab-case names, `-x` shorts,
- * operands by `cli.position`, comma lists, repeated flags, `--input` (merged, a conflict is INPUT_CONFLICT). A flag the operation does not
- * know is kept under its name, so that the tool's refusal can point at it.
+ * What a CLI argv gives. `opaque`: the recording does not tell the input document (the argv is malformed, `--input` names a file or stdin,
+ * or a JSON source is broken), so nothing is judged by its arguments. `notJson`: the broken JSON source.
+ */
+type Parsed = { operation?: string; attempted: string; arguments: JO; batch?: JO[]; opaque?: boolean; malformed?: Malformed; notJson?: string }
+/** `--name`, `--name=value` or `-` with one letter, `name` as in ATIP-0033 2.1. */
+const OPTION = /^(?:--([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?:=(.*))?|-([a-zA-Z]))$/s
+const HELP_OR_VERSION = ["--help", "-h", "--version", "-V"]
+/**
+ * The input document a CLI argv gives (ATIP-0033, ATIP-0034): the words of the id, flags by their kebab-case names, `-x` shorts, operands
+ * by `cli.position`, comma lists, repeated flags, `--input` (merged over argv). A malformed argv is judged by the first element at fault,
+ * operands last (ATIP-0033 2.4 and 2.5), and only an argv without a fault has its `--input` and values read.
  */
 function parseArgv(cat: Catalog, argv: string[]): Parsed {
   let i = 0
+  // `--json` may also stand before the command words (ATIP-0010 1.4)
+  while (argv[i] === "--json") i++
   let id = ""
   let attempted = ""
-  const w0 = argv[0] !== undefined && !argv[0].startsWith("-") ? argv[0] : undefined
+  const w0 = argv[i] !== undefined && !argv[i].startsWith("-") ? argv[i] : undefined
   if (w0 !== undefined) {
-    i = 1
+    i++
     if (cat.collections.has(w0)) {
-      const w1 = argv[1] !== undefined && !argv[1].startsWith("-") ? argv[1] : undefined
+      const w1 = argv[i] !== undefined && !argv[i].startsWith("-") ? argv[i] : undefined
       if (w1 !== undefined) {
-        i = 2
+        i++
         attempted = `${w0}.${w1}`
         id = attempted
       } else attempted = w0
@@ -3443,84 +3456,97 @@ function parseArgv(cat: Catalog, argv: string[]): Parsed {
     }
   }
   const op = cat.ops.get(id)
-  const result: Parsed = { attempted, arguments: {}, problems: [] }
-  if (op) result.operation = id
-  const args = op ? fullArguments(op, cat) : []
-  const byName = new Map(args.map((a) => [String(a.name), a]))
-  const byShort = new Map(args.filter((a) => isObject(a.cli) && typeof a.cli.short === "string").map((a) => [String(prop(a.cli, "short")), a]))
-  const operands = args.filter((a) => isObject(a.cli) && typeof a.cli.position === "number").toSorted((a, b) => Number(prop(a.cli, "position")) - Number(prop(b.cli, "position")))
-  const doc: JO = {}
-  let input: J | undefined
+  // a request that names no operation is answered for that, whatever else argv holds (ATIP-0033 2.5)
+  if (!op) return { attempted, arguments: {} }
+  const result: Parsed = { operation: id, attempted, arguments: {} }
+  // `--help` and `--version` are answered before argv is read further (ATIP-0035 1.2)
+  const end = argv.indexOf("--", i)
+  const help = argv.slice(i, end < 0 ? argv.length : end).find((w) => HELP_OR_VERSION.includes(w))
+  if (help !== undefined) return { ...result, arguments: { [help.replace(/^-+/, "")]: true } }
+  const args = fullArguments(op, cat)
+  const operands = args.filter((a) => typeof prop(a.cli, "position") === "number").toSorted((a, b) => Number(prop(a.cli, "position")) - Number(prop(b.cli, "position")))
+  const options = args.filter((a) => !operands.includes(a))
+  const byName = new Map(options.map((a) => [kebab(String(a.name)), a]))
+  const byShort = new Map(options.filter((a) => typeof prop(a.cli, "short") === "string").map((a) => [String(prop(a.cli, "short")), a]))
+  const given: [JO, string | true][] = []
   const operandWords: string[] = []
-  const put = (a: JO, raw: string | true) => {
-    const name = String(a.name)
-    const type = argType(a)
-    const cli = isObject(a.cli) ? a.cli : {}
-    const one = (s: string): J => (type === "integer" || type === "number" ? (Number.isNaN(Number(s)) ? s : Number(s)) : type === "json" ? (JSON.parse(s) as J) : s)
-    if (type === "boolean") doc[name] = true
-    else if (cli.count === true) doc[name] = Number(doc[name] ?? 0) + 1
-    else if (raw !== true) {
-      const values = cli.commaList === true ? raw.split(",").map(one) : [one(raw)]
-      if (argRepeatable(a)) doc[name] = [...asList(doc[name]), ...values]
-      else doc[name] = values[0]
-    }
-  }
+  const once = new Set<string>()
+  let source: string | undefined
+  const fault = (reason: Malformed["reason"], field: string, why: string): Parsed => ({ ...result, arguments: field === "" ? {} : { [field.slice(1)]: true }, opaque: true, malformed: { reason, field, why } })
   for (; i < argv.length; i++) {
     const w = argv[i]
-    if (w === "--json") continue
     if (w === "--") {
       operandWords.push(...argv.slice(i + 1))
       break
     }
-    const long = /^--([a-z][a-z0-9-]*)(?:=(.*))?$/s.exec(w)
-    const short = /^-([a-zA-Z]+)$/.exec(w)
-    if (long) {
-      const name = camel(long[1])
-      if (name === "input") {
-        const raw = long[2] ?? argv[++i]
-        input = JSON.parse(raw) as J
-        continue
-      }
-      const a = byName.get(name)
-      if (!a) {
-        doc[name] = long[2] ?? true
-        continue
-      }
-      if (argType(a) === "boolean" || (isObject(a.cli) && a.cli.count === true)) put(a, true)
-      else put(a, long[2] ?? argv[++i])
-      if (name === "fields" && typeof long[2] === "string") doc.fields = long[2].split(",")
-    } else if (short) {
-      for (const [n, ch] of [...short[1]].entries()) {
-        const a = byShort.get(ch)
-        if (!a) {
-          doc[ch] = true
-          continue
-        }
-        if (argType(a) === "boolean" || (isObject(a.cli) && a.cli.count === true)) put(a, true)
-        else put(a, n === short[1].length - 1 ? argv[++i] : short[1].slice(n + 1))
-      }
-    } else operandWords.push(w)
-  }
-  const rest = [...operandWords]
-  for (const a of operands) {
-    if (rest.length === 0) break
-    const cli = a.cli as JO
-    if (cli.variadic === true) {
-      for (const w of rest.splice(0)) put(a, w)
-    } else put(a, rest.shift() as string)
-  }
-  if (rest.length && op) result.problems.push(`unexpected operands ${rest.join(" ")}`)
-  const merge = (d: JO) => {
-    const out: JO = { ...doc }
-    for (const [k, v] of Object.entries(d)) {
-      if (Object.hasOwn(doc, k) && !same(doc[k], v)) result.problems.push(`INPUT_CONFLICT: ${k} is given twice with different values`)
-      out[k] = v
+    if (w === "-" || !w.startsWith("-")) {
+      operandWords.push(w)
+      continue
     }
-    return out
+    const match = OPTION.exec(w)
+    if (!match) return fault("SYNTAX", "", `${w} is no option`)
+    const [, long, joined, letter] = match
+    // the transport switches; `--help` and `--version` reach here only with a joined value
+    if (long === "json" || long === "help" || long === "version") {
+      if (joined !== undefined) return fault("SYNTAX", "", `${w} joins a value to a switch`)
+      continue
+    }
+    const a = long === undefined ? byShort.get(letter) : byName.get(long)
+    if (!a && long !== "input") return fault("UNKNOWN_ARGUMENT", `/${long === undefined ? letter : camel(long)}`, `${w} is no option of ${id}`)
+    if (a && (argType(a) === "boolean" || prop(a.cli, "count") === true)) {
+      if (joined !== undefined) return fault("SYNTAX", "", `${w} joins a value to a switch`)
+      given.push([a, true])
+      continue
+    }
+    if (!a || !argRepeatable(a)) {
+      const name = a ? String(a.name) : "input"
+      if (once.has(name)) return fault("SYNTAX", "", `${w} gives an option that takes one value again`)
+      once.add(name)
+    }
+    let value = joined
+    if (value === undefined) {
+      value = argv[i + 1]
+      if (value === undefined || (value.startsWith("-") && value !== "-")) return fault("SYNTAX", "", `${w} has no value`)
+      i++
+    }
+    if (a) given.push([a, value])
+    else source = value
+  }
+  for (const a of operands) {
+    if (operandWords.length === 0) break
+    if (prop(a.cli, "variadic") === true) for (const w of operandWords.splice(0)) given.push([a, w])
+    else given.push([a, operandWords.shift() as string])
+  }
+  if (operandWords.length) return fault("SYNTAX", "", `no position is left for the operand ${JSON.stringify(operandWords[0])}`)
+  const parse = (what: string, text: string): J | undefined => {
+    try {
+      return JSON.parse(text) as J
+    } catch {
+      result.opaque = true
+      result.notJson = `${what} is not JSON`
+      return undefined
+    }
+  }
+  const doc: JO = {}
+  for (const [a, raw] of given) {
+    const name = String(a.name)
+    const type = argType(a)
+    const one = (s: string): J => (type === "integer" || type === "number" ? (Number.isNaN(Number(s)) ? s : Number(s)) : type === "json" ? (parse(`--${kebab(name)}`, s) ?? s) : s)
+    if (type === "boolean") doc[name] = true
+    else if (prop(a.cli, "count") === true) doc[name] = Number(doc[name] ?? 0) + 1
+    else if (raw !== true) {
+      const values = prop(a.cli, "commaList") === true || name === "fields" ? raw.split(",").map(one) : [one(raw)]
+      doc[name] = argRepeatable(a) ? [...asList(doc[name]), ...values] : values[0]
+    }
+  }
+  let input: J | undefined
+  // inline JSON is in the argv; the content of a file or of stdin (`-`) is not (ATIP-0034 1.2)
+  if (source !== undefined) {
+    if (source === "" || source.startsWith("{") || source.startsWith("[")) input = parse("--input", source)
+    else result.opaque = true
   }
   if (Array.isArray(input)) result.batch = input as JO[]
-  else if (isObject(input)) result.arguments = merge(input)
-  else result.arguments = doc
+  else result.arguments = isObject(input) ? { ...doc, ...input } : doc
   return result
 }
 
@@ -3597,7 +3623,7 @@ function refusedBeforeTheOperation(env: JO | undefined): boolean {
 function requestedOperation(file: ExchangeFile, ex: Exchange, cat: Catalog, base: string): { operation: string; request: J } | undefined {
   if (file.binding === "cli") {
     const parsed = Array.isArray(ex.request.argv) ? parseArgv(cat, ex.request.argv as string[]) : undefined
-    return parsed?.operation ? { operation: parsed.operation, request: parsed.arguments } : undefined
+    return parsed?.operation && !parsed.opaque ? { operation: parsed.operation, request: parsed.arguments } : undefined
   }
   if (file.binding === "http") {
     const resolved = resolveRoute(cat, base, String(ex.request.path))
@@ -3630,10 +3656,12 @@ function exchangeProblems(file: ExchangeFile, ref: Reference): string[] {
     }
     if (ex.scenario && file.binding === "cli" && Array.isArray(ex.request.argv)) {
       const parsed = parseArgv(cat, ex.request.argv as string[])
-      const key = canonical([parsed.operation, parsed.arguments, parsed.batch])
-      const first = argumentsOf.get(ex.scenario)
-      if (first !== undefined && first !== key) out.push(bad(EXC.argumentsDiffer, `${where}: the argv gives other arguments than an earlier exchange with the same answer`))
-      argumentsOf.set(ex.scenario, key)
+      if (!parsed.opaque) {
+        const key = canonical([parsed.operation, parsed.arguments, parsed.batch])
+        const first = argumentsOf.get(ex.scenario)
+        if (first !== undefined && first !== key) out.push(bad(EXC.argumentsDiffer, `${where}: the argv gives other arguments than an earlier exchange with the same answer`))
+        argumentsOf.set(ex.scenario, key)
+      }
     }
     const problems = file.binding === "cli" ? cliExchange(ex, cat) : file.binding === "http" ? httpExchange(ex, cat, base, file.authentication) : mcpExchange(ex, cat, ref, mcpState)
     out.push(...problems.map((p) => bad(ruleOf(p), `${where}: ${p.slice(p.indexOf(": ") + 2)}`)))
@@ -3850,14 +3878,23 @@ const CLI = {
   stdout: rule("cli.stdout"),
   stdoutCount: rule("cli.stdout-document-count"),
   streamOutput: rule("cli.stream-success-as-one-envelope"),
-  operands: rule("cli.unexpected-operands"),
+  malformedArgv: rule("cli.malformed-argv"),
+}
+/** A recorded answer to a malformed argv is the refusal of its case, or of a finer input code the tool registers in its place (ATIP-0002 4.2), whose reason is not judged. */
+function malformedProblems(malformed: Malformed, env: JO): string[] {
+  const error = env.ok === false ? errorOf(env) : undefined
+  const code = String(error?.code)
+  const exact = code === "INPUT_INVALID" && error?.reason === malformed.reason && error.field === malformed.field
+  const finer = !CORE_CODES[code] && ["INVALID", "REQUIRED"].includes(String(conditionOf(code)))
+  if (exact || finer) return []
+  const answer = error ? `${code}, reason ${String(error.reason)}, field ${JSON.stringify(error.field)}` : "no refusal"
+  return [bad(CLI.malformedArgv, `${malformed.why}: the argv is refused with INPUT_INVALID, reason ${malformed.reason}, field ${JSON.stringify(malformed.field)} (ATIP-0033 2.4, 2.5); the answer is ${answer}`)]
 }
 function cliExchange(ex: Exchange, cat: Catalog): string[] {
   const out: string[] = []
   const argv = ex.request.argv
   if (!Array.isArray(argv) || !argv.every(isStr)) return [bad(CLI.argv, "request.argv is a list of words without the tool name")]
   const parsed = parseArgv(cat, argv)
-  out.push(...parsed.problems.filter((p) => !p.startsWith("INPUT_CONFLICT")).map((p) => bad(CLI.operands, p)))
   if (!argv.includes("--json")) out.push(bad(CLI.json, "the request has no --json"))
   const r = ex.response
   const stdout = asList(r.stdout as J)
@@ -3881,12 +3918,14 @@ function cliExchange(ex: Exchange, cat: Catalog): string[] {
       const shapeP = contractProblem("catalog", env)
       if (env.ok === true && shapeP) out.push(shapeP)
       else if (env.ok === false) out.push(...envelopeProblems(env, ctx))
-      out.push(...schemaAnswerProblems(cat, env, parsed.arguments))
+      if (!parsed.opaque) out.push(...schemaAnswerProblems(cat, env, parsed.arguments))
     } else {
       out.push(...envelopeProblems(env, ctx))
-      if (op && parsed.batch === undefined) out.push(...requestAnswerProblems(cat, op, parsed.arguments, env))
+      if (op && parsed.batch === undefined && !parsed.opaque) out.push(...requestAnswerProblems(cat, op, parsed.arguments, env))
     }
   }
+  if (parsed.malformed) out.push(...malformedProblems(parsed.malformed, env))
+  if (parsed.notJson !== undefined && env.ok === true) out.push(bad(REQ.accepted, `${parsed.notJson}, but the request is answered ok`))
   const exit = env.ok === true ? 0 : prop(env.error, "refused") === true ? 2 : 1
   if (r.exit !== exit) out.push(bad(CLI.exit, `exit ${String(r.exit)}, but the outcome is ${exit} (T3)`))
   return out

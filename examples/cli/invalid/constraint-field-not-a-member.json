@@ -10,7 +10,7 @@
           "list",
           "-t",
           "core",
-          "--bogus",
+          "--input={\"bogus\":true}",
           "--json"
         ]
       },

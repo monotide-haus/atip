@@ -75,7 +75,7 @@
         "condition": "CONFLICT",
         "refused": true,
         "retryable": false,
-        "when": "One request supplies an argument twice with different values (such as CLI argv and `--input`)"
+        "when": "Argv and `--input` give one argument different values"
       }
     },
     {

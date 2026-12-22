@@ -33,3 +33,27 @@ in `effectNote`, ATIP-0009 1.4).
 1.2. **Signals.** A process terminated by an unhandled signal ends without printing an envelope, reported by the
 operating system as a signal wait status or as exit `128 + n` by a shell launcher. A tool SHOULD release locks or
 temporary resources it claimed and retain default `SIGPIPE` behaviour.
+
+## 2. Examples (informative)
+
+2.1. **Accepted work (Table T7).** At L2, an operation that starts accepted work and its monitor exit as follows.
+
+| Situation | Exit and answer | Stated in |
+|---|---|---|
+| Starting an `async` operation | `0`, `meta.work: {id, state: "working", createdAt, updatedAt}` | ATIP-0044 1.1 |
+| The monitor without `--wait`, in any state (`working`, `done`, `failed`, `cancelled`) | `0` | ATIP-0044 1.2 |
+| The monitor with `--wait` (and optional `--timeout <DURATION>`), `state` reaches `done` | `0` | ATIP-0044 1.2 |
+| With `--wait`, `state` is `failed` | `1`, the tool's `<SUBJECT>_FAILED` code (`refused: false`) | ATIP-0044 1.2 |
+| With `--wait`, `state` is `cancelled` | `1`, the tool's `<SUBJECT>_INCOMPLETE` or `<SUBJECT>_FAILED` code (`refused: false`) | ATIP-0044 1.2 |
+| With `--wait`, the wait times out while `state` is still `working` | `1`, the tool's `<SUBJECT>_TIMEOUT` code (`refused: false`, `retryable: true`) | ATIP-0044 1.2 |
+| The work id is unknown | `2`, `<SUBJECT>_NOT_FOUND` (`refused: true`) | ATIP-0044 1.3 |
+
+2.2. **Framing failures (Table T10).** What a command line answers in JSON mode when a request fails before its operation runs.
+
+| Situation | Exit and answer | Stated in |
+|---|---|---|
+| At L1: malformed argv | `2`, `INPUT_INVALID`, `SYNTAX` or `UNKNOWN_ARGUMENT` by case | ATIP-0033 2.4 |
+| At L1: `--input` over `input.maxBytes`, or a query over `query.limits`; at L2: a batch over `input.maxItems` | `2`, `INPUT_TOO_LARGE`, `TOO_MANY_BYTES`, `TOO_COMPLEX` or `TOO_MANY_ITEMS` | ATIP-0034 1.4, ATIP-0031 4, ATIP-0047 2.1 |
+| At L1: `--input` unreadable, a terminal, empty, no JSON, no object, a batch not taken, or holding a control argument | `2`, `INPUT_INVALID` with the reason of the case | ATIP-0034 1.2, 1.3 and 3.1, ATIP-0002 4.3, ATIP-0047 1.1 |
+| At L1: a value, a constraint or a validator fails | `2`, `INPUT_INVALID` or the declared code, with a pointer | ATIP-0034 3.2 step 5 |
+| The runtime cannot start | not `0`, stdout empty | ATIP-0010 2.5 |

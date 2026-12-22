@@ -1,13 +1,21 @@
 /**
  * The CLI binding (binding-cli): argv to `{operation, arguments}`, the envelope or the NDJSON stream on stdout, exit
  * 0, 1 or 2 from `ok` and `error.refused`. The argv grammar of ATIP-0033 2 (long options joined or separate, declared shorts,
- * operands by `cli.position`, comma lists, counts, `--`), `--input` from inline JSON, a file or stdin, merged with argv
- * (ATIP-0034 3) or run as a batch (ATIP-0047 2), `cli.env`, `--help` and `--version`, and text mode for a person.
+ * operands by `cli.position`, comma lists, counts, `--`), with the form of all of argv judged before a value is converted
+ * (ATIP-0033 2.4 and 2.5), `--input` from inline JSON, a file or stdin, merged with argv (ATIP-0034 3) or run as a batch
+ * (ATIP-0047 2), `cli.env`, `--help` and `--version`, and text mode for a person.
  */
 import { readFile } from "node:fs/promises";
 import type { CatalogOperation } from "./catalog.ts";
 import type { FailureDetails } from "./codes.ts";
-import { type Envelope, failureEnvelope, failureOf, schemaVersionOf, unresolved } from "./core.ts";
+import {
+  type Envelope,
+  failureEnvelope,
+  failureOf,
+  schemaVersionOf,
+  unknownArgument,
+  unresolved,
+} from "./core.ts";
 import { splitFieldList } from "./fields.ts";
 import { compact, isJsonObject, type Json, type JsonObject, sameJson } from "./json.ts";
 import { CONTROL_ARGUMENTS, type CliFacts, splitId } from "./operation.ts";
@@ -39,7 +47,16 @@ export const processIo = (): CliIo => ({
 
 type Argument = CatalogOperation["arguments"][number] & { readonly cli?: CliFacts };
 
-const NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+/** `--name`, `--name=value` or `-` with one letter (ATIP-0033 2.1): the name, and the value joined to it. */
+const OPTION = /^(?:(--[a-z][a-z0-9]*(?:-[a-z0-9]+)*)(=.*)?|-[A-Za-z])$/s;
+/** The transport flags that take no value (ATIP-0033 4). */
+const SWITCHES: Readonly<Record<string, true>> = {
+  "--json": true,
+  "--help": true,
+  "-h": true,
+  "--version": true,
+  "-V": true,
+};
 const INTEGER = /^-?(0|[1-9][0-9]*)$/;
 const NUMBER = /^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?$/;
 
@@ -124,44 +141,44 @@ const put = (document: Record<string, Json>, argument: Argument, word: string): 
   );
   if (argument.repeatable)
     document[name] = [...((document[name] as ReadonlyArray<Json> | undefined) ?? []), ...values];
-  else if (Object.hasOwn(document, name)) throw syntax(`${name} is given twice`);
   else document[name] = values[0] as Json;
 };
 
+/** What argv holds after the command words, its form judged: the switches already set, and each value still a word. */
 interface Parsed {
   readonly document: Record<string, Json>;
+  readonly values: ReadonlyArray<readonly [Argument, string]>;
   readonly input?: string;
-  readonly help: boolean;
-  readonly version: boolean;
 }
 
-/** The options and operands after the command words (ATIP-0033 2). */
-const parseOptions = (
+/**
+ * The options and operands after the command words (ATIP-0033 2). The elements are read in order and the first one at
+ * fault is refused, then the operands are counted (ATIP-0033 2.4 and 2.5); no value is converted here.
+ */
+const readArgv = (
   id: string,
   args: ReadonlyArray<Argument>,
   argv: ReadonlyArray<string>,
 ): Parsed => {
   const document: Record<string, Json> = {};
+  const values: Array<readonly [Argument, string]> = [];
   const operands: Array<string> = [];
   let input: string | undefined;
-  let help = false;
-  let version = false;
   for (let index = 0; index < argv.length; index++) {
     const word = argv[index] as string;
     if (word === "--") {
       operands.push(...argv.slice(index + 1));
       break;
     }
-    if (word === "--json") continue;
-    if (word === "--help" || word === "-h") {
-      help = true;
+    if (word === "-" || !word.startsWith("-")) {
+      operands.push(word);
       continue;
     }
-    if (word === "--version" || word === "-V") {
-      version = true;
-      continue;
-    }
-    const valueOf = (joined: string | undefined, flag: string): string => {
+    const option = OPTION.exec(word);
+    if (option === null) throw syntax("a word that starts with - is no option name");
+    const flag = option[1] ?? word;
+    const joined = option[2]?.slice(1);
+    const valueOf = (): string => {
       if (joined !== undefined) return joined;
       const next = argv[index + 1];
       if (next === undefined || (next.startsWith("-") && next !== "-"))
@@ -169,66 +186,59 @@ const parseOptions = (
       index += 1;
       return next;
     };
-    if (word.startsWith("--")) {
-      const equals = word.indexOf("=");
-      const flag = equals < 0 ? word.slice(2) : word.slice(2, equals);
-      const joined = equals < 0 ? undefined : word.slice(equals + 1);
-      if (!NAME.test(flag)) throw syntax("a word that starts with -- is no option name");
-      if (flag === "input") {
-        if (input !== undefined) throw syntax("--input is given twice");
-        input = valueOf(joined, "--input");
-        continue;
-      }
-      const name = camel(flag);
-      const argument = args.find(
-        (candidate) => candidate.name === name && candidate.cli?.position === undefined,
-      );
-      if (argument === undefined) {
-        // an option the operation does not have: the core refuses it by name, with what it expects
-        document[name] = joined ?? true;
-        continue;
-      }
-      if (argument.valueType === "boolean" || argument.cli?.count === true) {
-        if (joined !== undefined) throw syntax(`--${flag} takes no value`);
-        document[name] =
-          argument.cli?.count === true ? ((document[name] as number | undefined) ?? 0) + 1 : true;
-      } else put(document, argument, valueOf(joined, `--${flag}`));
+    if (Object.hasOwn(SWITCHES, flag)) {
+      if (joined !== undefined) throw syntax(`${flag} takes no value`);
       continue;
     }
-    if (word.startsWith("-") && word !== "-") {
-      const argument = args.find(
-        (candidate) => candidate.cli?.short !== undefined && `-${candidate.cli.short}` === word,
-      );
-      if (argument === undefined) throw syntax(`a short option that ${id} does not have`);
-      if (argument.valueType === "boolean" || argument.cli?.count === true)
-        document[argument.name] =
-          argument.cli?.count === true
-            ? ((document[argument.name] as number | undefined) ?? 0) + 1
-            : true;
-      else put(document, argument, valueOf(undefined, word));
+    if (flag === "--input") {
+      if (input !== undefined) throw syntax("--input is given twice");
+      input = valueOf();
       continue;
     }
-    operands.push(word);
+    const long = flag.startsWith("--");
+    // an operand's name is no option
+    const argument = args.find(
+      (candidate) =>
+        candidate.cli?.position === undefined &&
+        (long ? `--${kebab(candidate.name)}` === flag : `-${candidate.cli?.short}` === flag),
+    );
+    if (argument === undefined)
+      throw new Refusal(
+        "INPUT_INVALID",
+        unknownArgument(
+          id,
+          args.map((candidate) => candidate.name),
+          `/${long ? camel(flag.slice(2)) : flag.slice(1)}`,
+        ),
+      );
+    const count = argument.cli?.count === true;
+    if (count || argument.valueType === "boolean") {
+      if (joined !== undefined) throw syntax(`${flag} takes no value`);
+      document[argument.name] = count
+        ? ((document[argument.name] as number | undefined) ?? 0) + 1
+        : true;
+      continue;
+    }
+    if (argument.repeatable !== true && values.some(([earlier]) => earlier === argument))
+      throw syntax(`${flag} is given twice`);
+    values.push([argument, valueOf()]);
   }
   const positional = args
     .filter((argument) => argument.cli?.position !== undefined)
     .toSorted((a, b) => (a.cli?.position ?? 0) - (b.cli?.position ?? 0));
-  if (id === "schema" && operands.length > 1)
-    operands.splice(0, operands.length, operands.join("."));
-  for (const argument of positional) {
-    if (operands.length === 0) break;
-    if (argument.cli?.variadic === true)
-      for (const word of operands.splice(0)) put(document, argument, word);
-    else put(document, argument, operands.shift() as string);
-  }
-  if (operands.length > 0) throw syntax("an operand the operation does not take");
-  return { document, ...(input === undefined ? {} : { input }), help, version };
+  if (operands.length > positional.length && positional.at(-1)?.cli?.variadic !== true)
+    throw syntax("an operand the operation does not take");
+  // past the last position, every operand is one more value of the variadic argument there
+  for (const [at, word] of operands.entries())
+    values.push([positional[Math.min(at, positional.length - 1)] as Argument, word]);
+  return { document, values, ...(input === undefined ? {} : { input }) };
 };
 
-/** The values of a `--input` source (ATIP-0034 1 and 2, ATIP-0047 1.1): one document, or a batch (an array or NDJSON). */
-const parseInput = (
-  text: string,
-): { readonly document: JsonObject } | { readonly batch: ReadonlyArray<Json> } => {
+/** What a `--input` source holds: one document, or a batch (an array or NDJSON). */
+type InputSource = { readonly document: JsonObject } | { readonly batch: ReadonlyArray<Json> };
+
+/** The values of a `--input` source (ATIP-0034 1 and 2, ATIP-0047 1.1). */
+const parseInput = (text: string): InputSource => {
   if (text.trim() === "")
     throw new Refusal("INPUT_INVALID", {
       message: "the --input source is empty",
@@ -418,64 +428,46 @@ export const runCli = async (
   if (id !== "" && !catalog.operations.has(id) && !catalog.collections.has(id))
     return writeEnvelope(tool, io, json, unresolved(core, catalog, id));
   const operation = catalog.operations.get(id);
-  const rest = argv.slice(index);
-  const wantsHelp = rest.some(
-    (word, at) => (word === "--help" || word === "-h") && (dashes < 0 || index + at < dashes),
-  );
-  const wantsVersion = rest.some(
-    (word, at) => (word === "--version" || word === "-V") && (dashes < 0 || index + at < dashes),
-  );
+  // options stand before `--`
+  const options = argv.slice(index, dashes < 0 ? argv.length : dashes);
+  const wantsHelp = options.includes("--help") || options.includes("-h");
+  const wantsVersion = options.includes("--version") || options.includes("-V");
+  // with `--json`, `--help` and `--version` are answered before the rest of argv is read (ATIP-0033 2.5)
+  if (json && (wantsHelp || wantsVersion))
+    return refuse(
+      operation,
+      new Refusal("INPUT_INVALID", {
+        message: wantsHelp
+          ? "--help prints text for a person"
+          : "--version prints text for a person",
+        field: "",
+        hint: wantsHelp
+          ? {
+              text: "use schema for machine-readable self-description",
+              operation: "schema",
+              ...(id === ""
+                ? {}
+                : { arguments: { [operation === undefined ? "collection" : "operation"]: id } }),
+            }
+          : { text: `run ${tool.name} --version, or read meta.toolVersion` },
+      }),
+    );
   if (operation === undefined) {
     if (wantsHelp || wantsVersion) {
-      if (!json) {
-        io.stdout(wantsVersion ? `${tool.name} ${tool.version}\n` : helpText(tool, id, undefined));
-        return 0;
-      }
-      return refuse(
-        undefined,
-        new Refusal("INPUT_INVALID", {
-          message: wantsHelp
-            ? "--help prints text for a person"
-            : "--version prints text for a person",
-          field: "",
-          hint: wantsHelp
-            ? {
-                text: "use schema for machine-readable self-description",
-                operation: "schema",
-                ...(id === "" ? {} : { arguments: { collection: id } }),
-              }
-            : { text: `run ${tool.name} --version, or read meta.toolVersion` },
-        }),
-      );
+      io.stdout(wantsVersion ? `${tool.name} ${tool.version}\n` : helpText(tool, id, undefined));
+      return 0;
     }
     return writeEnvelope(tool, io, json, unresolved(core, catalog, id));
   }
   try {
     const args = operation.arguments as ReadonlyArray<Argument>;
-    const parsed = parseOptions(id, args, rest);
-    if (parsed.help || parsed.version) {
-      if (!json) {
-        io.stdout(
-          parsed.version ? `${tool.name} ${tool.version}\n` : helpText(tool, id, operation),
-        );
-        return 0;
-      }
-      throw new Refusal("INPUT_INVALID", {
-        message: parsed.help
-          ? "--help prints text for a person"
-          : "--version prints text for a person",
-        field: "",
-        hint: parsed.help
-          ? {
-              text: "use schema for machine-readable self-description",
-              operation: "schema",
-              arguments: { operation: id },
-            }
-          : { text: `run ${tool.name} --version, or read meta.toolVersion` },
-      });
+    const parsed = readArgv(id, args, argv.slice(index));
+    // text mode: a malformed argv is refused even beside `--help`
+    if (wantsHelp || wantsVersion) {
+      io.stdout(wantsVersion ? `${tool.name} ${tool.version}\n` : helpText(tool, id, operation));
+      return 0;
     }
-    const explicit = parsed.document;
-    const document: Record<string, Json> = { ...explicit };
+    let input: InputSource | undefined;
     let bytes: number | undefined;
     if (parsed.input !== undefined) {
       const source = parsed.input;
@@ -514,15 +506,15 @@ export const runCli = async (
           field: "",
         });
       bytes = raw.length;
-      const read = parseInput(new TextDecoder().decode(raw));
-      if ("batch" in read) {
+      input = parseInput(new TextDecoder().decode(raw));
+      if ("batch" in input) {
         if ((operation.document["input"] as JsonObject)["batch"] !== true)
           throw new Refusal("INPUT_INVALID", {
             message: `${id} takes one input document, not a batch`,
             reason: "BATCH_UNSUPPORTED",
             field: "",
           });
-        read.batch.forEach((item, at) => {
+        input.batch.forEach((item, at) => {
           if (!isJsonObject(item))
             throw new Refusal("INPUT_INVALID", {
               message: `item ${at} is not an object`,
@@ -531,19 +523,24 @@ export const runCli = async (
             });
           controlInDocument(item, `/${at}`);
         });
-        if (Object.keys(explicit).length > 0)
-          throw syntax("a batch takes its arguments from --input only");
-        return writeEnvelope(tool, io, json, await tool.handleBatch(id, read.batch), operation);
-      }
-      controlInDocument(read.document, "");
-      for (const [name, value] of Object.entries(read.document)) {
-        if (Object.hasOwn(explicit, name) && !sameJson(explicit[name], value))
-          throw new Refusal("INPUT_CONFLICT", {
-            message: "an argument is given twice with different values",
-            field: `/${name}`,
-          });
-        document[name] = value;
-      }
+      } else controlInDocument(input.document, "");
+    }
+    // argv's values, after the source of `--input` (ATIP-0033 2.5)
+    const explicit = parsed.document;
+    for (const [argument, word] of parsed.values) put(explicit, argument, word);
+    if (input !== undefined && "batch" in input) {
+      if (Object.keys(explicit).length > 0)
+        throw syntax("a batch takes its arguments from --input only");
+      return writeEnvelope(tool, io, json, await tool.handleBatch(id, input.batch), operation);
+    }
+    const document: Record<string, Json> = { ...explicit };
+    for (const [name, value] of Object.entries(input?.document ?? {})) {
+      if (Object.hasOwn(explicit, name) && !sameJson(explicit[name], value))
+        throw new Refusal("INPUT_CONFLICT", {
+          message: "an argument is given twice with different values",
+          field: `/${name}`,
+        });
+      document[name] = value;
     }
     // absent arguments from their environment variables (2.3.3)
     const filled: Array<string> = [];

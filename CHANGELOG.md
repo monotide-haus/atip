@@ -7,6 +7,18 @@ versions are at the top.
 
 ### Crate atip
 
+- **One refusal for each malformed command line (ATIP-0033 2.4 and 2.5).** Each case is exit 2 and `INPUT_INVALID` with
+  one reason and `field`, and of several faults the first in a fixed order answers. A caller that renders steps by
+  ATIP-0034 4 sends none of these forms. What changes for callers of Rust tools:
+  - `atip --bogus`, which answered `INPUT_INVALID`, answers `OPERATION_REQUIRED`, exit 2. Fix: name the operation.
+  - A boolean given twice, which exited 2, is accepted.
+  - `-h=1`, which exited 0, is `SYNTAX`, exit 2. Fix: give `-h`.
+  - A missing value (was `INVALID_VALUE`) and a repeated option (was `CONSTRAINT`) are `SYNTAX` at `""`. Fix: read
+    `SYNTAX`.
+  - An empty or invalid option name, bundled letters, and an option after `--` with no position free (each was
+    `UNKNOWN_ARGUMENT`) are `SYNTAX` at `""`. Fix: read `SYNTAX`.
+- **Clap tools refuse joined and bundled short options.** `-tcore`, `-t=core` and `-ab`, which clap accepts for
+  declared short options, are `SYNTAX`, exit 2. Fix: write `-t core`, `-a -b`.
 - **`serde_json` is required at 1.0.157 or later (RUSTSEC-2026-0649).** The crate no longer resolves to 1.0.131–1.0.156, the range the advisory covers.
 - **Every `401` drops `Accept-Query` (ATIP-0037 2.2, revision 4.0).** A `401 INVALID` or `401 EXPIRED` on a route that takes `QUERY` carried `Accept-Query: application/json`; only `401 MISSING` was exempt. Now no `401` carries it, whatever its reason.
 - **`cat.argument-type-differs` is scoped as ATIP-0027 1.3 says.** The rule compared every argument name across the whole catalog and skipped any argument with a `cli` object, so a switch `--commit` in one operation and a valued `--commit <SHA>` in another passed. Now a `boolean` or `cli.count` argument holds its name tool-wide, any other argument within its collection (root operations together), and on the CLI two collections that show the same value name must agree; a `cli` object no longer exempts an argument.
@@ -21,6 +33,14 @@ versions are at the top.
 
 ### TypeScript
 
+- **One refusal for each malformed command line (ATIP-0033 2.4 and 2.5).** `runCli` judges the form of all of argv
+  before it converts a value or reads `--input`, and of several faults the first in a fixed order answers. A caller that
+  renders steps by ATIP-0034 4 sends none of these forms. What changes for callers of TypeScript tools:
+  - `schema members get`, which exited 0, is `SYNTAX`, exit 2. Fix: `schema members.get`, the one spelling of ATIP-0035 2.
+  - An undeclared short option (was `SYNTAX`) is `UNKNOWN_ARGUMENT` at `/<letter>`. Fix: read `UNKNOWN_ARGUMENT`.
+  - An undeclared long option beside another fault, which answered that fault, is `UNKNOWN_ARGUMENT`. Fix: read
+    `UNKNOWN_ARGUMENT`.
+  - `--json=true` and `--help=1` (were `UNKNOWN_ARGUMENT`) are `SYNTAX` at `""`. Fix: give the flag alone.
 - **`REPLAYED` is in the registry of `AUTHENTICATION_REQUIRED` (ATIP-0002 4.3, revision 3.1; issue #164).** `coreErrors` lists the reason `REPLAYED` (a credential that was valid once and is presented again) beside `MISSING`, `INVALID` and `EXPIRED`, so the `schema` answers of a tool carry it; a handler that refuses a credential with it answers `401` with `error="invalid_token"` like `INVALID` and `EXPIRED`.
 - **An error never carries an empty `expected` or `suggestions` (ATIP-0002 2).** An operation that takes no arguments refused an unknown one with `expected: []`, which the envelope schema rejects (it requires at least one item); every deep `L0.envelope` check of such an operation failed. Now an empty list is left out, in the error and in each of its details.
 - **A handler's `401` drops `Accept-Query` (ATIP-0037 2.2, revision 4.0).** A handler that failed with `AUTHENTICATION_REQUIRED` on a route that takes `QUERY` answered `401` with `Accept-Query: application/json`; the `401`s of `authenticate` already had none. Now no `401` carries it.

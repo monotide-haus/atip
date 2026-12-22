@@ -56,4 +56,4 @@ argument whose documentation explicitly accepts `-` read stdin, at most once per
 
 2.5. **Failures before tool code.** Any failure that reaches the tool's own code in JSON mode MUST emit a failure
 envelope on stdout. A catastrophic failure before the tool's code runs (such as a dynamic linker or runtime failure)
-exits non-zero with stdout empty (`spec/binding-cli.md` Table T10).
+exits non-zero with stdout empty.

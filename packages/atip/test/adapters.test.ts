@@ -78,9 +78,13 @@ describe("CLI", () => {
     });
   });
 
-  test("an undeclared short option is a syntax refusal", async () => {
+  test("an undeclared short option is refused by its letter", async () => {
     const run = await cli(["members", "list", "-x", "--json"]);
-    expect(run.error()).toMatchObject({ code: "INPUT_INVALID", reason: "SYNTAX", field: "" });
+    expect(run.error()).toMatchObject({
+      code: "INPUT_INVALID",
+      reason: "UNKNOWN_ARGUMENT",
+      field: "/x",
+    });
   });
 
   test("a batch from NDJSON on stdin runs every item", async () => {

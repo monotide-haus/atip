@@ -14,6 +14,7 @@ revisions:
   - {rev: "2.1", date: "2026-12-05", class: minor, author: atip-COL, reviewer: Pr86Review, summary: "4.3: the reserved reason BODY_TIMEOUT of INPUT_INVALID, for a request body not complete within the time a server bounds it (ATIP-0038 2.1)"}
   - {rev: "3.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Pr86Review, summary: "`received` is only for a tool's own refusal of a value it knows holds no secret; the refusals of input validation, framing and the binding carry none (ATIP-0006 1.1)"}
   - {rev: "3.1", date: "2026-12-10", class: minor, author: atip-COL, reviewer: Issue164Review, summary: "4.3: the reserved reason REPLAYED of AUTHENTICATION_REQUIRED, for a credential that was valid once and is presented again; it is answered as INVALID and EXPIRED are (issue #164)"}
+  - {rev: "4.0", date: "2026-12-22", class: major, author: atip-COL, reviewer: BriefReview, summary: "`INPUT_CONFLICT` is between argv and `--input`; an option given twice on argv is malformed (ATIP-0033 2.4)"}
 ---
 
 # ATIP-0002: Errors
@@ -155,7 +156,7 @@ a scope that was read and contains zero findings is a success (`ok: true`).
 | Code | Condition | `refused` | `retryable` | When |
 |---|---|---|---|---|
 | `INPUT_INVALID` | `INVALID` | `true` | `false` | The request frame cannot be decoded, or the input document breaks a type, requirement, constraint, domain, query rule or validator |
-| `INPUT_CONFLICT` | `CONFLICT` | `true` | `false` | One request supplies an argument twice with different values (such as CLI argv and `--input`) |
+| `INPUT_CONFLICT` | `CONFLICT` | `true` | `false` | Argv and `--input` give one argument different values |
 | `INPUT_TOO_LARGE` | `TOO_LARGE` | `true` | `false` | The request or input document exceeds `input.maxBytes`, `input.maxItems`, or `query.limits` |
 | `OPERATION_NOT_FOUND` | `NOT_FOUND` | `true` | `false` | The requested operation id or collection is not in the catalog; `expected` lists valid ids |
 | `OPERATION_REQUIRED` | `REQUIRED` | `true` | `false` | A collection without a verb or nothing was named instead of an operation; `expected` lists the operations |
