@@ -20,6 +20,23 @@
     "statusVersion": 4,
     "subjects": [
       {
+        "id": "declaration-checks",
+        "status": "proposed",
+        "scenarios": 0,
+        "evidenced": 0,
+        "reviewed": 0,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "declaration-checks",
+            "brief": ".canon/changes/declaration-checks/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-22T10:27:23Z"
+          }
+        ]
+      },
+      {
         "id": "parity-schema-examples",
         "status": "proposed",
         "scenarios": 0,
@@ -39,7 +56,7 @@
     ],
     "scenarios": {},
     "reviewedScenarios": [],
-    "inputsDigest": "ec18d0676aee83ab31f6b95a43a05cc00de82379dfe0ff2b5e8ad20216064c95"
+    "inputsDigest": "22650244c45b3e1ba50e480fae4a89759ee5f0485b357019118d3abec1d31e27"
   },
   "x-checkRun": {
     "command": "atip check --bin atip --fixture crates/atip-check/tests/self/atip.fixture.json --level L2 --deep",
@@ -2304,7 +2321,7 @@
             "id": "packages/atip",
             "title": "@monotide/atip",
             "status": null,
-            "x-version": "0.5.3",
+            "x-version": "0.6.0",
             "x-manifest": "packages/atip/package.json"
           }
         ]

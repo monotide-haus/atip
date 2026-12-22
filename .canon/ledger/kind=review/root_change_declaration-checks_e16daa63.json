@@ -1,0 +1,26 @@
+{
+  "activity": "plan-review",
+  "actor": {
+    "agent_id": "AtipPlanReview",
+    "role": "reviewer",
+    "session_id": "AtipPlanReview-1"
+  },
+  "at": "2026-12-22T10:16:54.373898144Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "declaration-checks",
+  "digest": "sha256:7dbf5b861adbeff9cf383d3800d2f4a2635a7eec10bec7024222c6461c468833",
+  "kind": "review",
+  "pin": "9ac33c812572a0181f98709888330c0993a5baaa",
+  "plan": {
+    "digest": "sha256:9236dc827776d84428efe6b560e1df4ba537b7c139dec889aec34869ba63e947",
+    "round": 1,
+    "verdict": "revise"
+  },
+  "project_id": "root",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/declaration-checks/brief.md"
+  },
+  "review_id": "01MAEM21V5M0E4V6EJ0T2TQHHR",
+  "reviewer": "AtipPlanReview",
+  "schema": 3
+}

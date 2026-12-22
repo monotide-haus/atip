@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "AtipPlanReview",
+    "role": "reviewer",
+    "session_id": "AtipPlanReview-1"
+  },
+  "at": "2026-12-22T10:17:05.349891287Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "declaration-checks",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:c2dffa5d88ca2ae478ced62b186060f01b30a7bc7baf863f475fb46806f85fc2",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "==**`id` must be required and a string, at the top level of the data.**== A string is `type: \"string\"`, a string `const` or `enum`, or a composition that F2 reads as one. A missing, optional, nullable, non-string or nested `id` (`{channel: {id}}`) fails.",
+    "prefix": "I batch report are not judged.\n\n",
+    "suffix": "\n\nMessage:\n\n```\n<operation>: out"
+  },
+  "file_ref": ".canon/changes/declaration-checks/brief.md:59",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAEM21V5M0E4V6EJ0T2TQHHR",
+  "reviewed_sha": "9ac33c812572a0181f98709888330c0993a5baaa",
+  "reviewer": "AtipPlanReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "summary": "P1. The rule accepts a create that answers 201 without Location: field selection removes id after the schema check. A create report output with fields {records:\"\", paths:[\"name\",\"id\"]} and a required string id defines, and POST ?fields=name answers 201, data {name}, no Location; with default:[\"name\"] it does so without any argument (reproduced on 0.5.3; catalog.ts:394-400 implies fields on any report output, core.ts:912-913 projects before http.ts:454-459 reads data.id). Fix: F1 also requires \"id\" in fields.keep of a judged report output whose records is \"\" (keep and paths are disjoint, ATIP-0030 7), or refuses fields on a create; add the message, the accepted and refused case to Acceptance F1 and the changelog fix.",
+  "worktree_dirty": false
+}

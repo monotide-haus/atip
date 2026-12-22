@@ -612,10 +612,10 @@ describe("the package's own search ranking (ATIP-0026 1.1: the ranking is the to
           effect: "write",
           idempotency: "appends",
           input: z.object({}),
-          outputs: [report("Done", z.object({}))],
+          outputs: [report("Done", z.object({ id: z.string() }))],
           examples: [{}],
         },
-        () => Effect.succeed({}),
+        () => Effect.succeed({ id: "n1" }),
       ),
       defineOperation(
         {
