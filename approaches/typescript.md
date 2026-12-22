@@ -1,6 +1,6 @@
 # TypeScript, Effect 4, zod and Effect Schema: one core across CLI, HTTP and MCP
 
-Not normative. How `@monotide/atip` 0.5.0 (`packages/atip`) implements `atip/2` (contract version `2.0`) for
+Not normative. How `@monotide/atip` 0.6.0 (`packages/atip`) implements `atip/2` (contract version `2.0`) for
 TypeScript tools built on Effect 4, with operation schemas in zod 4 or Effect Schema. Normative rules live in
 `spec/core.md` (`core`), `spec/binding-cli.md` (`binding-cli`), `spec/binding-http.md` (`binding-http`),
 `spec/binding-mcp.md` (`binding-mcp`), and the numbered specifications of `spec/`, among them `spec/ATIP-0020-argument-domains.md`
@@ -14,7 +14,7 @@ description (`valueType`, `required`, `default`, `domain`, CLI flags) and once i
 side drifts, callers that trust `schema` construct requests the handler refuses, or the handler accepts values the
 published schema says are invalid.
 
-In `@monotide/atip` 0.5.0, each operation is declared once with `defineOperation(spec, handler)`. Its `input` is a zod
+In `@monotide/atip` 0.6.0, each operation is declared once with `defineOperation(spec, handler)`. Its `input` is a zod
 object (`z.object`) or an Effect Schema struct (`Schema.Struct`), one member per named argument (`ATIP-0019 1.1`); its
 outputs are zod schemas, Effect schemas or JSON Schemas as they stand ([D51](../decisions/D51-schema-libraries.md)). The
 wire shapes of the package itself (`Wire`) stay in zod ([D47](../decisions/D47-zod.md)). Effect 4 is used where
@@ -445,8 +445,10 @@ reach production:
   `"write"` or `"destructive"` (`ATIP-0008 3`), requires `{ plan, commit }` plus `commit` and `planDigest` inputs on
   `destructive` operations (`ATIP-0041 1.1`), requires at least one output and at least one example (`ATIP-0022 5.1`), allows
   at most one stream output, rejects `idempotencyKey` on stream operations, rejects `batch` on `destructive` operations
-  (`ATIP-0047 2.1`), and requires `reconciliation`, with a code whose condition is `REQUIRED`, of an operation that
-  takes `idempotencyKey` and is neither `read` nor `replay-safe` (`ATIP-0043 1` step 5).
+  (`ATIP-0047 2.1`), requires `reconciliation`, with a code whose condition is `REQUIRED`, of an operation that
+  takes `idempotencyKey` and is neither `read` nor `replay-safe` (`ATIP-0043 1` step 5), and refuses
+  `IDEMPOTENCY_KEY_CONFLICT` in `errors`, a validator or a constraint of an operation without `idempotencyKey`
+  (`ATIP-0022 5.2`, `ATIP-0043 1` step 4).
 - **`buildCatalog` and `defineTool` (`src/catalog.ts`, `src/tool.ts`):** checks kebab-case tool name (`ATIP-0001 1.5`) and
   `surface` (`^v[1-9][0-9]*$`, `ATIP-0022 3.1`), requires at least one guide at `level: "L2"` (`ATIP-0046 1`), enforces the
   collision and shape rules R1 to R5 and parent-before-child collection order (`ATIP-0018 1`, `ATIP-0022 3.1`), requires
@@ -458,6 +460,12 @@ reach production:
   an `idempotency` store on `defineTool` when any operation takes `idempotencyKey` (`ATIP-0043 1`), checks that every error
   code listed on an operation is in the error registry, and checks on each example that `reconciliation.inspect` names a
   `read` operation of the tool.
+- **`buildCatalog`, the created item (`src/catalog.ts`):** of a collection's `create` without `async`, requires the data
+  of every report and artifact output, and the end result of a stream output, to be an object with a required string
+  `id` (`ATIP-0018 1.5`, `ATIP-0014` Table T3); with `dryRun`, one such output is enough. The published JSON Schema is
+  read through `$ref`, every member of an `allOf` and every branch of a `oneOf` or `anyOf`; a reference to no named
+  schema, or one that only circles back, states nothing. A report output that declares `fields` with `records: ""` lists
+  `id` in `keep`, so field selection cannot cut it (`ATIP-0030 1.1`).
 
 ## 5. How tests hold the package to the specification
 

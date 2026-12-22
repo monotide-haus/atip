@@ -25,6 +25,33 @@ versions are at the top.
 - **An error never carries an empty `expected` or `suggestions` (ATIP-0002 2).** An operation that takes no arguments refused an unknown one with `expected: []`, which the envelope schema rejects (it requires at least one item); every deep `L0.envelope` check of such an operation failed. Now an empty list is left out, in the error and in each of its details.
 - **A handler's `401` drops `Accept-Query` (ATIP-0037 2.2, revision 4.0).** A handler that failed with `AUTHENTICATION_REQUIRED` on a route that takes `QUERY` answered `401` with `Accept-Query: application/json`; the `401`s of `authenticate` already had none. Now no `401` carries it.
 
+## TypeScript 0.6.0 (2026-12-22)
+
+`defineTool` and `defineOperation` refuse two declarations that break the contract (issue #199). A tool that makes
+neither serves the same catalog and answers as before. One that does now throws when it is declared, naming the
+operation and the rule, and must change before it upgrades.
+
+- **A `create` answers the created item with a top-level string `id` (ATIP-0018 1.5, ATIP-0014 Table T3).** `defineTool`
+  refuses a collection's `create` without `async` when the data of a report or artifact output, or the end result of a
+  stream output, can be no object or can lack a required string `id`: missing, optional, nullable, not a string or nested
+  (`{ channel: { id } }`). One branch of a `oneOf` or `anyOf` that lacks it is enough. With `dryRun`, one output that has
+  it is enough. Fix: answer the created item as an object with `id` at the top level. The rule reads the published JSON
+  Schema, so `id` must be required and a string there: a zod `.transform()` publishes no type until
+  `.pipe(z.string())` follows it, and an Effect Schema `id` with a decoding default is published as optional (a zod
+  `.default()` stays required and passes).
+- **Field selection cannot drop that `id` (ATIP-0030 1.1).** A report output of such a `create` that declares `fields`
+  with `records: ""` must list `id` in `fields.keep`. Fix: list `id` in `keep` and remove it from `paths` and `default`
+  (`?fields=id` still works). A dry-run report without `id` cannot keep it: drop its `fields`.
+- **A `dryRun` `create` whose one output is a union of the created item and the dry-run report is refused**, although its
+  real answer carries `id`. Fix: declare two outputs, one for the item and one for the report; give each a `when`
+  (ATIP-0022 7 rule 7); and name the output in the handler's answer (`answer(data, { output })`), or the operation
+  answers `INTERNAL`.
+- **`IDEMPOTENCY_KEY_CONFLICT` is declared only with `idempotencyKey` (ATIP-0022 5.2, ATIP-0043 1 step 4).**
+  `defineOperation` refuses the code in `errors`, in a validator's `error` and in a constraint's `code` of an operation
+  that does not take the key. Fix: drop the code, or take `reserved.idempotencyKey`. An operation that takes the key and
+  is neither `read` nor `replay-safe` also declares `reconciliation`; a stream operation cannot take the key, so it
+  drops the code.
+
 ## Checker atip-check 0.10.3 (2026-12-22)
 
 - **Exempt built-in `schema` operation `examples` from `L1.parity-catalog` (ATIP-0025 1.1; issue #200).** When two bindings of one tool expose different subsets of operations (such as `valueType: "path"` omission under ATIP-0025 2.1, authorization filtering under ATIP-0022 2.1, or a binding allowlist), each binding's `schema` examples honestly name operations and collections reachable on that binding. `L1.parity-catalog` now omits `examples` when comparing `schema` while continuing to compare all other fields of `schema` and `examples` of every other shared operation.

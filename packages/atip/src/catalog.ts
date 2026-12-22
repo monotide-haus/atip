@@ -362,11 +362,97 @@ const scopeOf = (
   };
 };
 
+// ---------------------------------------------------------------------------------------------------- the created item
+
+/**
+ * Whether a schema states a fact of every value it admits: itself, through the named schema its `$ref` points to,
+ * through a member of its `allOf`, or through every branch of its `oneOf` or `anyOf`. A reference to no named schema,
+ * or back to one already being read, states nothing.
+ */
+const states = (
+  schemas: JsonObject,
+  node: Json | undefined,
+  fact: (node: JsonObject) => boolean,
+  reading: ReadonlySet<string> = new Set(),
+): boolean => {
+  if (!isJsonObject(node)) return false;
+  if (fact(node)) return true;
+  const ref = node["$ref"];
+  if (typeof ref === "string" && ref.startsWith("#/schemas/") && !reading.has(ref)) {
+    const name = refName(ref);
+    if (
+      Object.hasOwn(schemas, name) &&
+      states(schemas, schemas[name], fact, new Set(reading).add(ref))
+    )
+      return true;
+  }
+  const through = (member: Json) => states(schemas, member, fact, reading);
+  const { allOf, oneOf, anyOf } = node;
+  return (
+    (Array.isArray(allOf) && allOf.some(through)) ||
+    [oneOf, anyOf].some(
+      (branches) => Array.isArray(branches) && branches.length > 0 && branches.every(through),
+    )
+  );
+};
+
+/** Whether a schema's `type` is exactly this one, written as a string or as an array of one. */
+const isType = (node: JsonObject, type: string): boolean =>
+  node["type"] === type ||
+  (Array.isArray(node["type"]) && node["type"].length === 1 && node["type"][0] === type);
+
+const isString = (node: JsonObject): boolean =>
+  isType(node, "string") ||
+  typeof node["const"] === "string" ||
+  (Array.isArray(node["enum"]) && node["enum"].every((value) => typeof value === "string"));
+
+/** Whether the schema named `name` admits only objects with a required string `id`. */
+const carriesId = (schemas: JsonObject, name: string): boolean =>
+  [
+    (node: JsonObject) => isType(node, "object"),
+    (node: JsonObject) => Array.isArray(node["required"]) && node["required"].includes("id"),
+    (node: JsonObject) =>
+      isJsonObject(node["properties"]) && states(schemas, node["properties"]["id"], isString),
+  ].every((fact) => states(schemas, schemas[name], fact));
+
+/**
+ * A `create` answers the created item, whose `id` the `201` puts in `Location` (ATIP-0018 1.5, ATIP-0014 Table T3),
+ * read after field selection has cut the answer (ATIP-0030 1.1). With `dryRun` an output may be the report of what
+ * would change (ATIP-0042 1), so one output with the item's `id` is enough; without it every output answers a creation.
+ */
+const assertCreatedId = (
+  id: string,
+  outputs: ReadonlyArray<AnyOutput>,
+  schemas: JsonObject,
+  dryRun: boolean,
+): void => {
+  const lacking = outputs.filter((output) => !carriesId(schemas, output.name));
+  const [first] = lacking;
+  if (first !== undefined && (!dryRun || lacking.length === outputs.length)) {
+    const subject =
+      dryRun && outputs.length > 1
+        ? `no output of ${outputs.map((output) => output.name).join(", ")} is`
+        : `output ${first.name} is not`;
+    throw new Error(
+      `${id}: ${subject} an object with a required string id: a create answers the created item with its id (ATIP-0018 1.5, ATIP-0014 Table T3)`,
+    );
+  }
+  for (const output of outputs)
+    if (
+      output.kind === "report" &&
+      output.fields?.records === "" &&
+      !output.fields.keep?.includes("id")
+    )
+      throw new Error(
+        `${id}: output ${output.name} declares fields without id in keep, so a field selection can drop the id a create answers (ATIP-0014 Table T3, ATIP-0030 1.1)`,
+      );
+};
+
 /** One defined operation in the CLI catalog. */
 const catalogOperation = (definition: AnyOperation, context: Context): CatalogOperation => {
   const spec = definition.spec;
   const id = spec.operation as string;
-  const name = splitId(id).collection;
+  const { collection: name, verb } = splitId(id);
   const collection = name === undefined ? undefined : context.collections.get(name);
   if (name !== undefined && collection === undefined)
     throw new Error(`${id}: its collection ${name} is not declared in defineTool({ collections })`);
@@ -461,6 +547,8 @@ const catalogOperation = (definition: AnyOperation, context: Context): CatalogOp
     .filter((ref) => typeof ref === "string");
   for (const root of roots.map((ref) => refName(String(ref))))
     if (!Object.hasOwn(schemas, root)) throw new Error(`${id}: no schema ${root}`);
+  if (collection !== undefined && verb === "create" && spec.async === undefined)
+    assertCreatedId(id, outputs, schemas, names.includes("dryRun"));
   const keep = reachable(
     schemas,
     roots.map((ref) => refName(String(ref))),
