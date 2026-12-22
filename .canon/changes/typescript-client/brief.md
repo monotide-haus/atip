@@ -279,7 +279,7 @@ The runtime uses `fetch`, `encodeURIComponent`, `JSON` and promises, which a Lyn
 **`effect` stays out.** The package serves tools written with zod and with Effect, and an app that calls a server need use neither. Adding `HttpApiClient` alone costs 65,200 B gzipped, against 2,307 B for a trial client of all 25 operations. A caller on Effect gets the typed error channel from the returned union. The README holds this wrapper once, as one function that takes the call, and an app keeps one copy of it for all its calls:
 
 ```ts
-const call = <D, E>(send: (options: CallOptions) => Promise<{ ok: true; data: D } | { ok: false; error: E }>) =>
+const call = <Data, Code>(send: (options: CallOptions) => Promise<Answer<Data, Code>>) =>
   Effect.promise((signal) => send({ signal })).pipe(
     Effect.flatMap((a) => (a.ok ? Effect.succeed(a.data) : Effect.fail(a.error))),
   );
