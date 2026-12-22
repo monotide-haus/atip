@@ -53,6 +53,8 @@ export interface AcmeWorld {
    */
   deployStore: "up" | "down";
   readonly deniedDeploys: Set<string>;
+  /** Whether `build` attaches `evt-1`, `evt-2`, … ids to streamed events (`examples/http/stream-resumable.json`). */
+  streamEventIds: boolean;
 }
 
 export const newWorld = (worker?: WorkerOutcome): AcmeWorld => ({
@@ -65,6 +67,7 @@ export const newWorld = (worker?: WorkerOutcome): AcmeWorld => ({
   deployEnded: false,
   deployStore: "up",
   deniedDeploys: new Set(),
+  streamEventIds: false,
   ...(worker === undefined ? {} : { worker }),
 });
 
@@ -519,12 +522,18 @@ export const acmeOperations = (world: AcmeWorld) => ({
               data: { artifacts: 0 },
             });
           }
-          for (const event of [
+          const events = [
             { step: "compile", status: "started" },
             { step: "compile", status: "done" },
             { step: "link", status: "done" },
-          ])
-            yield* Effect.promise(() => context.emit(event));
+          ];
+          for (const [index, event] of events.entries())
+            yield* Effect.promise(() =>
+              context.emit(
+                event,
+                world.streamEventIds ? { id: `evt-${String(index + 1)}` } : undefined,
+              ),
+            );
           return { artifacts: 2 };
         }),
     ),

@@ -25,3 +25,12 @@ spec_coverage:
 #     to: orchestrator               # one canon role
 #     acts: [brief-approve]          # the one act of this release
 #     requires: clean-plan-review    # the latest plan review of the brief is an approve with no open blocker
+
+# The owner delegates brief approval to the orchestrator role (approved 12-16, relayed via Buzz by the secretariat).
+# canon grants `briefs approve --delegated` only after another session's plan
+# review of the brief as it stands ended in `approve` with no open blocker.
+delegation:
+  - approver: journey
+    to: orchestrator
+    acts: [brief-approve]
+    requires: clean-plan-review

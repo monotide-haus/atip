@@ -1,7 +1,7 @@
-name: Publish @journeykit/atip
-run-name: "publish @journeykit/atip ${{ inputs.version || github.ref_name }}"
+name: Publish @monotide/atip
+run-name: "publish @monotide/atip ${{ inputs.version || github.ref_name }}"
 
-# Publishes the TypeScript package `@journeykit/atip` (packages/atip) to npm.
+# Publishes the TypeScript package `@monotide/atip` (packages/atip) to npm.
 #
 # A release bumps `version` in packages/atip/package.json in a normal commit on main, then pushes the tag
 # `atip-ts-vX.Y.Z` on it. The tag must name the version of packages/atip/package.json at that commit, or nothing is
@@ -28,7 +28,7 @@ permissions:
 
 jobs:
   publish:
-    name: Publish @journeykit/atip to npm
+    name: Publish @monotide/atip to npm
     runs-on: ubuntu-26.04
     permissions:
       contents: read
@@ -74,7 +74,7 @@ jobs:
           bun-version-file: packages/atip/package.json
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           registry-url: https://registry.npmjs.org

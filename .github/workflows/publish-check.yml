@@ -1,7 +1,7 @@
 name: Publish atip-check
 run-name: "publish atip-check ${{ inputs.version || github.ref_name }}"
 
-# Publishes the checker: the `atip` binary to npm as `@journeykit/atip-check` (a launcher, npm/atip-check) with one package per
+# Publishes the checker: the `atip` binary to npm as `@monotide/atip-check` (a launcher, npm/atip-check) with one package per
 # platform (npm/atip-check-<platform>), and the crate `atip-check` (crates/atip-check) to crates.io. Every version is the
 # version of crates/atip-check/Cargo.toml; the npm package.json files hold a placeholder this workflow replaces.
 #
@@ -13,7 +13,7 @@ run-name: "publish atip-check ${{ inputs.version || github.ref_name }}"
 # Order and failure:
 #   - build (build-native.yml, every platform) must pass before anything is published, so a platform that fails to
 #     build blocks every package, not only its own.
-#   - npm: the platform packages first, then `@journeykit/atip-check`, whose optional dependencies name them. A version with
+#   - npm: the platform packages first, then `@monotide/atip-check`, whose optional dependencies name them. A version with
 #     a hyphen (`0.4.0-rc.1`) is published under the dist-tag `next`, never `latest`.
 #   - crates.io: `atip-check` depends on `atip` by version, so this job waits (up to 30 minutes) until the `atip`
 #     version of this checkout is on the crates.io index (pushed with its own tag, publish-crate.yml), then publishes.
@@ -99,7 +99,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           registry-url: https://registry.npmjs.org
@@ -200,7 +200,7 @@ jobs:
           fi
 
       # The platform packages first, then the launcher, whose optional dependencies must already resolve.
-      - name: Publish (platform packages, then @journeykit/atip-check)
+      - name: Publish (platform packages, then @monotide/atip-check)
         env:
           VERSION: ${{ needs.read-version.outputs.version }}
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

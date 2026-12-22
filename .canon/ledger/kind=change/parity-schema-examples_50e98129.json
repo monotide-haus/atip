@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon-plan-import-canon"
+  },
+  "at": "2026-12-21T22:19:06.148580Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "parity-schema-examples",
+  "digest": "sha256:a1fa75d01621a234eada0b4142cc0881d5726bb6a3e9c85c1c490828ae2434e2",
+  "kind": "change",
+  "schema": 3,
+  "status": "proposed",
+  "subject_ids": [
+    "parity-schema-examples"
+  ],
+  "summary": "Exempt built-in schema examples from L1.parity-catalog",
+  "title": "parity-schema-examples"
+}

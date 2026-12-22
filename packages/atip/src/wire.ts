@@ -519,8 +519,19 @@ const start = extensible({
   schemaVersion,
   output: z.exactOptional(outputName),
 });
+/** Single-line event.id pattern (ATIP-0045 1.1): non-empty string with no CR, LF, or NUL. */
+export const STREAM_EVENT_ID_PATTERN = /^[^\r\n\0]+$/;
+
+/** Whether `id` is a valid ATIP-0045 1.1 stream `event.id`. */
+export const isValidStreamEventId = (id: string): boolean =>
+  id.length > 0 && STREAM_EVENT_ID_PATTERN.test(id);
+
 /** stream-line.schema.json `event`: one event of a stream; its `data` follows the output's eventRef. */
-const event = extensible({ type: z.literal("event"), data: json });
+const event = extensible({
+  type: z.literal("event"),
+  id: z.exactOptional(z.string().min(1).regex(STREAM_EVENT_ID_PATTERN)),
+  data: json,
+});
 /** stream-line.schema.json `end`: the last line of a stream, carrying the answer's envelope. */
 const end = z.strictObject({ type: z.literal("end"), result: envelope });
 /** stream-line.schema.json: one line of a stream output. */

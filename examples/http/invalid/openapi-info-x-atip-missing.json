@@ -5122,6 +5122,11 @@
                       "type": {
                         "const": "event"
                       },
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "pattern": "^[^\\r\\n\\u0000]+$"
+                      },
                       "data": {
                         "$ref": "#/components/schemas/build.BuildEvent"
                       }

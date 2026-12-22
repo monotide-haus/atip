@@ -164,3 +164,222 @@ fn a_binary_or_a_fixture_that_cannot_be_used_is_refused_with_its_reason() {
         assert_eq!(output.code, Some(2), "{words:?}");
     }
 }
+
+#[test]
+fn static_mode_reports_unprovided_l2_gaps_without_running_requests() {
+    let dir = scratch();
+    let bin = seeded_fake(dir.path(), &[]);
+    let bin = bin.to_str().expect("a UTF-8 path");
+
+    // 1. Complete fixture passes static L2 checks.
+    let ok = check(
+        dir.path(),
+        &[
+            "check",
+            "--bin",
+            bin,
+            "--fixture",
+            fixture().to_str().expect("a UTF-8 path"),
+            "--level",
+            "L2",
+            "--static",
+            "--json",
+        ],
+    );
+    assert_eq!(ok.code, Some(0), "{}", ok.stdout);
+    let ok_env = ok.envelope();
+    assert_eq!(ok_env["data"]["mode"], "static");
+    assert_eq!(ok_env["data"]["passed"], true);
+
+    // 2. Fixture missing `ok` requests for dryRun/batch operations fails with LEVEL_FAILED.
+    let mut stripped: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(fixture()).expect("read fixture"))
+            .expect("parse fixture");
+    if let Some(ops) = stripped["operations"].as_object_mut() {
+        for entry in ops.values_mut() {
+            if let Some(obj) = entry.as_object_mut() {
+                obj.remove("ok");
+            }
+        }
+    }
+    let stripped_path = dir.path().join("stripped.fixture.json");
+    std::fs::write(
+        &stripped_path,
+        serde_json::to_string_pretty(&stripped).expect("serialize fixture"),
+    )
+    .expect("write stripped fixture");
+
+    let fail = check(
+        dir.path(),
+        &[
+            "check",
+            "--bin",
+            bin,
+            "--fixture",
+            stripped_path.to_str().expect("a UTF-8 path"),
+            "--level",
+            "L2",
+            "--static",
+            "--json",
+        ],
+    );
+    assert_eq!(fail.code, Some(1), "{}", fail.stdout);
+    let fail_env = fail.envelope();
+    assert_eq!(fail_env["error"]["code"], "LEVEL_FAILED");
+    assert_eq!(fail.check("L2.dry-run")["result"], "unprovided");
+    assert_eq!(fail.check("L2.batch")["result"], "unprovided");
+
+    // 3. Equivalence with --deep on the same stripped fixture: every L2 static unprovided MUST matches --deep.
+    let deep = check(
+        dir.path(),
+        &[
+            "check",
+            "--bin",
+            bin,
+            "--fixture",
+            stripped_path.to_str().expect("a UTF-8 path"),
+            "--level",
+            "L2",
+            "--deep",
+            "--json",
+        ],
+    );
+    assert_eq!(deep.code, Some(1), "{}", deep.stdout);
+    let unprovided_l2 = |out: &support::Output| -> std::collections::BTreeSet<String> {
+        out.envelope()["data"]["checks"]
+            .as_array()
+            .expect("checks array")
+            .iter()
+            .filter(|c| {
+                c["strength"] == "MUST"
+                    && c["result"] == "unprovided"
+                    && c["id"].as_str().is_some_and(|id| id.starts_with("L2."))
+            })
+            .map(|c| c["id"].as_str().expect("id").to_string())
+            .collect()
+    };
+    assert_eq!(
+        unprovided_l2(&fail),
+        unprovided_l2(&deep),
+        "static and deep L2 unprovided MUST sets must match"
+    );
+
+    // 4. --deep and --static are mutually exclusive (CLI flags and --input JSON).
+    let conflict = check(
+        dir.path(),
+        &[
+            "check",
+            "--bin",
+            bin,
+            "--fixture",
+            fixture().to_str().expect("a UTF-8 path"),
+            "--deep",
+            "--static",
+            "--json",
+        ],
+    );
+    assert_eq!(conflict.code, Some(2), "{}", conflict.stdout);
+
+    let input_conflict = check(
+        dir.path(),
+        &[
+            "check",
+            "--input",
+            &json!({
+                "bin": bin,
+                "fixture": fixture().to_str().expect("a UTF-8 path"),
+                "deep": true,
+                "static": true
+            })
+            .to_string(),
+            "--json",
+        ],
+    );
+    assert_eq!(input_conflict.code, Some(2), "{}", input_conflict.stdout);
+    assert_eq!(input_conflict.envelope()["error"]["code"], "INPUT_INVALID");
+    assert_eq!(input_conflict.envelope()["error"]["reason"], "CONSTRAINT");
+
+    // 5. --binding parity pair with --static is refused.
+    let parity_static = check(
+        dir.path(),
+        &[
+            "check",
+            "--bin",
+            bin,
+            "--fixture",
+            fixture().to_str().expect("a UTF-8 path"),
+            "--binding",
+            "cli,http",
+            "--static",
+            "--json",
+        ],
+    );
+    assert_eq!(parity_static.code, Some(2), "{}", parity_static.stdout);
+    assert_eq!(parity_static.envelope()["error"]["code"], "INPUT_INVALID");
+    assert_eq!(parity_static.envelope()["error"]["reason"], "CONSTRAINT");
+}
+
+#[test]
+fn static_spec_mode_checks_real_spec_without_spawning_binary() {
+    let dir = scratch();
+    let spec = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/atip.cli.json");
+    let atip_fixture = dir.path().join("atip.fixture.json");
+    std::fs::write(&atip_fixture, r#"{"operations":{}}"#).expect("write atip fixture");
+    // 1. Real checked-in docs/atip.cli.json with no --bin passes.
+    let ok = check(
+        dir.path(),
+        &[
+            "check",
+            "--spec",
+            spec.to_str().expect("a UTF-8 path"),
+            "--fixture",
+            atip_fixture.to_str().expect("a UTF-8 path"),
+            "--level",
+            "L2",
+            "--static",
+            "--json",
+        ],
+    );
+    assert_eq!(ok.code, Some(0), "{}", ok.stdout);
+    assert_eq!(ok.envelope()["data"]["mode"], "static");
+    assert_eq!(ok.envelope()["data"]["passed"], true);
+
+    // 2. Non-standard spec format (without "answers") is refused cleanly.
+    let bad_spec = dir.path().join("bad.cli.json");
+    std::fs::write(&bad_spec, r#"{"tree":{},"operations":{}}"#).expect("write bad spec");
+    let refused = check(
+        dir.path(),
+        &[
+            "check",
+            "--spec",
+            bad_spec.to_str().expect("a UTF-8 path"),
+            "--fixture",
+            atip_fixture.to_str().expect("a UTF-8 path"),
+            "--level",
+            "L2",
+            "--static",
+            "--json",
+        ],
+    );
+    assert_eq!(refused.code, Some(2), "{}", refused.stdout);
+    assert_eq!(refused.envelope()["error"]["code"], "FIXTURE_INVALID");
+
+    // 3. --input with spec + deep:true (without static) is refused by CONSTRAINT.
+    let bad_input = check(
+        dir.path(),
+        &[
+            "check",
+            "--input",
+            &json!({
+                "spec": spec.to_str().expect("a UTF-8 path"),
+                "fixture": atip_fixture.to_str().expect("a UTF-8 path"),
+                "deep": true
+            })
+            .to_string(),
+            "--json",
+        ],
+    );
+    assert_eq!(bad_input.code, Some(2), "{}", bad_input.stdout);
+    assert_eq!(bad_input.envelope()["error"]["code"], "INPUT_INVALID");
+    assert_eq!(bad_input.envelope()["error"]["reason"], "CONSTRAINT");
+}

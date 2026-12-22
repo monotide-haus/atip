@@ -1,0 +1,11 @@
+{
+  "policy_digest": "sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "approved_by": "journey",
+  "approved_at": "2026-12-16T10:46:18Z",
+  "note": "승상 12-16 밤 \"그.. 12,3,4,5 다 해\" (canon 위임 grant 승인). relayed via Buzz journey/pit-wall-SEN.mac msg a12ef21f",
+  "relay": {
+    "role": "orchestrator",
+    "actor": "canon-owner-PER",
+    "tool": "chat"
+  }
+}

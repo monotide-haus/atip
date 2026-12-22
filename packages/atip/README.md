@@ -1,4 +1,4 @@
-# @journeykit/atip
+# @monotide/atip
 
 The [atip/2](https://github.com/journeyWorker/atip) contract (contract version `2.0`) for TypeScript tools built on
 Effect 4. You declare each operation once with `defineOperation`, named `[collection "."] verb` (`members.list`,
@@ -9,16 +9,16 @@ the CLI (`runCli`, `acme members list`), HTTP (`fetchHandler`, `GET /v1/members`
 named by effect: `read`, `write`, `destructive`) bindings.
 
 Version 0.5.0 is the current release. Version 0.3.0 cut over from `atip/1` to `atip/2`; no `atip/1` API remains in the
-package. Tools on `atip/1` stay on `@journeykit/atip` 0.1.
+package. Tools on `atip/1` stay on `@monotide/atip` 0.1.
 
 ## Install
 
 ```sh
-bun add @journeykit/atip effect      # with Effect Schema
-bun add @journeykit/atip effect zod  # with zod
+bun add @monotide/atip effect      # with Effect Schema
+bun add @monotide/atip effect zod  # with zod
 ```
 
-`effect` (^4.1.1) is a peer dependency: your tool and this package share one copy of Effect, and handlers return an
+`effect` (^4.2.0) is a peer dependency: your tool and this package share one copy of Effect, and handlers return an
 `Effect` whose error channel is typed to the operation's declared errors and the twelve core codes (`CoreErrors`). `zod`
 (^4.6.7) is a dependency of the package, which writes its own wire shapes in zod; add it to your tool when you declare
 operations in zod. Both libraries take the same path through the package: Standard Schema to decode an input and JSON
@@ -43,8 +43,8 @@ import {
   mcpHandler,
   report,
   runCli,
-} from "@journeykit/atip";
-import { reserved } from "@journeykit/atip/zod";
+} from "@monotide/atip";
+import { reserved } from "@monotide/atip/zod";
 
 // <SUBJECT>_<CONDITION>: NOT_FOUND fixes refused: true, retryable: false (ATIP-0002 2)
 const MemberNotFound = defineError({
@@ -99,8 +99,8 @@ is its encoded form, what goes on the wire.
 
 ```ts
 import { Effect, Schema } from "effect";
-import { defineOperation, report } from "@journeykit/atip";
-import { reserved } from "@journeykit/atip/effect";
+import { defineOperation, report } from "@monotide/atip";
+import { reserved } from "@monotide/atip/effect";
 
 const membersGet = defineOperation(
   {
@@ -152,13 +152,13 @@ Each member of an operation's `input` (`z.object` or `Schema.Struct`) becomes an
 (`ATIP-0018 1.4`), and must not be one of the reserved CLI flag names `json`, `input`, `help` or `version` (`ATIP-0019 4.3`).
 Every non-reserved argument requires help text: `.describe("...")` or `.meta({ description: "..." })` in zod,
 `.annotate({ description: "..." })` in Effect Schema. The argument helpers come from the subpath of your library,
-`@journeykit/atip/zod` or `@journeykit/atip/effect`, under the same names.
+`@monotide/atip/zod` or `@monotide/atip/effect`, under the same names.
 
 In zod:
 
 ```ts
 import { z } from "zod";
-import { jsonArgument, pathArgument, reserved, sharedArgument } from "@journeykit/atip/zod";
+import { jsonArgument, pathArgument, reserved, sharedArgument } from "@monotide/atip/zod";
 
 const team = sharedArgument(
   "team",
@@ -199,7 +199,7 @@ The same arguments in Effect Schema:
 
 ```ts
 import { Effect, Schema } from "effect";
-import { jsonArgument, pathArgument, reserved, sharedArgument } from "@journeykit/atip/effect";
+import { jsonArgument, pathArgument, reserved, sharedArgument } from "@monotide/atip/effect";
 
 const team = sharedArgument(
   "team",
@@ -253,7 +253,7 @@ const input = Schema.Struct({
   (0-based positional operand index; absent means a `--kebab-case` option flag), `variadic` (`true` on the last
   positional array operand), `short` (single ASCII letter), `valueName` (placeholder in `--help`; omitted when equal to
   the upper-case snake name), `env` (environment variable fallback), `commaList` (split argv and `env` values on `,`),
-  and `count` (each `--flag` increments an integer from `0`). `@journeykit/atip/effect` adds `cli` and `defaultNote` to
+  and `count` (each `--flag` increments an integer from `0`). `@monotide/atip/effect` adds `cli` and `defaultNote` to
   Effect's annotation types.
 - **Every check is published.** A domain states every restriction of an argument's value (ATIP-0020), so `defineTool`
   refuses a check the argument's JSON Schema leaves out: a zod `.refine()` (before or after a `.transform()`), a check
@@ -287,7 +287,7 @@ schema keeps to the JSON Schema subset of ATIP-0022 7 rule 17: `defineTool` refu
 
 ```ts
 import { z } from "zod";
-import { artifact, report, stream } from "@journeykit/atip";
+import { artifact, report, stream } from "@monotide/atip";
 
 // A standard report, with optional field selection (ATIP-0030, ATIP-0029 1)
 const listOutput = report(
@@ -340,7 +340,7 @@ condition words in `CONDITIONS`. The condition fixes `refused` (`true` for preco
 `TIMEOUT` codes may set `retryable` in `defineError`.
 
 ```ts
-import { CoreErrors, defineError, defineWarning } from "@journeykit/atip";
+import { CoreErrors, defineError, defineWarning } from "@monotide/atip";
 
 export const MemberNotFound = defineError({
   code: "MEMBER_NOT_FOUND",
@@ -385,7 +385,7 @@ A handler can return plain output `data` or wrap it in `answer(data, extras)` (`
 
 ```ts
 import { Effect } from "effect";
-import { answer } from "@journeykit/atip";
+import { answer } from "@monotide/atip";
 
 // Inside a handler:
 return Effect.succeed(
@@ -718,7 +718,7 @@ outside `^[A-Za-z0-9._~:@-]+$`, `.` or `..`, or the verb of a collection action,
 A Fetch `Request` holds the path its runtime reduced: Bun, Deno and Workers remove dot-segments before the handler sees
 them, so `/v1/members/..` is answered as `/v1/` (`ATIP-0037 1.3`). The handler reduces nothing of its own.
 
-## Wire shapes and `@journeykit/atip/validate`
+## Wire shapes and `@monotide/atip/validate`
 
 `Wire` holds the zod schemas for every normative wire contract in `schema/`: `envelope`, `success`, `failure`, `meta`,
 `work`, `page`, `truncated`, `warning`, `error`, `detail`, `hint`, `step`, `registryEntry`, `reasonEntry`,
@@ -727,7 +727,7 @@ them, so `/v1/members/..` is answered as `/v1/` (`ATIP-0037 1.3`). The handler r
 and `cliInput`. `wireProblems(schema, value)` returns an empty array when `value` conforms, or
 `"<RFC 6901 pointer> <message>"` strings when it does not.
 
-For test suites, `@journeykit/atip/validate` exports pre-bound validators:
+For test suites, `@monotide/atip/validate` exports pre-bound validators:
 
 ```ts
 import {
@@ -738,7 +738,7 @@ import {
   schemaAnswerProblems,
   streamLineProblems,
   warningEntryProblems,
-} from "@journeykit/atip/validate";
+} from "@monotide/atip/validate";
 ```
 
 ## Design and versions

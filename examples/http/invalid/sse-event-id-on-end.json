@@ -1,0 +1,39 @@
+{
+  "binding": "http",
+  "tool": "acme",
+  "title": "An end SSE event must not carry an id: line",
+  "base": "/api",
+  "authentication": {
+    "credentials": [
+      "Bearer example-token"
+    ],
+    "open": [
+      "schema",
+      "skills.list",
+      "skills.get"
+    ]
+  },
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/build",
+        "headers": {
+          "authorization": "Bearer example-token",
+          "content-type": "application/json"
+        },
+        "body": {
+          "verbose": 2
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream",
+          "cache-control": "no-store"
+        },
+        "body": "event: start\ndata: {\"type\":\"start\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"operation\":\"build\",\"schemaVersion\":\"1.0\"}\n\nevent: event\ndata: {\"type\":\"event\",\"data\":{\"step\":\"compile\",\"status\":\"started\"}}\n\nid: evt-end\nevent: end\ndata: {\"type\":\"end\",\"result\":{\"ok\":true,\"data\":{\"artifacts\":1},\"meta\":{\"operation\":\"build\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}}\n\n"
+      }
+    }
+  ]
+}

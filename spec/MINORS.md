@@ -32,7 +32,7 @@ The working list of each wire contract's open minor, generated from the headers 
 | `ATIP-0022` | 1.0 | draft | Catalog |
 | `ATIP-0023` | 1.0 | draft | Argument constraints |
 | `ATIP-0024` | 1.1 | draft | Request processing |
-| `ATIP-0025` | 1.0 | draft | Binding projection |
+| `ATIP-0025` | 1.1 | draft | Binding projection |
 | `ATIP-0026` | 1.0 | draft | Catalog search |
 | `ATIP-0027` | 2.0 | draft | Operation design |
 | `ATIP-0028` | 2.1 | draft | Paging |
@@ -52,12 +52,12 @@ The working list of each wire contract's open minor, generated from the headers 
 | `ATIP-0042` | 1.0 | draft | Dry run |
 | `ATIP-0043` | 2.0 | draft | Idempotency keys |
 | `ATIP-0044` | 1.0 | draft | Accepted work |
-| `ATIP-0045` | 1.0 | draft | Streams |
+| `ATIP-0045` | 1.1 | draft | Streams |
 | `ATIP-0046` | 1.0 | draft | Guides |
 | `ATIP-0047` | 3.1 | draft | CLI batches |
 | `ATIP-0048` | 1.0 | draft | CLI streams |
 | `ATIP-0049` | 1.0 | draft | HTTP Idempotency-Key header |
-| `ATIP-0050` | 1.0 | draft | HTTP streams |
+| `ATIP-0050` | 1.1 | draft | HTTP streams |
 | `ATIP-0051` | 1.0 | draft | HTTP accepted work |
 | `ATIP-0052` | 3.1 | draft | Derived OpenAPI document |
 | `ATIP-0053` | 1.0 | draft | MCP Skills extension |

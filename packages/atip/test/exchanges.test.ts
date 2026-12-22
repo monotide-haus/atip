@@ -103,6 +103,10 @@ const SETUPS: Readonly<Record<string, (world: AcmeWorld) => void>> = {
   "mcp/tasks-lookup.json#2": (world) => {
     world.deployStore = "up";
   },
+  // build emits resumable event ids (`examples/http/stream-resumable.json`)
+  "http/stream-resumable.json#0": (world) => {
+    world.streamEventIds = true;
+  },
 };
 
 /** How each library's acme adds a reserved argument to an operation's input. */

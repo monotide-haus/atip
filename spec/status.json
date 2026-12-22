@@ -16,16 +16,34 @@
     "- What changed is read with `git diff <rev> -- spec/status.json`. The history of the specifications is in [CHANGES.md](CHANGES.md) and the decisions are in `decisions/`."
   ],
   "canon": {
-    "version": "0.49.0",
+    "version": "0.57.0",
     "statusVersion": 4,
-    "subjects": [],
+    "subjects": [
+      {
+        "id": "parity-schema-examples",
+        "status": "proposed",
+        "scenarios": 0,
+        "evidenced": 0,
+        "reviewed": 0,
+        "divergent": 0,
+        "openBlockers": 0,
+        "changes": [
+          {
+            "change": "parity-schema-examples",
+            "brief": ".canon/changes/parity-schema-examples/brief.md",
+            "ticket": null,
+            "approvedAt": "2026-12-21T22:29:29Z"
+          }
+        ]
+      }
+    ],
     "scenarios": {},
     "reviewedScenarios": [],
-    "inputsDigest": "9cf244c55558081437a7ed87011a9029ca544d0d4214df33f70eba8b4a92c051"
+    "inputsDigest": "ec18d0676aee83ab31f6b95a43a05cc00de82379dfe0ff2b5e8ad20216064c95"
   },
   "x-checkRun": {
     "command": "atip check --bin atip --fixture crates/atip-check/tests/self/atip.fixture.json --level L2 --deep",
-    "checkerVersion": "0.9.0",
+    "checkerVersion": "0.10.2",
     "binding": "cli",
     "level": "L2",
     "contractVersion": "2.0",
@@ -1084,7 +1102,7 @@
             "status": "uncovered",
             "level": "L1",
             "requirement": "mandatory",
-            "revision": "1.0",
+            "revision": "1.1",
             "part": "Core",
             "file": "ATIP-0025-binding-projection.md",
             "binds": [
@@ -1377,7 +1395,7 @@
             "status": "uncovered",
             "level": "L2",
             "requirement": "optional",
-            "revision": "1.0",
+            "revision": "1.1",
             "part": "Core",
             "file": "ATIP-0045-streams.md",
             "binds": [
@@ -1920,7 +1938,7 @@
             "status": "uncovered",
             "level": "L2",
             "requirement": "optional",
-            "revision": "1.0",
+            "revision": "1.1",
             "part": "HTTP binding",
             "file": "ATIP-0050-http-streams.md",
             "binds": [
@@ -2262,7 +2280,7 @@
             "id": "crates/atip",
             "title": "atip",
             "status": null,
-            "x-version": "0.8.0",
+            "x-version": "0.8.1",
             "x-manifest": "crates/atip/Cargo.toml"
           },
           {
@@ -2270,7 +2288,7 @@
             "id": "crates/atip-check",
             "title": "atip-check",
             "status": "passed",
-            "x-version": "0.9.0",
+            "x-version": "0.10.3",
             "x-manifest": "crates/atip-check/Cargo.toml",
             "x-verification": {
               "checks": 68,
@@ -2284,9 +2302,9 @@
           {
             "kind": "package",
             "id": "packages/atip",
-            "title": "@journeykit/atip",
+            "title": "@monotide/atip",
             "status": null,
-            "x-version": "0.5.0",
+            "x-version": "0.5.3",
             "x-manifest": "packages/atip/package.json"
           }
         ]

@@ -26,7 +26,7 @@ name: CI
 # that fixture's `ok` request of `check` checks `atip` itself. A third job runs `cargo deny --locked check` (deny.toml): RustSec
 # advisories, licenses, bans and sources, with a pinned cargo-deny whose download is checked against its SHA-256. A fourth
 # job builds and tests the published library `atip` on its own floor, the `rust-version` of crates/atip/Cargo.toml (`just
-# msrv`; docs/rust-coding-rules.md). A fifth job checks the TypeScript package `@journeykit/atip` (packages/atip): its
+# msrv`; docs/rust-coding-rules.md). A fifth job checks the TypeScript package `@monotide/atip` (packages/atip): its
 # frozen lockfile, `tsc --noEmit` over the sources and the type tests, `bun test` against the repository's
 # examples/, the build of dist/, and that build loaded by Node and by Bun (`bun run smoke`).
 #
@@ -213,7 +213,7 @@ jobs:
             --fixture crates/atip-check/tests/self/atip.fixture.json --level L2 --deep
 
   typescript:
-    name: "@journeykit/atip (TypeScript)"
+    name: "@monotide/atip (TypeScript)"
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     defaults:
@@ -234,7 +234,7 @@ jobs:
       # A Node for the smoke step (the package's `engines` floor is 22; this is the current LTS): Node and Bun load the
       # same dist/.
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
 

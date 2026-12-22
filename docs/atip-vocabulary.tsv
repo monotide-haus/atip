@@ -12,4 +12,5 @@ level	LEVEL	a conformance level of the contract
 limit	LIMIT	the most items of a listing in one page
 operation	OPERATION	an operation or collection id of atip's catalog
 search	TASK	a task to rank atip's operations for
+spec	FILE	a checked-in schema spec file (<tool>.cli.json) of the tool under test
 warning	CODE	a code of atip's warning registry

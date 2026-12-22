@@ -1,0 +1,5 @@
+{"type":"start","contract":"atip/2","contractVersion":"2.0","tool":"acme","toolVersion":"1.0.0","operation":"build","schemaVersion":"1.0"}
+{"type":"event","id":"evt-1","data":{"step":"compile","status":"started"}}
+{"type":"event","id":"evt-2","data":{"step":"compile","status":"done"}}
+{"type":"event","id":"evt-3","data":{"step":"link","status":"done"}}
+{"type":"end","result":{"ok":true,"data":{"artifacts":2},"meta":{"operation":"build","contract":"atip/2","contractVersion":"2.0","schemaVersion":"1.0","tool":"acme","toolVersion":"1.0.0"}}}

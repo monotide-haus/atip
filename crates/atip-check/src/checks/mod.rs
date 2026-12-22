@@ -1013,14 +1013,94 @@ fn driver<'a>(
     bin: &Path,
     fixture: &Fixture,
     binding: atip::Binding,
+    mode: Mode,
     jobs: usize,
 ) -> Result<Box<dyn Driver + 'a>, Error> {
     let preparing = |error| run_failure(error, Stage::Preparing);
     Ok(match binding {
+        atip::Binding::Cli if mode == Mode::Static => {
+            Box::new(CliDriver::new_static(bin, fixture, jobs).map_err(preparing)?)
+        }
         atip::Binding::Cli => Box::new(CliDriver::new(bin, fixture, jobs).map_err(preparing)?),
         atip::Binding::Http => Box::new(HttpDriver::new(bin, fixture, jobs).map_err(preparing)?),
         atip::Binding::Mcp => Box::new(McpDriver::new(bin, fixture, jobs).map_err(preparing)?),
     })
+}
+
+/// Zero-process driver used when `--static --spec <FILE>` reads a checked-in spec file directly.
+struct NullDriver(atip::Binding);
+
+impl Driver for NullDriver {
+    fn binding(&self) -> atip::Binding {
+        self.0
+    }
+    fn send(&mut self, _request: &Request) -> Result<std::rc::Rc<Answer>, RunError> {
+        Err(RunError::Fixture(
+            "static --spec mode never sends requests to a binary".to_string(),
+        ))
+    }
+    fn send_many(&mut self, _requests: &[Request]) -> Result<Vec<std::rc::Rc<Answer>>, RunError> {
+        Err(RunError::Fixture(
+            "static --spec mode never sends requests to a binary".to_string(),
+        ))
+    }
+    fn send_after(
+        &mut self,
+        _earlier: &Answer,
+        _request: &Request,
+    ) -> Result<std::rc::Rc<Answer>, RunError> {
+        Err(RunError::Fixture(
+            "static --spec mode never sends requests to a binary".to_string(),
+        ))
+    }
+    fn send_together(
+        &mut self,
+        _requests: &[Request],
+    ) -> Result<Vec<std::rc::Rc<Answer>>, RunError> {
+        Err(RunError::Fixture(
+            "static --spec mode never sends requests to a binary".to_string(),
+        ))
+    }
+    fn keep(&mut self, _answer: &Answer) {}
+    fn state_of(&self, _answer: &Answer) -> Result<String, RunError> {
+        Ok(String::new())
+    }
+    fn outcome_problems(&self, _answer: &Answer) -> Vec<String> {
+        Vec::new()
+    }
+}
+
+/// Runs `--static` against a checked-in spec file (`{"answers": [...]}`) without starting any binary or server.
+///
+/// # Errors
+/// A refusal of the spec file or the fixture.
+pub fn run_static_spec(
+    spec_path: &Path,
+    fixture: &Fixture,
+    binding: atip::Binding,
+    level: Option<&str>,
+) -> Result<Report, Error> {
+    let driver: Box<dyn Driver> = Box::new(NullDriver(binding));
+    let mut ctx = context(
+        driver,
+        binding,
+        On::One(binding),
+        spec_path,
+        fixture,
+        level,
+        Mode::Deep,
+    );
+    let checked = (|| -> Res<()> {
+        catalog::load_spec(&mut ctx, spec_path, level.is_none()).map_err(RunError::Fixture)?;
+        validate_fixture(&ctx).map_err(RunError::Fixture)?;
+        exchange::check_static(&mut ctx);
+        if ctx.binding == atip::Binding::Cli {
+            cli::check_static(&mut ctx);
+        }
+        Ok(())
+    })();
+    checked.map_err(|error| run_failure(error, Stage::Checking))?;
+    Ok(report(ctx, Mode::Static, binding.as_str()))
 }
 
 /// A run in `mode` over `driver`, at `level` (the tool's own when `None`, read by discovery).
@@ -1065,9 +1145,30 @@ pub fn run(
     mode: Mode,
     jobs: usize,
 ) -> Result<Report, Error> {
-    let driver = driver(bin, fixture, binding, jobs)?;
-    let mut ctx = context(driver, binding, On::One(binding), bin, fixture, level, mode);
+    let driver = driver(bin, fixture, binding, mode, jobs)?;
+    let mut ctx = context(
+        driver,
+        binding,
+        On::One(binding),
+        bin,
+        fixture,
+        level,
+        if mode == Mode::Static {
+            Mode::Deep
+        } else {
+            mode
+        },
+    );
     let checked = (|| -> Res<()> {
+        if mode == Mode::Static {
+            catalog::discover_static(&mut ctx, level.is_none())?;
+            validate_fixture(&ctx).map_err(RunError::Fixture)?;
+            exchange::check_static(&mut ctx);
+            if ctx.binding == atip::Binding::Cli {
+                cli::check_static(&mut ctx);
+            }
+            return Ok(());
+        }
         catalog::discover(&mut ctx, level.is_none())?;
         validate_fixture(&ctx).map_err(RunError::Fixture)?;
         catalog::run(&mut ctx)?;
@@ -1107,8 +1208,8 @@ pub fn run_parity(
 ) -> Result<Report, Error> {
     let [one, two] = bindings;
     let drivers = [
-        driver(bin, fixture, one, jobs)?,
-        driver(bin, fixture, two, jobs)?,
+        driver(bin, fixture, one, mode, jobs)?,
+        driver(bin, fixture, two, mode, jobs)?,
     ];
     let [first, second] = drivers;
     // The catalogs are read whole in either mode: the documents are what the catalog check compares, and `schema` reads.
@@ -1199,7 +1300,20 @@ fn report(ctx: Ctx<'_>, mode: Mode, binding: &'static str) -> Report {
         if def.level > level || !def.runs_in(ctx.on) {
             continue;
         }
-        if mode == Mode::Interface && !def.interface {
+        const STATIC_IDS: &[&str] = &[
+            "L2.destructive-preview",
+            "L2.destructive-stale",
+            "L2.destructive-half",
+            "L2.destructive-commit",
+            "L2.dry-run",
+            "L2.idempotency-key",
+            "L2.work",
+            "L2.stream",
+            "L2.batch",
+        ];
+        if (mode == Mode::Interface && !def.interface)
+            || (mode == Mode::Static && !STATIC_IDS.contains(&def.id))
+        {
             deep_checks.push(def.id);
             continue;
         }

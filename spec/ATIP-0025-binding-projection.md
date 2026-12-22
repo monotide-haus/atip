@@ -10,6 +10,7 @@ registers: [catalog-rules, unknown-values]
 x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: what may differ between two bindings of one tool, moved from the core, the HTTP and MCP bindings and Annex S without a change of rule"}
+  - {rev: "1.1", date: "2026-12-22", class: minor, author: atip-COL, reviewer: PendingReview, summary: "exempt built-in `schema` operation `examples` from cross-binding catalog parity because each binding's examples name operations and collections reachable on that binding (issue #200)"}
 ---
 
 # ATIP-0025: Binding projection
@@ -22,10 +23,11 @@ The key words MUST, MUST NOT, REQUIRED, SHOULD, SHOULD NOT, RECOMMENDED, MAY and
 
 1.1. **Parity across bindings.** A tool that serves two bindings MUST serve, for every operation reachable on both, the
 same operation document on both once the removals of 2.1 are made (an argument's `cli` member, `input.batch`,
-`input.maxItems`, batch and artifact outputs). The same request (`{operation, arguments}`) in the same state MUST
+`input.maxItems`, batch and artifact outputs), apart from the `examples` of the built-in `schema` operation (which name
+operations and collections reachable on that binding). The same request (`{operation, arguments}`) in the same state MUST
 answer the same envelope on both bindings, apart from the values that differ between two runs of that request on one
 binding (an id or a time the tool makes). A binding's own framing of the answer (an exit status, an HTTP status and the
- four top-level RFC 9457 problem members of ATIP-0015 1.1, an MCP task wrapper, a stream frame) is not
+four top-level RFC 9457 problem members of ATIP-0015 1.1, an MCP task wrapper, a stream frame) is not
 part of the envelope.
 
 ## 2. The catalog of a binding

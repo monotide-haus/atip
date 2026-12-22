@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// `@journeykit/atip-check`: runs the `atip` binary of the platform package installed next to it (an optional dependency,
+// `@monotide/atip-check`: runs the `atip` binary of the platform package installed next to it (an optional dependency,
 // one per platform), with this process's arguments and stdio, and ends with the binary's exit status, or as close to
 // its signal as Node allows. The checker's own output, exit statuses and refusals are the binary's; this file only
 // finds it.
@@ -10,7 +10,7 @@ import { constants } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const SCOPE = "@journeykit/";
+const SCOPE = "@monotide/";
 // `${process.platform}-${process.arch}` → the package that carries the binary for it (npm/atip-check-<platform>/).
 const PLATFORMS = {
   "darwin-arm64": `${SCOPE}atip-check-darwin-arm64`,

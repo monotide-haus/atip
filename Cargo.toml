@@ -3,7 +3,7 @@
 #
 # Releases are tagged per crate and independently of the spec: `atip-crate-v0.x.y` publishes `atip` to crates.io
 # (.github/workflows/publish-crate.yml), `atip-check-v0.x.y` publishes `atip-check` to crates.io and the `atip` binary to
-# npm as `@journeykit/atip-check` (.github/workflows/publish-check.yml). Only those two crates are published (`publish = true`);
+# npm as `@monotide/atip-check` (.github/workflows/publish-check.yml). Only those two crates are published (`publish = true`);
 # the workspace default is `publish = false`. `atip::CONTRACT_VERSION` states the spec minor a crate supports.
 [workspace]
 resolver = "2"
@@ -25,7 +25,7 @@ publish = false
 
 [workspace.dependencies]
 # Internal crates. `atip` is the atip/2 crate of this checkout; `atip-probe` and the checker `atip-check` build against it.
-atip = { path = "crates/atip", version = "0.8.0" }
+atip = { path = "crates/atip", version = "0.8.1" }
 
 # CLI
 clap = { version = "4.5", features = ["derive", "env"] }

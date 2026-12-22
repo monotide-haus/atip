@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-12-21T22:18:59.796962Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "digest": "sha256:a1e38331a2f71645ea3615db7fff0b49cb02ce4524ec4be5b93fcd27a7f55890",
+  "domain": "atip-check",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "parity-schema-examples",
+  "summary": "",
+  "title": "Exempt built-in schema examples from L1.parity-catalog"
+}

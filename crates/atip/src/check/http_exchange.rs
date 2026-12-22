@@ -544,7 +544,7 @@ pub(crate) fn http_exchange(
                 out.push(bad(
                     SSE_FIELDS,
                     format!(
-                        "an SSE event has fields other than event and data: {}",
+                        "an SSE event has fields other than id, event and data: {}",
                         event.other.join(" | ")
                     ),
                 ));
@@ -565,6 +565,10 @@ pub(crate) fn http_exchange(
                         js_text(line.get("type"))
                     ),
                 ));
+            }
+            let sse_ids: Vec<&str> = event.ids.iter().map(String::as_str).collect();
+            if let Some(problem) = crate::http::sse_event_id_problem(&line, &sse_ids) {
+                out.push(bad(SSE_FIELDS, problem));
             }
         }
         lines.extend(

@@ -41,8 +41,22 @@ fn shared(first: &mut Ctx<'_>, second: &Ctx<'_>) -> Vec<String> {
     ours.into_iter().filter(|id| theirs.contains(id)).collect()
 }
 
+/// The operation document normalised for parity comparison (ATIP-0025 1.1, 2.1): the removals of ATIP-0025 2.1 are made,
+/// and for the built-in `schema` operation `examples` is omitted because each binding's `schema` examples name operations
+/// and collections reachable on that binding.
+fn normalize_for_parity(id: &str, operation: &serde_json::Value) -> serde_json::Value {
+    let mut projected = atip::catalog::project_operation(operation);
+    if id == "schema" {
+        if let Some(object) = projected.as_object_mut() {
+            object.remove("examples");
+        }
+    }
+    projected
+}
+
 /// `L1.parity-catalog`: the operation documents both catalogs hold are equal once the removals of ATIP-0025 2.1 are made
-/// (every argument's `cli`, `input.batch`, `input.maxItems`, batch and artifact outputs; ATIP-0025 1.1).
+/// (every argument's `cli`, `input.batch`, `input.maxItems`, batch and artifact outputs; ATIP-0025 1.1), apart from the
+/// `examples` of the built-in `schema` operation.
 fn catalog(first: &mut Ctx<'_>, second: &Ctx<'_>) {
     const ID: &str = "L1.parity-catalog";
     let (Some(_), Some(theirs)) = (first.catalog.clone(), second.catalog.clone()) else {
@@ -68,8 +82,8 @@ fn catalog(first: &mut Ctx<'_>, second: &Ctx<'_>) {
             continue;
         };
         let (ours, other) = (
-            atip::catalog::project_operation(&ours),
-            atip::catalog::project_operation(other),
+            normalize_for_parity(&id, &ours),
+            normalize_for_parity(&id, other),
         );
         if let Some(at) = differences(&ours, &other).first() {
             first.fail(

@@ -25,6 +25,7 @@ import {
 } from "./routes.ts";
 import { renderHttpStep } from "./steps.ts";
 import type { Tool } from "./tool.ts";
+import { isValidStreamEventId } from "./wire.ts";
 
 /**
  * Who sent a request (ATIP-0038 Table T10 step 1): a caller id; the details of `AUTHENTICATION_REQUIRED` for a credential presented
@@ -295,7 +296,7 @@ export const fetchHandler = (
         ...(scope.defects.length === 0 ? {} : { error: scope.defects[0] }),
       });
     } catch (thrown) {
-      console.error("@journeykit/atip: observe threw; the response is unchanged", thrown);
+      console.error("@monotide/atip: observe threw; the response is unchanged", thrown);
     }
   };
 
@@ -487,8 +488,13 @@ export const fetchHandler = (
                 const failure = isJsonObject(sent["result"]) ? sent["result"]["error"] : undefined;
                 if (isJsonObject(failure) && typeof failure["code"] === "string")
                   scope.code = failure["code"];
+                const rawId = sent["type"] === "event" ? sent["id"] : undefined;
+                const idLine =
+                  typeof rawId === "string" && isValidStreamEventId(rawId) ? `id: ${rawId}\n` : "";
                 controller.enqueue(
-                  encoder.encode(`event: ${String(sent["type"])}\ndata: ${compact(sent)}\n\n`),
+                  encoder.encode(
+                    `${idLine}event: ${String(sent["type"])}\ndata: ${compact(sent)}\n\n`,
+                  ),
                 );
               }
               if (!ended) controller.close();

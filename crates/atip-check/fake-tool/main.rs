@@ -1173,6 +1173,32 @@ fn schema(args: &Map<String, Value>) -> Reply {
             {
                 data["summary"] = json!("Show one thing");
             }
+            if data["kind"] == "operation"
+                && data["operation"] == "schema"
+                && seeded("paritySchemaExamplesDiffer")
+                && matches!(SERVING.get(), Some(Serving::Mcp))
+            {
+                data["examples"] = json!([
+                    {},
+                    {"operation": "schema"},
+                    {"operation": "schema", "schemas": true},
+                    {"errors": true}
+                ]);
+            }
+            if data["kind"] == "operation"
+                && data["operation"] == "schema"
+                && seeded("paritySchemaSummaryDiffers")
+                && matches!(SERVING.get(), Some(Serving::Mcp))
+            {
+                data["summary"] = json!("Different schema summary");
+            }
+            if data["kind"] == "operation"
+                && data["operation"] == "items.get"
+                && seeded("parityNonSchemaExamplesDiffer")
+                && matches!(SERVING.get(), Some(Serving::Mcp))
+            {
+                data["examples"] = json!([{"id": "other-item"}]);
+            }
             if data["kind"] == "tree" && seeded("treeLevelL1") {
                 data["level"] = json!("L1");
             }

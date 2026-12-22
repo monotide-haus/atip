@@ -314,3 +314,39 @@ fn an_operation_may_define_a_shared_argument_in_full() {
     beyond.retain(|rule| rule != "cat.shared-argument-unused");
     assert_eq!(beyond, vec!["cat.argument-type-differs".to_string()]);
 }
+
+#[test]
+fn sse_event_matches_recorded_resumable_http_example() {
+    let ndjson = read(&examples().join("core/stream-acme-build-resumable.ndjson"));
+    let rendered: String = ndjson
+        .lines()
+        .filter(|line| !line.is_empty())
+        .map(|line| {
+            let value: Value = serde_json::from_str(line).expect("stream line JSON");
+            atip::http::sse_event(&value)
+        })
+        .collect();
+    let recorded = json(&examples().join("http/stream-resumable.json"));
+    let recorded_body = recorded["exchanges"][0]["response"]["body"]
+        .as_str()
+        .expect("recorded SSE body");
+
+    let parse_blocks = |body: &str| -> Vec<(Vec<String>, Value)> {
+        body.split("\n\n")
+            .filter(|block| !block.is_empty())
+            .map(|block| {
+                let mut headers = Vec::new();
+                let mut payload = Value::Null;
+                for line in block.split('\n') {
+                    if let Some(data) = line.strip_prefix("data: ") {
+                        payload = serde_json::from_str(data).expect("SSE data JSON");
+                    } else {
+                        headers.push(line.to_string());
+                    }
+                }
+                (headers, payload)
+            })
+            .collect()
+    };
+    assert_eq!(parse_blocks(&rendered), parse_blocks(recorded_body));
+}

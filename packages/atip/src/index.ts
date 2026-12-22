@@ -1,10 +1,10 @@
 /**
- * `@journeykit/atip`: the atip/2 contract (spec, contract version 2.0) for a TypeScript tool on Effect 4.
+ * `@monotide/atip`: the atip/2 contract (spec, contract version 2.0) for a TypeScript tool on Effect 4.
  * `defineOperation` declares an operation whose input and outputs are zod or Effect Schema schemas (D51); the helpers
- * for reserved, shared, `path` and `json` arguments come from `@journeykit/atip/zod` and `@journeykit/atip/effect`.
+ * for reserved, shared, `path` and `json` arguments come from `@monotide/atip/zod` and `@monotide/atip/effect`.
  * `defineTool` derives the catalog, the registries, `Input`, the OpenAPI document and `tools/list` from the operations
  * and serves them through one transport-free core, which `runCli`, `fetchHandler` and `mcpHandler` put on the CLI,
- * HTTP and MCP bindings. The wire shapes are in zod (`Wire`); `@journeykit/atip/validate` checks documents against them.
+ * HTTP and MCP bindings. The wire shapes are in zod (`Wire`); `@monotide/atip/validate` checks documents against them.
  */
 export * from "./wire.ts";
 
@@ -46,6 +46,7 @@ export {
   type ContextRequest,
   type DestructiveHandler,
   defineOperation,
+  type EmitOptions,
   exactlyOne,
   forbids,
   type Handler,

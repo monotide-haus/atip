@@ -60,7 +60,23 @@ pub fn command() -> Command {
             Arg::new("deep")
                 .long("deep")
                 .action(ArgAction::SetTrue)
+                .conflicts_with("static")
                 .help("Run every check of the level, not only the interface checks"),
+        )
+        .arg(
+            Arg::new("static")
+                .long("static")
+                .action(ArgAction::SetTrue)
+                .conflicts_with("deep")
+                .help("Check fixture coverage against the tool's schema without running requests"),
+        )
+        .arg(
+            Arg::new("spec")
+                .long("spec")
+                .value_name("FILE")
+                .value_parser(value_parser!(PathBuf))
+                .requires("static")
+                .help("Read the tool's checked-in schema spec (<tool>.cli.json) instead of spawning the binary (requires --static)"),
         )
         .arg(
             Arg::new("jobs")
@@ -97,7 +113,7 @@ pub fn command() -> Command {
 const CHECK_AFTER_HELP: &str = "Modes:
   default  The interface checks of the level: the envelope, the exit status, the error codes and the registry, the schema tree, one document in JSON mode, no prompt. A few requests on one shared copy of the fixture state; the verdict reads `interface checks passed`, never that the level is met
   --deep   Every check of the level, each request in a fresh copy of the state
-
+  --static Fixture coverage checks against the tool's schema without running operation requests
 Every MUST check passing exits 0, a failed level exits 1 (LEVEL_FAILED), a refusal exits 2.";
 
 /// What the command line asks for.
@@ -365,7 +381,7 @@ mod tests {
                 vec!["check", "--json"],
                 "INPUT_INVALID",
                 Some("MISSING_ARGUMENT"),
-                Some("/bin"),
+                Some("/fixture"),
             ),
             (vec!["nosuch", "--json"], "OPERATION_NOT_FOUND", None, None),
             (vec!["skills", "--json"], "OPERATION_REQUIRED", None, None),
