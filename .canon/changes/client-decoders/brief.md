@@ -209,3 +209,5 @@ No question needs an answer before the work starts.
 - Checking request arguments, `meta` or a failed answer.
 - A ready-made Effect client or layer: the README's wrapper carries `malformed` into the error channel.
 - Measuring time and size on a device.
+
+Approved: journey 2026-12-23T11:27:47Z (approval) — "clean plan review: round 3 approve, no open blocker (review 01MAH9Y3CTNB9SP0035FGGRXTG)" (delegated to orchestrator secretariat under policy sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263 after review 01MAH9Y3CTNB9SP0035FGGRXTG) (code tree ae67c0e0f1651f83736843c66ddaad7159ebca6f) (brief sha256:e5871944acfa810154c4d1a29216c4882b0bb02db51d74df4a0a0a921d1d8a05)
