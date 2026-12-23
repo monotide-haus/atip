@@ -264,17 +264,15 @@ fn grouped<'a>(seeds: &[(&'a str, &'a str)], size: usize) -> Vec<Vec<(&'a str, &
     let mut groups: Vec<Vec<(&str, &str)>> = vec![Vec::new(); seeds.len().div_ceil(size)];
     for (at, seed) in seeds.iter().enumerate() {
         let count = groups.len();
-        let free = (0..count)
-            .map(|step| (at + step) % count)
-            .find(|&group| {
-                let held = &groups[group];
-                held.len() < size
-                    && held.iter().all(|other| {
-                        other.1 != seed.1
-                            && !ALSO.contains(&(other.0, seed.1))
-                            && !ALSO.contains(&(seed.0, other.1))
-                    })
-            });
+        let free = (0..count).map(|step| (at + step) % count).find(|&group| {
+            let held = &groups[group];
+            held.len() < size
+                && held.iter().all(|other| {
+                    other.1 != seed.1
+                        && !ALSO.contains(&(other.0, seed.1))
+                        && !ALSO.contains(&(seed.0, other.1))
+                })
+        });
         match free {
             Some(group) => groups[group].push(*seed),
             None => groups.push(vec![*seed]),
