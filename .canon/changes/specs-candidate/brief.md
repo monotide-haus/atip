@@ -76,7 +76,7 @@ Section 7 item 1 takes the same exception. A row with a `gap` passes the gate of
 
 | Obligation | Closed by |
 |---|---|
-| 0002 3.3: a check that examined nothing does not answer `ok: true` | New rule `L1.unverifiable`. The fixture lists a request with an empty scope; without one the rule notes that it did not run |
+| 0002 3.3: a check that examined nothing does not answer `ok: true` | New rule `L0.unverifiable`. The fixture lists a request with an empty scope; without one the rule does not apply |
 | 0006 1.1: no followable step carries a secret | New rule `L0.step-secrets`. The crate's redaction runs over the arguments of every `hint` and `meta.next`; a value it would replace fails |
 | 0007 2.1: query results and relations are scoped to the caller | A `reason`: which records another caller may see is the tool's own policy |
 | 0014 2: no `Link` with `rel="next"` on a `QUERY` list | `L1.http-method` reads the header of a paged `QUERY` answer |
@@ -110,7 +110,7 @@ The WHATWG HTML standard, section 9.2, sends the header only on the browser's ow
 
 > 1.4. **Resuming.** An operation with a `stream` output resumes when it declares `cursor`. The `id` of each of its events is then a cursor (ATIP-0028 1.2). A caller that lost the stream sends the last `id` it received as `cursor`, and the stream goes on with the event after it.
 
-An unknown or expired position is refused as any cursor is, before the stream begins. The new rule `L2.stream-resume` sends an unknown `cursor` to each stream operation that declares one, on every binding. A later minor can still add the header.
+An unknown or expired position is refused as any cursor is, before the stream begins. The new rule `L2.stream-resume` runs on every binding over each stream operation that declares `cursor`. It sends an unknown position, and it resumes after an event it received. A later minor can still add the header.
 
 ### F4 A keyed item of a batch
 
@@ -136,11 +136,13 @@ ATIP-0004 5.3 becomes the closed list of `2.0`: 55 specifications, each at the r
 |---|---|
 | Coverage | `spec/coverage.json`, `scripts/specs.ts`, its fixtures |
 | Checker | `crates/atip-check`, `crates/atip/src/check`, the fake tool with one seed per new rule |
-| Package | `packages/atip`: the keyed batch; the example tool resumes its stream |
+| Package | `packages/atip`: the keyed batch, and a test that resumes a stream |
 | Text | the sentences of F2 to F4, their revisions and the changelog |
 | Last pull request | every status, the registry rows, the closed list, ATIP-0000 |
 
-Two pull requests carry them. The first holds F1 to F4: the coverage file, the rules, the keyed batch and the text they need. The last holds F5, F6 and the new gate of ATIP-0000. Before it, the owners of the repositories that use `atip/2` are asked once what still has to break, because a closed minor takes no new MUST. What they name goes in first. The libraries are released before the checker.
+Two pull requests carry them, and the libraries are released before the checker.
+
+The first holds F1 to F4: the coverage file, the rules, the keyed batch and the text they need. The last holds F5, F6 and the new gate of ATIP-0000. Before it, the owners of the repositories that use `atip/2` are asked once what still has to break, because a closed minor takes no new MUST. What they name goes in first.
 
 ## Acceptance
 
@@ -149,7 +151,7 @@ Two pull requests carry them. The first holds F1 to F4: the coverage file, the r
 - F1: removing a row, misquoting a sentence, naming an unknown rule and leaving a row empty each fail X7 in a fixture of their own.
 - F1: a passing run prints the three counts, and a fixture pins them.
 - F2: each new or widened rule fails on a seeded fault of the fake tool and passes without it.
-- F2: the TypeScript example tool passes at L2 on the three bindings.
+- F2: the TypeScript example tool passes at L2 on the three bindings, its catalog unchanged.
 - F3: a request with the id of the second event as `cursor` receives the third event first. An unknown id is refused with `CURSOR_INVALID` and no stream on each binding. A fake tool that streams after an unknown id fails `L2.stream-resume`.
 - F4: a keyed batch sent twice runs each handler once and gives equal reports. The same key with another payload fails that element with `IDEMPOTENCY_KEY_CONFLICT`.
 - F5: a `draft` member left in the group of ATIP-0018, ATIP-0019 and ATIP-0022 fails. An `alpha` row left in a registry fails.
