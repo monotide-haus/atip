@@ -17,6 +17,7 @@ revisions:
   - {rev: "4.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: RefusedKeyReview, summary: "1 step 8: a refused request leaves its key as it found it: a key it reserved is free again, and a key whose outcome is unknown stays reserved (issue #235)"}
   - {rev: "5.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: CoverageReview, summary: "1 step 5: that no new key starts the same work while the outcome is unknown binds the caller; a tool cannot tell that two keys mean the same work"}
   - {rev: "5.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
+  - {rev: "5.2", date: "2026-12-24", class: minor, author: atip-COL, reviewer: SpecTextReview, summary: "2.1: an MCP server MAY give the key itself: a fresh one for each request, or an identity of the call that its host knows (1 step 9, issue #262)"}
 ---
 
 # ATIP-0043: Idempotency keys
@@ -57,3 +58,13 @@ reserved argument `idempotencyKey` (ATIP-0019 4.1); when `idempotencyKey` is giv
    then starts the work the caller tried out.
 8. **Refusal.** A request that is refused (`error.refused: true`) leaves its key as it found it, since nothing happened:
    a key it reserved is free again and bound to no payload, and a key whose outcome is unknown stays reserved (step 5).
+9. **A key the MCP server gives.** An MCP server MAY give the key itself. It then leaves `idempotencyKey` out of what
+   it shows on MCP (`schema` answers, listings and input schemas, ATIP-0025 2.1), so that a given one is an unknown
+   argument, and it keeps steps 1 to 8 with a key of its own. It gives every request it receives a fresh key; only a
+   host that knows an identity of the call that is never used again may give that instead, and then a call delivered
+   twice runs once. The server MUST NOT give two calls one key unless it knows they are one call delivered again; the
+   JSON-RPC `id`, which MCP asks to differ only from those of the requests still unanswered, is no such identity.
+   Without one a redelivery is not recognised, as it is not when a caller makes up a new key: a caller of such a server
+   cannot repeat a call under its key, has neither the replay of step 3 nor the reconciliation of step 5, and reads what
+   happened before it calls again. HTTP and the CLI are unchanged. A tool with such a server declares contract version
+   `2.1` (ATIP-0004 2.4).

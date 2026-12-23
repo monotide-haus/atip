@@ -14,6 +14,7 @@ revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: the documents a tool describes itself with and the `schema` operation that serves them, moved from the core and Annex S without a change of rule"}
   - {rev: "1.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CoverageReview, summary: "5.2: a finer code registered in place of `INPUT_INVALID` MAY be listed, as both implementations accept"}
   - {rev: "1.2", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
+  - {rev: "1.3", date: "2026-12-24", class: minor, author: atip-COL, reviewer: SpecTextReview, summary: "2.1: the OPTIONAL operation member `planMemory` (5.1, ATIP-0041 1.6, issue #262)"}
 ---
 
 # ATIP-0022: Catalog
@@ -119,6 +120,9 @@ such as a request identifier.
   `"appends"` or `"once"` (ATIP-0008 3).
 - `effectNote` (OPTIONAL): effects of a successful run that `effect` does not state (such as writing an audit line,
   updating a local cache, or a CLI passthrough exit).
+- `planMemory` (OPTIONAL, `destructive` operations only): an object; the operation keeps the digest of the plan it last
+  showed a party (ATIP-0041 1.6). On the CLI it holds `directory` (REQUIRED): where the tool keeps what it remembers, an
+  absolute path or one relative to the directory the tool runs in. On HTTP and MCP it is empty.
 - `async` (OPTIONAL): `{monitor: "<operation_id>"}` when the operation starts accepted work (ATIP-0044 1.1).
 - `arguments` (OPTIONAL): array of argument definitions or shared/reserved argument names (ATIP-0019 5.1).
 - `constraints` (OPTIONAL): array of stateless multi-argument rules (ATIP-0023 1.1).

@@ -15,7 +15,7 @@ The working list of each wire contract's open minor, generated from the headers 
 | `ATIP-0005` | 1.2 | candidate | Caller tolerance |
 | `ATIP-0006` | 2.1 | candidate | Redaction |
 | `ATIP-0007` | 1.2 | candidate | Caller identity |
-| `ATIP-0008` | 2.1 | candidate | Effects |
+| `ATIP-0008` | 2.2 | candidate | Effects |
 | `ATIP-0009` | 2.1 | candidate | Conformance |
 | `ATIP-0010` | 1.1 | candidate | CLI JSON mode |
 | `ATIP-0011` | 1.1 | candidate | CLI exit status |
@@ -29,10 +29,10 @@ The working list of each wire contract's open minor, generated from the headers 
 | `ATIP-0019` | 4.1 | candidate | Input document |
 | `ATIP-0020` | 1.1 | candidate | Argument domains |
 | `ATIP-0021` | 1.2 | candidate | Steps |
-| `ATIP-0022` | 1.2 | candidate | Catalog |
+| `ATIP-0022` | 1.3 | candidate | Catalog |
 | `ATIP-0023` | 1.1 | candidate | Argument constraints |
 | `ATIP-0024` | 2.1 | candidate | Request processing |
-| `ATIP-0025` | 1.2 | candidate | Binding projection |
+| `ATIP-0025` | 1.3 | candidate | Binding projection |
 | `ATIP-0026` | 1.1 | candidate | Catalog search |
 | `ATIP-0027` | 2.1 | candidate | Operation design |
 | `ATIP-0028` | 2.2 | candidate | Paging |
@@ -46,11 +46,11 @@ The working list of each wire contract's open minor, generated from the headers 
 | `ATIP-0036` | 1.1 | candidate | CLI artifacts |
 | `ATIP-0037` | 4.1 | candidate | HTTP request |
 | `ATIP-0038` | 3.4 | candidate | HTTP request order |
-| `ATIP-0039` | 2.1 | candidate | MCP call |
+| `ATIP-0039` | 2.2 | candidate | MCP call |
 | `ATIP-0040` | 3.1 | candidate | MCP tools |
-| `ATIP-0041` | 3.1 | candidate | Preview and commit |
+| `ATIP-0041` | 3.2 | candidate | Preview and commit |
 | `ATIP-0042` | 1.1 | candidate | Dry run |
-| `ATIP-0043` | 5.1 | candidate | Idempotency keys |
+| `ATIP-0043` | 5.2 | candidate | Idempotency keys |
 | `ATIP-0044` | 1.1 | candidate | Accepted work |
 | `ATIP-0045` | 1.3 | candidate | Streams |
 | `ATIP-0046` | 1.1 | candidate | Guides |
@@ -63,3 +63,4 @@ The working list of each wire contract's open minor, generated from the headers 
 | `ATIP-0053` | 1.1 | candidate | MCP Skills extension |
 | `ATIP-0054` | 1.1 | candidate | MCP progress notifications |
 | `ATIP-0055` | 1.1 | candidate | MCP Tasks extension |
+| `ATIP-0056` | 1.0 | candidate | Short forms of identifiers |

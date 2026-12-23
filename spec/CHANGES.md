@@ -4,6 +4,7 @@
 
 ## Major changes
 
+- 2026-12-24 · ATIP-0056@1.0 · first draft: one eight-digit form in which text shows long identifiers, and arguments that accept it (author atip-COL; reviewer SpecTextReview; status candidate)
 - 2026-12-23 · ATIP-0000@2.0 · 3.8 to 3.10: a dependency is told from a mention; specifications that depend on each other are a group with one status; a dependency names a revision that was reached and, from `candidate` on, the current MAJOR; R3 refuses a group of mixed statuses and such a revision (author atip-COL; reviewer BriefReview)
 - 2026-12-23 · ATIP-0001@3.0 · 1.7: a failure without `data` carries the version of the first output declared unless another specification selects one; the sentence on a batch moved to `ATIP-0047` 2.4 (author atip-COL; reviewer BriefReview)
 - 2026-12-23 · ATIP-0014@2.0 · 3.2: every `401 Unauthorized` is exempt from `Accept-Query`, whatever its reason, as `ATIP-0037` 2.2 says (author atip-COL; reviewer BriefReview)
@@ -114,6 +115,12 @@
 
 ## Minor changes
 
+- 2026-12-24 · ATIP-0008@2.2 · 2.1: writing and consuming the note of a shown plan are no effect (ATIP-0041 1.6, issue #262); `planMemory` only on a destructive operation (author atip-COL; reviewer SpecTextReview)
+- 2026-12-24 · ATIP-0022@1.3 · 2.1: the OPTIONAL operation member `planMemory` (5.1, ATIP-0041 1.6, issue #262) (author atip-COL; reviewer SpecTextReview)
+- 2026-12-24 · ATIP-0025@1.3 · 2.1: `planMemory.directory` is CLI-only, an MCP server that gives idempotency keys omits the `idempotencyKey` argument, and a commit step may leave `planDigest` out on one binding and keep it on another (1.1, issue #262) (author atip-COL; reviewer SpecTextReview)
+- 2026-12-24 · ATIP-0039@2.2 · 2.1: a server that gives idempotency keys takes no `idempotencyKey` (2.2, issue #262) (author atip-COL; reviewer SpecTextReview)
+- 2026-12-24 · ATIP-0041@3.2 · 2.1: an operation that declares `planMemory` remembers the plan it last showed a party, and that party may commit without `planDigest` (1.6); what authorises is `commit: true` with the digest of a plan shown to the party (1.4) (issue #262) (author atip-COL; reviewer SpecTextReview)
+- 2026-12-24 · ATIP-0043@5.2 · 2.1: an MCP server MAY give the key itself: a fresh one for each request, or an identity of the call that its host knows (1 step 9, issue #262) (author atip-COL; reviewer SpecTextReview)
 - 2026-12-23 · ATIP-0000@2.1 · 4.1 and 7: a MUST that no program can judge is excepted from the check it needs, and the conformance artefact says why; candidate (author atip-COL; reviewer CloseReview; status candidate)
 - 2026-12-23 · ATIP-0001@3.1 · candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it (author atip-COL; reviewer CloseReview; status candidate)
 - 2026-12-23 · ATIP-0002@4.1 · candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it (author atip-COL; reviewer CloseReview; status candidate)

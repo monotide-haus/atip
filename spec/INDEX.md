@@ -60,3 +60,4 @@
 | ATIP-0053 | MCP Skills extension | candidate | mandatory | tool | — | [ATIP-0053-mcp-skills.md](ATIP-0053-mcp-skills.md) |
 | ATIP-0054 | MCP progress notifications | candidate | optional | tool | — | [ATIP-0054-mcp-progress.md](ATIP-0054-mcp-progress.md) |
 | ATIP-0055 | MCP Tasks extension | candidate | optional | tool, host | — | [ATIP-0055-mcp-tasks.md](ATIP-0055-mcp-tasks.md) |
+| ATIP-0056 | Short forms of identifiers | candidate | optional | tool | — | [ATIP-0056-short-forms.md](ATIP-0056-short-forms.md) |

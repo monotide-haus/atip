@@ -655,9 +655,24 @@
           "$ref": "#/$defs/idempotency"
         },
         "effectNote": {
-          "description": "Effects of a successful run the effect class does not say. Never permits a refusal or preview to write.",
+          "description": "Effects of a successful run the effect class does not say. Never permits a refusal or preview to write; the note of `planMemory` is the one thing a preview writes.",
           "type": "string",
           "minLength": 1
+        },
+        "planMemory": {
+          "description": "The operation keeps the digest of the plan it last showed a party, so that the party may commit without `planDigest` (ATIP-0041 1.6). On a `destructive` operation only. Contract 2.1.",
+          "type": "object",
+          "properties": {
+            "directory": {
+              "description": "CLI only, and required there: where the tool keeps what it remembers.",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "patternProperties": {
+            "^x-[a-z][a-z0-9-]*$": {}
+          },
+          "additionalProperties": false
         },
         "async": {
           "description": "The operation starts work it does not finish; its answer is accepted, not done. `monitor` is the tool's own `read` operation that reports or waits for that work.",
