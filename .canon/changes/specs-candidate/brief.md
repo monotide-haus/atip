@@ -38,13 +38,13 @@ All 56 specifications are `draft`, so no conformance claim may cite one. D61 rul
 
 - ==**All 56 specifications are `candidate`, and the minor `2.0` is a closed list.**==
 - One file in the repository names, for every MUST, the check that judges it, what that check does not reach, or why no program can judge it.
-- The repository check fails when a MUST of a `candidate` has no row there.
+- The repository check fails when a MUST has no row there.
 - The nine obligations without a checker rule or a test have one, or a stated reason.
 - A server that conforms today still conforms, except one that breaks an obligation nobody checked.
 
 ## User flow
 
-1. F1 An editor adds or rewords a MUST in a `candidate` → runs the specification check → sees ==**the sentence that has no row**== → names its check.
+1. F1 An editor adds or rewords a MUST → runs the specification check → sees ==**the sentence that has no row**== → names its check.
 2. F2 A tool author runs the checker → sees the obligations nobody judged before → fixes what fails.
 3. F3 A stream client loses its connection → sends the last event id as `cursor` → receives what follows it, or `CURSOR_INVALID` before any stream opens.
 4. F4 A caller repeats a batch whose items carry keys → sees the first answers → no effect runs twice.
@@ -57,7 +57,7 @@ All 56 specifications are `draft`, so no conformance claim may cite one. D61 rul
 
 ==**`spec/coverage.json` has one row per obligation.**== A row holds the specification, the section, the sentence, the checks and the tests. Its `gap` says what the check does not reach, and its `reason` says why no program can judge it. The file is written by hand, because which check judges a sentence is a judgement.
 
-`scripts/specs.ts` gains the check X7. It refuses, for a `candidate`, `stable` or `deprecated` specification:
+`scripts/specs.ts` gains the check X7. It refuses, for every specification of `atip/2` that is not `withdrawn`, a `draft` included:
 
 - a sentence with MUST or MUST NOT that no row quotes;
 - a row whose sentence is not in the specification;
@@ -137,9 +137,10 @@ ATIP-0004 5.3 becomes the closed list of `2.0`: 55 specifications, each at the r
 | Coverage | `spec/coverage.json`, `scripts/specs.ts`, its fixtures |
 | Checker | `crates/atip-check`, `crates/atip/src/check`, the fake tool with one seed per new rule |
 | Package | `packages/atip`: the keyed batch; the example tool resumes its stream |
-| Text, last | the specifications, registries, decisions, generated lists and changelog |
+| Text | the sentences of F2 to F4, their revisions and the changelog |
+| Last pull request | every status, the registry rows, the closed list, ATIP-0000 |
 
-One pull request carries them. The libraries are released before the checker.
+Two pull requests carry them. The first holds F1 to F4: the coverage file, the rules, the keyed batch and the text they need. The last holds F5, F6 and the new gate of ATIP-0000. Before it, the owners of the repositories that use `atip/2` are asked once what still has to break, because a closed minor takes no new MUST. What they name goes in first. The libraries are released before the checker.
 
 ## Acceptance
 
@@ -156,8 +157,9 @@ One pull request carries them. The libraries are released before the checker.
 
 ## Questions and assumptions
 
-- Open: of the owners of the two other repositories of ATIP-0000 10 (8.4), one acknowledged the new gate and the other was asked. Without both the change is not merged.
+- Open: of the owners of the two other repositories of ATIP-0000 10 (8.4), one acknowledged the new gate and the other was asked. Without both the last pull request is not merged.
 - Assumed: the verdicts of the 168 rows, made by two readers of the code, hold. The review of the pull request samples them.
+- Open: what the owners of the repositories that use `atip/2` still want to break before the minor closes. With nothing to add, it closes.
 - Assumed: the annexes are not counted. They bind only where a specification refers to them.
 - Assumed: no server reads `Last-Event-ID` for an atip/2 stream today. The two libraries and the one consumer read for this do not.
 - Assumed: a tool that fails a new rule broke the text before; the rule is no new obligation.
