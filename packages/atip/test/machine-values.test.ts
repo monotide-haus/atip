@@ -3,12 +3,13 @@
  * (ATIP-0043 1 step 9).
  */
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
 import { z } from "zod";
 import {
+  defineError,
   defineOperation,
   defineTool,
   matchShort,
@@ -101,6 +102,40 @@ const cliOf = (directory: string) => {
   };
   return { run, world };
 };
+
+describe("where a CLI keeps the notes", () => {
+  test("in a linked worktree `.git/` is the git directory the file `.git` names", async () => {
+    const root = mkdtempSync(join(work, "linked-"));
+    mkdirSync(join(root, "tree", "sub"), { recursive: true });
+    writeFileSync(join(root, "tree", ".git"), "gitdir: ../repository/worktrees/tree\n");
+    const before = process.cwd();
+    process.chdir(join(root, "tree", "sub"));
+    try {
+      const { run, world } = cliOf(".git/plans");
+      expect((await run("a")).meta.next?.[0]?.arguments).toEqual({ commit: true });
+      expect(existsSync(join(root, "repository", "worktrees", "tree", "plans"))).toBeTrue();
+      expect((await run("a", "--commit")).ok).toBeTrue();
+      expect(world.ran).toBe(1);
+    } finally {
+      process.chdir(before);
+    }
+  });
+
+  test("a directory that cannot hold notes remembers nothing and lets a commit with its digest run", async () => {
+    writeFileSync(join(work, "a-file"), "");
+    const { run, world } = cliOf(join(work, "a-file", "plans"));
+    const preview = await run("a");
+    const digest = preview.data?.["planDigest"];
+    expect(preview.meta.next?.[0]?.arguments["planDigest"]).toBe(digest);
+    expect((await run("a", "--commit")).error?.code).toBe("INPUT_INVALID");
+    expect((await run("a", "--commit", "--plan-digest", String(digest))).ok).toBeTrue();
+    expect(world.ran).toBe(1);
+  });
+
+  test("a directory under `~` is refused when the operation is declared", () => {
+    expect(() => purger("~/plans")).toThrow("takes no ~");
+  });
+});
 
 describe("a remembered plan on the CLI", () => {
   test("the party that previewed commits without the digest, once", async () => {
@@ -255,4 +290,65 @@ test("digits and the whole identifier are one plan and one key", async () => {
   expect(first.ok).toBeTrue();
   expect(repeated.data).toEqual(first.data);
   expect(cancelled).toEqual([id]);
+});
+
+test("`authorize` and `context` decide on the whole identifier that digits were resolved to", async () => {
+  const id = "ord_01a29dde-3b1c-7c44-9f0e-5d2b8a7c1e90";
+  const owners = new Map([[id, "ann"]]);
+  const Denied = defineError({
+    code: "ACCESS_DENIED",
+    meaning: "The order is not the caller's",
+    fix: "Ask its owner",
+  });
+  const asked: Array<unknown> = [];
+  const tool = defineTool({
+    name: "orders",
+    version: "1.0.0",
+    level: "L1",
+    surface: "v1",
+    authorize: ({ caller, arguments: args }) => {
+      asked.push(args["id"]);
+      return owners.get(String(args["id"])) === caller
+        ? undefined
+        : Denied.make({ message: "not the caller's order" });
+    },
+    operations: [
+      defineOperation(
+        {
+          operation: "show",
+          summary: "Show an order",
+          effect: "read",
+          input: z.object({ id: z.string().describe("The order, or eight or more of its digits") }),
+          errors: [Denied],
+          outputs: [report("Shown", { type: "object" })],
+          examples: [{ id: "c6edb0b7" }],
+          context: (args) => Effect.succeed({ order: args.id }),
+          resolve: (args, request) => {
+            const owned = [...owners].filter(([, owner]) => owner === request.caller);
+            const found = matchShort(
+              args.id,
+              owned.map(([order]) => order),
+            );
+            return Effect.succeed(found.kind === "one" ? { ...args, id: found.identifier } : args);
+          },
+        },
+        (args) => Effect.succeed({ id: args.id }),
+      ),
+    ],
+  });
+  const call = async (caller: string) => {
+    const answer = await tool.handle(
+      "http",
+      { operation: "show", arguments: { id: "c6edb0b7" } },
+      { caller },
+    );
+    if (answer.kind !== "envelope") throw new Error("a stream");
+    return answer.envelope as unknown as Answered & { readonly meta: { readonly context: object } };
+  };
+  const owner = await call("ann");
+  expect(owner.data).toEqual({ id });
+  expect(owner.meta.context).toEqual({ order: id });
+  // another caller's digits name nothing of theirs, so they stay digits and are refused as any unknown order
+  expect((await call("bob")).error?.code).toBe("ACCESS_DENIED");
+  expect(asked).toEqual([id, "c6edb0b7"]);
 });

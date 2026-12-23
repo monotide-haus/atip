@@ -1849,14 +1849,16 @@ fn purge(request: &atip::input::Request) -> Reply {
             .as_deref()
             .and_then(|note| std::fs::read_to_string(note).ok())
         else {
+            let preview = atip::plan::preview_step(OPERATION, &carried);
             return Reply::One(Envelope::failure(
                 Error::core(
                     "INPUT_INVALID",
                     "commit without planDigest needs a preview that was shown to you",
                 )
                 .reason("CONSTRAINT")
-                .field("/planDigest"),
-                meta(Some(OPERATION)).next(atip::plan::preview_step(OPERATION, &carried)),
+                .field("/planDigest")
+                .hint(atip::Hint::from(preview.clone())),
+                meta(Some(OPERATION)).next(preview),
             ));
         };
         atip::plan::Mode::Commit(if seeded("noteUnchecked") {

@@ -462,7 +462,12 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
         let directory = memory
             .and_then(|memory| memory["directory"].as_str())
             .map(str::to_string);
-        let notes = directory.as_deref().and_then(scratch_directory);
+        let notes = match &directory {
+            Some(directory) if ctx.binding == atip::Binding::Cli => {
+                scratch_directory(directory, ctx.cli().scratch())
+            }
+            _ => None,
+        };
         let previews = ctx.fixture.entries(&op).preview.clone();
         if previews.is_empty() {
             for id in IDS {
@@ -495,7 +500,7 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
                     "a preview answers committed false, a planDigest and its effects",
                 );
             }
-            let written = beyond_notes(&preview.changes, notes);
+            let written = beyond_notes(&preview.changes, notes.as_deref());
             if !written.is_empty() {
                 ctx.fail_at(
                     IDS[0],
@@ -579,7 +584,7 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
                         committed.outcome_words()
                     ),
                 );
-            } else if beyond_notes(&committed.changes, notes).is_empty() {
+            } else if beyond_notes(&committed.changes, notes.as_deref()).is_empty() {
                 // The effects may live where no snapshot reaches (a server's memory, a database): the plan the same
                 // preview answers after the commit is then the evidence that the commit did something.
                 let again = ctx.send_after(
@@ -598,7 +603,7 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
                 }
             }
             if remembers && ctx.binding == atip::Binding::Cli {
-                match (ctx.fixture.session_env.clone(), &directory, notes) {
+                match (ctx.fixture.session_env.clone(), &directory, notes.as_deref()) {
                     (None, ..) => missing(
                         ctx,
                         IDS[2],
@@ -611,7 +616,7 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
                             "{op} keeps its notes in {directory}, outside the run's scratch tree"
                         ),
                     ),
-                    (Some(variable), ..) => {
+                    (Some(variable), _, notes) => {
                         remembered_commits(ctx, &request, &variable, notes)?;
                     }
                 }
@@ -644,6 +649,9 @@ fn remembered_commits(
     variable: &str,
     notes: Option<&str>,
 ) -> Res<()> {
+    // a key would answer the second commit from the first: the probes are of the note alone
+    let mut request = request.clone();
+    request.arguments.remove("idempotencyKey");
     let of = |party: &str| request.clone().with_env(variable, party).measured();
     let commits = |request: Request| request.with("commit", json!(true));
     let first = of("atip-check-1");
@@ -717,18 +725,30 @@ fn remembered_commits(
     Ok(())
 }
 
-/// `planMemory.directory` as the changes of a run spell it, or `None` when it is absolute or climbs out of the directory
-/// the tool runs in: then it lies outside the run's scratch tree.
-fn scratch_directory(directory: &str) -> Option<&str> {
-    let directory = directory
-        .strip_prefix("./")
-        .unwrap_or(directory)
-        .trim_end_matches('/');
-    (!directory.is_empty()
-        && Path::new(directory)
-            .components()
-            .all(|component| matches!(component, Component::Normal(_))))
-    .then_some(directory)
+/// `planMemory.directory` as the changes of a run spell what lies in it: under `./` where it is relative to the directory
+/// the tool runs in, under `~/` where it is below the `HOME` of a copy in `scratch` (a tool that keeps its own state there
+/// names it absolutely, ATIP-0022 5.1), and `None` where it lies outside the run's scratch tree.
+fn scratch_directory(directory: &str, scratch: &Path) -> Option<String> {
+    let path = Path::new(directory);
+    let (root, inside) = if path.is_absolute() {
+        // the `HOME` of the copy that answered `schema`: `<scratch>/<copy>/home`
+        let mut within = path.strip_prefix(scratch).ok()?.components();
+        within.next()?;
+        if within.next()?.as_os_str() != "home" {
+            return None;
+        }
+        ("~", within.as_path())
+    } else {
+        (".", path.strip_prefix("./").unwrap_or(path))
+    };
+    let names = inside
+        .components()
+        .map(|component| match component {
+            Component::Normal(name) => name.to_str(),
+            _ => None,
+        })
+        .collect::<Option<Vec<_>>>()?;
+    (!names.is_empty()).then(|| format!("{root}/{}/", names.join("/")))
 }
 
 /// `changes` without what lies in the directory of a CLI's plan notes, the one thing a preview writes (ATIP-0041 1.6).
@@ -736,13 +756,7 @@ fn beyond_notes<'c>(changes: &'c [String], notes: Option<&str>) -> Vec<&'c str> 
     changes
         .iter()
         .map(String::as_str)
-        .filter(|path| {
-            !notes.is_some_and(|notes| {
-                path.strip_prefix("./")
-                    .and_then(|path| path.strip_prefix(notes))
-                    .is_some_and(|rest| rest.starts_with('/'))
-            })
-        })
+        .filter(|path| !notes.is_some_and(|notes| path.starts_with(notes)))
         .collect()
 }
 

@@ -9,8 +9,12 @@ const HASH = /^(?:sha(?:1|256|384|512):)?([0-9A-Fa-f]{40,})$/;
 /** What a caller may give in place of an identifier: eight or more of its digits, in either case (3.1). */
 const DIGITS = /^[0-9A-Fa-f]{8,}$/;
 
-/** A long identifier is longer than 16 characters (1.1); a shorter one has no short form. */
-const isLong = (identifier: string): boolean => identifier.length > 16;
+/**
+ * A long identifier is longer than 16 characters (1.1), counted as code points; a shorter one has no short form. A code
+ * point is one or two UTF-16 units, so only a length from 17 to 32 has to be counted.
+ */
+const isLong = (identifier: string): boolean =>
+  identifier.length > 16 && (identifier.length > 32 || [...identifier].length > 16);
 
 /** Every digit a short form of `identifier` can take, the first eight first. */
 const digitsOf = (identifier: string): string =>

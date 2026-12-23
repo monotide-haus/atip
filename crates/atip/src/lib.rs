@@ -101,7 +101,7 @@ pub use idempotency::{MemoryStore, Store};
 pub use input::{Host, Process, Received, Spec};
 pub use outcome::{failure_status, Outcome, EXIT_FAILED, EXIT_REFUSED, EXIT_SUCCESS};
 pub use plan::{Effect, Plan, PlanDigest, Preview};
-pub use short::{match_short, short_form, short_forms, ShortMatch};
 pub use project::{ArgRow, Collection, Op, Problem, Projection, Table};
 pub use schema::{CONTRACT, CONTRACT_VERSION};
+pub use short::{match_short, short_form, short_forms, ShortMatch};
 pub use step::{HttpRequest, Step};

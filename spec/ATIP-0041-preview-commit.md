@@ -98,4 +98,6 @@ with such an operation declares contract version `2.1` (ATIP-0004 2.4).
   preview's digest. `data.planDigest` stays either way. A caller that runs the step gets the plan it was last shown, or
   a refusal.
 - **The CLI.** The note is kept in the directory `planMemory.directory` names, in the tool's own state or under a
-  repository's `.git/`, never in a tracked file.
+  repository's `.git/`, never in a tracked file. A `directory` that begins with `.git/` lies in the git directory of the
+  repository around the directory the tool runs in; in a linked worktree `.git` is a file that names it. Where the
+  directory cannot hold a note, nothing is remembered, and a commit with its digest still runs.

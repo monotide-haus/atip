@@ -1639,7 +1639,9 @@ mod tests {
                 on: Some(On::Item),
                 idempotency: Some(Idempotency::Once),
                 effect_note: Some("Its history goes too.".to_string()),
-                plan_memory: None,
+                plan_memory: Some(PlanMemory {
+                    directory: Some(".tool/plans".to_string()),
+                }),
                 monitor: Some("jobs.get".to_string()),
                 arguments: vec![ArgumentItem::Named("id".to_string())],
                 constraints: vec![constraint(Rule::AtMostOne, None, true)],

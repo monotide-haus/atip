@@ -1830,7 +1830,9 @@ pub fn catalog_problems(catalog: &Catalog) -> Vec<String> {
             }) {
                 out.push(bad(
                     COMMIT,
-                    format!("{at}: with planMemory commit does not require planDigest (ATIP-0041 1.3)"),
+                    format!(
+                        "{at}: with planMemory commit does not require planDigest (ATIP-0041 1.3)"
+                    ),
                 ));
             }
             match (catalog.binding() == "cli", has(memory, "directory")) {

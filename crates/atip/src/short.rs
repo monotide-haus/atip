@@ -44,7 +44,11 @@ pub fn short_form(identifier: &str) -> String {
 pub fn short_forms<S: AsRef<str>>(identifiers: &[S]) -> Vec<String> {
     let digits: Vec<Option<String>> = identifiers
         .iter()
-        .map(|identifier| Some(identifier.as_ref()).filter(|id| is_long(id)).map(digits_of))
+        .map(|identifier| {
+            Some(identifier.as_ref())
+                .filter(|id| is_long(id))
+                .map(digits_of)
+        })
         .collect();
     identifiers
         .iter()
@@ -102,7 +106,10 @@ pub fn match_short<'a, S: AsRef<str>>(value: &str, candidates: &'a [S]) -> Short
             ShortMatch::One(first)
         }
         _ => ShortMatch::Many(short_forms(
-            &found.iter().map(|(candidate, _)| *candidate).collect::<Vec<_>>(),
+            &found
+                .iter()
+                .map(|(candidate, _)| *candidate)
+                .collect::<Vec<_>>(),
         )),
     }
 }

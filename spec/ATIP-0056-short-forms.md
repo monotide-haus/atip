@@ -66,8 +66,10 @@ them. Digits are no lasting name: once the thing they were shown for is gone, or
 another, so whatever keeps a name keeps the whole identifier.
 
 3.2. A tool that accepts digits resolves them at step 4 of ATIP-0024 1.1, where objects are resolved: after the caller is
-authenticated and the input document validated, and before an `idempotencyKey` is reserved, a plan is computed or a
-`cursor` is read. The normalised arguments hold the whole identifier, so that a `planDigest`, the fingerprint of an
+authenticated and the input document validated, and before anything decides on the argument, so that whether the caller
+may act, the resolved context, the reservation of an `idempotencyKey`, a plan and a `cursor` are of the whole
+identifier. The tool MUST look for the digits only among what that caller may see. The normalised arguments hold the
+whole identifier, so that a `planDigest`, the fingerprint of an
 `idempotencyKey` and a `cursor` are the same whichever form the caller gave. Once the thing is gone, digits may fit
 nothing, or another thing. Every step the tool writes into `meta.next` MUST carry the whole identifier, and a caller
 SHOULD give it in a request that it may send again.

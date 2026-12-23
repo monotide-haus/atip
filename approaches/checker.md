@@ -398,7 +398,7 @@ which the driver renders for its binding:
 | `registry` | `"from-schema"` (the tool's `schema` registries, compared with nothing) or a list of `{code, refused, retryable, reasons?}` the tool's registry must equal. |
 | `warnings` | The warning codes the tool registers, when it answers no warning registry. |
 | `keyStore` | Paths of the files that hold the tool's idempotency keys, in the patterns of §4: a refused request that gave an `idempotencyKey` may change them (`L0.refusal-effects`). |
-| `sessionEnv` | The variable the tool documents for the party whose plans it remembers (`planMemory`, ATIP-0041 1.6). The CLI probes of such an operation name one party and another with it (`L2.destructive-*`); without it they are `unprovided`, as they are where `planMemory.directory` is not inside the directory the tool runs in. |
+| `sessionEnv` | The variable the tool documents for the party whose plans it remembers (`planMemory`, ATIP-0041 1.6). The CLI probes of such an operation name one party and another with it (`L2.destructive-*`); without it they are `unprovided`, as they are where `planMemory.directory` is neither inside the directory the tool runs in nor below its `HOME`. |
 | `operations.<id>.ok` | Requests that succeed in the fixture state. `L2.stream-resume` resumes the first of a stream operation that declares `cursor`. |
 | `operations.<id>.missingValue` | Requests that leave a required value out (`L0.no-prompt`). |
 | `operations.<id>.paged` | Requests that answer `meta.page.nextCursor` in the fixture state (`L1.paging`). |

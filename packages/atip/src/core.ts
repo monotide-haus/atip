@@ -990,61 +990,39 @@ const resolveContext = async (
   return outcome.value;
 };
 
-/** A request as the steps after step 4 see it: its arguments, what a step repeats, and its context. */
-interface Admitted {
-  readonly validated: Validated;
-  readonly request: ContextRequest;
-  readonly context: JsonObject | undefined;
-}
-
 /**
- * The request as it names whole things (ATIP-0056 3.2): the operation's `resolve`, after its context. Where digits became
- * identifiers, `authorize` and the context resolver run once more on what the request now names, so that neither decides
- * on digits; everything after sees only these arguments.
+ * The arguments as the steps of ATIP-0024 1.1 step 4 see them (ATIP-0056 3.2): where the operation has a `resolve` and it
+ * gave an identifier's digits their whole value, a copy with it. It runs before `authorize` and the context resolver, so
+ * that neither decides on digits; `resolve` looks only among what the caller of `request` may see.
  */
 const resolveArguments = async (
   core: Core,
   operation: CatalogOperation,
-  admitted: Admitted,
+  validated: Validated,
+  request: ContextRequest,
   host: HostContext,
-): Promise<Admitted | ToolFailure> => {
-  const definition = operation.definition as AnyOperation;
-  const resolve = definition.spec.resolve;
-  if (resolve === undefined) return admitted;
-  const { validated, request, context } = admitted;
-  const asked = context === undefined ? request : { ...request, context };
-  hosts.set(asked, host);
-  const outcome = await run(core, asked, () => resolve(validated.values, asked));
+): Promise<Validated | ToolFailure> => {
+  const resolve = operation.definition?.spec.resolve;
+  if (resolve === undefined) return validated;
+  hosts.set(request, host);
+  const outcome = await run(core, request, () => resolve(validated.values, request));
   if (outcome.kind === "failure") return outcome.failure;
   const values = validated.values as Record<string, unknown>;
   const changed: Record<string, Json> = {};
-  for (const [name, value] of Object.entries(outcome.value as object)) {
+  for (const [name, value] of Object.entries(outcome.value)) {
     if (value === values[name]) continue;
     if (!isJson(value))
       return failureOf("INTERNAL", {
-        message: `${definition.spec.operation}: its resolve answered ${name} with no JSON value`,
+        message: `${request.operation}: its resolve answered ${name} with no JSON value`,
       });
     changed[name] = value;
   }
-  if (Object.keys(changed).length === 0) return admitted;
-  const whole: Validated = {
+  if (Object.keys(changed).length === 0) return validated;
+  return {
     ...validated,
     values: { ...values, ...changed },
     echo: { ...validated.echo, ...changed },
   };
-  const renamed = { ...request, request: whole.echo };
-  hosts.set(renamed, host);
-  if (authorizes(core, renamed.operation)) {
-    const refused = await authorizeFailure(
-      core,
-      { ...renamed, arguments: whole.values as Readonly<Record<string, unknown>> },
-      host.defect,
-    );
-    if (refused !== undefined) return refused;
-  }
-  const renewed = await resolveContext(core, definition, whole, renamed);
-  if (renewed instanceof ToolFailure) return renewed;
-  return { validated: whole, request: renamed, context: renewed };
 };
 
 /** Whether a request makes no effect: a dry run (ATIP-0042 1), or a destructive operation's preview (ATIP-0041 1.1). */
@@ -1915,15 +1893,20 @@ export const handle = async (
     context.bytes ?? new TextEncoder().encode(JSON.stringify(document)).length,
   );
   if (large !== undefined) return single(large);
-  const validated = validate(catalog, operation, document, context.filled);
-  if (validated instanceof ToolFailure)
-    return single(failureEnvelope(core, id, schemaVersionOf(operation), validated));
-  const request_ = {
+  const checked = validate(catalog, operation, document, context.filled);
+  if (checked instanceof ToolFailure)
+    return single(failureEnvelope(core, id, schemaVersionOf(operation), checked));
+  const asking = {
     operation: id,
     binding: catalog.binding,
     ...(context.caller === undefined ? {} : { caller: context.caller }),
-    request: validated.echo,
+    request: checked.echo,
   };
+  // the whole identifiers, before anything decides on them, reserves a key, computes a plan or reads a cursor
+  const validated = await resolveArguments(core, operation, checked, asking, context);
+  if (validated instanceof ToolFailure)
+    return single(operationFailure(core, operation, checked, validated));
+  const request_ = validated === checked ? asking : { ...asking, request: validated.echo };
   hosts.set(request_, context);
   // after the input passed validation and before any code of the operation runs: the context resolver, the handler, and
   // the answers of the discovery builtins when the tool asks for them
@@ -1970,20 +1953,11 @@ export const handle = async (
   const resolved = await resolveContext(core, definition, validated, request_);
   if (resolved instanceof ToolFailure)
     return single(operationFailure(core, operation, validated, resolved));
-  // the whole identifiers, before a key is reserved, a plan computed or a cursor read (ATIP-0056 3.2)
-  const admitted = await resolveArguments(
-    core,
-    operation,
-    { validated, request: request_, context: resolved },
-    context,
-  );
-  if (admitted instanceof ToolFailure)
-    return single(withContext(operationFailure(core, operation, validated, admitted), resolved));
   let started = false;
   const firstEvent = Promise.withResolvers<"event">();
   const handlerContext: OperationContext<unknown> = {
-    ...admitted.request,
-    ...(admitted.context === undefined ? {} : { context: admitted.context }),
+    ...request_,
+    ...(resolved === undefined ? {} : { context: resolved }),
     // a report, not a control channel: whatever the binding does with it never reaches the handler
     progress: (message) => {
       try {
@@ -2013,9 +1987,9 @@ export const handle = async (
     },
   };
   hosts.set(handlerContext, context);
-  const keyed = withServerKey(core, catalog, id, admitted.validated, context.callIdentity);
+  const keyed = withServerKey(core, catalog, id, validated, context.callIdentity);
   const running = executeOnce(core, catalog, operation, keyed, handlerContext).then((envelope) =>
-    withContext(published(envelope), admitted.context),
+    withContext(published(envelope), resolved),
   );
   if (streamOutput === undefined) return single(await running);
   // a stream starts at its first event, or at the end of a run that did not refuse (ATIP-0045 1.3)
@@ -2139,12 +2113,21 @@ export const handleBatch = async (
     validated.push(checked);
   }
   const definition = operation.definition as AnyOperation;
-  const requests = validated.map((item) => ({
-    operation: id,
-    binding: catalog.binding,
-    ...(context.caller === undefined ? {} : { caller: context.caller }),
-    request: item.echo,
-  }));
+  const requests: Array<ContextRequest> = [];
+  // every item's identifiers are resolved before any item is authorized
+  for (const [index, item] of validated.entries()) {
+    const asking = {
+      operation: id,
+      binding: catalog.binding,
+      ...(context.caller === undefined ? {} : { caller: context.caller }),
+      request: item.echo,
+    };
+    const whole = await resolveArguments(core, operation, item, asking, context);
+    if (whole instanceof ToolFailure)
+      return failureEnvelope(core, id, version, underItem(whole, index));
+    validated[index] = whole;
+    requests.push(whole === item ? asking : { ...asking, request: whole.echo });
+  }
   // every item is authorized before any item runs, as every item is validated: a refused item leaves nothing written
   if (authorizes(core, id))
     for (const [index, item] of validated.entries()) {
@@ -2166,30 +2149,21 @@ export const handleBatch = async (
     const request = requests[index] as ContextRequest;
     hosts.set(request, context);
     const resolved = await resolveContext(core, definition, item, request);
-    const admitted =
-      resolved instanceof ToolFailure
-        ? resolved
-        : await resolveArguments(
-            core,
-            operation,
-            { validated: item, request, context: resolved },
-            context,
-          );
     let result: JsonObject;
-    if (admitted instanceof ToolFailure)
-      result = { status: "failed", error: errorObject(core, admitted) };
+    if (resolved instanceof ToolFailure)
+      result = { status: "failed", error: errorObject(core, resolved) };
     else {
-      contexts.push(admitted.context);
+      contexts.push(resolved);
       const handlerContext: OperationContext<unknown> = {
-        ...admitted.request,
-        ...(admitted.context === undefined ? {} : { context: admitted.context }),
+        ...request,
+        ...(resolved === undefined ? {} : { context: resolved }),
         progress: () => {},
         emit: async () => {
           throw new Error(`${id} has no stream output to emit an event on`);
         },
       };
       hosts.set(handlerContext, context);
-      result = await runItem(core, catalog, operation, admitted.validated, handlerContext);
+      result = await runItem(core, catalog, operation, item, handlerContext);
     }
     report.push({ index, ...result });
     if (result["status"] !== "failed") continue;

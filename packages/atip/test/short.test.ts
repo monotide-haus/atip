@@ -50,3 +50,9 @@ test("digits name one thing, several or none, and the whole identifier wins", ()
     identifier: "deadbeef",
   });
 });
+
+test("length is counted in code points, as the Rust crate counts characters", () => {
+  const nine = "\u{1F642}".repeat(9);
+  expect(shortForm(nine)).toBe(nine);
+  expect(shortForm("\u{1F642}".repeat(17))).toMatch(/^[0-9a-f]{8}$/);
+});
