@@ -10,12 +10,14 @@ versions are at the top.
   passed a tool whose fault was on a later operation. A tool that passed 0.16.0 may now fail.
   - `L0.no-prompt` sends every `missingValue` request and, for each other operation the fixture or an example gives a
     request of, that request without its first required argument. A `--deep` run sends writes too: each must refuse.
+  - `L0.no-prompt` and `L1.input-missing` no longer leave out an argument whose `cli.env` the fixture's `env` sets. A tool
+    that took the value from there failed.
   - `L1.input-conflict` gives an argument twice with two values in every compared request, and `L1.argv-grammar` judges
     every comma list. A write with `dryRun` is now judged with it.
   - `L1.input-framing`, `L1.malformed-argv` and `L1.argv-order` judge how argv and `--input` are read, on one operation
     or option of each kind. The rows of `approaches/checker.md` say which.
 
-## TypeScript 0.13.0, crate atip 0.12.0 and checker atip-check 0.16.0 (unreleased)
+## TypeScript 0.13.0, crate atip 0.12.0 and checker atip-check 0.16.0 (2026-12-23)
 
 Raise the library before the checker.
 

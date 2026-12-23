@@ -740,7 +740,7 @@ fn help_json(ctx: &mut Ctx<'_>) -> Res<()> {
 }
 
 /// The requests that leave a required value out: each `missingValue` the fixture lists and, for each covered operation
-/// it lists none for, its request without the first required argument it holds. An effect other than `read` is sent
+/// it lists none for, its request without the first required argument it holds that the environment does not fill. An effect other than `read` is sent
 /// only in a deep run, whose calls have copies of their own.
 fn missing_values(ctx: &Ctx<'_>) -> Vec<Request> {
     let mut requests: Vec<Request> = ctx
@@ -759,6 +759,7 @@ fn missing_values(ctx: &Ctx<'_>) -> Vec<Request> {
         let arguments = ctx.arguments(&id);
         let given = arguments.iter().find(|argument| {
             atip::catalog::is_required(argument)
+                && !ctx.fills(argument)
                 && base.contains_key(atip::catalog::name_of(argument))
         });
         if let Some(argument) = given {

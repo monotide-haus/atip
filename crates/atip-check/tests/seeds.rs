@@ -225,13 +225,14 @@ fn conforming(binding: &str, seeds: &[(&str, &str)], owned: &[(&str, &str)]) {
 }
 
 /// Each of `seeds` on `binding`: the deep L2 run fails exactly the seed's check, every other MUST check passes or does
-/// not apply.
+/// not apply. Linux plants one seed to a run. The macOS runners of CI take far longer over the same runs, so there a run
+/// takes a group of seeds, and those of a group whose run fails other checks than theirs are planted again one by one.
 fn each_seed(binding: &str, seeds: &[(&str, &str)]) {
+    let groups = grouped(seeds, if cfg!(target_os = "macos") { 4 } else { 1 });
     let problems = Mutex::new(Vec::new());
     let next = Mutex::new(0usize);
     std::thread::scope(|scope| {
-        // more runs at once than processors: each spends seconds on the time limit of work that never ends
-        for _ in 0..8 {
+        for _ in 0..4 {
             scope.spawn(|| loop {
                 let at = {
                     let mut next = next.lock().expect("the counter");
@@ -239,39 +240,78 @@ fn each_seed(binding: &str, seeds: &[(&str, &str)]) {
                     *next += 1;
                     at
                 };
-                let Some((seed, owner)) = seeds.get(at) else {
+                let Some(group) = groups.get(at) else {
                     break;
                 };
-                let dir = scratch();
-                let bin = seeded_fake(dir.path(), &[seed]);
-                let output = check_deep_on(dir.path(), &bin, "L2", binding);
-                let results = output.results();
-                let own = results
-                    .iter()
-                    .find(|(id, _, _)| id == owner)
-                    .map(|(_, _, result)| result.clone());
-                let others: Vec<String> = results
-                    .iter()
-                    .filter(|(id, strength, result)| {
-                        id != owner
-                            && !ALSO.contains(&(*seed, id.as_str()))
-                            && strength == "MUST"
-                            && (result == "fail" || result == "unprovided")
-                    })
-                    .map(|(id, _, result)| format!("{id} {result}: {}", output.check(id)["reason"]))
-                    .collect();
-                if own.as_deref() != Some("fail") || !others.is_empty() {
-                    problems.lock().expect("the problems").push(format!(
-                        "{seed} on {binding}: {owner} is {own:?}{}{}",
-                        if others.is_empty() { "" } else { "; also " },
-                        others.join("; ")
-                    ));
+                let mut found = planted(binding, group);
+                if group.len() > 1 && !found.is_empty() {
+                    found = group
+                        .iter()
+                        .flat_map(|seed| planted(binding, &[*seed]))
+                        .collect();
                 }
+                problems.lock().expect("the problems").append(&mut found);
             });
         }
     });
     let problems = problems.into_inner().expect("the problems");
     assert!(problems.is_empty(), "\n{}", problems.join("\n"));
+}
+
+/// `seeds` in groups of at most `size`, no seed of a group failing the check of another. Neighbours, which touch one part of the tool,
+/// go to different groups.
+fn grouped<'a>(seeds: &[(&'a str, &'a str)], size: usize) -> Vec<Vec<(&'a str, &'a str)>> {
+    let mut groups: Vec<Vec<(&str, &str)>> = vec![Vec::new(); seeds.len().div_ceil(size)];
+    for (at, seed) in seeds.iter().enumerate() {
+        let count = groups.len();
+        let free = (0..count)
+            .map(|step| (at + step) % count)
+            .find(|&group| {
+                let held = &groups[group];
+                held.len() < size
+                    && held.iter().all(|other| {
+                        other.1 != seed.1
+                            && !ALSO.contains(&(other.0, seed.1))
+                            && !ALSO.contains(&(seed.0, other.1))
+                    })
+            });
+        match free {
+            Some(group) => groups[group].push(*seed),
+            None => groups.push(vec![*seed]),
+        }
+    }
+    groups
+}
+
+/// What is wrong with a deep L2 run of the fake with `group` planted: a check of theirs that does not fail, or another
+/// MUST check that does.
+fn planted(binding: &str, group: &[(&str, &str)]) -> Vec<String> {
+    let names: Vec<&str> = group.iter().map(|(seed, _)| *seed).collect();
+    let dir = scratch();
+    let bin = seeded_fake(dir.path(), &names);
+    let output = check_deep_on(dir.path(), &bin, "L2", binding);
+    let results = output.results();
+    let mut problems = Vec::new();
+    for (seed, owner) in group {
+        let own = results.iter().find(|(id, _, _)| id == owner);
+        let own = own.map(|(_, _, result)| result.as_str());
+        if own != Some("fail") {
+            problems.push(format!("{seed} on {binding}: {owner} is {own:?}"));
+        }
+    }
+    for (id, strength, result) in &results {
+        let expected = group
+            .iter()
+            .any(|(seed, owner)| id == owner || ALSO.contains(&(*seed, id.as_str())));
+        if !expected && strength == "MUST" && (result == "fail" || result == "unprovided") {
+            problems.push(format!(
+                "{} on {binding}: also {id} {result}: {}",
+                names.join(", "),
+                output.check(id)["reason"]
+            ));
+        }
+    }
+    problems
 }
 
 #[test]
