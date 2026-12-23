@@ -645,7 +645,7 @@ fn table() -> Table {
             // seeded `remembers`: the plan shown to a party is remembered, and that party commits without its digest
             // (ATIP-0041 1.6); the tool then declares contract 2.1
             let purge = if seeded("remembers") {
-                purge.remembers(NOTES)
+                purge.remembers(notes())
             } else {
                 purge.constraint(atip::plan::commit_constraints()[0].clone())
             };
@@ -1786,8 +1786,15 @@ fn items_purge(request: &atip::input::Request) -> Reply {
     }
 }
 
-/// Where seeded `remembers` keeps the plan it last showed each party (`planMemory.directory`).
-const NOTES: &str = ".fake-plans";
+/// Where seeded `remembers` keeps the plan it last showed each party (`planMemory.directory`); under `.git/` when
+/// seeded `notesUnderGit` too.
+fn notes() -> &'static str {
+    if seeded("notesUnderGit") {
+        ".git/fake-plans"
+    } else {
+        ".fake-plans"
+    }
+}
 
 /// The note of the plan of `below` shown to the party `FAKE_SESSION` names; `None` where nothing is remembered. No server
 /// of the fake tool is told a party.
@@ -1804,7 +1811,7 @@ fn note_of(below: u64) -> Option<PathBuf> {
     } else {
         party
     };
-    Some(Path::new(NOTES).join(format!("{party}-{below}")))
+    Some(Path::new(notes()).join(format!("{party}-{below}")))
 }
 
 fn purge(request: &atip::input::Request) -> Reply {
@@ -1911,9 +1918,11 @@ fn purge(request: &atip::input::Request) -> Reply {
     }
     let mut step = atip::plan::commit_step(OPERATION, &carried, &digest);
     if let Some(note) = note {
-        let written = std::fs::create_dir_all(NOTES)
-            .and_then(|()| std::fs::write(note, digest.as_str()))
-            .is_ok();
+        // without a repository there is no `.git/` to hold a note, and the step keeps the digest (ATIP-0041 1.6)
+        let written = (!seeded("notesUnderGit") || Path::new(".git").is_dir())
+            && std::fs::create_dir_all(notes())
+                .and_then(|()| std::fs::write(note, digest.as_str()))
+                .is_ok();
         if written && !seeded("digestInStep") {
             step.arguments.remove("planDigest");
         }
