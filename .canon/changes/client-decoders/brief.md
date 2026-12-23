@@ -137,7 +137,7 @@ Only a missing required member or a value of another JSON type fails.
 - **An object schema without members** still refuses a value that is no object.
 - **An integer** is a number without a fraction, of any size.
 - **A schema that refers to itself** is printed through `suspend`.
-- **`allOf`** is refused as unprintable.
+- **`allOf`:** a branch that only constrains, by `pattern`, `format` or a bound, is dropped, as the typed profile of ATIP-0052 1.1 item 5 drops it. A branch that describes a shape is refused as unprintable.
 
 ### F4 The failure
 
@@ -166,7 +166,7 @@ In answer types, a union selected by a member gets one more arm: that member alo
 - Input types print the closed union. A named type that both an input and an answer use keeps its name for the answer. Where the two differ, the input is a closed `<Name>Input`.
 - Enums stay typed closed, as ATIP-0052 1.1 has them. An unknown value reaches the caller as it is.
 
-Cost: a caller that assigns such a union to a closed type of its own no longer compiles until it handles the arm. A member common to all known arms is read only after narrowing to them.
+Cost: a caller that assigns such a union to a closed type of its own no longer compiles until it handles the arm. A member common to all known arms is read only after narrowing to them. The literal is not a value a server sends: a `Record` keyed by the kind asks for its key, and types the lookup of a new kind as present.
 
 ### F7 Phone engines
 
@@ -181,7 +181,7 @@ Cost: a caller that assigns such a union to a closed type of its own no longer c
 
 | Flow | Passes | Failure case |
 |---|---|---|
-| F1 | the client and decoders of the reference tool pass the type check, as do those of a schema that refers to itself; a saved catalog and the running server give the same bytes | a schema that cannot be printed, such as one with `allOf`, exits 2 with `CATALOG_INVALID`, names the operation and writes no file; a changed output schema makes `--check` exit 1 and names it |
+| F1 | the client and decoders of the reference tool pass the type check, as do those of a schema that refers to itself; a string with two patterns under `allOf` prints; a saved catalog and the running server give the same bytes | a schema that cannot be printed, such as one with an `allOf` branch that describes a shape, exits 2 with `CATALOG_INVALID`, names the operation and writes no file; a changed output schema makes `--check` exit 1 and names it |
 | F2, one switch | with `decode`, a wrong answer of each operation is `malformed`; every success answer of the reference tool and of `examples/http` passes | an object of decoders for single operations as `decode` fails the type check; an operation the decoders do not know answers `malformed` |
 | F2, core | a client made without `decode` bundles no `effect` and no schema and stays under 4,096 B gzipped | an import of `effect` or `zod` by `@monotide/atip/client` fails the test |
 | F2, requests | the input types are those of today | an unknown argument, enum value or union kind in an input fails the type check |
