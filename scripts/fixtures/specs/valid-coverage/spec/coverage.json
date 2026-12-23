@@ -1,0 +1,8 @@
+{
+  "rows": [
+    {"spec":"ATIP-0002","section":"1.1","text":"A name MUST be lower case.","checks":["L0.fx-name"]},
+    {"spec":"ATIP-0002","section":"1.1","text":"A name MUST NOT end in a digit, cf. ATIP-0001 1.1.","tests":["impl/pins.ts"],"gap":"Only one name is tried."},
+    {"spec":"ATIP-0002","section":"1.1 step 1","text":"A tool MUST NOT reuse a name.","reason":"What a tool did with an old name is not on the wire."},
+    {"spec":"ATIP-0002","section":"1.1","text":"MUST be present.","checks":["L0.fx-name"],"tests":["impl/pins.ts"]}
+  ]
+}

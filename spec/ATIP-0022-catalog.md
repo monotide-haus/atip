@@ -10,6 +10,7 @@ registers: [catalog-rules, unknown-values]
 x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: the documents a tool describes itself with and the `schema` operation that serves them, moved from the core and Annex S without a change of rule"}
+  - {rev: "1.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CoverageReview, summary: "5.2: a finer code registered in place of `INPUT_INVALID` MAY be listed, as both implementations accept"}
 ---
 
 # ATIP-0022: Catalog
@@ -130,7 +131,7 @@ such as a request identifier.
 5.2. **Implied error codes and omitted defaults.** `operation.errors` lists every error code the operation can emit
 except the implied core codes, which MUST NOT be listed:
 
-- Always implied: `INPUT_INVALID` (and any registered finer replacements, ATIP-0002 4.2), `INPUT_CONFLICT` (on the CLI),
+- Always implied: `INPUT_INVALID` (a finer code registered in its place, ATIP-0002 4.2, is implied too and MAY be listed), `INPUT_CONFLICT` (on the CLI),
   `INPUT_TOO_LARGE` (since `input.maxBytes` is required), `OPERATION_NOT_FOUND`, `OPERATION_REQUIRED`,
   `AUTHENTICATION_REQUIRED`, `INTERNAL`.
 - Implied when the feature is declared: `BATCH_INCOMPLETE` when `input.batch` is `true`; `PLAN_STALE` when `commit` is

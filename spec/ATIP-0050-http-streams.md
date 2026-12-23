@@ -10,6 +10,7 @@ x-level: L2
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how stream items travel as Server-Sent Events, moved from the HTTP binding without a change of rule"}
   - {rev: "1.1", date: "2026-12-17", class: minor, author: atip-COL, reviewer: PendingReview, summary: "emit SSE `id:` when `event.id` is set and define `Last-Event-ID` resumption with `CURSOR_INVALID` pre-stream refusal"}
+  - {rev: "2.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: CoverageReview, summary: "1.1: resumption by the `Last-Event-ID` header is withdrawn; an operation resumes with `cursor` (ATIP-0045 1.4)"}
 ---
 
 # ATIP-0050: HTTP streams
@@ -30,11 +31,8 @@ event:
 - `data: <compact UTF-8 JSON of the stream item>` (the full `{type, ...}` object on a single `data:` line);
 - terminated by a blank line (`\n\n`).
 
-No SSE `retry:` field is used. When an operation supports resumption and the client reconnects with the standard
-`Last-Event-ID` request header, the server resumes strictly after that event id; if the supplied id is unknown or has
-expired beyond the retention window, the server MUST refuse before opening the stream with `CURSOR_INVALID` (HTTP `422`,
-ATIP-0028 1.2, ATIP-0014 Table T3). Operations that do not emit `event.id` do not support resumption, and a stream that
-disconnects before the `end` event is treated as a cut stream (ATIP-0045 1.2).
+No SSE `retry:` field is used. A stream that disconnects before the `end` event is a cut stream (ATIP-0045 1.2), and a
+caller resumes it, where the operation can, with `cursor` (ATIP-0045 1.4).
 
 1.2. **Outcome and pre-stream refusal.** Once the HTTP `200 OK` header and `start` event are sent, the HTTP status code
 is already fixed at `200`; the operation's final outcome (`ok: true` or `ok: false`) is carried by the `result` envelope

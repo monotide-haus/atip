@@ -9,6 +9,7 @@ depends: [ATIP-0002@4.0, ATIP-0004@3.1]
 x-level: L0
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: caller tolerance, moved from the core without a change of rule"}
+  - {rev: "1.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CoverageReview, summary: "1.1: the rule on unknown strings excepts `meta.contract`, whose unknown value the table of the same section refuses"}
 ---
 
 # ATIP-0005: Caller tolerance
@@ -20,8 +21,8 @@ The key words MUST, MUST NOT, REQUIRED, SHOULD, SHOULD NOT, RECOMMENDED, MAY and
 ## 1. Unknown members and values
 
 1.1. **Unknown members and values.** A caller MUST ignore unknown object members in every document this protocol
-defines and MUST NOT fail a document because a member with a closed list of string values holds an unknown string; it
-never infers that what it did not understand is satisfied, done or safe. A non-string value where a string is required,
+defines and MUST NOT fail a document because a member other than `meta.contract` with a closed list of string values
+holds an unknown string; it never infers that what it did not understand is satisfied, done or safe. A non-string value where a string is required,
 or a missing required member, is a schema violation. An unknown error code is handled by `error.refused`,
 `error.retryable`, its registry entry and its condition suffix (ATIP-0002 2); an unknown condition suffix falls back to
 `error.refused` and `error.retryable`. For unknown string values in specific members:

@@ -1,7 +1,8 @@
 // The check of ATIP-0000 for this repository. It reads the headers of the specifications in `spec/` and applies the seven
 // rules of ATIP-0000 11 as that section words them (R1 to R7), generates spec/INDEX.md, spec/CHANGES.md and spec/LEVELS.md (ATIP-0000 5.1, 6.5),
-// and holds the registries of spec/registries/ (ATIP-0000 5) to the tables of the specification they were taken from. Bun reads
-// YAML itself (YAML 1.2 core schema), so the script needs no package.
+// holds the registries of spec/registries/ (ATIP-0000 5) to the tables of the specification they were taken from, and holds
+// spec/coverage.json to the MUSTs of the specifications. Bun reads YAML itself (YAML 1.2 core schema), so the script needs no
+// package.
 //
 //   bun run scripts/specs.ts [repo] [--base <git ref>]   one line per problem, led by its rule; exits 1 on any
 //   bun run scripts/specs.ts [repo] --write              writes spec/INDEX.md, spec/CHANGES.md, spec/MINORS.md and spec/LEVELS.md from the headers
@@ -21,12 +22,29 @@
 //   X5  a specification that owns a row of a registry names that registry in `registers` (ATIP-0000 3.3; R5 holds the other way)
 //   X6  the levels of the bodies (ATIP-0009 1.2): spec/LEVELS.md is generated from the `x-level` headers and the phrases "At L0", "At L1"
 //       and "At L2"; a body names a level in a phrase and in no other words, outside code
+//   X7  the coverage file (spec/coverage.json): each of its rows names a specification, a section and a sentence of it (`text`),
+//       with the checker rules (`checks`) and the test files (`tests`) that judge the sentence, what they do not reach (`gap`) or
+//       why no program can judge it (`reason`). Every sentence with MUST or MUST NOT of a specification whose wire is not `none`
+//       and that is not `withdrawn`, a `draft` included, has a row that quotes it. A passing run prints how many rows are judged
+//       whole (a check or a test and no `gap`), in part (a `gap`) and carry only a `reason`
+//
+// The sentences X7 reads. The body is cut into blocks: a paragraph, a heading, a list item and a numbered item each begin one, a
+// blank line and fenced code end one, and every cell of a table row is a block of its own. A block is cut into sentences after
+// `.`, `!` or `?` (and the closing quote, bracket or `*` after it) outside code spans, where a space and a capital, a backtick,
+// `*`, `"`, `(` or `[` follow, and never after "e.g.", "i.e.", "vs." or "cf.". A list therefore gives the sentence that leads
+// to it and then the sentences of each item. MUST counts in capitals outside code spans and fenced code; the line that names
+// the BCP 14 key words holds no obligation. The section of a sentence is the number of the heading or numbered paragraph it
+// stands under, followed by " step N" in the row or item N of a numbered list there, as spec/LEVELS.md names them. A row quotes
+// a sentence of its section when, with runs of white space read as one space, its text is inside the sentence or the sentence
+// is inside its text.
 //
 // Fixtures. Each directory of scripts/fixtures/specs/ is a set of files laid over the files of `valid/`. Its file `expect` lists,
 // one per line, every problem the check must find in it, as the check words it (rule, file, message; empty for a valid set); the
-// self-test compares the lines, not only the rules. A file `against-base` says the set is checked against a base: `valid/` with
-// the files of the set's own `base/` directory laid over it. A file `delete` lists paths removed from `valid/`. spec/INDEX.md and
-// spec/CHANGES.md, spec/MINORS.md and spec/LEVELS.md of a set are generated from its headers, except in the sets named `r4-*` (INDEX.md and CHANGES.md), `x4-stale-*` (MINORS.md) and `x6-table-*` (LEVELS.md), which carry their own.
+// self-test compares the lines, not only the rules. A file `counts` holds the line of X7's counts, which the self-test compares
+// too. A file `against-base` says the set is checked against a base: `valid/` with the files of the set's own `base/` directory
+// laid over it. A file `delete` lists paths removed from `valid/`. spec/INDEX.md and spec/CHANGES.md, spec/MINORS.md and
+// spec/LEVELS.md of a set are generated from its headers, except in the sets named `r4-*` (INDEX.md and CHANGES.md), `x4-stale-*`
+// (MINORS.md) and `x6-table-*` (LEVELS.md), which carry their own.
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
@@ -397,6 +415,8 @@ const bindingOf = (s: Spec): string => {
   const word = /^[A-Z]{2,4}-\d{4}-(cli|http|mcp)-/.exec(s.file)?.[1]
   return word === undefined ? "Core" : word.toUpperCase()
 }
+/** A line that begins a block of its own: a table row, a heading, a list item or a numbered item. */
+const BLOCK_START = /^\s*(?:\||#{1,6}\s|[-*+]\s|\d+(?:\.\d+)*\.\s)/
 /** `text` with every code span (which may run over several lines of one paragraph, list item or table row) and every line of fenced code replaced by spaces, line by line. */
 const withoutCode = (text: string): string[] => {
   const lines = text.split("\n")
@@ -449,21 +469,18 @@ const withoutCode = (text: string): string[] => {
       fenced = !fenced
     } else if (fenced || line.trim() === "") flush()
     else {
-      if (/^\s*(?:\||#{1,6}\s|[-*+]\s|\d+(?:\.\d+)*\.\s)/.test(line)) flush()
+      if (BLOCK_START.test(line)) flush()
       unit.push(i)
     }
   })
   flush()
   return out
 }
-type LevelPhrase = { levels: string[]; where: string }
-/** The phrases of a body that name a level (with the section, or the step of a table row or numbered item, each stands in) and the tokens `L0`, `L1`, `L2` outside code that are no part of a phrase (line number in the body, text around it). */
-const levelMentions = (body: string): { phrases: LevelPhrase[]; stray: Array<{ line: number; token: string; near: string }> } => {
-  const lines = withoutCode(body)
-  const where: string[] = []
+/** For each line of a body (as `withoutCode` leaves it), the place it stands in: the number of the heading or numbered paragraph it is under, followed by ` step N` in the row or item N of a numbered list there. */
+const placesOf = (lines: string[]): string[] => {
   let section = ""
   let step = ""
-  lines.forEach((line, i) => {
+  return lines.map((line, i) => {
     const previousBlank = i === 0 || (lines[i - 1] ?? "").trim() === ""
     const heading = /^#{1,6}\s+(\d+(?:\.\d+)*)\.?\s/.exec(line)
     const paragraph = /^\s*(?:[-*]\s+)?(\d+(?:\.\d+)+)\.\s/.exec(line)
@@ -473,8 +490,14 @@ const levelMentions = (body: string): { phrases: LevelPhrase[]; stray: Array<{ l
       step = ""
     } else if (numbered !== null) step = numbered[1] ?? ""
     else if ((previousBlank && /^\S/.test(line)) || /^\s*\|/.test(line)) step = ""
-    where[i] = step === "" ? section : `${section} step ${step}`
+    return step === "" ? section : `${section} step ${step}`
   })
+}
+type LevelPhrase = { levels: string[]; where: string }
+/** The phrases of a body that name a level (with the section, or the step of a table row or numbered item, each stands in) and the tokens `L0`, `L1`, `L2` outside code that are no part of a phrase (line number in the body, text around it). */
+const levelMentions = (body: string): { phrases: LevelPhrase[]; stray: Array<{ line: number; token: string; near: string }> } => {
+  const lines = withoutCode(body)
+  const where = placesOf(lines)
   const text = lines.join("\n")
   const lineAt = (index: number) => text.slice(0, index).split("\n").length - 1
   const phrases = [...text.matchAll(LEVEL_PHRASE)].map((m) => ({ levels: [...m[0].matchAll(LEVEL_TOKEN)].map((t) => t[0]), where: where[lineAt(m.index)] ?? "" }))
@@ -626,9 +649,131 @@ const slugsOf = (root: Root): string[] => {
   return [...text.slice(from, to < 0 ? undefined : to).matchAll(/^\| `([a-z][a-z0-9-]*)` \| \d+ \|/gm)].map((m) => m[1] ?? "")
 }
 
+// ---- the coverage file (spec/coverage.json): every MUST of a wire contract, and what judges it ----
+const COVERAGE = "spec/coverage.json"
+const RULES = "crates/atip-check/src/checks/mod.rs"
+const NAMES: JO = { type: "array", minItems: 1, items: { type: "string" } }
+const WORDS: JO = { type: "string", pattern: "\\S" }
+const COVERAGE_SCHEMA: JO = {
+  type: "object",
+  required: ["rows"],
+  additionalProperties: false,
+  properties: { rows: { type: "array", items: { type: "object", required: ["spec", "section", "text"], additionalProperties: false, properties: { spec: WORDS, section: WORDS, text: WORDS, checks: NAMES, tests: NAMES, gap: WORDS, reason: WORDS } } } },
+}
+type Cover = { spec: string; section: string; text: string; checks?: string[]; tests?: string[]; gap?: string; reason?: string }
+/** The first words of a sentence, as a message names it. */
+const opening = (sentence: string) => {
+  const words = sentence.split(" ")
+  return JSON.stringify(words.length > 8 ? `${words.slice(0, 8).join(" ")}…` : sentence)
+}
+type Sentence = { place: string; text: string; must: boolean }
+/** The sentences of a body, in its order, as the head of this file cuts them. */
+const sentencesOf = (body: string): Sentence[] => {
+  const source = body.split("\n")
+  const code = withoutCode(body)
+  const places = placesOf(code)
+  const out: Sentence[] = []
+  // a block, and the same block with its code blanked: the two have one length, so a position in one is that position in the other
+  let text = ""
+  let bare = ""
+  let place = ""
+  const add = (part: string, blanked: string) => {
+    text += text === "" ? part : ` ${part}`
+    bare += bare === "" ? blanked : ` ${blanked}`
+  }
+  const flush = () => {
+    const marker = /^(?:(?:#{1,6}|[-*+]|\d+(?:\.\d+)*\.)\s+)*/.exec(text)?.[0].length ?? 0
+    let from = marker
+    const cut = (to: number) => {
+      const sentence = text.slice(from, to).replace(/\s+/g, " ").trim()
+      if (sentence !== "") out.push({ place, text: sentence, must: /\bMUST\b/.test(bare.slice(from, to)) && !/^The key words MUST\b.*\bBCP 14\b/.test(sentence) })
+      from = to
+    }
+    for (const m of bare.slice(marker).matchAll(/[.!?]["')\]*]*(?=\s)/g)) {
+      const end = marker + m.index + m[0].length
+      if (/^\s+[A-Z`*"([]/.test(text.slice(end)) && !/\b(?:e\.g|i\.e|vs|cf)\.$/.test(bare.slice(0, end))) cut(end)
+    }
+    cut(text.length)
+    text = ""
+    bare = ""
+  }
+  source.forEach((line, i) => {
+    const blanked = code[i] ?? ""
+    // a blank line, a fence and a line of fenced code are empty without their code
+    if (blanked === "") return flush()
+    if (BLOCK_START.test(line)) flush()
+    if (text === "") place = places[i] ?? ""
+    const start = line.length - line.trimStart().length
+    if (line[start] !== "|") return add(line.trim(), blanked.slice(start, line.trimEnd().length))
+    const bars = [...line.matchAll(/(?<!\\)\|/g)].map((m) => m.index)
+    bars.forEach((bar, n) => {
+      const to = bars[n + 1] ?? line.length
+      add(line.slice(bar + 1, to), blanked.slice(bar + 1, to))
+      flush()
+    })
+  })
+  flush()
+  return out
+}
+/** X7: the rows of spec/coverage.json against the specifications, the checker's rules and the test files. `counts` is the line a passing run prints. */
+const checkCoverage = (head: Root, specs: Spec[], bad: (where: string, text: string) => void): { counts: string } => {
+  let rows: Cover[] = []
+  const file = head.read(COVERAGE)
+  if (file === undefined) bad(COVERAGE, "does not exist")
+  else {
+    try {
+      const doc = JSON.parse(file) as Json
+      const errors: string[] = []
+      validate(COVERAGE_SCHEMA, doc, COVERAGE_SCHEMA, "", errors)
+      for (const e of errors) bad(COVERAGE, `is not a list of rows: ${e}`)
+      // COVERAGE_SCHEMA has just held the document to this shape
+      const held = doc as { rows: Cover[] }
+      if (errors.length === 0) rows = held.rows
+    } catch (e) {
+      bad(COVERAGE, `does not parse as JSON: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+  const rules = new Set([...(head.read(RULES) ?? "").matchAll(/\bdef\(\s*"([^"]+)"/g)].map((m) => m[1]))
+  const read = new Map(specs.filter((s) => s.problems.length === 0).map((s) => [s.id, { spec: s, sentences: sentencesOf(s.body) }]))
+  const sections = new Map<string, string>()
+  for (const [id, { sentences }] of read) {
+    for (const { place, text } of sentences) {
+      const at = `${id} ${place}`
+      const before = sections.get(at)
+      sections.set(at, before === undefined ? text : `${before} ${text}`)
+    }
+  }
+  const quotes = new Map<string, string[]>()
+  let whole = 0
+  let part = 0
+  let reasoned = 0
+  for (const row of rows) {
+    const at = `${row.spec} ${row.section}`
+    const quoted = row.text.replace(/\s+/g, " ").trim()
+    const named = `${at} ${opening(quoted)}:`
+    quotes.set(at, [...(quotes.get(at) ?? []), quoted])
+    if (!(sections.get(at) ?? "").includes(quoted)) bad(COVERAGE, `${named} the text is not in section ${row.section} of ${row.spec}`)
+    for (const id of row.checks ?? []) if (!rules.has(id)) bad(COVERAGE, `${named} names the check ${id}, which ${RULES} does not define`)
+    for (const path of row.tests ?? []) if (!head.exists(path)) bad(COVERAGE, `${named} names the test ${path}, which does not exist`)
+    const judged = row.checks !== undefined || row.tests !== undefined
+    if (!judged && row.reason === undefined) bad(COVERAGE, `${named} has no check, no test and no reason`)
+    if (!judged && row.gap !== undefined) bad(COVERAGE, `${named} has a gap and no check or test`)
+    if (row.gap !== undefined) part++
+    else if (judged) whole++
+    else reasoned++
+  }
+  for (const [id, { spec, sentences }] of read) {
+    if (asString(spec.header["wire"]) === "none" || statusOf(spec) === "withdrawn") continue
+    for (const { place, text, must } of sentences) {
+      if (must && !(quotes.get(`${id} ${place}`) ?? []).some((q) => q.includes(text) || text.includes(q))) bad(COVERAGE, `${id} ${place} ${opening(text)}: no row quotes this sentence of spec/${spec.file}`)
+    }
+  }
+  return { counts: `coverage: ${whole} judged whole, ${part} judged in part, ${reasoned} only a reason` }
+}
+
 // ---- the check ----
-type Result = { problems: string[]; notes: string[] }
-const RULE_ORDER = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "X1", "X2", "X3", "X4", "X5", "X6"]
+type Result = { problems: string[]; notes: string[]; counts: string }
+const RULE_ORDER = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "X1", "X2", "X3", "X4", "X5", "X6", "X7"]
 const PINNED_REFERENCE = /^[\w.-]+\/[\w.-]+@[0-9a-f]{7,64}$/
 
 const check = (head: Root, base: Root | undefined, schemas: Root, slugs: string[]): Result => {
@@ -954,13 +1099,16 @@ const check = (head: Root, base: Root | undefined, schemas: Root, slugs: string[
     }
   }
 
+  // X7: every MUST has a row in spec/coverage.json, and every row holds
+  const { counts } = checkCoverage(head, specs, (where, text) => bad("X7", where, text))
+
   problems.sort((a, b) => RULE_ORDER.indexOf(a.split(" ")[0] ?? "") - RULE_ORDER.indexOf(b.split(" ")[0] ?? ""))
-  return { problems, notes }
+  return { problems, notes, counts }
 }
 
 // ---- the self-test ----
-/** The problems the check finds in a fixture: the files of `valid/` with the fixture's laid over them. */
-const fixtureProblems = (repo: string, name: string): string[] => {
+/** What the check finds in a fixture: the files of `valid/` with the fixture's laid over them. */
+const fixtureResult = (repo: string, name: string): Result => {
   const dir = join(repo, "scripts", "fixtures", "specs")
   const valid = walk(join(dir, "valid"))
   const own = walk(join(dir, name))
@@ -972,7 +1120,7 @@ const fixtureProblems = (repo: string, name: string): string[] => {
     }
     return files
   }
-  const marker = (rel: string) => ["expect", "against-base", "delete"].includes(rel)
+  const marker = (rel: string) => ["expect", "counts", "against-base", "delete"].includes(rel)
   const head = layer(valid, (rel) => (marker(rel) || rel.startsWith("base/") ? undefined : rel))
   for (const rel of (own.get("delete") ?? "").split("\n").map((l) => l.trim()).filter((l) => l !== "")) head.delete(rel)
   if (!name.startsWith("r4-") && !name.startsWith("x4-stale-")) {
@@ -981,8 +1129,9 @@ const fixtureProblems = (repo: string, name: string): string[] => {
   }
   if (!name.startsWith("x6-table-")) head.set("spec/LEVELS.md", generateLevels(loadSpecs(memRoot(head))))
   const base = own.has("against-base") ? layer(valid, (rel) => (rel.startsWith("base/") ? rel.slice("base/".length) : undefined)) : undefined
-  return check(memRoot(head), base === undefined ? undefined : memRoot(base), dirRoot(repo), slugsOf(memRoot(head))).problems
+  return check(memRoot(head), base === undefined ? undefined : memRoot(base), dirRoot(repo), slugsOf(memRoot(head)))
 }
+const fixtureProblems = (repo: string, name: string): string[] => fixtureResult(repo, name).problems
 
 const selfTest = (repo: string): number => {
   const dir = join(repo, "scripts", "fixtures", "specs")
@@ -991,14 +1140,19 @@ const selfTest = (repo: string): number => {
   let ran = 0
   for (const name of readdirSync(dir).sort()) {
     const expected = (readFileSync(join(dir, name, "expect"), "utf8")).split("\n").filter((l) => l !== "").sort()
-    const got = fixtureProblems(repo, name).sort()
+    const { problems, counts } = fixtureResult(repo, name)
+    const got = problems.sort()
+    const wanted = join(dir, name, "counts")
+    const expectedCounts = existsSync(wanted) ? readFileSync(wanted, "utf8").trim() : undefined
+    const miscounted = expectedCounts !== undefined && expectedCounts !== counts
     ran++
     for (const line of expected) rulesBroken.add(line.split(" ")[0] ?? "")
-    if (!same(got, expected)) {
+    if (!same(got, expected) || miscounted) {
       failed++
       console.log(`FAIL  fixture ${name}`)
       for (const line of expected.filter((l) => !got.includes(l))) console.log(`        expected: ${line}`)
       for (const line of got.filter((l) => !expected.includes(l))) console.log(`        got:      ${line}`)
+      if (miscounted) console.log(`        counts: expected ${JSON.stringify(expectedCounts)}, got ${JSON.stringify(counts)}`)
     } else console.log(`ok    fixture ${name}: ${expected.length === 0 ? "valid" : expected[0]}`)
   }
   // The JSON Schema check itself. `minimum` is a keyword only the status schema uses (spec/status.schema.json, scripts/status.ts).
@@ -1052,9 +1206,10 @@ const main = () => {
     process.exit(2)
   }
   if (ref !== undefined) console.log(`base  ${ref} (${sha})`)
-  const { problems, notes } = check(head, ref === undefined ? undefined : gitRoot(repo, ref), head, slugsOf(head))
+  const { problems, notes, counts } = check(head, ref === undefined ? undefined : gitRoot(repo, ref), head, slugsOf(head))
   for (const p of problems) console.log(`FAIL  ${p}`)
   for (const n of notes) console.log(`note  ${n}`)
+  if (problems.length === 0) console.log(counts)
   const rows = loadRegistries(head, [], "").reduce((n, r) => n + r.rows.length, 0)
   console.log(`${loadSpecs(head).length} specifications, ${rows} registry rows, ${problems.length} problems`)
   if (problems.length > 0) process.exit(1)

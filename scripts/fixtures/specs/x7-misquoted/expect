@@ -1,0 +1,2 @@
+X7 spec/coverage.json: ATIP-0002 1.1 "A name MUST be upper case.": the text is not in section 1.1 of ATIP-0002
+X7 spec/coverage.json: ATIP-0002 1.1 "A name MUST be lower case.": no row quotes this sentence of spec/ATIP-0002-new.md

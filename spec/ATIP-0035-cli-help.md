@@ -11,6 +11,7 @@ x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: what `--help` and `--version` do and how the command line points an agent at `schema` and at the guides, moved from the CLI binding without a change of rule"}
   - {rev: "2.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D63-level-is-per-sentence.md, summary: "what `skills get` and `skills list` print, and that a fenced command line of a guide parses, say \"At L2\": the guide is of level L2"}
+  - {rev: "3.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: CoverageReview, summary: "1.3: that help names no `schema` the tool lacks binds at L0; at L1 every tool has `schema`"}
 ---
 
 # ATIP-0035: CLI help and discovery
@@ -34,8 +35,8 @@ command words, with `INPUT_INVALID` (exit 2), `field` `""`, and `hint.text` dire
 or `meta.toolVersion`.
 
 1.3. **Agent discovery pointer in `--help`.** At L1, the first line of the root `--help` output MUST name
-`<tool> schema --json` (and every subcommand `--help` SHOULD); it MUST NOT advertise `schema` if the tool does not
-implement it. At L2, that first line of the root `--help` output MUST also name `<tool> skills list` and
+`<tool> schema --json` (and every subcommand `--help` SHOULD). At L0, a tool that does not implement `schema` MUST NOT
+name `<tool> schema --json` in that line. At L2, that first line of the root `--help` output MUST also name `<tool> skills list` and
 `<tool> skills get <ID>`.
 
 ## 2. Invoking `schema` on the CLI

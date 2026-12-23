@@ -9,10 +9,14 @@
 - 2026-12-23 · ATIP-0014@2.0 · 3.2: every `401 Unauthorized` is exempt from `Accept-Query`, whatever its reason, as `ATIP-0037` 2.2 says (author atip-COL; reviewer BriefReview)
 - 2026-12-23 · ATIP-0030@2.0 · 6: the rule on a batch input, which selects the batch output and reads `fields` against it, moved to `ATIP-0047` 2.4 (author atip-COL; reviewer BriefReview)
 - 2026-12-23 · ATIP-0034@3.0 · 2.2 states the refusal of a batch by an operation without batch input, and of a value that is neither an object nor an array, moved from `ATIP-0047` 1 (author atip-COL; reviewer BriefReview)
+- 2026-12-23 · ATIP-0035@3.0 · 1.3: that help names no `schema` the tool lacks binds at L0; at L1 every tool has `schema` (author atip-COL; reviewer CoverageReview)
 - 2026-12-23 · ATIP-0040@3.0 · 4.1 item 2: a tool's `description` points at the `schema` entry of one operation, and at the whole listing only when no name of the `enum` fits (issue #230) (author atip-COL; reviewer ToolTextReview)
+- 2026-12-23 · ATIP-0043@5.0 · 1 step 5: that no new key starts the same work while the outcome is unknown binds the caller; a tool cannot tell that two keys mean the same work (author atip-COL; reviewer CoverageReview)
 - 2026-12-23 · ATIP-0043@4.0 · 1 step 8: a refused request leaves its key as it found it: a key it reserved is free again, and a key whose outcome is unknown stays reserved (issue #235) (author atip-COL; reviewer RefusedKeyReview)
 - 2026-12-23 · ATIP-0043@3.0 · 1 step 7: a request that changes nothing, a dry run or a preview, neither reserves its key nor is compared with it (issue #223) (author atip-COL; reviewer DryRunKeyReview)
+- 2026-12-23 · ATIP-0047@5.0 · 2.5: a keyed element of a batch is replayed as a single request with that key is (issue #212) (author atip-COL; reviewer CoverageReview)
 - 2026-12-23 · ATIP-0047@4.0 · the refusal of a batch an operation does not take moved to `ATIP-0034` 2.2; 2.4 states which output a batch selects, from `ATIP-0001` 1.7 and `ATIP-0030` 6 (author atip-COL; reviewer BriefReview)
+- 2026-12-23 · ATIP-0050@2.0 · 1.1: resumption by the `Last-Event-ID` header is withdrawn; an operation resumes with `cursor` (ATIP-0045 1.4) (author atip-COL; reviewer CoverageReview)
 - 2026-12-22 · ATIP-0002@4.0 · `INPUT_CONFLICT` is between argv and `--input`; an option given twice on argv is malformed (ATIP-0033 2.4) (author atip-COL; reviewer BriefReview)
 - 2026-12-22 · ATIP-0024@2.0 · on a binding with options, an undeclared option is refused while the request is framed, before the input document is validated (author atip-COL; reviewer BriefReview)
 - 2026-12-22 · ATIP-0033@3.0 · which argv is malformed, the reason and `field` of each case, and the order in which faults are reported; rule 5 of 5.1 is dropped, since a request that names no operation is answered so whatever options follow (author atip-COL; reviewer BriefReview)
@@ -110,7 +114,11 @@
 
 ## Minor changes
 
+- 2026-12-23 · ATIP-0005@1.1 · 1.1: the rule on unknown strings excepts `meta.contract`, whose unknown value the table of the same section refuses (author atip-COL; reviewer CoverageReview)
+- 2026-12-23 · ATIP-0014@2.1 · 2: how the `Location` of a `201` is read when `get` requires an argument besides `id` and `parent` (issue #243) (author atip-COL; reviewer CoverageReview)
 - 2026-12-23 · ATIP-0021@1.1 · 2.1: a binding may except the hint of a refusal it makes before the arguments are read (author atip-COL; reviewer BriefReview)
+- 2026-12-23 · ATIP-0022@1.1 · 5.2: a finer code registered in place of `INPUT_INVALID` MAY be listed, as both implementations accept (author atip-COL; reviewer CoverageReview)
+- 2026-12-23 · ATIP-0045@1.2 · 1.4: an operation resumes a stream with `cursor`, on every binding (author atip-COL; reviewer CoverageReview)
 - 2026-12-22 · ATIP-0025@1.1 · exempt built-in `schema` operation `examples` from cross-binding catalog parity because each binding's examples name operations and collections reachable on that binding (issue #200) (author atip-COL; reviewer PendingReview)
 - 2026-12-17 · ATIP-0045@1.1 · add optional single-line `id` on `event` items for resumable streams (author atip-COL; reviewer PendingReview)
 - 2026-12-17 · ATIP-0050@1.1 · emit SSE `id:` when `event.id` is set and define `Last-Event-ID` resumption with `CURSOR_INVALID` pre-stream refusal (author atip-COL; reviewer PendingReview)
