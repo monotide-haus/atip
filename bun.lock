@@ -16,7 +16,7 @@
     },
     "packages/atip": {
       "name": "@monotide/atip",
-      "version": "0.10.0",
+      "version": "0.10.1",
       "dependencies": {
         "zod": "^4.6.7",
       },

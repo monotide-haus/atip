@@ -8,7 +8,7 @@ registries and the OpenAPI 3.2.1 document from those declarations, and serves th
 the CLI (`runCli`, `acme members list`), HTTP (`fetchHandler`, `GET /v1/members`) and MCP (`mcpHandler`, three tools
 named by effect: `read`, `write`, `destructive`) bindings.
 
-Version 0.10.0 is the current release. Version 0.3.0 cut over from `atip/1` to `atip/2`; no `atip/1` API remains in the
+Version 0.10.1 is the current release. Version 0.3.0 cut over from `atip/1` to `atip/2`; no `atip/1` API remains in the
 package. Tools on `atip/1` stay on `@monotide/atip` 0.1.
 
 ## Install
@@ -704,6 +704,11 @@ A store shared by processes keeps one row per key, `{ scope, fingerprint, state:
 answer? }` (`IdempotencyRow`), reserves a key and claims an unknown one atomically (`claim` turns an `unknown` row
 `in-flight` for exactly one caller), and takes for `unknown` a row whose process died in flight.
 `packages/atip/test/cli.ts` keeps its rows as files in the working directory.
+
+A store may fail. The caller then gets `INTERNAL` without the text of the store, and what it threw goes to the `defect`
+hook (`observe` on HTTP). When the key could not be looked up, the message says that the request started nothing. When the
+answer could not be settled, it says that nobody knows whether the work was applied, since a store may keep its row in the
+transaction of the work; the key is marked unknown. A refusal is answered as it is.
 
 A key is 1 to 255 printable ASCII characters (no space, no control character; `^[!-~]{1,255}$`); any other is refused with
 `INPUT_INVALID`, reason `INVALID_VALUE`, at `/idempotencyKey`.
