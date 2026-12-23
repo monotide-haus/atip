@@ -28,7 +28,6 @@ versions are at the top.
 - **`L1.input-missing` over HTTP and MCP leaves out a required argument whose `cli.env` the fixture's `env` sets.** Only a
   command line fills an argument from the environment (ATIP-0034 3.2), so 0.16.1 passed over a fault there.
 
-## Checker atip-check 0.16.1 (2026-12-23)
 ## TypeScript 0.14.0 (2026-12-23)
 
 - **`mcpHandler` takes the tool's own lines for the server's `instructions` (issue #254).** The new option
