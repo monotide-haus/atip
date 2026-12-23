@@ -7,7 +7,7 @@
 import { propertySchema } from "./input.ts";
 import { domainProblem, memberNamed, orderedDomain, profilePattern } from "./domain.ts";
 import { effectAdapter } from "./effect.ts";
-import { walkRefs } from "./fields.ts";
+import { reachable, walkRefs } from "./fields.ts";
 import {
   isJson,
   isJsonObject,
@@ -95,20 +95,68 @@ export const assertPublishable = (schema: Json, where: string): void => {
   });
 };
 
+/** The names a `schemas` answer can hold (ATIP-0022 6.1, `schema/catalog.schema.json`). */
+const SCHEMA_NAME = /^[A-Za-z][A-Za-z0-9]*$/;
+
+/** Why a `$ref` of a written JSON Schema cannot be published, with the way out. */
+const unresolvable = (where: string, ref: string, why: string): Error =>
+  new Error(
+    `${where}: its $ref ${ref} ${why} (ATIP-0022 6.1); name the schema in spec.schemas and refer to it as #/schemas/<Name>`,
+  );
+
 /**
- * An output schema as published: its JSON Schema and the schemas it names, refs rewritten to `#/schemas/<Name>`. A
- * root that is only a reference to a schema it names (an Effect schema with an `identifier`) is that schema, which
- * stays named only when another schema refers to it.
+ * Throws on a local `$ref` of a JSON Schema that would resolve to nothing once the schema and its `$defs` are members of
+ * an operation's schemas. `#/$defs/<Name>` names one of its `$defs`, or of `declared`, the operation's `spec.schemas`.
+ */
+const assertResolves = (
+  form: JsonSchemaForm,
+  declared: Readonly<Record<string, unknown>>,
+  where: string,
+): void => {
+  const lifted = Object.keys(form.defs).length > 0;
+  const check = (schema: JsonObject, definition: boolean) =>
+    walkRefs(schema, (node) => {
+      const ref = node["$ref"];
+      if (typeof ref !== "string" || !ref.startsWith("#") || ref.startsWith("#/schemas/")) return;
+      if (ref.startsWith("#/$defs/")) {
+        const name = ref.slice("#/$defs/".length);
+        // under an `$id` the rewritten reference would be read against that URI, not against the schemas
+        if (
+          !Object.hasOwn(form.root, "$id") &&
+          (Object.hasOwn(form.defs, name) || Object.hasOwn(declared, name))
+        )
+          return;
+      }
+      // the root stays one schema, so its pointers hold; a definition leaves the document it pointed into
+      else if (!lifted || (!definition && (ref === "#" || ref.startsWith("#/")))) return;
+      throw unresolvable(where, ref, "resolves to no schema of the operation");
+    });
+  check(form.root, false);
+  for (const def of Object.values(form.defs)) check(def, true);
+};
+
+/**
+ * An output schema as published: its JSON Schema and the schemas it names, refs rewritten to `#/schemas/<Name>`. The
+ * `$defs` of a JSON Schema as it stands are named schemas like a library's (`written`). A root that is only a reference
+ * to a schema it names (an Effect schema with an `identifier`) is that schema, which stays named only when another
+ * schema refers to it.
  */
 export const outputJson = (
   schema: OutputSchema,
   where: string,
-): { readonly root: JsonObject; readonly named: Record<string, JsonObject> } => {
+  declared: Readonly<Record<string, unknown>>,
+): {
+  readonly root: JsonObject;
+  readonly named: Record<string, JsonObject>;
+  readonly written: boolean;
+} => {
   const adapter = adapterOf(schema);
-  const form: JsonSchemaForm =
-    adapter === undefined
-      ? { root: schema as JsonObject, defs: {} }
-      : adapter.jsonSchema(schema, "output");
+  let form: JsonSchemaForm;
+  if (adapter === undefined) {
+    const { $defs, ...root } = schema as JsonObject;
+    form = { root, defs: isJsonObject($defs) ? ($defs as Record<string, JsonObject>) : {} };
+    assertResolves(form, declared, where);
+  } else form = adapter.jsonSchema(schema, "output");
   const rewrite = (node: JsonObject): JsonObject => {
     const copy = structuredClone(node) as Record<string, Json>;
     walkRefs(copy, (at) => {
@@ -124,15 +172,18 @@ export const outputJson = (
     typeof ref === "string" && Object.keys(form.root).length === 1 && ref.startsWith("#/$defs/")
       ? ref.slice("#/$defs/".length)
       : undefined;
-  const defs = Object.entries(form.defs);
-  const referred = (name: string) =>
-    defs.some(([, def]) => JSON.stringify(def).includes(JSON.stringify(`#/$defs/${name}`)));
-  const root = target === undefined ? form.root : (form.defs[target] ?? form.root);
-  const named = defs.filter(([name]) => name !== target || referred(name));
-  return {
-    root: rewrite(root),
-    named: Object.fromEntries(named.map(([name, def]) => [name, rewrite(def)])),
-  };
+  const root = rewrite(target === undefined ? form.root : (form.defs[target] ?? form.root));
+  const defs = Object.fromEntries(
+    Object.entries(form.defs).map(([name, def]) => [name, rewrite(def)]),
+  );
+  // the definitions the published root reaches: the one that became the root is among them only when it is referred to
+  const used = reachable({ ...defs, "": root }, [""]);
+  const named = Object.fromEntries(Object.entries(defs).filter(([name]) => used.has(name)));
+  const written = adapter === undefined;
+  const odd = written ? Object.keys(named).find((name) => !SCHEMA_NAME.test(name)) : undefined;
+  if (odd !== undefined)
+    throw unresolvable(where, `#/$defs/${odd}`, "names a schema by more than letters and digits");
+  return { root, named, written };
 };
 
 // ---------------------------------------------------------------------------------------------------- arguments
