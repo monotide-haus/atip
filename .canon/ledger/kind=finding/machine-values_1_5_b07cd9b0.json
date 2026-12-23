@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "DecoderReview",
+    "role": "reviewer"
+  },
+  "at": "2026-12-23T15:47:48.508237629Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "machine-values",
+  "code_tree": "7ac15bbdc53549b8b307b2acb1feb9f2e4dff4a3",
+  "digest": "sha256:4ecb09d9757006ca20244c26e572e322936b632f6838eba0eac2467a2bd71b47",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "In the input document, `planDigest` still requires `commit`; `commit` no longer requires `planDigest` (ATIP-0041 1.3, 1.4).",
+    "prefix": " failed preview write nothing.\n\n",
+    "suffix": "\n\n### F3 Refusals\n\nWith nothing "
+  },
+  "file_ref": ".canon/changes/machine-values/brief.md:68",
+  "kind": "finding",
+  "review_id": "01MAHSC7GSE7R9CWXZ8J5T4TJF",
+  "reviewed_sha": "8562b85c193c77a7539ad8d97cc148a14816373e",
+  "reviewer": "DecoderReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 5,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "P3: the brief does not say which specification revisions change (0008 2.1, 0041 1.1/1.3/1.4, 0019 4.1 'caller-chosen', 0043, 0039/0025) or why relaxing 0041 1.4 and 0008 2.1 is a minor under ATIP-0004 2.1, which lists additions and binding rules, not relaxations; and HTTP and CLI callers still make up idempotency keys though the title says a caller makes up none.",
+  "worktree_dirty": true
+}
