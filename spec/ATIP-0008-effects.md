@@ -13,7 +13,7 @@ x-level: L0
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: effects and idempotency classes, moved from the core without a change of rule"}
   - {rev: "2.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D65-four-level-rows.md, summary: "the body is of level L0, since a refusal makes no effect and the effect classes are what every other specification rests on; that an operation declares `effect` and `idempotency` and the catalog rule on `idempotency` say \"At L1\", and the catalog rule on `async` says \"At L2\""}
-  - {rev: "2.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "2.1: reserving an idempotency key that the refusal frees again is no effect (issue #250); candidate"}
+  - {rev: "2.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "2.1: reserving an idempotency key that the refusal frees again is no effect (issue #250); the class of an operation that takes a key is that of its work without the key; candidate"}
 ---
 
 # ATIP-0008: Effects
@@ -50,6 +50,10 @@ with the same arguments:
   refused.
 - `appends`: repeating creates another record or effect each time (a `delete` operation is never `appends`).
 - `once`: repeating after success is refused with nothing changed.
+
+The class is that of the work itself, as if the request gave no `idempotencyKey`. An operation whose repeat creates another
+record is `appends` even where it takes a key: the key makes replay-safe only the call that gives it (ATIP-0043 1), and a
+caller may repeat a `replay-safe` operation without one.
 
 3.2. `read` operations are inherently replay-safe and omit `idempotency`.
 

@@ -590,7 +590,7 @@ export const acmeOperations = (world: AcmeWorld) => ({
       summary:
         "Start deploying the project to an environment; the deployment runs on a worker and is followed with deploys.get",
       effect: "write",
-      idempotency: "replay-safe",
+      idempotency: "appends",
       effectNote:
         "records one deployment, then queues it on the deploy worker; a repeat with the same idempotencyKey and arguments returns the deployment it started",
       async: { monitor: "deploys.get", reason: "wait for the deployment to end" },

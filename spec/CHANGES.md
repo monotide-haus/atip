@@ -123,7 +123,7 @@
 - 2026-12-23 · ATIP-0005@1.1 · 1.1: the rule on unknown strings excepts `meta.contract`, whose unknown value the table of the same section refuses (author atip-COL; reviewer CoverageReview)
 - 2026-12-23 · ATIP-0006@2.1 · candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it (author atip-COL; reviewer CloseReview; status candidate)
 - 2026-12-23 · ATIP-0007@1.2 · candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it (author atip-COL; reviewer CloseReview; status candidate)
-- 2026-12-23 · ATIP-0008@2.1 · 2.1: reserving an idempotency key that the refusal frees again is no effect (issue #250); candidate (author atip-COL; reviewer CloseReview; status candidate)
+- 2026-12-23 · ATIP-0008@2.1 · 2.1: reserving an idempotency key that the refusal frees again is no effect (issue #250); the class of an operation that takes a key is that of its work without the key; candidate (author atip-COL; reviewer CloseReview; status candidate)
 - 2026-12-23 · ATIP-0009@2.1 · candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it (author atip-COL; reviewer CloseReview; status candidate)
 - 2026-12-23 · ATIP-0010@1.1 · candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it (author atip-COL; reviewer CloseReview; status candidate)
 - 2026-12-23 · ATIP-0011@1.1 · candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it (author atip-COL; reviewer CloseReview; status candidate)
