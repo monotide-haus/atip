@@ -19,7 +19,7 @@ waive:
 ---
 # The atip/2 specifications become candidate
 
-Source: spec/ATIP-0000.md sections 4 and 7; decisions/D60-minor-is-a-list-of-revisions.md, decisions/D61-release-as-draft.md; issues monotide-haus/atip#212 and monotide-haus/atip#243.
+Source: spec/ATIP-0000.md#4-status, spec/ATIP-0000.md#7-acceptance, spec/ATIP-0004-versions.md#5-the-minors-of-atip2; decisions/D60-minor-is-a-list-of-revisions.md, decisions/D61-release-as-draft.md; issues monotide-haus/atip#212 and monotide-haus/atip#243.
 
 ## Intent
 

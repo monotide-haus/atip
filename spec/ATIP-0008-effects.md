@@ -51,7 +51,7 @@ with the same arguments:
 - `appends`: repeating creates another record or effect each time (a `delete` operation is never `appends`).
 - `once`: repeating after success is refused with nothing changed.
 
-The class is that of the work itself, as if the request gave no `idempotencyKey`. An operation whose repeat creates another
+The class is that of the work itself, as if the operation took no `idempotencyKey`. An operation whose repeat creates another
 record is `appends` even where it takes a key: the key makes replay-safe only the call that gives it (ATIP-0043 1), and a
 caller may repeat a `replay-safe` operation without one.
 

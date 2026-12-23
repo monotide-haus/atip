@@ -16,7 +16,7 @@ versions are at the top.
   issue #248).** Tools already answer so. A caller looks for `get` in the catalog before it reads that URL.
 - **Reserving an idempotency key that the refusal frees again is not an effect (ATIP-0008 2.1, issue #250).** ATIP-0043 already
   asks a tool to do so.
-- **The class in `idempotency` is that of the work itself, as if the request gave no `idempotencyKey` (ATIP-0008 3.1).** The
+- **The class in `idempotency` is that of the work itself, as if the operation took no `idempotencyKey` (ATIP-0008 3.1).** The
   sentence could be read both ways for an operation whose key is optional. Such an operation is `appends` when its repeat
   creates another record, since a caller may repeat a `replay-safe` operation without a key, and the TypeScript client
   marks its lost call `retryable`. ATIP-0043 1 step 5 already told a keyed operation that is not `replay-safe` apart. The
