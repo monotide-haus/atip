@@ -2315,9 +2315,8 @@ fn main() -> ExitCode {
         }
         return ExitCode::SUCCESS;
     }
-    let prompting = seeded("prompts")
-        && std::io::stdin().is_terminal()
-        && args == ["jobs", "create", "--json"];
+    let prompting =
+        seeded("prompts") && std::io::stdin().is_terminal() && args == ["jobs", "create", "--json"];
     if prompting {
         print!("name? ");
         let _flushed = std::io::stdout().flush();

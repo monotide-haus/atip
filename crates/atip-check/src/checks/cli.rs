@@ -1212,8 +1212,7 @@ fn input_conflict(ctx: &mut Ctx<'_>) -> Res<()> {
             ctx.fail_at(ID, answer, format!("{name} given twice with different values answered {}, not INPUT_CONFLICT at /{name}", answer.outcome_words()));
         }
     }
-    for (document, pair) in samples.values().zip(pairs.chunks_exact(2)) {
-        let (same, alone) = (&pair[0], &pair[1]);
+    for (document, [same, alone]) in samples.values().zip(pairs.as_chunks().0) {
         if same.code() == Some("INPUT_CONFLICT") || same.ok() != alone.ok() {
             let given: Vec<&str> = document.keys().map(String::as_str).collect();
             ctx.fail_at(
@@ -1556,8 +1555,7 @@ fn comma_lists(ctx: &mut Ctx<'_>, tried: &mut bool) -> Res<()> {
             );
         }
     }
-    for (list, pair) in paired.into_iter().zip(pairs.chunks_exact(2)) {
-        let (split, repeated) = (&pair[0], &pair[1]);
+    for (list, [split, repeated]) in paired.into_iter().zip(pairs.as_chunks().0) {
         if same_answer(split, repeated, &BTreeSet::new()) {
             continue;
         }
