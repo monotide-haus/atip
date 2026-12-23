@@ -45,7 +45,7 @@ before JSON parsing (`INPUT_TOO_LARGE`, reason `TOO_MANY_BYTES`, `field` `""`).
 ## 2. `--input` document shape
 
 2.1. A single invocation's `--input` payload is one JSON object (`schema/cli-input.schema.json`) whose keys are the
-operation's camelCase argument names (ATIP-0019 1.1)—positional operands (`id`) included, by their `name`, never
+operation's camelCase argument names (ATIP-0019 1.1). Positional operands (`id`) are included, by their `name`, never
 in an `operands` array. Values follow ATIP-0019 1.1: numbers are JSON numbers (never numeric strings), booleans
 are `true` or `false`, repeatable arguments are arrays, and `null` is refused except inside a `json` argument value
 (and inside `where`, `null` is refused too, ATIP-0031 3).

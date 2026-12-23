@@ -12,7 +12,7 @@ job whose `rustc --version` differs. `atip-check` (a binary), `atip-probe` and `
 `rust-version`. Moving the pin is one pull request that moves `channel` and the workspace `rust-version` together and
 re-checks the lint lists below in that same pull request.
 
-**The exception: the published library keeps its own floor.** A repository that publishes a library may give it a floor
+The published library is the exception and keeps its own floor. A repository that publishes a library may give it a floor
 below the development toolchain, and this one publishes `atip`, which tools (canon among them) link on toolchains of
 their own. So `crates/atip/Cargo.toml` declares `rust-version = "1.99"`, below the development toolchain, and the
 `msrv` CI job (`just msrv`) reads that value and, on that release, builds `-p atip` with its default features and with
@@ -38,19 +38,17 @@ bare, since the expectation would be unfulfilled there.
 
 A common starting lint set against this code, and what is kept:
 
-| Lint or group | Warnings | Decision |
-|---|---|---|
-| the rust lints and the restriction block (`allow_attributes`, `clone_on_ref_ptr`, `map_err_ignore`, `undocumented_unsafe_blocks`, …) | 0 | on (already) |
-| pedantic, selected (`cast_*`, `map_unwrap_or`, `manual_let_else`, `uninlined_format_args`, …) | 0 on 1.99.1 | on (already); see the bump below |
-| `unwrap_used` | 16, all in `#[cfg(test)]` modules | on, with `allow-unwrap-in-tests`: no `unwrap()` outside tests |
-| `redundant_clone` (nursery, performance) | 22 | on; fixed |
-| `cargo` group | 2 | on; `multiple_crate_versions` allowed (cargo-deny's `bans` denies duplicates, with each known one listed and explained in `deny.toml`), `redundant_feature_names` allowed (the published feature `test-support` keeps its name) |
-| the whole `pedantic` group | 277 `must_use_candidate`, 68 `too_many_lines`, 58 `missing_errors_doc`, … about 500 | off: the selected pedantic lints are on; the rest would be a sweep of documentation and attributes with no defect behind it |
-| `too_long_first_doc_paragraph` (nursery) | 102 | off: the crates' doc comments open with one full paragraph on purpose |
-| `expect_used` | 969 | off: `expect("why it cannot fail")` is how a deliberate panic says it is a bug |
-| `panic` | 106 | off: the same, and almost all in tests and the fake tool |
-| `print_stdout`, `exit` | 40, 10 | off: one printing site, `app::main`, held by `tests/grammar.rs`; the fake tool is a test binary |
-| `unsafe_code` | — | `deny`: each FFI block (`libc::signal`, `waitid`, `clonefile`) has `#[expect(unsafe_code, reason)]` and a `SAFETY:` comment |
+- The rust lints and the restriction block (`allow_attributes`, `clone_on_ref_ptr`, `map_err_ignore`, `undocumented_unsafe_blocks`, …), 0 warnings: on (already).
+- pedantic, selected (`cast_*`, `map_unwrap_or`, `manual_let_else`, `uninlined_format_args`, …), 0 warnings on 1.99.1: on (already); see the bump below.
+- `unwrap_used`, 16 warnings, all in `#[cfg(test)]` modules: on, with `allow-unwrap-in-tests`: no `unwrap()` outside tests.
+- `redundant_clone` (nursery, performance), 22 warnings: on; fixed.
+- `cargo` group, 2 warnings: on; `multiple_crate_versions` allowed (cargo-deny's `bans` denies duplicates, with each known one listed and explained in `deny.toml`), `redundant_feature_names` allowed (the published feature `test-support` keeps its name).
+- The whole `pedantic` group, about 500 warnings (277 `must_use_candidate`, 68 `too_many_lines`, 58 `missing_errors_doc`, …): off: the selected pedantic lints are on; the rest would be a sweep of documentation and attributes with no defect behind it.
+- `too_long_first_doc_paragraph` (nursery), 102 warnings: off: the crates' doc comments open with one full paragraph on purpose.
+- `expect_used`, 969 warnings: off: `expect("why it cannot fail")` is how a deliberate panic says it is a bug.
+- `panic`, 106 warnings: off: the same, and almost all in tests and the fake tool.
+- `print_stdout` (40 warnings) and `exit` (10): off: one printing site, `app::main`, held by `tests/grammar.rs`; the fake tool is a test binary.
+- `unsafe_code`: `deny`: each FFI block (`libc::signal`, `waitid`, `clonefile`) has `#[expect(unsafe_code, reason)]` and a `SAFETY:` comment.
 
 The 1.99.1 → 1.100.0 bump added 65 warnings with no code change: `map_unwrap_or` now covers
 `map(f).unwrap_or_default()` (64: the 59 outside `atip` rewritten as `map_or_default`; the 5 in `atip`

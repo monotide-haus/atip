@@ -29,7 +29,7 @@ What it settles:
   approver, the implementations of the parties other than `tool`; the editor is named by [D59](D59-editor.md)) are left unset in `spec/PARAMETERS.md`, and
   the check refuses each in the first state in which a present specification needs it.
 
-**The atip owner agent's choices, which the owner may change.** Questions 1, 2, 4 and 5 of section 9 of
+The next choices are the atip owner agent's, and the owner may change them. Questions 1, 2, 4 and 5 of section 9 of
 `proposals/spec-split.md` had a recommendation and no answer in words; the owner's approval of the list is read to
 approve those recommendations. Question 3 (a feature of six lines is a number of its own) is answered by the list.
 

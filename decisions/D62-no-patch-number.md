@@ -25,6 +25,6 @@ What it settles:
 - Nothing is called `2.0.0-draft` any more. What was one document with one version is the numbered specifications, each
   with its own `status` (`draft` today, [D61](D61-release-as-draft.md)) and revision.
 
-**The atip owner agent's choice, which the owner may change.** The revision of `ATIP-0004` that makes the change is
+The next point is the atip owner agent's choice, which the owner may change. The revision of `ATIP-0004` that makes the change is
 `3.0`, class `major` by `ATIP-0000` 6.2 (it removes a term of the specification), though no tool or caller can observe
 it.

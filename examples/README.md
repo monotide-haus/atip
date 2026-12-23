@@ -94,17 +94,17 @@ person can read it and a diff shows what changed; the checker fails on any other
 exchange under test and the exchanges it depends on (the `from` predecessor of a step, an earlier exchange whose state the
 check reads), no more.
 
-**CLI.** `request.argv`, `response` `{exit, stdout}`. The exit follows ATIP-0011 Table T3; flags and `--input` must give one answer.
+A CLI exchange records `request.argv` and `response` `{exit, stdout}`. The exit follows ATIP-0011 Table T3; flags and `--input` must give one answer.
 `input-acme.members.tag.*.json` hold values of `--input`.
 
-**HTTP.** `request` `{method, path, headers, body}`, `response` `{status, headers, body}`; header names are lower case. A
+An HTTP exchange records `request` `{method, path, headers, body}` and `response` `{status, headers, body}`; header names are lower case. A
 failure body is a `application/problem+json` object (`type`, `title`, `status`, `detail`) around the envelope. Routes and
 methods follow ATIP-0037 1 and 2 (`GET`/`HEAD` when no body argument is required, `QUERY` otherwise, `OPTIONS` with
 `Allow`, `Accept-Query` and `Link: rel="service-desc"`); statuses, `Location`, `Retry-After`, `Link: rel="next"`,
 `Cache-Control` and `ETag` follow ATIP-0014 Table T3, ATIP-0014 2 and ATIP-0016 1. `precedence.json` records ATIP-0038 Table T10; `openapi.json` the OpenAPI
 document, the api-catalog and the discovery methods; `routes.json` the methods of one path.
 
-**MCP.** JSON-RPC of MCP `2026-07-28`: `_meta` carries the protocol version and client capabilities, every result has
+An MCP exchange is JSON-RPC of MCP `2026-07-28`: `_meta` carries the protocol version and client capabilities, every result has
 `resultType`, the three umbrella tools `read`, `write`, `destructive` take `{operation, arguments}`; a result holds
 `content` (one compact text block mirroring `structuredContent`) and `isError`. `tasks.json` records the Tasks extension
 (`CreateTaskResult`, `tasks/get`, `-32021`, `-32602`), `skills.json` the Skills extension, `tools-list.json` discovery.

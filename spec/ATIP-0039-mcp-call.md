@@ -50,9 +50,9 @@ value that is not a JSON object (an array, a string, a number, `null`) is refuse
 `NOT_OBJECT`, `field` `"/arguments"` (a pointer into the tool call's arguments, ATIP-0040 1.4), and no `received`
 (ATIP-0006 1.1).
 
-2.2. **Reserved and control arguments.** All arguments—including `id`, `parent`, `where`, `sort`, `include`, the six
+2.2. **Reserved and control arguments.** All arguments, including `id`, `parent`, `where`, `sort`, `include`, the six
 control arguments (`commit`, `planDigest`, `limit`, `cursor`, `all`, `fields`), and the other reserved arguments
-(`dryRun`, `idempotencyKey`, `wait`, `timeout`)—are passed as members of the input document, `params.arguments.arguments`.
+(`dryRun`, `idempotencyKey`, `wait`, `timeout`), are passed as members of the input document, `params.arguments.arguments`.
 
 2.3. **`_meta` and credentials.** Besides the protocol fields of ATIP-0012 2, the only field of `params._meta` this binding
 uses is `progressToken` (when the caller requests progress notifications for a stream or a monitor wait through `read`,

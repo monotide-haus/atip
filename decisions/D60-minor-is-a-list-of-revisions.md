@@ -33,7 +33,7 @@ MINOR bullets of `ATIP-0004` 2.1 allow. `ATIP-0004` states it (2.1 and section 5
   `spec/INDEX.md` and `spec/CHANGES.md`, and the check fails when it differs. `ATIP-0000` is not in a list: its `wire` is
   `none`. No minor is closed yet.
 
-**Open, for the owner.** The text of `ATIP-0004` 2.1 still reads "specification versions are `MAJOR.MINOR.PATCH`" and
+One question is open, for the owner. The text of `ATIP-0004` 2.1 still reads "specification versions are `MAJOR.MINOR.PATCH`" and
 still has its PATCH bullet. Whether the contract keeps a patch number now that each specification has a revision of its
 own (`MAJOR.MINOR`, `ATIP-0000` 6.1), and what the string `2.0.0-draft` (the status line of `spec/core.md`, the annexes
 and the bindings, the README, the changelog and two proposals) names, is not settled by this record. Nor is when the minor `2.0` closes, or what status its specifications must have

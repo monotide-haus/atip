@@ -100,7 +100,7 @@ with any reason (ATIP-0038 1 steps 1, 3 and 5), also includes `Accept-Query: app
    returns `422 Unprocessable Content` (RFC 9110 §15.5.21, RFC 10008 §2.1).
 2. **`error.refused` is authoritative over 4xx vs. 5xx.** Because `FAILED` with `verdict: true` and `UNVERIFIABLE` map
    to `422` (`error.refused: false`), while `UNSUPPORTED` (`501`), `CORRUPT` (`500`) and `UNAVAILABLE` (`503`) map to
-   5xx (`error.refused: true`), a caller MUST inspect `error.refused` in the envelope—never the 4xx/5xx class alone—to
+   5xx (`error.refused: true`), a caller MUST inspect `error.refused` in the envelope, never the 4xx/5xx class alone, to
    know whether the operation refused before starting.
 3. **`Retry-After` and rate-limit headers.** On a `429`, `503` or `504` response, the server MUST emit
    `Retry-After: <error.retryAfter>` in the integer `delay-seconds` form (RFC 9110 §10.2.3) exactly when

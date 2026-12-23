@@ -32,7 +32,7 @@ What it settles:
 What it does not settle: the other characters that RFC 3986 allows in a segment (the sub-delimiters `!$&'()*+,;=`) stay
 refused, and so does every character that needs percent-encoding.
 
-**The atip owner agent's choices, which the owner may change.** The revision of `ATIP-0018`, `ATIP-0019`, `ATIP-0027` and
+The next points are the atip owner agent's choices, which the owner may change. The revision of `ATIP-0018`, `ATIP-0019`, `ATIP-0027` and
 `ATIP-0037` that makes the change is `2.0`, class `major` by `ATIP-0000` 6.2: a value that a conforming tool had to refuse
 with `INPUT_INVALID` is accepted, and a tool that still refuses it fails the new text. An HTTP client renders `:` and `@`
 in a path segment and in `Location` as they are, not as `%3A` and `%40`: the text says that an `id` travels unencoded.

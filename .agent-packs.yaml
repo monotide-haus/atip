@@ -12,17 +12,36 @@ packs:
             observed: "stack-single-schema|package.json|devDependencies|zod|second-schema-tool; stack-single-schema|packages/atip/package.json|dependencies|zod|second-schema-tool"
             rawFailures: 2
   docs:
-    version: 3.1.0
+    version: 8.2.1
     config:
       include:
         - docs/**/*.json
         - docs/**/*.jsonl
         - decisions/decisions.json
-        - spec/registries/*.json
+        # spec/registries/*.json is not listed: scripts/specs.ts already validates the registries (rule X1, their shape and
+        # their rows against the specifications), and pages rendered from them would only repeat that JSON.
       exclude:
         - "**/*.schema.json"
-      baseline: .docs-baseline.json
+        # A snapshot that the tests of the checker write from its own `schema` answers, not authored data. The `id` in its
+        # examples is an argument value, which the schema check reads as a repeated row id.
+        - docs/atip.cli.json
+        # Decision records D1 to D44 are kept as taken (decisions/README.md): their tables are not moved into data.
+        - decisions/D11-revision-1-questions.md
+        - decisions/D12-revision-2-questions.md
+        - decisions/D16-revision-3-questions.md
   writing:
-    version: 1.1.1
+    version: 2.4.0
     config:
-      baseline: .writing-baseline.json
+      exclude:
+        # One changelog for three products (the TypeScript package, the crate and the checker), each with its own version
+        # line, so its headings are not one descending series of versions.
+        - CHANGELOG.md
+        # The pack's defaults, which a list here replaces.
+        - node_modules
+        - .git
+        - vendor
+        - vendors
+        - dist
+        - build
+        - target
+        - .canon

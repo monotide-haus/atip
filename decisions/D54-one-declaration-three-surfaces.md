@@ -17,7 +17,7 @@ The owner read `proposals/standards-alignment.md` and its ten decisions, and acc
   spelling. This covers plural collection words on the CLI, `sort` as `["-field"]`, and `--where` in place of
   `--filter`.
 
-**The atip owner agent's choice, which the owner may change.** The owner did not answer one point of the
-proposal's decision 5, so the atip owner agent chose. A preview of a destructive operation and a dry run answer
+The owner did not answer one point of the
+proposal's decision 5, so the atip owner agent chose, and the owner may change that choice. A preview of a destructive operation and a dry run answer
 `200`, not the proposal's `202`. `data.committed: false` tells a preview from an act. `202` then means one thing
 only: work was accepted and continues.

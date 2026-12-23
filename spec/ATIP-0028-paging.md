@@ -39,7 +39,7 @@ and `"cursor": "<meta.page.nextCursor>"`. Absence of `nextCursor` is the sole si
 end. `meta.page` is authoritative over any pagination fields inside `data`.
 
 1.2. **Cursor binding.** A cursor is bound to the operation id, to every argument that decides the result set (every
-argument except the control arguments `limit`, `all`, `cursor`, `fields`, `commit` and `planDigest`—including `where`, `sort`, `include` and
+argument except the control arguments `limit`, `all`, `cursor`, `fields`, `commit` and `planDigest`; this includes `where`, `sort`, `include` and
 values resolved from environment variables or context), and, where there is one, to the authenticated caller (ATIP-0007 2.1). If
 a request supplies a cursor issued by another operation, for different non-control arguments, for another caller, or
 after the cursor has lapsed, the operation refuses with `CURSOR_INVALID`, `field` `"/cursor"` (with reason `FOREIGN`,

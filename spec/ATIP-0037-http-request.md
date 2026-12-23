@@ -97,7 +97,7 @@ the segments from left to right against the HTTP catalog using the collision rul
 `required: true` body argument, and accepts `QUERY` unless the operation declares no body arguments at all (an operation
 that takes only `id`, `parent` and control arguments, such as a `get` on a collection without `query.relations`, takes
 only `GET`, `HEAD` and `OPTIONS`). Every response (2xx, 304, 4xx or 5xx, `OPTIONS` included) from a route that accepts
-`QUERY`—except a `401 Unauthorized` response, `AUTHENTICATION_REQUIRED` with any reason (ATIP-0038 1 steps 1, 3 and 5)—MUST
+`QUERY` (except a `401 Unauthorized` response, that is, `AUTHENTICATION_REQUIRED` with any reason, ATIP-0038 1 steps 1, 3 and 5) MUST
 carry the header
 `Accept-Query: application/json` (an RFC 9651 Structured Field List, RFC 10008 §3). A `401` carries none, whatever its
 reason: the credential is judged at step 1 of ATIP-0038 1 before the route is resolved, so advertising the methods of a

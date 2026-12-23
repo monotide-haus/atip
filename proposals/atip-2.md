@@ -47,14 +47,14 @@ elicitation. The MCP binding below therefore uses only what both revisions defin
 
 ## 2. Problem and requirements
 
-**Problem.** A caller that knows `atip/1` can use any conforming command-line tool without reading its source. The same
+A caller that knows `atip/1` can use any conforming command-line tool without reading its source. The same
 tool exposed over MCP or HTTP gives that caller nothing to rely on: the team's CLI tool's MCP server returns failures as
 text and puts a shell command line in `next` (4.2), and the team's HTTP product must offer one contract as an HTTP API,
 MCP tools and a CLI (4.3).
 `atip/1` cannot be extended to cover them, because its core members are command-line facts: `next[].argv`,
 `error.field` `--option`, `exit` in the registry, operands by position.
 
-**Structural shape.** One abstract service model (operations with typed input, output, errors and behaviour marks) and
+The structural shape is one abstract service model (operations with typed input, output, errors and behaviour marks) and
 several wire protocols derived from it by fixed rules. Smithy, CloudEvents and gRPC transcoding solved this shape.
 
 | Kind | Requirement |
@@ -69,7 +69,7 @@ several wire protocols derived from it by fixed rules. Smithy, CloudEvents and g
 | Non-goal | A resource-oriented REST style, a general API description language, authentication, transport security. |
 | Non-goal | A fourth binding now (gRPC, A2A). The core must only leave room for one. |
 
-**Scale and lifetime (assumption).** Tens of tools, up to about 300 operations each (the team's CLI tool lists 288 tree entries
+Scale and lifetime are assumed: tens of tools, up to about 300 operations each (the team's CLI tool lists 288 tree entries
 today), callers that are agents and generated clients, and a lifetime of years in which `2.x` minors only add.
 
 ## 3. Precedents: the method we borrow, the content we leave
@@ -118,8 +118,8 @@ function names are letters, digits, `_` and `-`, at most 64 **(V)**, while MCP i
 
 ### 4.1. `atip/1`, classified
 
-**Core**: moves to the core, at most renamed. **CLI**: stays in the CLI binding. **Replace**: a command-line fact in
-the core today; the last column names its transport-free replacement.
+The Class column has three values. Core moves to the core, at most renamed. CLI stays in the CLI binding. Replace is a
+command-line fact in the core today; the last column names its transport-free replacement.
 
 | `atip/1` 1.6.2 | Class | In `atip/2` |
 |---|---|---|
@@ -234,14 +234,14 @@ caller.
 
 ### 5.2. Core model
 
-#### 5.2.1. Terms
+### 5.2.1. Terms
 
 A **tool** claims conformance and serves **operations** through one or more **bindings**; a **caller** uses it. An
 operation takes one **input document** and answers one **envelope**, or a **stream** that ends in one. A **refusal** is
 a failure after which nothing changed. In the MCP binding "MCP tool" always means the MCP object; an atip tool is an
 MCP server.
 
-#### 5.2.2. Operation identity and naming
+### 5.2.2. Operation identity and naming
 
 ```abnf
 operation = word *( "_" word )          ; at most 64 characters
@@ -259,7 +259,7 @@ word      = lower *( lower / DIGIT ) *( "-" 1*( lower / DIGIT ) )
 - An argument name is the document key: `^[a-z][a-z0-9]*([A-Z][a-z0-9]*)*$`. The CLI option is derived (`forAgent`
   gives `--for-agent`), and the pattern makes the derivation reversible. No argument name ends in `Id`.
 
-#### 5.2.3. Input document
+### 5.2.3. Input document
 
 The input document is one JSON object, the **arguments**. It has no positional part and no `null` except inside a
 `json` value.
@@ -297,7 +297,7 @@ named `json`, `input`, `help` or `version`.
 against `Input`; check `required`, domains, constraints and validators; only then read state. The first failure
 answers and nothing has changed.
 
-#### 5.2.4. Envelope
+### 5.2.4. Envelope
 
 `{ok: true, data, meta}` or `{ok: false, error, meta}`, with an optional partial `data` on a failure that ran, as in
 1.x 6. `meta` differs in these members:
@@ -309,7 +309,7 @@ answers and nothing has changed.
 | `next` | Optional | Runnable steps, best first (5.2.11) |
 | `work` | On an accepted answer and every answer of a monitor | `{id, state}` (5.2.9) |
 
-#### 5.2.5. Errors, conditions and registries
+### 5.2.5. Errors, conditions and registries
 
 ```json
 {"code":"MEMBER_NOT_FOUND","message":"no member m-41","retryable":false,"refused":true,"field":"/member",
@@ -326,7 +326,7 @@ answers and nothing has changed.
 - A registry entry is `{code, refused, retryable, meaning, fix, reasons}`.
 - `error.code` with `meta.tool` identifies an error across tools.
 
-**Core codes.** A name changes only where the 1.x name is false or ambiguous away from a command line.
+A core code's name changes only where the 1.x name is false or ambiguous away from a command line.
 
 | Code | Condition | When | 1.x name |
 |---|---|---|---|
@@ -350,7 +350,7 @@ A tool may still use finer codes of its own in place of `INPUT_INVALID` (1.x 7.3
 
 Warnings are unchanged: `meta.warnings` items with codes from the warning registry.
 
-#### 5.2.6. Effects and idempotency
+### 5.2.6. Effects and idempotency
 
 `effect` (`read`, `write`, `destructive`), `effectNote` and the idempotency classes (`replay-safe`, `content-keyed`,
 `appends`, `once`) are as 1.x 11.1 to 11.3. A refusal, a preview, a dry run and `schema` make no effect.
@@ -360,7 +360,7 @@ resolved context and, where there is one, the authenticated caller; bound to the
 without the key); reserved before the work. The same payload returns the first answer; another payload is refused with
 `IDEMPOTENCY_KEY_CONFLICT`; an outcome that cannot be reconciled is refused with the tool's own `…_REQUIRED` code.
 
-#### 5.2.7. Preview and commit
+### 5.2.7. Preview and commit
 
 Unchanged in meaning from 1.x 11.4 to 11.9. A destructive operation without `commit` computes the plan, changes
 nothing and answers `data.planDigest`, `data.effects` and `data.committed: false`; `meta.next[0]` is the same operation
@@ -368,14 +368,14 @@ with the same arguments plus `commit: true` and `planDigest`. With both, the too
 with `PLAN_STALE` and `next` leads with the preview. `commit` and `planDigest` require each other. Nothing else
 authorises a destructive act, on any binding.
 
-#### 5.2.8. Paging and field selection
+### 5.2.8. Paging and field selection
 
 As 1.x 6.9, 6.10 and Annex F. `meta.page` is `{returned, nextCursor, total}`; `nextCursor` is present exactly when more
 follows, and then `meta.next` holds the same step with `cursor`. A cursor is opaque and bound to every argument that is
 not a control argument and, where there is one, to the authenticated caller. `fields` is an array of Annex F paths; the
 answer lists the kept paths in `meta.fields` and validates against the projected schema.
 
-#### 5.2.9. Accepted work
+### 5.2.9. Accepted work
 
 An operation that does not finish its work declares `async: {monitor: "<operation id>"}`. The monitor is the tool's own
 `read` operation that reports or waits for that work.
@@ -397,13 +397,13 @@ A work id the tool does not know is refused with the tool's `…_NOT_FOUND` code
 the exit, status and `isError` of each row. No generic operations service is added, and work is not mapped to MCP
 tasks (5.3).
 
-#### 5.2.10. Streams
+### 5.2.10. Streams
 
 A `stream` output is a `start` line, `event` lines whose `data` follows `eventRef`, and an `end` line whose `result` is
 an envelope, as 1.x 13 with `operation` in place of `command`. A stream without `end` was cut off: the caller assumes
 neither rollback nor resumption. A refusal before the stream begins is an ordinary failure answer.
 
-#### 5.2.11. Next steps and hints
+### 5.2.11. Next steps and hints
 
 One shape, the **step**:
 
@@ -419,7 +419,7 @@ One shape, the **step**:
   people or systems.
 - No answer contains an invocation in a transport's syntax. Table T9 says how a caller renders a step.
 
-#### 5.2.12. Self-description
+### 5.2.12. Self-description
 
 `schema` is a core `read` operation, offered on every binding and answering without state.
 
@@ -454,7 +454,7 @@ The catalog a binding serves describes exactly the operations reachable through 
 - A deployment may require credentials for `schema` and may leave out operations the caller is not authorised for.
   Nothing else filters a catalog.
 
-**Derived surfaces.** Both are pure functions of the catalog, in catalog order, and the checker regenerates them.
+Both derived surfaces are pure functions of the catalog, in catalog order, and the checker regenerates them.
 
 | OpenAPI 3.1 document | MCP `tools/list` entry |
 |---|---|
@@ -464,7 +464,7 @@ The catalog a binding serves describes exactly the operations reachable through 
 | A stream output: 200 with `text/event-stream` and `x-atip-stream` naming `eventRef` | `annotations` from `effect` and `idempotency` (T3b) |
 | `info.version` is the tool version; `x-atip` holds contract, minor and level | No `title`, no `execution` |
 
-#### 5.2.13. Versioning and caller tolerance
+### 5.2.13. Versioning and caller tolerance
 
 `meta.contract` is `atip/2` and `contractVersion` the declared minor; the classes of change are those of 1.x 15.1, and
 the published schemas live under `https://atip.dev/2/`. A caller ignores unknown members, never infers that what it did
@@ -472,7 +472,7 @@ not understand is done or safe, refuses a document of another `contract`, and re
 `retryable` and its condition; the unknown-value table of 1.x 15.4 stays, with `meta.work.state` added (5.2.9). One
 build declares one contract on every binding it serves.
 
-#### 5.2.14. Security
+### 5.2.14. Security
 
 - Credentials never travel as arguments on HTTP or MCP; they arrive through the transport's authentication. A missing,
   invalid or lapsed one is `AUTHENTICATION_REQUIRED`.
@@ -508,7 +508,7 @@ URL.
 | Credentials | The tool's own login | `Authorization` | MCP authorization |
 | Headers, `_meta` | Not applicable | `Content-Type: application/json` on the request; no header the protocol defines | `progressToken` only |
 
-**T3. Outcome.** `ok` is `true` exactly when the exit is 0, the status is 200 or 202, and `isError` is absent or
+T3 fixes the outcome. `ok` is `true` exactly when the exit is 0, the status is 200 or 202, and `isError` is absent or
 `false`. A status follows T3, and T10 for HTTP framing, and is never chosen at a call site.
 
 | Condition or code | `refused` | CLI exit | HTTP status | MCP |
@@ -617,7 +617,7 @@ No `If-Match`, no confirmation prompt, no elicitation. A host may still ask its 
 The CLI rendering needs no catalog, which is why every operation accepts `--input`. In text mode a tool prints its
 next steps as command lines by the same rule; that text is outside the protocol.
 
-**T10. Framing failures.** Each still answers a failure envelope where the binding can carry one.
+T10 lists the framing failures. Each still answers a failure envelope where the binding can carry one.
 
 | Situation | CLI | HTTP | MCP |
 |---|---|---|---|
@@ -636,7 +636,7 @@ next steps as command lines by the same rule; that text is outside the protocol.
 | Pointer for agents | The first line of the root `--help` names `schema` (and `skills show` at L2) | `info.description` of the OpenAPI document names `schema` | The server `instructions` name the tools `schema` (and `skills_show` at L2) in their first line |
 | Guide | `<tool> skills show [NAME]` | `POST {base}/skills/show` | The tool `skills_show` |
 
-**MCP revisions.** The binding uses `tools/list`, `tools/call`, `inputSchema`, `outputSchema`, `annotations`,
+The binding uses `tools/list`, `tools/call`, `inputSchema`, `outputSchema`, `annotations`,
 `structuredContent`, `content`, `isError`, `notifications/progress` and JSON-RPC errors, which `2025-11-25` and
 `2026-07-28` define alike. Handshake or per-request metadata, `resultType`, list caching and transport headers belong
 to the MCP library a tool uses. A server keeps no session for the protocol. One MCP tool stands for one operation: the
@@ -818,7 +818,7 @@ be a major change.
 decisions/D46 names canon, lute and `atip-check` for the cutover; none of them serves MCP, and the team's HTTP product has no
 operations yet. Until a real tool does, the MCP binding is tested only against the checker's fake server.
 
-**Recommendation:** the team's CLI tool, after step 8. It is the one tool that already serves the same operations over CLI and MCP,
+The recommendation is the team's CLI tool, after step 8. It is the one tool that already serves the same operations over CLI and MCP,
 and its MCP server shows every gap section 4.2 lists. Its 288 tree entries also test how a large catalog is listed.
 This stays open until that tool's owner agrees to the cutover.
 

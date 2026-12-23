@@ -96,7 +96,7 @@ after the tool name in `argv`, on HTTP `METHOD target -> status` in `http`, on M
 result|isError|error <code>` in `mcp`), the code the tool answered, and a `kind` when the finding is not a violation: `missing-fixture-entry`,
 `refused-precondition` or `ran-over-time-limit`.
 
-**One owner per pass condition.** Each pass condition belongs to exactly one check. Other checks that observe the same
+Each pass condition has one owner: it belongs to exactly one check. Other checks that observe the same
 answer do not re-assert it: `L1.unknown-argument` asserts the refusal and its pointer, while `L0.outcome` owns "the exit
 agrees with `ok` and `refused`", `L0.json-mode` owns "a JSON envelope although the parse failed", `L0.one-document` owns
 "exactly one document", `L0.refusal-effects` owns "a refusal changes nothing" and `L0.registry` owns "every emitted
