@@ -16,6 +16,7 @@ revisions:
   - {rev: "3.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Pr86Review, summary: "the fresh preview step that PLAN_STALE leads meta.next with is the first page of the new plan: it drops the cursor of the commit request as it drops commit and planDigest, and keeps limit, all and fields"}
   - {rev: "3.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
   - {rev: "3.2", date: "2026-12-24", class: minor, author: atip-COL, reviewer: SpecTextReview, summary: "2.1: an operation that declares `planMemory` remembers the plan it last showed a party, and that party may commit without `planDigest` (1.6); what authorises is `commit: true` with the matching digest (1.4) (issue #262)"}
+  - {rev: "3.3", date: "2026-12-24", class: minor, author: atip-COL, reviewer: SpecTextReview, summary: "2.1: an MCP server MAY leave `planDigest` out of what it shows a connection whose party it knows, for the operations that declare `planMemory` (1.7, issue #267)"}
 ---
 
 # ATIP-0041: Preview and commit
@@ -30,7 +31,7 @@ The key words MUST, MUST NOT, REQUIRED, SHOULD, SHOULD NOT, RECOMMENDED, MAY and
 `planDigest` (ATIP-0019 4.1). Invoked without `commit` (or with `commit: false`), it computes the execution plan, changes
 nothing (ATIP-0008 2), and succeeds (`ok: true`) with:
 
-- `data.planDigest`: a non-empty string digest of the plan (1.2);
+- `data.planDigest`: a non-empty string digest of the plan (1.2), but for the case that 1.7 states;
 - `data.effects`: a description of every effect the commit would make, specific enough for a caller or user to decide;
 - `data.committed`: `false`;
 - `meta.next[0]`: the exact commit step, calling the same operation with the same normalised arguments plus
@@ -91,13 +92,30 @@ with such an operation declares contract version `2.1` (ATIP-0004 2.4).
   (ATIP-0012 1.1).
 - **The commit.** `commit: true` without `planDigest` uses the note, and a `planDigest` that is given wins. No limit of
   time or number applies. With no note the commit is refused with `INPUT_INVALID`, reason `CONSTRAINT`, `field`
-  `"/planDigest"`, and nothing changes; so is a commit that finds the note taken by another. A digest from the note that
+  `"/planDigest"` (but for 1.7), and nothing changes; so is a commit that finds the note taken by another. A digest from the note that
   no longer fits is `PLAN_STALE` (1.3) with `field` `"/commit"`, since the request has no `planDigest`. A repeat under a
   used `idempotencyKey` is answered from the key (ATIP-0043 1 step 3) before any note is looked up.
 - **The commit step.** `meta.next[0]` of a preview leaves `planDigest` out exactly when the party's note then holds that
-  preview's digest. `data.planDigest` stays either way. A caller that runs the step gets the plan it was last shown, or
-  a refusal.
+  preview's digest. `data.planDigest` stays either way, unless 1.7 leaves it out. A caller that runs the step gets the
+  plan it was last shown, or a refusal.
 - **The CLI.** The note is kept in the directory `planMemory.directory` names, in the tool's own state or under a
   repository's `.git/`, never in a tracked file. A `directory` that begins with `.git/` lies in the git directory of the
   repository around the directory the tool runs in; in a linked worktree `.git` is a file that names it. Where the
   directory cannot hold a note, nothing is remembered, and a commit with its digest still runs.
+
+1.7. **A digest the party is not shown.** A party whose plan is remembered never has to send a digest, so an MCP server
+that knows the party of a connection (1.6) MAY leave `planDigest` out of what that connection is shown of the
+operations that declare `planMemory`:
+
+- its `schema` answers list no `planDigest` argument for them (arguments, the constraints that name it, `examples` and
+  the `Input` schema), and their report schemas do not require the member `planDigest`;
+- a preview whose commit step leaves `planDigest` out answers no `data.planDigest`. A preview whose step keeps it (1.6)
+  MUST keep `data.planDigest` too, since nothing else can commit that plan;
+- a refusal names no digest that the caller did not send: a commit without `planDigest` for which no plan was shown, or
+  whose shown plan changed, is refused at `field` `"/commit"`, and its `message`, `hint` and `expected` do not name
+  `planDigest`.
+
+The server still takes the argument: a caller that sends it all the same is answered as 1.4 and 1.6 say, and a given
+digest wins. A server MUST NOT leave anything out where it knows no party. What is made for more than one connection,
+or kept to be read by others (`tools/list`, `server/discover`, guides, a `schema` answer that a gateway or a cache
+shares), is made for no party and keeps the member. HTTP and the CLI are unchanged.

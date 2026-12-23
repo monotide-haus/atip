@@ -579,9 +579,13 @@ fn undeclared_constraint(ctx: &mut Ctx<'_>, answer: &Answer) {
     let Some(id) = answer.meta()["operation"].as_str() else {
         return;
     };
-    let undeclared = ctx
-        .op(id)
-        .is_some_and(|op| op["constraints"].as_array().is_none_or(Vec::is_empty));
+    // a commit that no shown plan covers is refused so (ATIP-0041 1.6), and so is a digest without `commit` where the
+    // party is shown no digest and so no constraint on it (1.7)
+    let of_a_plan = matches!(answer.field(), Some("/commit" | "/planDigest"));
+    let undeclared = ctx.op(id).is_some_and(|op| {
+        op["constraints"].as_array().is_none_or(Vec::is_empty)
+            && !(of_a_plan && op["planMemory"].is_object())
+    });
     if undeclared {
         ctx.fail_at(
             "L1.constraints",

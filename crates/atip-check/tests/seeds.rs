@@ -394,21 +394,30 @@ fn a_fake_tool_that_remembers_plans_passes_and_each_flaw_of_its_memory_is_found(
         let dir = scratch();
         let bin = seeded_fake(dir.path(), seeds);
         let output = check_deep_on(dir.path(), &bin, "L2", binding);
-        output
+        let ids = output
             .results()
             .into_iter()
             .filter(|(_, strength, result)| {
                 strength == "MUST" && (result == "fail" || result == "unprovided")
             })
             .map(|(id, _, _)| id)
+            .collect::<Vec<_>>();
+        // each of those checks whole, with what it found: an assertion on the ids alone does not say why
+        let why = ids
+            .iter()
+            .map(|id| output.check(id).to_string())
             .collect::<Vec<_>>()
+            .join("\n");
+        (ids, why)
     };
     for binding in ["cli", "http", "mcp", "cli,http", "cli,mcp"] {
-        assert_eq!(
-            failed(&["remembers"], binding),
-            Vec::<String>::new(),
-            "{binding}"
-        );
+        let (ids, why) = failed(&["remembers"], binding);
+        assert_eq!(ids, Vec::<String>::new(), "{binding}:\n{why}");
+    }
+    // an MCP server that knows the party may show it no digest (ATIP-0041 1.7)
+    for binding in ["mcp", "cli,mcp"] {
+        let (ids, why) = failed(&["remembers", "digestHidden"], binding);
+        assert_eq!(ids, Vec::<String>::new(), "{binding}:\n{why}");
     }
     for (flaw, checks) in [
         // another party commits the plan it was never shown, and so changes what the first one's note is compared with
@@ -420,11 +429,11 @@ fn a_fake_tool_that_remembers_plans_passes_and_each_flaw_of_its_memory_is_found(
         ("noteUnchecked", &["L2.destructive-stale"][..]),
         ("digestInStep", &["L2.destructive-preview"][..]),
     ] {
-        let mut found = failed(&["remembers", flaw], "cli");
+        let (mut found, why) = failed(&["remembers", flaw], "cli");
         found.sort();
         let mut wanted = checks.to_vec();
         wanted.sort_unstable();
-        assert_eq!(found, wanted, "{flaw}");
+        assert_eq!(found, wanted, "{flaw}:\n{why}");
     }
 }
 

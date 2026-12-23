@@ -152,7 +152,8 @@ pub(crate) fn addable_arguments(
     let mut out = Vec::new();
     if unnamed
         && names.contains(&"commit")
-        && names.contains(&"planDigest")
+        // a digest that a party is not shown is taken all the same, and is still for a commit (ATIP-0041 1.7)
+        && (names.contains(&"planDigest") || operation["planMemory"].is_object())
         && given(arguments, document, "commit") != given(arguments, document, "planDigest")
     {
         out.push(

@@ -46,53 +46,104 @@ fn shared(first: &mut Ctx<'_>, second: &Ctx<'_>) -> Vec<String> {
 
 /// The operation document normalised for parity comparison (ATIP-0025 1.1, 2.1): the removals of ATIP-0025 2.1 are made,
 /// for the built-in `schema` operation `examples` is omitted because each binding's `schema` examples name operations
-/// and collections reachable on that binding, and `idempotencyKey` is omitted where one binding is an MCP server that
-/// gives the keys (`filled`).
-fn normalize_for_parity(id: &str, operation: &Value, filled: bool) -> Value {
+/// and collections reachable on that binding, `idempotencyKey` is omitted where one binding is an MCP server that
+/// gives the keys (`filled`), and `planDigest` where one is an MCP server that does not show it (`unshown`).
+fn normalize_for_parity(id: &str, operation: &Value, filled: bool, unshown: bool) -> Value {
     let mut projected = atip::catalog::project_operation(operation);
     if let Some(object) = projected.as_object_mut() {
         if id == "schema" {
             object.remove("examples");
         }
         if filled {
-            without_key(object);
+            without_argument(object, KEY);
+        }
+        if unshown {
+            without_argument(object, DIGEST);
+            without_constraints_on(object, DIGEST);
         }
     }
     projected
 }
 
-/// An operation document without the argument `idempotencyKey`, in its arguments and its examples.
-fn without_key(operation: &mut Map<String, Value>) {
+/// An operation document without the argument `name`, in its arguments and its examples.
+fn without_argument(operation: &mut Map<String, Value>, name: &str) {
     if let Some(arguments) = operation.get_mut("arguments").and_then(Value::as_array_mut) {
-        arguments.retain(|argument| atip::catalog::name_of(argument) != KEY);
+        // an entry is an argument object, or the name of a shared or reserved one
+        arguments.retain(|argument| {
+            argument.as_str() != Some(name) && atip::catalog::name_of(argument) != name
+        });
         if arguments.is_empty() {
             operation.remove("arguments");
         }
     }
     if let Some(examples) = operation.get_mut("examples").and_then(Value::as_array_mut) {
         for example in examples.iter_mut().filter_map(Value::as_object_mut) {
-            example.remove(KEY);
+            example.remove(name);
         }
+    }
+}
+
+/// An operation document without the constraints that name the argument `name`.
+fn without_constraints_on(operation: &mut Map<String, Value>, name: &str) {
+    let Some(constraints) = operation
+        .get_mut("constraints")
+        .and_then(Value::as_array_mut)
+    else {
+        return;
+    };
+    constraints.retain(|constraint| {
+        constraint["if"]["name"] != name
+            && ["names", "require", "forbid"].iter().all(|member| {
+                constraint[*member]
+                    .as_array()
+                    .is_none_or(|names| names.iter().all(|other| other != name))
+            })
+    });
+    if constraints.is_empty() {
+        operation.remove("constraints");
     }
 }
 
 /// The argument an MCP server that gives idempotency keys leaves out of its catalog (ATIP-0025 2.1, ATIP-0043 1 step 9).
 const KEY: &str = "idempotencyKey";
 
+/// The argument, and member of a preview's data, that an MCP server may not show (ATIP-0041 1.7).
+const DIGEST: &str = "planDigest";
+
+/// The MCP side and the other side of the two bindings, when one of them is MCP.
+fn mcp_and_other<'c, 'a>(
+    first: &'c Ctx<'a>,
+    second: &'c Ctx<'a>,
+) -> Option<(&'c Ctx<'a>, &'c Ctx<'a>)> {
+    match (first.binding, second.binding) {
+        (atip::Binding::Mcp, _) => Some((first, second)),
+        (_, atip::Binding::Mcp) => Some((second, first)),
+        _ => None,
+    }
+}
+
+fn takes(ctx: &Ctx<'_>, id: &str, name: &str) -> bool {
+    ctx.arguments(id)
+        .iter()
+        .any(|argument| atip::catalog::name_of(argument) == name)
+}
+
 /// Whether, of the two bindings, the MCP one gives the keys of `id` itself: its operation takes no `idempotencyKey`, the
 /// other one's does, and the tool declares a minor that has this.
 fn fills_keys(first: &Ctx<'_>, second: &Ctx<'_>, id: &str) -> bool {
-    let (mcp, other) = match (first.binding, second.binding) {
-        (atip::Binding::Mcp, _) => (first, second),
-        (_, atip::Binding::Mcp) => (second, first),
-        _ => return false,
-    };
-    let takes = |ctx: &Ctx<'_>| {
-        ctx.arguments(id)
-            .iter()
-            .any(|argument| atip::catalog::name_of(argument) == KEY)
-    };
-    mcp.minor() != atip::CONTRACT_VERSION && !takes(mcp) && takes(other)
+    mcp_and_other(first, second).is_some_and(|(mcp, other)| {
+        mcp.minor() != atip::CONTRACT_VERSION && !takes(mcp, id, KEY) && takes(other, id, KEY)
+    })
+}
+
+/// Whether, of the two bindings, the MCP one leaves `planDigest` out of `id`, which remembers plans (ATIP-0041 1.7).
+fn hides_digest(first: &Ctx<'_>, second: &Ctx<'_>, id: &str) -> bool {
+    mcp_and_other(first, second).is_some_and(|(mcp, other)| {
+        mcp.op(id)
+            .is_some_and(|operation| operation["planMemory"].is_object())
+            && !takes(mcp, id, DIGEST)
+            && takes(other, id, DIGEST)
+    })
 }
 
 /// `L1.parity-catalog`: the operation documents both catalogs hold are equal once the removals of ATIP-0025 2.1 are made
@@ -123,9 +174,10 @@ fn catalog(first: &mut Ctx<'_>, second: &Ctx<'_>) {
             continue;
         };
         let filled = fills_keys(first, second, &id);
+        let unshown = hides_digest(first, second, &id);
         let (ours, other) = (
-            normalize_for_parity(&id, &ours, filled),
-            normalize_for_parity(&id, other, filled),
+            normalize_for_parity(&id, &ours, filled, unshown),
+            normalize_for_parity(&id, other, filled, unshown),
         );
         if let Some(at) = differences(&ours, &other).first() {
             first.fail(
@@ -144,16 +196,29 @@ fn catalog(first: &mut Ctx<'_>, second: &Ctx<'_>) {
 }
 
 /// The envelope as two bindings are compared. Where the operation remembers plans, the digest of the commit step is left
-/// out: a binding that knows the party omits it and one that does not keeps it (ATIP-0025 1.1).
-fn comparable(envelope: &Value, remembers: bool) -> Cow<'_, Value> {
-    if !remembers || envelope["meta"]["next"][0]["arguments"]["planDigest"].is_null() {
+/// out: a binding that knows the party omits it and one that does not keeps it (ATIP-0025 1.1). So is the digest of the
+/// data where the MCP server does not show it (`unshown`, ATIP-0041 1.7).
+fn comparable(envelope: &Value, remembers: bool, unshown: bool) -> Cow<'_, Value> {
+    let step = remembers && !envelope["meta"]["next"][0]["arguments"][DIGEST].is_null();
+    let data = unshown && !envelope["data"][DIGEST].is_null();
+    if !step && !data {
         return Cow::Borrowed(envelope);
     }
     let mut envelope = envelope.clone();
-    if let Some(arguments) = envelope["meta"]["next"][0]["arguments"].as_object_mut() {
-        arguments.remove("planDigest");
+    if step && let Some(arguments) = envelope["meta"]["next"][0]["arguments"].as_object_mut() {
+        arguments.remove(DIGEST);
+    }
+    if data && let Some(data) = envelope["data"].as_object_mut() {
+        data.remove(DIGEST);
     }
     Cow::Owned(envelope)
+}
+
+/// Whether `envelope`, a preview's answered on `binding`, is an MCP server's that shows no digest (ATIP-0041 1.7).
+fn shows_no_digest(binding: atip::Binding, envelope: &Value) -> bool {
+    binding == atip::Binding::Mcp
+        && envelope["data"]["committed"] == false
+        && envelope["data"][DIGEST].is_null()
 }
 
 /// `L1.parity-answers`: each request the fixture lists to succeed (`ok`, `paged`, `preview`, the `async` start) of an
@@ -217,7 +282,12 @@ fn answers(first: &mut Ctx<'_>, second: &mut Ctx<'_>) -> Res<()> {
             );
             continue;
         };
-        let (one, other) = (comparable(one, remembers), comparable(other, remembers));
+        let unshown = remembers
+            && (shows_no_digest(first.binding, one) || shows_no_digest(second.binding, other));
+        let (one, other) = (
+            comparable(one, remembers, unshown),
+            comparable(other, remembers, unshown),
+        );
         if differences(&one, &other).is_empty() {
             first.judged(ID);
             continue;
@@ -227,7 +297,7 @@ fn answers(first: &mut Ctx<'_>, second: &mut Ctx<'_>) -> Res<()> {
         let again = first.send(&request)?;
         let varying = again
             .envelope()
-            .map_or_default(|again| differences(&one, &comparable(again, remembers)));
+            .map_or_default(|again| differences(&one, &comparable(again, remembers, unshown)));
         if let Some(at) = beyond(&one, &other, &varying).first() {
             first.fail_at(
                 ID,

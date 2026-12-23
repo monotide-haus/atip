@@ -910,29 +910,98 @@ const namedBy = (constraint: Constraint): ReadonlyArray<string> => {
 const takesPath = (operation: CatalogOperation): boolean =>
   operation.arguments.some((argument) => argument.valueType === "path");
 
-/** An operation without the argument `idempotencyKey`, which its MCP server gives (ATIP-0025 2.1). */
-const withoutKey = (operation: CatalogOperation): CatalogOperation => {
-  const isKey = (entry: Json) => (isJsonObject(entry) ? entry["name"] : entry) === "idempotencyKey";
+/**
+ * `operation` as shown without its argument `name`: not in the document's arguments and examples, nor in `Input`
+ * (ATIP-0025 2.1). Validation is the catalog's it was taken from.
+ */
+const withoutArgument = (operation: CatalogOperation, name: string): CatalogOperation => {
+  const named = (entry: Json) => (isJsonObject(entry) ? entry["name"] : entry) === name;
   const { arguments: listed, examples, ...rest } = operation.document;
-  const args = ((listed ?? []) as ReadonlyArray<Json>).filter((entry) => !isKey(entry));
+  const args = ((listed ?? []) as ReadonlyArray<Json>).filter((entry) => !named(entry));
   const all = operation.schemas["schemas"] as JsonObject;
   const input = all["Input"] as JsonObject;
-  const { idempotencyKey: _key, ...properties } = input["properties"] as JsonObject;
+  const properties = omitKeys(input["properties"] as JsonObject, [name]);
   return {
     ...operation,
-    arguments: operation.arguments.filter((argument) => argument.name !== "idempotencyKey"),
+    arguments: operation.arguments.filter((argument) => argument.name !== name),
     document: {
       ...rest,
       ...(args.length === 0 ? {} : { arguments: args }),
-      examples: (examples as ReadonlyArray<JsonObject>).map((example) =>
-        omitKeys(example, ["idempotencyKey"]),
-      ),
+      examples: (examples as ReadonlyArray<JsonObject>).map((example) => omitKeys(example, [name])),
     },
     schemas: {
       ...operation.schemas,
       schemas: { ...all, Input: { ...input, properties } },
     },
   };
+};
+
+/**
+ * `node`, a schema of `schemas` that describes a report, where it no longer requires the member `planDigest`: in itself,
+ * in the branches of its composition and in the named schemas these refer to, which are replaced in `schemas`. The member
+ * stays described, since a preview whose commit step keeps the digest answers it.
+ */
+const unrequired = (schemas: Record<string, Json>, node: Json, seen: Set<string>): Json => {
+  if (!isJsonObject(node)) return node;
+  const ref = node["$ref"];
+  if (typeof ref === "string" && ref.startsWith("#/schemas/") && !seen.has(refName(ref))) {
+    const name = refName(ref);
+    seen.add(name);
+    schemas[name] = unrequired(schemas, schemas[name] as Json, seen);
+  }
+  const { required } = node;
+  const branches = ["allOf", "anyOf", "oneOf"].flatMap((key) => {
+    const list = node[key];
+    return Array.isArray(list)
+      ? [[key, list.map((branch: Json) => unrequired(schemas, branch, seen))] as const]
+      : [];
+  });
+  return {
+    ...node,
+    ...Object.fromEntries(branches),
+    ...(Array.isArray(required)
+      ? { required: required.filter((name: Json) => name !== "planDigest") }
+      : {}),
+  };
+};
+
+/** An operation with `planMemory` as a connection whose party is known is shown it (ATIP-0041 1.7). */
+const withoutDigest = (operation: CatalogOperation): CatalogOperation => {
+  const shown = withoutArgument(operation, "planDigest");
+  const { constraints, outputs } = shown.document;
+  const kept = ((constraints ?? []) as ReadonlyArray<Json>).filter(
+    (constraint) => !namedBy(constraint as unknown as Constraint).includes("planDigest"),
+  );
+  const schemas = { ...(shown.schemas["schemas"] as Record<string, Json>) };
+  const seen = new Set<string>();
+  for (const output of outputs as ReadonlyArray<JsonObject>)
+    if (output["kind"] === "report")
+      unrequired(schemas, { $ref: output["schemaRef"] as string }, seen);
+  const { constraints: _all, ...document } = shown.document;
+  return {
+    ...shown,
+    document: { ...document, ...(kept.length === 0 ? {} : { constraints: kept }) },
+    schemas: { ...shown.schemas, schemas },
+  };
+};
+
+const undigested = new WeakMap<Catalog, Catalog>();
+
+/** `catalog` as a connection whose party is known is shown it, where the server hides `planDigest` (ATIP-0041 1.7). */
+export const withoutPlanDigest = (catalog: Catalog): Catalog => {
+  let found = undigested.get(catalog);
+  if (found === undefined) {
+    const operations = [...catalog.operations].map(
+      ([id, operation]) =>
+        [
+          id,
+          operation.document["planMemory"] === undefined ? operation : withoutDigest(operation),
+        ] as const,
+    );
+    found = { ...catalog, operations: new Map(operations) };
+    undigested.set(catalog, found);
+  }
+  return found;
 };
 
 /** The operation document a binding other than the CLI serves: no `cli`, no batch, no artifact (ATIP-0025 2.1). */
@@ -994,7 +1063,7 @@ export const projectCatalog = (cli: Catalog, binding: Binding, stdio = false): C
   for (const [id, operation] of cli.operations)
     if (keepPath || !takesPath(operation)) {
       const projected = projectOperation(operation);
-      operations.set(id, fills ? withoutKey(projected) : projected);
+      operations.set(id, fills ? withoutArgument(projected, "idempotencyKey") : projected);
     }
   const collections = new Map<string, JsonObject>();
   for (const [name, document] of cli.collections) {

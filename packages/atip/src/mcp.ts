@@ -66,6 +66,13 @@ export interface McpHandlerOptions {
    */
   readonly session?: string;
   /**
+   * With `session`: what this connection is shown of an operation that declares `planMemory` leaves `planDigest` out,
+   * since its party commits without it (ATIP-0041 1.7). A digest the caller sends all the same still counts. Replicas
+   * need one store of plans between them (the tool's `plans`, in memory by default): a commit that reaches a replica
+   * without the party's note is refused, and the party has no digest to send instead.
+   */
+  readonly hidePlanDigest?: boolean;
+  /**
    * The deployment's settings of the tasks it reports (ATIP-0055 2.2): `ttlMs`, how long a task is kept from its
    * creation (`null`, the default: not stated), and `pollIntervalMs`, how often a client should poll (omitted unless set).
    *
@@ -219,6 +226,7 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
     stdio,
     ...(options.caller === undefined ? {} : { caller: options.caller }),
     ...(options.session === undefined ? {} : { session: options.session }),
+    ...(options.hidePlanDigest === true && options.session ? { planDigestHidden: true } : {}),
   };
   const settings = { ttlMs, ...(pollIntervalMs === undefined ? {} : { pollIntervalMs }) };
   /** The task members `meta.work` gives (ATIP-0055 2.2). */

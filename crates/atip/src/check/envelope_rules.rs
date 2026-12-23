@@ -2,6 +2,7 @@
 //! it answers: the contract's shapes, `meta`, the error and its registry entry, steps and hints, `data` and its
 //! projection, preview and commit, paging, accepted work, CLI batches.
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use serde_json::{Map, Value, json};
@@ -11,7 +12,7 @@ use super::json::{has, list, omit, pointer_get, pointer_tokens, same, text, text
 use super::projection::{Plan, key_path, present_in, projected_root, selection_plan};
 use super::validator::{describe, named_rejection, user_validator};
 use super::{Request, bad, rule_of};
-use crate::catalog::{Catalog, cut_node, name_of_ref};
+use crate::catalog::{Catalog, cut_node, name_of, name_of_ref};
 use crate::condition::{Condition, condition_of, is_refusal};
 use crate::mcp;
 use crate::schema::{Shape, def_problems, problems};
@@ -238,7 +239,21 @@ pub(crate) fn step_problems(catalog: &Catalog, step: &Value, at: &str) -> Vec<St
     } else {
         &empty
     };
-    input_problems(catalog, operation, arguments, &[])
+    // a preview whose plan no note keeps names its digest even where the catalog leaves the argument out (ATIP-0041 1.7)
+    let unlisted = catalog.binding() == "mcp"
+        && operation["planMemory"].is_object()
+        && arguments["commit"] == true
+        && has(arguments, "planDigest")
+        && !catalog
+            .full_arguments(operation)
+            .iter()
+            .any(|argument| name_of(argument) == "planDigest");
+    let arguments = if unlisted {
+        Cow::Owned(omit(arguments, &["planDigest"]))
+    } else {
+        Cow::Borrowed(arguments)
+    };
+    input_problems(catalog, operation, &arguments, &[])
         .into_iter()
         .map(|why| {
             bad(
@@ -887,7 +902,12 @@ pub fn envelope_problems(
     }
 
     if let Some(operation) = operation {
-        out.extend(preview_problems(operation, envelope, request));
+        out.extend(preview_problems(
+            catalog.binding(),
+            operation,
+            envelope,
+            request,
+        ));
         out.extend(page_problems(envelope, request));
         out.extend(work_problems(catalog, operation, envelope, request));
         out.extend(data_problems(catalog, operation, envelope, request));
@@ -1389,7 +1409,12 @@ fn projection_problems(
 }
 
 /// ATIP-0041 1: preview and commit.
-fn preview_problems(operation: &Value, envelope: &Value, request: Option<&Request>) -> Vec<String> {
+fn preview_problems(
+    binding: &str,
+    operation: &Value,
+    envelope: &Value,
+    request: Option<&Request>,
+) -> Vec<String> {
     let meta = &envelope["meta"];
     let mut out = Vec::new();
     let next = list(&meta["next"]);
@@ -1418,7 +1443,14 @@ fn preview_problems(operation: &Value, envelope: &Value, request: Option<&Reques
                 ));
             }
         } else {
-            if !data["planDigest"].is_string() {
+            // an MCP server that knows the party may show no digest, in the data or in the step (ATIP-0041 1.7)
+            let unnamed = binding == "mcp"
+                && operation["planMemory"].is_object()
+                && data.get("planDigest").is_none()
+                && next
+                    .first()
+                    .is_some_and(|step| !has(&step["arguments"], "planDigest"));
+            if !unnamed && !data["planDigest"].is_string() {
                 out.push(bad(PREVIEW_DIGEST, "a preview answers data.planDigest"));
             }
             if !data["effects"].is_array() {

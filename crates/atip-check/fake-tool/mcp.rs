@@ -18,8 +18,52 @@ use atip::{Binding, Catalog, Error};
 use crate::{DESCRIBED, Reply, TOOL, VERSION, failure, guides, outgoing, run, seeded, served};
 
 /// The catalog the MCP binding serves over stdio, where the operations with a `path` argument stay (ATIP-0025 2.1).
-pub static CATALOG: LazyLock<Catalog> =
-    LazyLock::new(|| DESCRIBED.catalog.project(Binding::Mcp, true));
+pub static CATALOG: LazyLock<Catalog> = LazyLock::new(|| {
+    let mut catalog = DESCRIBED.catalog.project(Binding::Mcp, true);
+    if seeded("digestHidden") {
+        hide_digest(&mut catalog);
+    }
+    catalog
+});
+
+/// `items.purge`, which remembers plans, as a connection that is a party is shown it (ATIP-0041 1.7).
+fn hide_digest(catalog: &mut Catalog) {
+    const DIGEST: &str = "planDigest";
+    if let Some(operation) = catalog
+        .operations
+        .get_mut("items.purge")
+        .and_then(Value::as_object_mut)
+    {
+        if let Some(arguments) = operation.get_mut("arguments").and_then(Value::as_array_mut) {
+            // an entry is an argument object, or the name of a reserved one
+            arguments.retain(|argument| {
+                argument.as_str() != Some(DIGEST) && atip::catalog::name_of(argument) != DIGEST
+            });
+        }
+        if let Some(constraints) = operation
+            .get_mut("constraints")
+            .and_then(Value::as_array_mut)
+        {
+            constraints.retain(|constraint| constraint["if"]["name"] != DIGEST);
+            if constraints.is_empty() {
+                operation.remove("constraints");
+            }
+        }
+    }
+    let Some(schemas) = catalog
+        .schemas
+        .get_mut("items.purge")
+        .and_then(|answer| answer.get_mut("schemas"))
+    else {
+        return;
+    };
+    if let Some(properties) = schemas["Input"]["properties"].as_object_mut() {
+        properties.remove(DIGEST);
+    }
+    if let Some(required) = schemas["Preview"]["required"].as_array_mut() {
+        required.retain(|name| name != DIGEST);
+    }
+}
 
 /// How long a client may keep `server/discover`, `tools/list` and the skill lists.
 const TTL_MS: u64 = 300_000;

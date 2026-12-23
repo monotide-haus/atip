@@ -13,10 +13,24 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
   The party is named by the program that runs or embeds the tool, never by the request. The commit step of such a preview
   leaves `planDigest` out; a commit without a plan shown to its party is refused, and one of a plan that changed is
   `PLAN_STALE` at `/commit`.
+- **A party that never copies a `planDigest` need not see one (issue #267).** An MCP server that knows the party of a
+  connection may leave `planDigest` out of what that connection is shown of the operations that declare `planMemory`: its
+  `schema` answers, a preview's `data` and a refusal (ATIP-0041 1.7). A digest sent all the same still counts.
 - **A caller never invents an `idempotencyKey`.** An MCP server may give the key itself and take no argument for it
   (ATIP-0043 1 step 9).
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
+
+## TypeScript 0.17.0, crate atip 0.13.1 and checker atip-check 0.19.0 (2026-12-24)
+
+- **`mcpHandler` takes `hidePlanDigest`** (TypeScript). With `session`, the connection is shown no `planDigest` for the
+  operations that declare `planMemory` (ATIP-0041 1.7). A digest it sends all the same is used as before. Replicas then
+  need one `plans` store between them.
+- **The catalog and envelope rules accept an MCP server that shows a party no digest** (crate atip): its catalog may lack
+  the `planDigest` argument of an operation with `planMemory`, and its previews `data.planDigest`. No public item
+  changed.
+- **`atip check` accepts such a server** (atip-check), on MCP alone and beside another binding. Where nothing but the
+  digest could have shown what a commit did, the commit is taken at its word.
 
 ## Checker atip-check 0.18.2 (2026-12-24)
 
