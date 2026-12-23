@@ -18,6 +18,27 @@ export type OperationError<Code extends string> = Code extends string
   ? WireError & { readonly code: Code }
   : never;
 
+/** What does not fit: a JSON Pointer from the checked value ("" is the value itself), and what was expected and found, by type. */
+export interface Mismatch {
+  readonly member: string;
+  readonly message: string;
+}
+
+/** `event` is the data of one stream event; `data` that of a success and of a stream's successful end. */
+export type Decode = (
+  operation: string,
+  part: "data" | "event",
+  value: unknown,
+) => Mismatch | undefined;
+
+// declared only, so nothing is emitted: the literal type of a string enum is comparable with no other string literal, so
+// `switch` and `===` on a known value leave it out, where a branded `string` would stay in beside every literal
+declare enum Unlisted {
+  value = "\0unlisted",
+}
+/** The value of a union's selector that the client does not know. It is a string, and equals none of the known ones. */
+export type { Unlisted };
+
 interface Said {
   readonly message: string;
   /** `true` says that nothing changed (ATIP-0002 1.2). */
