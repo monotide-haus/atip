@@ -435,6 +435,11 @@ impl Runner {
         self.scratch.path()
     }
 
+    /// Whether the directory a call runs in is a repository in the fixture state: every copy is made of the template.
+    pub fn in_repository(&self) -> bool {
+        self.template.join("work/.git").exists()
+    }
+
     /// The directory of sequence `number`.
     fn sequence_dir(&self, number: usize) -> PathBuf {
         self.scratch.path().join(format!("sequence-{number}"))

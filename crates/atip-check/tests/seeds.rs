@@ -8,7 +8,8 @@ mod support;
 
 use std::sync::Mutex;
 
-use support::{check_deep_on, scratch, seeded_fake};
+use serde_json::{Value, json};
+use support::{check_deep_on, check_deep_with, fixture, scratch, seeded_fake};
 
 /// Each seed of the fake tool and the one check it fails.
 const SEEDS: [(&str, &str); 88] = [
@@ -425,6 +426,38 @@ fn a_fake_tool_that_remembers_plans_passes_and_each_flaw_of_its_memory_is_found(
         wanted.sort_unstable();
         assert_eq!(found, wanted, "{flaw}");
     }
+}
+
+/// Notes under `.git/` lie in a repository (ATIP-0041 1.6). Where the fixture makes none, nothing can be remembered and
+/// the probes of the memory are `unprovided`; where it makes one, the tool is held to what it remembers.
+#[test]
+fn notes_under_git_are_probed_where_the_fixture_makes_a_repository() {
+    let judged = |seeds: &[&str], repository: bool| {
+        let dir = scratch();
+        let bin = seeded_fake(dir.path(), seeds);
+        let text = std::fs::read_to_string(fixture()).expect("the fixture of the fake tool");
+        let mut made: Value = serde_json::from_str(&text).expect("a fixture is JSON");
+        if repository {
+            made["prepare"] = json!([["mkdir", ".git"]]);
+        }
+        let path = dir.path().join("fixture.json");
+        std::fs::write(&path, made.to_string()).expect("write the fixture");
+        check_deep_with(dir.path(), &bin, &path, "L2", "cli")
+            .results()
+            .into_iter()
+            .filter(|(_, strength, result)| {
+                strength == "MUST" && (result == "fail" || result == "unprovided")
+            })
+            .map(|(id, _, result)| format!("{id} {result}"))
+            .collect::<Vec<_>>()
+    };
+    let notes = ["remembers", "notesUnderGit"];
+    assert_eq!(judged(&notes, false), ["L2.destructive-half unprovided"]);
+    assert_eq!(judged(&notes, true), Vec::<String>::new());
+    assert_eq!(
+        judged(&["remembers", "notesUnderGit", "digestInStep"], true),
+        ["L2.destructive-preview fail"]
+    );
 }
 
 /// A tool that answers no tree is an L0 tool: the L0 halves that need no catalog judge it (approaches/checker.md 6).

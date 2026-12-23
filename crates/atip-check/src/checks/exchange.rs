@@ -603,6 +603,9 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
                 }
             }
             if remembers && ctx.binding == atip::Binding::Cli {
+                // notes under `.git/` need a repository, and the tool does not make one (ATIP-0041 1.6)
+                let homeless =
+                    directory.as_deref().is_some_and(under_git) && !ctx.cli().in_repository();
                 match (
                     ctx.fixture.session_env.clone(),
                     &directory,
@@ -618,6 +621,13 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
                         IDS[2],
                         format!(
                             "{op} keeps its notes in {directory}, outside the run's scratch tree"
+                        ),
+                    ),
+                    (Some(_), Some(directory), _) if homeless => missing(
+                        ctx,
+                        IDS[2],
+                        format!(
+                            "{op} keeps its notes in {directory}, and the fixture makes no repository to hold them"
                         ),
                     ),
                     (Some(variable), _, notes) => {
@@ -727,6 +737,12 @@ fn remembered_commits(
         }
     }
     Ok(())
+}
+
+/// Whether `planMemory.directory` lies in the git directory of the repository around the directory the tool runs in
+/// (ATIP-0041 1.6).
+fn under_git(directory: &str) -> bool {
+    Path::new(directory.strip_prefix("./").unwrap_or(directory)).starts_with(".git")
 }
 
 /// `planMemory.directory` as the changes of a run spell what lies in it: under `./` where it is relative to the directory

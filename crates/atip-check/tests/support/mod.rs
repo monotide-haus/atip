@@ -106,6 +106,17 @@ pub fn atip_in(cwd: &Path, tmp: &Path, args: &[&str], path: Option<&Path>) -> Ou
 
 /// Runs `atip check --deep` against `bin` with the fake tool's fixture at `level`, in JSON mode, on `binding`.
 pub fn check_deep_on(dir: &Path, bin: &Path, level: &str, binding: &str) -> Output {
+    check_deep_with(dir, bin, &fixture(), level, binding)
+}
+
+/// [`check_deep_on`] with the fixture file at `fixture`.
+pub fn check_deep_with(
+    dir: &Path,
+    bin: &Path,
+    fixture: &Path,
+    level: &str,
+    binding: &str,
+) -> Output {
     let tmp = dir.join("tmp");
     std::fs::create_dir_all(&tmp).expect("tmp");
     atip_in(
@@ -116,7 +127,7 @@ pub fn check_deep_on(dir: &Path, bin: &Path, level: &str, binding: &str) -> Outp
             "--bin",
             bin.to_str().expect("a UTF-8 path"),
             "--fixture",
-            fixture().to_str().expect("a UTF-8 path"),
+            fixture.to_str().expect("a UTF-8 path"),
             "--level",
             level,
             "--binding",

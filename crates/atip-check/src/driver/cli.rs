@@ -98,6 +98,11 @@ impl CliDriver {
         self.runner.scratch()
     }
 
+    /// Whether the directory the tool runs in is a repository in the fixture state.
+    pub fn in_repository(&self) -> bool {
+        self.runner.in_repository()
+    }
+
     /// The fixture's time limit of one request.
     pub fn timeout(&self) -> Duration {
         self.runner.timeout()

@@ -18,6 +18,13 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
 
+## Checker atip-check 0.18.1 (2026-12-24)
+
+- **A tool whose plan notes have nowhere to be is no longer failed (issue #265).** Where `planMemory.directory` lies under
+  `.git/` and the fixture makes no repository, the tool rightly remembers nothing and keeps `planDigest` in its commit
+  step (ATIP-0041 1.6). 0.18.0 expected the step to leave it out. The probes of the memory are now `unprovided`; make the
+  repository with `prepare` to have them run.
+
 ## TypeScript 0.16.0 (2026-12-24)
 
 - **`planMemory` of `defineOperation`, the stores `memoryPlanStore` and `filePlanStore`, and the party of each
@@ -61,7 +68,9 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **A finding about an HTTP or MCP answer that is no envelope shows what came instead:** the first 500 characters of the
   answer and the last lines of that server's stderr, control characters escaped. The fixture's credentials and every
   `env` value of 8 characters or more, and the password of one that is a URL, are taken out, of startup errors too.
-- **It is built on Rust edition 2024 with `sha2` 0.11, `jsonschema` 0.67 and `nix` 0.32.** It judges as before.
+- **It is built on Rust edition 2024 with `sha2` 0.11, `jsonschema` 0.67 and `nix` 0.32.** It can judge differently from
+  0.17.0 where `jsonschema` fixed itself since 0.47: a `$ref` in a `oneOf` or `anyOf` under an `$id` is resolved against
+  that `$id`, and a meta-schema that requires format assertion now asserts `format`.
 
 ## TypeScript 0.15.0 (2026-12-23)
 
