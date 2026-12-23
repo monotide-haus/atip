@@ -176,8 +176,10 @@ impl CheckArgs {
 }
 
 /// The `jobs` of a run that gives none: half the processors the checker may use, at most 4, at least 1. The requests run
-/// alongside each other are separate processes while the checker's threads mostly wait; half leaves the rest to the
-/// tool's own threads, and past 4 what is left is the requests that must run alone.
+/// alongside each other go to separate processes (a command each on the CLI; over HTTP and MCP at most one server per job
+/// for the requests that change nothing, and one each for the writes) while the checker's threads mostly wait; half leaves
+/// the rest to the tool's own threads, and past 4 what is left is the requests that must run alone. More jobs would start
+/// more servers, not fewer.
 pub fn default_jobs() -> usize {
     std::thread::available_parallelism().map_or(1, |count| (count.get() / 2).clamp(1, 4))
 }

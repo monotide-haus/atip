@@ -16,7 +16,7 @@ pub enum Strength {
 
 /// How much of the contract a run checks (approaches/checker.md 3.1). `Interface` is the default: the checks that judge
 /// what the tool answers to ordinary requests, a few requests on one shared copy of the fixture state. `Deep` (`--deep`)
-/// runs every check of the level, each request in a fresh copy of the state.
+/// runs every check of the level, in fresh copies of the state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Mode {
@@ -184,6 +184,16 @@ impl Check {
     }
 }
 
+/// The servers a run over HTTP or MCP started (approaches/checker.md 3.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Servers {
+    /// How many servers were started.
+    pub started: u64,
+    /// The time from starting a server until it was ready, summed over the servers, in milliseconds.
+    pub ready_ms: u64,
+}
+
 /// The run: the claimed level, the binding, the mode, whether it is passed, and every check.
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -206,6 +216,10 @@ pub struct Report {
     /// The checks of the level that this run did not run, because only `--deep` does (interface and static modes).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub deep_checks: Vec<&'static str>,
+    /// The servers the run started, over HTTP and MCP.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Servers")]
+    pub servers: Option<Servers>,
     pub checks: Vec<Check>,
 }
 
@@ -226,6 +240,7 @@ impl Report {
             mode,
             passed,
             prepare: Vec::new(),
+            servers: None,
             deep_checks,
             checks,
         }
@@ -235,6 +250,13 @@ impl Report {
     #[must_use]
     pub fn with_prepare(mut self, prepare: Vec<Vec<String>>) -> Self {
         self.prepare = prepare;
+        self
+    }
+
+    /// The same report saying which servers the run started.
+    #[must_use]
+    pub fn with_servers(mut self, servers: Option<Servers>) -> Self {
+        self.servers = servers;
         self
     }
 
@@ -255,7 +277,8 @@ impl Report {
     }
 
     /// The text of the report: one line per check, a line naming the checks `--deep` would add when the run was not
-    /// deep, then one summary line. The text is not part of the contract.
+    /// deep, a line for the servers a run over HTTP or MCP started, then one summary line. The text is not part of the
+    /// contract.
     pub fn text(&self) -> String {
         let mut lines: Vec<String> = self
             .prepare
@@ -267,6 +290,13 @@ impl Report {
             lines.push(format!(
                 "not run without --deep: {}",
                 self.deep_checks.join(", ")
+            ));
+        }
+        if let Some(servers) = self.servers {
+            lines.push(format!(
+                "servers started: {}, {:.1} s in all until ready",
+                servers.started,
+                std::time::Duration::from_millis(servers.ready_ms).as_secs_f64()
             ));
         }
         lines.push(self.summary());

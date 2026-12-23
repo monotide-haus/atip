@@ -1,6 +1,6 @@
 //! The HTTP driver (ATIP-0037, ATIP-0038, ATIP-0014 to ATIP-0017, ATIP-0022 1.1, ATIP-0025 2.1, ATIP-0046, ATIP-0049 to ATIP-0052; approaches/checker.md 3.4): the tool runs as a server, started by the fixture's
-//! `serve` entry once per sequence in its copy of the fixture state and stopped with its process group when the
-//! sequence is over; a request becomes the HTTP request ATIP-0037 Table T9 folds it into (its route under `/{surface}`, its
+//! `serve` entry in a copy of the fixture state, one server per sequence, or one that the requests which change nothing
+//! share (`pool`), and stopped with its process group; a request becomes the HTTP request ATIP-0037 Table T9 folds it into (its route under `/{surface}`, its
 //! method, its query string, its `Idempotency-Key` and its JSON body), rendered from the catalog, with the credential
 //! headers the fixture gives; the answer is the status, the headers and the body, an event stream read event by event,
 //! with the paths the request changed as on the CLI.
@@ -10,13 +10,11 @@
 //! send requests the rendering never makes (another method, another media type, a query string, a body that is not
 //! JSON, a `Content-Length` with no body, a missing or invalid credential) through [`HttpDriver::send_raw`].
 
-use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 use std::net::TcpListener;
 use std::path::Path;
 use std::process::{Child, Stdio};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -25,10 +23,12 @@ use serde_json::{Map, Value};
 
 use atip::Catalog;
 
+use super::pool::{note_evidence, tail, Host, Left, Lent, Pool, Secrets};
 use super::{Answer, Driver, Request, State, Transport};
 use crate::exec::{Call, RunError, Runner, Setting};
 use crate::fixture::{Fixture, HttpServe};
 use crate::platform;
+use crate::report::Servers;
 use crate::snapshot::changed;
 use crate::wire::{self, Origin, Outgoing, Response, Until};
 
@@ -302,10 +302,11 @@ impl Rendered {
     }
 }
 
-/// A server of one sequence: the process, where it listens, and what it printed.
+/// A server of one sequence: the process, where it listens, what it wrote to stderr, and the readers of its output.
 struct Server {
     child: Child,
     origin: Origin,
+    errors: Arc<Mutex<Vec<u8>>>,
     readers: Vec<JoinHandle<()>>,
 }
 
@@ -319,6 +320,14 @@ impl Drop for Server {
             let _joined = reader.join();
         }
     }
+}
+
+/// Whether a server answered `exchange` whole, without saying it failed (`5xx`) or has been asked too much (`429`).
+fn answered(exchange: &Exchange) -> bool {
+    let Some(response) = &exchange.response else {
+        return false;
+    };
+    response.complete && response.status < 500 && response.status != 429
 }
 
 /// Reads `source` into `sink` until it ends.
@@ -336,136 +345,16 @@ fn collect(mut source: impl Read + Send + 'static, sink: Arc<Mutex<Vec<u8>>>) ->
     })
 }
 
-/// The last lines of what a process printed, for an error.
-fn tail(bytes: &Mutex<Vec<u8>>) -> String {
-    let bytes = bytes.lock().unwrap_or_else(PoisonError::into_inner);
-    let text = String::from_utf8_lossy(&bytes);
-    let lines: Vec<&str> = text.lines().rev().take(5).collect();
-    lines.into_iter().rev().collect::<Vec<_>>().join(" | ")
-}
-
 /// What every request of a run shares: the runner, the `serve` entry, the routes and the credential.
 struct Context<'a> {
     runner: &'a Runner,
     serve: &'a HttpServe,
     routes: &'a Routes,
     probe: Option<&'a Request>,
+    secrets: &'a Secrets,
 }
 
 impl Context<'_> {
-    /// Starts the server in the sequence at `root`: the binary with `serve.argv`, the fixture's variables (not in the
-    /// empty state), `serve.env` and `env`; ready once its base URL is known and a `GET` of `serve.ready` answers.
-    fn start(
-        &self,
-        root: &Path,
-        env: &[(String, String)],
-        empty: bool,
-    ) -> Result<Server, RunError> {
-        let serve = self.serve;
-        let wants_port = serve
-            .url
-            .as_deref()
-            .is_some_and(|url| url.contains("{port}"))
-            || serve.argv.iter().any(|arg| arg.contains("{port}"))
-            || serve.env.values().any(|value| value.contains("{port}"));
-        let port = if wants_port {
-            TcpListener::bind("127.0.0.1:0")
-                .and_then(|listener| listener.local_addr())
-                .map(|address| address.port().to_string())
-                .map_err(|error| RunError::Scratch(format!("no free port: {error}")))?
-        } else {
-            String::new()
-        };
-        let fill = |text: &str| text.replace("{port}", &port);
-        let mut call = Call::new(serve.argv.iter().map(|arg| fill(arg)));
-        call.env = serve
-            .env
-            .iter()
-            .map(|(name, value)| (name.clone(), fill(value)))
-            .chain(env.iter().cloned())
-            .collect();
-        call.empty = empty;
-        let mut command = self.runner.command(&call, root);
-        command.stdout(Stdio::piped());
-        let mut child = crate::exec::spawn(&mut command)
-            .map_err(|error| RunError::Spawn(format!("the server: {error}")))?;
-        let printed = Arc::new(Mutex::new(Vec::new()));
-        let errors = Arc::new(Mutex::new(Vec::new()));
-        let mut readers = Vec::new();
-        if let Some(stdout) = child.stdout.take() {
-            readers.push(collect(stdout, Arc::clone(&printed)));
-        }
-        if let Some(stderr) = child.stderr.take() {
-            readers.push(collect(stderr, Arc::clone(&errors)));
-        }
-        let mut server = Server {
-            child,
-            origin: Origin {
-                authority: String::new(),
-                base: String::new(),
-            },
-            readers,
-        };
-        let started = Instant::now();
-        let limit = self.runner.timeout();
-        let mut origin = serve
-            .url
-            .as_deref()
-            .and_then(|url| Origin::parse(&fill(url)));
-        loop {
-            if origin.is_none() {
-                let text = String::from_utf8_lossy(
-                    &printed.lock().unwrap_or_else(PoisonError::into_inner),
-                )
-                .into_owned();
-                origin = Origin::find(&text);
-            }
-            if let Some(found) = &origin {
-                let probe = Outgoing {
-                    method: "GET".to_string(),
-                    target: format!("{}{}", found.base, serve.ready_path()),
-                    headers: Vec::new(),
-                    body: Vec::new(),
-                    declared: None,
-                    chunked: false,
-                };
-                let left = limit
-                    .saturating_sub(started.elapsed())
-                    .min(Duration::from_secs(2));
-                if wire::send(
-                    found,
-                    &probe,
-                    left.max(Duration::from_millis(50)),
-                    Until::End,
-                )
-                .is_ok()
-                {
-                    server.origin = found.clone();
-                    return Ok(server);
-                }
-            }
-            if let Ok(Some(status)) = server.child.try_wait() {
-                return Err(RunError::Spawn(format!(
-                    "the server ended ({status}) before it was ready: {}",
-                    tail(&errors)
-                )));
-            }
-            if started.elapsed() >= limit {
-                let waited = if origin.is_some() {
-                    format!("its GET {} answered nothing", serve.ready_path())
-                } else {
-                    "it printed no http:// URL".to_string()
-                };
-                return Err(RunError::Spawn(format!(
-                    "the server was not ready within {} s: {waited}: {}",
-                    limit.as_secs(),
-                    tail(&errors)
-                )));
-            }
-            thread::sleep(Duration::from_millis(25));
-        }
-    }
-
     /// The credential headers `credential` asks for.
     fn credential(&self, credential: Credential) -> Vec<(String, String)> {
         match credential {
@@ -577,20 +466,219 @@ impl Context<'_> {
             transport: Transport::Http(Box::new(exchange)),
             changes: Vec::new(),
             remote_after: None,
+            evidence: String::new(),
+            later: None,
             sequence,
             context: None,
         }
     }
 
-    /// Sends `request` to the server of sequence `number`; with `measured`, what it changed in the copy is measured when
-    /// it was refused or asks for it, and the probe reads the remote state after a refusal.
+    /// Sends `raw` to `server` of sequence `number`, as [`Host::send_in`] does a request.
+    fn raw_in(
+        &self,
+        server: &Server,
+        number: usize,
+        raw: &Raw,
+        measured: bool,
+        lent: bool,
+    ) -> Result<(Answer, Left), RunError> {
+        let mut headers: Vec<(String, String)> = raw
+            .content_type
+            .iter()
+            .map(|media| ("Content-Type".to_string(), media.clone()))
+            .collect();
+        headers.extend(raw.headers.iter().cloned());
+        headers.extend(self.credential(raw.credential));
+        let outgoing = Outgoing {
+            method: raw.method.clone(),
+            target: format!("{}{}", server.origin.base, raw.target),
+            headers,
+            body: raw.body.clone(),
+            declared: raw.declared,
+            chunked: raw.chunked,
+        };
+        let before = if measured {
+            Some(self.runner.snapshot(number)?)
+        } else {
+            None
+        };
+        let limit = raw.limit.unwrap_or_else(|| self.runner.timeout());
+        let exchange = self.exchange(server, outgoing, limit, Until::End, false);
+        let mut left = Left {
+            answered: answered(&exchange),
+            unchanged: true,
+        };
+        let arguments = serde_json::from_slice::<Value>(&raw.body)
+            .ok()
+            .and_then(|body| body.as_object().cloned())
+            .unwrap_or_default();
+        let mut answer = Self::answer(raw.operation.clone(), arguments, exchange, number);
+        if let Some(before) = before {
+            if answer.refused() || lent {
+                let changes = changed(&before, &self.runner.snapshot(number)?);
+                left.unchanged = changes.is_empty();
+                if answer.refused() {
+                    answer.changes = changes;
+                }
+            }
+        }
+        note_evidence(&mut answer, left, &server.errors, self.secrets);
+        Ok((answer, left))
+    }
+}
+
+impl Host for Context<'_> {
+    type Server = Server;
+
+    fn runner(&self) -> &Runner {
+        self.runner
+    }
+
+    /// Starts the server in the sequence at `root`: the binary with `serve.argv`, the fixture's variables (not in the
+    /// empty state), `serve.env` and `env`; ready once its base URL is known and a `GET` of `serve.ready` answers with a
+    /// status below `500`.
+    fn start(
+        &self,
+        root: &Path,
+        env: &[(String, String)],
+        empty: bool,
+    ) -> Result<Server, RunError> {
+        let serve = self.serve;
+        let wants_port = serve
+            .url
+            .as_deref()
+            .is_some_and(|url| url.contains("{port}"))
+            || serve.argv.iter().any(|arg| arg.contains("{port}"))
+            || serve.env.values().any(|value| value.contains("{port}"));
+        let port = if wants_port {
+            TcpListener::bind("127.0.0.1:0")
+                .and_then(|listener| listener.local_addr())
+                .map(|address| address.port().to_string())
+                .map_err(|error| RunError::Scratch(format!("no free port: {error}")))?
+        } else {
+            String::new()
+        };
+        let fill = |text: &str| text.replace("{port}", &port);
+        let mut call = Call::new(serve.argv.iter().map(|arg| fill(arg)));
+        call.env = serve
+            .env
+            .iter()
+            .map(|(name, value)| (name.clone(), fill(value)))
+            .chain(env.iter().cloned())
+            .collect();
+        call.empty = empty;
+        let mut command = self.runner.command(&call, root);
+        command.stdout(Stdio::piped());
+        let mut child = crate::exec::spawn(&mut command)
+            .map_err(|error| RunError::Spawn(format!("the server: {error}")))?;
+        let printed = Arc::new(Mutex::new(Vec::new()));
+        let errors = Arc::new(Mutex::new(Vec::new()));
+        let mut readers = Vec::new();
+        if let Some(stdout) = child.stdout.take() {
+            readers.push(collect(stdout, Arc::clone(&printed)));
+        }
+        if let Some(stderr) = child.stderr.take() {
+            readers.push(collect(stderr, Arc::clone(&errors)));
+        }
+        let mut server = Server {
+            child,
+            origin: Origin {
+                authority: String::new(),
+                base: String::new(),
+            },
+            errors: Arc::clone(&errors),
+            readers,
+        };
+        let started = Instant::now();
+        let limit = self.runner.timeout();
+        let mut origin = serve
+            .url
+            .as_deref()
+            .and_then(|url| Origin::parse(&fill(url)));
+        let mut failing = None;
+        loop {
+            if origin.is_none() {
+                let text = String::from_utf8_lossy(
+                    &printed.lock().unwrap_or_else(PoisonError::into_inner),
+                )
+                .into_owned();
+                origin = Origin::find(&text);
+            }
+            if let Some(found) = &origin {
+                let probe = Outgoing {
+                    method: "GET".to_string(),
+                    target: format!("{}{}", found.base, serve.ready_path()),
+                    headers: Vec::new(),
+                    body: Vec::new(),
+                    declared: None,
+                    chunked: false,
+                };
+                let left = limit
+                    .saturating_sub(started.elapsed())
+                    .min(Duration::from_secs(2));
+                match wire::send(
+                    found,
+                    &probe,
+                    left.max(Duration::from_millis(50)),
+                    Until::End,
+                ) {
+                    // A server that answers this with a failure of its own is not ready yet.
+                    Ok(response) if response.status >= 500 => failing = Some(response.status),
+                    Ok(_) => {
+                        server.origin = found.clone();
+                        return Ok(server);
+                    }
+                    Err(_) => {}
+                }
+            }
+            if let Ok(Some(status)) = server.child.try_wait() {
+                return Err(RunError::Spawn(format!(
+                    "the server ended ({status}) before it was ready: {}",
+                    tail(&errors, self.secrets)
+                )));
+            }
+            if started.elapsed() >= limit {
+                let waited = match failing {
+                    Some(status) => {
+                        format!("its GET {} still answered {status}", serve.ready_path())
+                    }
+                    None if origin.is_some() => {
+                        format!("its GET {} answered nothing", serve.ready_path())
+                    }
+                    None => "it printed no http:// URL".to_string(),
+                };
+                return Err(RunError::Spawn(format!(
+                    "the server was not ready within {} s: {waited}: {}",
+                    limit.as_secs(),
+                    tail(&errors, self.secrets)
+                )));
+            }
+            thread::sleep(Duration::from_millis(25));
+        }
+    }
+
+    fn running(server: &mut Server) -> bool {
+        matches!(server.child.try_wait(), Ok(None))
+    }
+
+    fn effect(&self, operation: &str) -> Option<&str> {
+        self.routes
+            .catalog
+            .as_ref()
+            .and_then(|catalog| catalog.operation(operation))
+            .and_then(|document| document["effect"].as_str())
+    }
+
+    /// With `measured`, what the request changed in the copy is measured when it was refused or asks for it, and the
+    /// probe reads the remote state after a refusal.
     fn send_in(
         &self,
         server: &Server,
         number: usize,
         request: &Request,
         measured: bool,
-    ) -> Result<Answer, RunError> {
+        lent: bool,
+    ) -> Result<(Answer, Left), RunError> {
         let before = if measured {
             Some(self.runner.snapshot(number)?)
         } else {
@@ -602,12 +690,21 @@ impl Context<'_> {
             Until::End
         };
         let exchange = self.send_request(server, request, until);
+        let mut left = Left {
+            answered: answered(&exchange),
+            unchanged: true,
+        };
         let operation = (!request.operation.is_empty()).then(|| request.operation.clone());
         let mut answer = Self::answer(operation, request.arguments.clone(), exchange, number);
         if let Some(before) = before {
             // The empty state is measured whatever the answer, as on the CLI: `schema` writes nothing (ATIP-0022 2.1).
-            if answer.refused() || request.measure || request.state == State::Empty {
-                answer.changes = changed(&before, &self.runner.snapshot(number)?);
+            let judged = answer.refused() || request.measure || request.state == State::Empty;
+            if judged || lent {
+                let changes = changed(&before, &self.runner.snapshot(number)?);
+                left.unchanged = changes.is_empty();
+                if judged {
+                    answer.changes = changes;
+                }
             }
             if answer.refused() {
                 if let Some(probe) = self.probe {
@@ -617,19 +714,16 @@ impl Context<'_> {
                         .as_ref()
                         .and_then(|response| serde_json::from_slice::<Value>(&response.body).ok())
                         .and_then(|probe| probe.get("data").cloned());
+                    // What the probe wrote is in the copy the next request would find.
+                    if lent && left.unchanged {
+                        left.unchanged =
+                            changed(&before, &self.runner.snapshot(number)?).is_empty();
+                    }
                 }
             }
         }
-        Ok(answer)
-    }
-
-    /// Sends `request` in a fresh sequence of its own, `number`, made now, with a server of its own.
-    fn send_fresh(&self, number: usize, request: &Request) -> Result<(Answer, Server), RunError> {
-        let empty = matches!(request.state, State::Empty | State::WithoutSetup);
-        let root = self.runner.make(number, empty)?;
-        let server = self.start(&root, &request.env, request.state == State::Empty)?;
-        let answer = self.send_in(&server, number, request, true)?;
-        Ok((answer, server))
+        note_evidence(&mut answer, left, &server.errors, self.secrets);
+        Ok((answer, left))
     }
 }
 
@@ -639,16 +733,14 @@ pub struct HttpDriver {
     serve: HttpServe,
     routes: Routes,
     probe: Option<Request>,
-    /// The servers still running, by sequence: the kept ones, the shared one, and the last one until the next request.
-    servers: BTreeMap<usize, Server>,
-    kept: BTreeSet<usize>,
-    shared: Option<usize>,
+    secrets: Secrets,
+    pool: Pool<Server>,
 }
 
 impl std::fmt::Debug for HttpDriver {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("HttpDriver")
-            .field("servers", &self.servers.keys().collect::<Vec<_>>())
+            .field("servers", &self.pool)
             .finish_non_exhaustive()
     }
 }
@@ -656,7 +748,7 @@ impl std::fmt::Debug for HttpDriver {
 impl Drop for HttpDriver {
     /// Every server is stopped before the runner removes the copies they run in.
     fn drop(&mut self) {
-        self.servers.clear();
+        self.pool.clear();
     }
 }
 
@@ -681,11 +773,20 @@ impl HttpDriver {
             setup: Vec::new(),
             probe: None,
         };
+        // A URL with no `{port}` is one address for every server: one runs at a time.
+        let lone = serve
+            .url
+            .as_deref()
+            .is_some_and(|url| !url.contains("{port}"));
+        let jobs = if lone { 1 } else { jobs };
         let mut runner = Runner::new(bin, &setting)?.with_jobs(jobs);
         let mut routes = Routes {
             surface: serve.surface.clone(),
             catalog: None,
         };
+        let pool = Pool::new(lone);
+        let env = fixture.env.iter().map(|entry| &entry.1);
+        let secrets = Secrets::of(serve.credentials.values(), env.chain(serve.env.values()));
         if !fixture.setup.is_empty() {
             let template = runner.template_root().to_path_buf();
             let mut context = Context {
@@ -693,8 +794,9 @@ impl HttpDriver {
                 serve: &serve,
                 routes: &routes,
                 probe: None,
+                secrets: &secrets,
             };
-            let server = context.start(&template, &[], false)?;
+            let server = pool.start(&context, &template, &[], false)?;
             // The routes of the setup requests fold from the tree the server answers (ATIP-0037 4).
             let tree = Context::answer(
                 None,
@@ -736,9 +838,8 @@ impl HttpDriver {
                 .probe
                 .as_ref()
                 .map(|probe| Request::step(&probe.step())),
-            servers: BTreeMap::new(),
-            kept: BTreeSet::new(),
-            shared: None,
+            secrets,
+            pool,
         })
     }
 
@@ -748,6 +849,7 @@ impl HttpDriver {
             serve: &self.serve,
             routes: &self.routes,
             probe: self.probe.as_ref(),
+            secrets: &self.secrets,
         }
     }
 
@@ -764,12 +866,6 @@ impl HttpDriver {
         self.routes
             .render("", request)
             .map(|rendered| (rendered.method.to_string(), rendered.target))
-    }
-
-    /// Stops the servers of the sequences no later request continues: a new request is starting.
-    fn settle(&mut self) {
-        let keep: BTreeSet<usize> = self.kept.iter().copied().chain(self.shared).collect();
-        self.servers.retain(|number, _| keep.contains(number));
     }
 
     /// The fixture's time limit of one request.
@@ -792,73 +888,49 @@ impl HttpDriver {
         self.serve.max_bytes
     }
 
-    /// The running server of sequence `number`, which a request is about to join.
-    fn running_server(&self, number: usize) -> &Server {
-        self.servers.get(&number).unwrap_or_else(|| {
-            panic!("sequence {number} was not kept: a request that continues a sequence needs `Driver::keep`")
-        })
-    }
-
-    /// The server of the shared sequence, started at the first request that needs it.
+    /// The server of the interface mode's shared sequence, started at the first request that needs it.
     fn shared_server(&mut self) -> Result<usize, RunError> {
         let (number, root, _) = self.runner.shared_sequence()?;
-        if !self.servers.contains_key(&number) {
-            let server = self.context().start(&root, &[], false)?;
-            self.servers.insert(number, server);
-        }
-        self.shared = Some(number);
+        self.pool.share(&self.context(), number, &root)?;
         Ok(number)
     }
 
-    /// Sends `raw` in `state` (a fresh copy, or the shared one): the request the rendering never makes, as it is.
+    /// Sends `raw` in `state` (a copy of its own or one no request changed, or the shared one): the request the rendering
+    /// never makes, as it is.
     ///
     /// # Errors
     /// As [`Driver::send`].
     pub fn send_raw(&mut self, raw: &Raw, state: State) -> Result<Rc<Answer>, RunError> {
-        let number = if state == State::Shared {
-            self.shared_server()?
-        } else {
-            self.settle();
-            let (number, root) = self.runner.open(false)?;
-            let server = self.context().start(&root, &[], false)?;
-            self.servers.insert(number, server);
-            number
-        };
-        let context = self.context();
-        let server = &self.servers[&number];
-        let mut headers: Vec<(String, String)> = raw
-            .content_type
-            .iter()
-            .map(|media| ("Content-Type".to_string(), media.clone()))
-            .collect();
-        headers.extend(raw.headers.iter().cloned());
-        headers.extend(context.credential(raw.credential));
-        let outgoing = Outgoing {
-            method: raw.method.clone(),
-            target: format!("{}{}", server.origin.base, raw.target),
-            headers,
-            body: raw.body.clone(),
-            declared: raw.declared,
-            chunked: raw.chunked,
-        };
-        let measured = state != State::Shared;
-        let before = if measured {
-            Some(self.runner.snapshot(number)?)
-        } else {
-            None
-        };
-        let limit = raw.limit.unwrap_or_else(|| self.runner.timeout());
-        let exchange = context.exchange(server, outgoing, limit, Until::End, false);
-        let arguments = serde_json::from_slice::<Value>(&raw.body)
-            .ok()
-            .and_then(|body| body.as_object().cloned())
-            .unwrap_or_default();
-        let mut answer = Context::answer(raw.operation.clone(), arguments, exchange, number);
-        if let Some(before) = before {
-            if answer.refused() {
-                answer.changes = changed(&before, &self.runner.snapshot(number)?);
-            }
+        if state == State::Shared {
+            let number = self.shared_server()?;
+            let context = self.context();
+            let (answer, _) = self.pool.on(number, |server| {
+                context.raw_in(server, number, raw, false, false)
+            })?;
+            return Ok(Rc::new(answer));
         }
+        self.pool.settle();
+        let context = self.context();
+        // A `Content-Length` with no body behind it may leave the server waiting for the body: it has one to itself.
+        if raw.declared.is_none()
+            && raw
+                .operation
+                .as_deref()
+                .is_none_or(|operation| context.reads(operation))
+        {
+            let safe = matches!(raw.method.as_str(), "GET" | "HEAD" | "OPTIONS" | "QUERY");
+            return self
+                .pool
+                .lend(&context, false, false, |server, number| {
+                    let (answer, left) = context.raw_in(server, number, raw, true, true)?;
+                    let lent = Lent::after(&answer, left, safe);
+                    Ok((answer, lent))
+                })
+                .map(Rc::new);
+        }
+        let (number, server) = self.pool.open(&context, &[], false, false)?;
+        let (answer, _) = context.raw_in(&server, number, raw, true, false)?;
+        self.pool.hold(number, server);
         Ok(Rc::new(answer))
     }
 }
@@ -872,68 +944,22 @@ impl Driver for HttpDriver {
         if request.state == State::Shared {
             let number = self.shared_server()?;
             let context = self.context();
-            let answer = context.send_in(&self.servers[&number], number, request, false)?;
+            let (answer, _) = self.pool.on(number, |server| {
+                context.send_in(server, number, request, false, false)
+            })?;
             return Ok(Rc::new(answer));
         }
-        self.settle();
-        let empty = matches!(request.state, State::Empty | State::WithoutSetup);
-        let (number, root) = self.runner.open(empty)?;
-        let context = self.context();
-        let server = context.start(&root, &request.env, request.state == State::Empty)?;
-        let answer = context.send_in(&server, number, request, true)?;
-        self.servers.insert(number, server);
-        Ok(Rc::new(answer))
+        self.pool.send(&self.context(), request).map(Rc::new)
     }
 
     fn send_many(&mut self, requests: &[Request]) -> Result<Vec<Rc<Answer>>, RunError> {
-        self.settle();
-        let first = self.runner.reserve_many(requests.len());
-        let context = self.context();
-        let run_one = |at: usize| -> Result<Answer, RunError> {
-            let number = first + at;
-            let result = context
-                .send_fresh(number, &requests[at])
-                .map(|(answer, _server)| answer);
-            context.runner.release_now(number);
-            result
-        };
-        let jobs = self.runner.jobs().min(requests.len()).max(1);
-        let slots: Vec<Mutex<Option<Result<Answer, RunError>>>> =
-            requests.iter().map(|_| Mutex::new(None)).collect();
-        let next = AtomicUsize::new(0);
-        thread::scope(|scope| {
-            for _ in 0..jobs {
-                scope.spawn(|| loop {
-                    let at = next.fetch_add(1, Ordering::Relaxed);
-                    if at >= requests.len() {
-                        break;
-                    }
-                    let result = run_one(at);
-                    *slots[at].lock().unwrap_or_else(PoisonError::into_inner) = Some(result);
-                });
-            }
-        });
-        slots
-            .into_iter()
-            .map(|slot| {
-                slot.into_inner()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .unwrap_or_else(|| {
-                        Err(RunError::Spawn(
-                            "a request thread ended before its request".to_string(),
-                        ))
-                    })
-                    .map(Rc::new)
-            })
-            .collect()
+        self.pool.send_many(&self.context(), requests)
     }
 
     fn send_after(&mut self, earlier: &Answer, request: &Request) -> Result<Rc<Answer>, RunError> {
-        let number = earlier.sequence;
-        let context = self.context();
-        let server = self.running_server(number);
-        let answer = context.send_in(server, number, request, true)?;
-        Ok(Rc::new(answer))
+        self.pool
+            .send_after(&self.context(), earlier.sequence, request)
+            .map(Rc::new)
     }
 
     fn send_together(
@@ -941,44 +967,25 @@ impl Driver for HttpDriver {
         after: Option<&Answer>,
         requests: &[Request],
     ) -> Result<Vec<Rc<Answer>>, RunError> {
-        let number = match after {
-            Some(earlier) => earlier.sequence,
-            None => {
-                self.settle();
-                let (number, root) = self.runner.open(false)?;
-                let env = requests
-                    .first()
-                    .map_or_default(|request| request.env.clone());
-                let server = self.context().start(&root, &env, false)?;
-                self.servers.insert(number, server);
-                number
-            }
-        };
-        let context = self.context();
-        let server = self.running_server(number);
-        let answers: Vec<Result<Answer, RunError>> = thread::scope(|scope| {
-            let handles: Vec<_> = requests
-                .iter()
-                .map(|request| scope.spawn(|| context.send_in(server, number, request, false)))
-                .collect();
-            handles
-                .into_iter()
-                .map(|handle| {
-                    handle.join().unwrap_or_else(|_| {
-                        Err(RunError::Spawn("a request thread panicked".to_string()))
-                    })
-                })
-                .collect()
-        });
-        answers
-            .into_iter()
-            .map(|answer| answer.map(Rc::new))
-            .collect()
+        let after = after.map(|answer| answer.sequence);
+        self.pool.send_together(&self.context(), after, requests)
     }
 
     fn keep(&mut self, answer: &Answer) {
-        self.kept.insert(answer.sequence);
+        self.pool.keep(answer.sequence);
         self.runner.keep(answer.sequence);
+    }
+
+    fn restart(&mut self) {
+        self.pool.restart(&self.runner);
+    }
+
+    fn servers(&self) -> Option<Servers> {
+        Some(self.pool.tally())
+    }
+
+    fn take_differences(&mut self) -> Vec<String> {
+        self.pool.take_differences()
     }
 
     fn state_of(&self, answer: &Answer) -> Result<String, RunError> {

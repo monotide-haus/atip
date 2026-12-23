@@ -7,15 +7,16 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::LazyLock;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
 use atip::http::{Access, Call, Deployment, Framed, Head, Refusal, Response, Target};
 use atip::{Binding, Catalog, Envelope, Error};
 
-use crate::{meta, outgoing, run, seeded, Reply, DESCRIBED, TOOL};
+use crate::{meta, outgoing, run, seeded, served, Reply, DESCRIBED, TOOL};
 
 /// The base every route of the fake hangs under.
 pub const BASE: &str = "/fake";
@@ -30,8 +31,15 @@ const MAX_AGE: u64 = 300;
 pub static CATALOG: LazyLock<Catalog> =
     LazyLock::new(|| DESCRIBED.catalog.project(Binding::Http, false));
 
+/// The `schema` requests this process has got (`httpFailsThirdSchema`).
+static SCHEMAS: AtomicU32 = AtomicU32::new(0);
+
+/// When the server started serving (`httpWarmingUp`).
+static STARTED: LazyLock<Instant> = LazyLock::new(Instant::now);
+
 /// Serves every connection of `listener` on a thread of its own, until the process is signalled.
 pub fn serve(listener: &TcpListener) {
+    LazyLock::force(&STARTED);
     for stream in listener.incoming().flatten() {
         std::thread::spawn(move || answer(stream));
     }
@@ -141,7 +149,18 @@ fn answer(stream: TcpStream) {
     let Some(received) = read_head(&mut reader) else {
         return;
     };
+    served("request");
     let mut writer = stream;
+    // `httpWarmingUp`: for its first 300 ms the server answers everything, its readiness probe too, with `503`.
+    if seeded("httpWarmingUp") && STARTED.elapsed() < Duration::from_millis(300) {
+        let warming = Response {
+            status: 503,
+            headers: Vec::new(),
+            body: String::new(),
+        };
+        write(&mut writer, &warming, false);
+        return;
+    }
     let response = process(&received, &mut reader);
     write(&mut writer, &response, received.method == "HEAD");
 }
@@ -292,6 +311,24 @@ fn process(received: &Received, reader: &mut BufReader<TcpStream>) -> Response {
         response
             .headers
             .retain(|(name, _)| !name.eq_ignore_ascii_case("www-authenticate"));
+    }
+    // `httpBareFailure`: the handler of a body that is not JSON fails, and prints the credential it was asked with in
+    // the body and on stderr, as a debug page and a request log do.
+    if seeded("httpBareFailure") && response.body.contains("NOT_JSON") {
+        let credential = received.header("authorization").unwrap_or_default();
+        eprintln!("the handler panicked on a body sent with {credential}");
+        response.status = 500;
+        response.headers = vec![("Content-Type", "text/plain".to_string())];
+        response.body = format!("boom\u{1b} for {credential}");
+    }
+    // `httpFailsThirdSchema`: a process fails the third `schema` request it gets, and no other.
+    if seeded("httpFailsThirdSchema")
+        && received.target.contains("/schema")
+        && SCHEMAS.fetch_add(1, Ordering::Relaxed) == 2
+    {
+        response.status = 500;
+        response.headers = vec![("Content-Type", "text/plain".to_string())];
+        response.body = "worn out".to_string();
     }
     response
 }

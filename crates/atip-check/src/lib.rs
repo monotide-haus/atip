@@ -2,7 +2,7 @@
 //!
 //! The checks talk to the tool through a driver of its binding (`driver`): a request `{operation, arguments}` in, the
 //! answer and the facts of the transport out. The CLI driver feeds argv to the binary and reads its stdout, stderr, exit
-//! status and the files it changes; the HTTP driver starts it as a server per sequence and reads the status, the headers
+//! status and the files it changes; the HTTP driver starts it as a server and reads the status, the headers
 //! and the body of each request the catalog's routes fold a step into (`{base}/{surface}/…`, ATIP-0037 4); the MCP
 //! driver starts it as an MCP server and reads its tool results. The checker knows nothing of the tool's source or of
 //! the framework it is built with. Its own command line follows the contract at L2 (ATIP 2.0 CLI L2), so it is checked

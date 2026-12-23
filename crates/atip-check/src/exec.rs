@@ -796,6 +796,11 @@ impl Runner {
         self.release(&mut self.lock(), number);
     }
 
+    /// Says the request of sequence `number` has ended: it is removed once the next sequence opens, unless kept.
+    pub fn finish(&self, number: usize) {
+        self.lock().finished.push(number);
+    }
+
     /// The one sequence every shared request uses, made at the first: its number, its directory, and whether it was made
     /// now.
     pub fn shared_sequence(&mut self) -> Result<(usize, PathBuf, bool), RunError> {
