@@ -1,21 +1,6 @@
 ---
 touches: []
 waive:
-  - rule: prose.code-citation
-    section: outcome
-    reason: "Member names and codes are the contract terms a tool author writes."
-  - rule: prose.code-citation
-    section: flow
-    reason: "Argument names and codes are what a caller sends and reads."
-  - rule: prose.code-citation
-    section: detail
-    reason: "Member names, codes and sections are the contract being changed."
-  - rule: prose.code-citation
-    section: acceptance
-    reason: "Codes and member names are what the checks observe."
-  - rule: prose.code-citation
-    section: questions
-    reason: "Each assumption is about a named member or section."
   - rule: prose.length
     section: detail
     reason: "Two additions to the contract, each with its rules, its library surface and its checks."
@@ -47,6 +32,8 @@ A destructive operation previews, then commits with the preview's `planDigest`, 
 - **F7:** A text shows a long identifier in eight digits → the caller gives them as an argument → the one thing they fit is used, or the request is refused with longer digits.
 
 ## Step detail
+
+User names: `planMemory`, `meta.contractVersion`, `contractVersion`, `data.planDigest`, `/planDigest`, `meta.context`, `meta.next`, `.git/`, `@monotide/atip`, `L2.destructive-preview`, `L0.refusal-effects`.
 
 ### F1 The declaration
 
