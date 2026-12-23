@@ -2,7 +2,7 @@
 //! state (the working directory), as an MCP server over stdio, with the `atip` crate's MCP adapter (`atip::mcp`): the
 //! three umbrella tools by effect, the order of ATIP-0039 1.1, the envelope in `structuredContent` and as text,
 //! `isError`, one progress notification per stream event when the caller gives a token, the Skills extension over the
-//! guide, and the Tasks extension over `jobs.create` and its monitor `jobs.get`. It speaks MCP `2026-07-28` alone: every
+//! guide, and the Tasks extension over `jobs.create`, `backups.create` and their monitors. It speaks MCP `2026-07-28` alone: every
 //! request carries the protocol fields in `_meta` ([`atip::mcp::protocol_error`] refuses the others), there is no
 //! handshake, and `server/discover` describes the server. Each seed named `mcp…` breaks one rule of the binding; the
 //! seeds named `parity…` make the MCP binding answer otherwise than the CLI.

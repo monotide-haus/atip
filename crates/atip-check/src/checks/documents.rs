@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 
 use serde_json::Value;
 
+use atip::catalog::RESERVED_ARGUMENTS;
 use atip::schema::Shape;
 
 use super::{Ctx, Known};
@@ -16,6 +17,8 @@ use crate::report::Detail;
 /// Runs the checks of this module over every answer of the run.
 pub fn run(ctx: &mut Ctx<'_>) {
     let answers = ctx.answers.clone();
+    // the findings of `L0.step-secrets`: a step the run saw many times is one finding
+    let mut secrets = BTreeSet::new();
     for answer in &answers {
         // The runs of `L0.no-env-switch` under a changed environment or on a terminal are judged by it alone.
         if is_variation(answer) {
@@ -35,6 +38,12 @@ pub fn run(ctx: &mut Ctx<'_>) {
         registered(ctx, answer);
         if ctx.runs("L0.refusal-effects") {
             refusal_effects(ctx, answer);
+        }
+        if ctx.runs("L1.constraints") {
+            undeclared_constraint(ctx, answer);
+        }
+        if ctx.runs("L0.step-secrets") {
+            step_secrets(ctx, answer, &mut secrets);
         }
         if ctx.runs("L0.answers") || ctx.runs("L1.answers") {
             rules(ctx, answer);
@@ -527,6 +536,70 @@ fn refusal_effects(ctx: &mut Ctx<'_>, answer: &Answer) {
                 answer.changes.join(", ")
             ),
         );
+    }
+}
+
+/// `L1.constraints`, over every answer: a refusal that says a constraint is broken comes from an operation whose
+/// document declares one (ATIP-0023 1.1).
+fn undeclared_constraint(ctx: &mut Ctx<'_>, answer: &Answer) {
+    if answer.reason() != Some("CONSTRAINT")
+        || answer.code() != Some("INPUT_INVALID")
+        || !answer.refused()
+    {
+        return;
+    }
+    let Some(id) = answer.meta()["operation"].as_str() else {
+        return;
+    };
+    let undeclared = ctx
+        .op(id)
+        .is_some_and(|op| op["constraints"].as_array().is_none_or(Vec::is_empty));
+    if undeclared {
+        ctx.fail_at(
+            "L1.constraints",
+            answer,
+            format!("{id} refused with INPUT_INVALID, reason CONSTRAINT, and its document declares no constraints"),
+        );
+    }
+}
+
+/// `L0.step-secrets`: no step a caller can follow, an `error.hint` or a detail's `hint` that names an operation, or one
+/// of `meta.next`, carries a secret in an argument (ATIP-0006 1.1). A reserved argument (ATIP-0019 4.1) holds none, nor
+/// does a value of a closed set. A finding names the argument, never its value, and not the request, which may have
+/// been such a step.
+fn step_secrets(ctx: &mut Ctx<'_>, answer: &Answer, seen: &mut BTreeSet<String>) {
+    const ID: &str = "L0.step-secrets";
+    let Some(envelope) = answer.envelope() else {
+        return;
+    };
+    let error = &envelope["error"];
+    let hints = std::iter::once(error)
+        .chain(error["details"].as_array().into_iter().flatten())
+        .map(|error| &error["hint"]);
+    for step in hints.chain(envelope["meta"]["next"].as_array().into_iter().flatten()) {
+        let (Some(operation), Some(arguments)) =
+            (step["operation"].as_str(), step["arguments"].as_object())
+        else {
+            continue;
+        };
+        for (name, value) in arguments {
+            if RESERVED_ARGUMENTS
+                .iter()
+                .any(|reserved| reserved.name == name)
+                || !atip::holds_secret(name, value)
+                || ctx.arguments(operation).iter().any(|argument| {
+                    atip::catalog::name_of(argument) == name
+                        && atip::catalog::value_type_of(argument) == "enum"
+                })
+            {
+                continue;
+            }
+            let message =
+                format!("a followable step of {operation} carries a secret in its argument {name}");
+            if seen.insert(message.clone()) {
+                ctx.fail(ID, Detail::new("step-secrets", message));
+            }
+        }
     }
 }
 

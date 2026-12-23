@@ -13,7 +13,14 @@ use crate::report::{CheckResult, Detail};
 
 /// Runs the checks of this module.
 pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
-    if !ctx.deep || ctx.catalog.is_none() {
+    if !ctx.deep {
+        return Ok(());
+    }
+    // its requests are the fixture's, so it needs no catalog
+    if ctx.runs("L0.unverifiable") {
+        unverifiable(ctx)?;
+    }
+    if ctx.catalog.is_none() {
         return Ok(());
     }
     if ctx.runs("L1.steps") {
@@ -48,6 +55,9 @@ pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
     }
     if ctx.runs("L2.stream") {
         stream(ctx)?;
+    }
+    if ctx.runs("L2.stream-resume") {
+        stream_resume(ctx)?;
     }
     if ctx.runs("L2.skills") {
         skills(ctx)?;
@@ -878,13 +888,7 @@ pub(crate) fn check_static(ctx: &mut Ctx<'_>) {
     }
     if ctx.runs("L2.stream") {
         const ID: &str = "L2.stream";
-        let ops = operations_where(ctx, |op, _| {
-            op["outputs"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .any(|output| output["kind"] == "stream")
-        });
+        let ops = operations_where(ctx, |op, _| streams(op));
         if ops.is_empty() {
             ctx.set(ID, CheckResult::Unsupported);
         } else {
@@ -899,6 +903,25 @@ pub(crate) fn check_static(ctx: &mut Ctx<'_>) {
                         ctx,
                         ID,
                         format!("{op} streams and the fixture lists no request of it"),
+                    );
+                }
+            }
+        }
+    }
+    if ctx.runs("L2.stream-resume") {
+        const ID: &str = "L2.stream-resume";
+        let ops = operations_where(ctx, resumable);
+        if ops.is_empty() {
+            ctx.set(ID, CheckResult::Unsupported);
+        } else {
+            for op in ops {
+                if ctx.fixture.is_not_run(&op) {
+                    ctx.skip(ID, format!("{op}: stream: notRun"));
+                } else if ctx.fixture.entries(&op).ok.is_empty() {
+                    missing(
+                        ctx,
+                        ID,
+                        format!("{op} resumes a stream and the fixture lists no ok request of it"),
                     );
                 }
             }
@@ -1416,13 +1439,7 @@ fn work(ctx: &mut Ctx<'_>) -> Res<()> {
 /// the stream is one plain failure envelope (ATIP-0045 1, ATIP-0048 1, ATIP-0054 1.1).
 fn stream(ctx: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L2.stream";
-    let ops = operations_where(ctx, |op, _| {
-        op["outputs"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .any(|output| output["kind"] == "stream")
-    });
+    let ops = operations_where(ctx, |op, _| streams(op));
     if ops.is_empty() {
         ctx.set(ID, CheckResult::Unsupported);
         return Ok(());
@@ -1470,6 +1487,185 @@ fn stream(ctx: &mut Ctx<'_>) -> Res<()> {
                     refused.outcome_words()
                 ),
             );
+        }
+    }
+    Ok(())
+}
+
+/// Whether the operation has a stream output.
+fn streams(op: &Value) -> bool {
+    op["outputs"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|output| output["kind"] == "stream")
+}
+
+/// A stream a caller can resume: the operation declares `cursor` (ATIP-0045 1.4).
+fn resumable(op: &Value, arguments: &[Value]) -> bool {
+    streams(op) && takes(arguments, "cursor")
+}
+
+/// The events a stream answered, each with its `id`: the `event` lines' `data`; on MCP the message of each progress
+/// notification, which carries no `id` (ATIP-0054 1.2).
+fn events(answer: &Answer) -> Vec<(Option<&str>, &Value)> {
+    match answer.mcp() {
+        Some(exchange) => exchange
+            .progress()
+            .into_iter()
+            .map(|note| (None, &note["params"]["message"]))
+            .collect(),
+        None => answer
+            .documents
+            .iter()
+            .filter(|line| line["type"] == "event")
+            .map(|line| (line["id"].as_str(), &line["data"]))
+            .collect(),
+    }
+}
+
+/// `L2.stream-resume`: a stream operation that declares `cursor` refuses one it never gave with `CURSOR_INVALID` before
+/// any event, and goes on after the event whose `id` it is given as `cursor`. MCP carries no event id: there the stream
+/// goes on from the `meta.page.nextCursor` of two events (ATIP-0045 1.4).
+fn stream_resume(ctx: &mut Ctx<'_>) -> Res<()> {
+    const ID: &str = "L2.stream-resume";
+    let ops = operations_where(ctx, resumable);
+    if ops.is_empty() {
+        ctx.set(ID, CheckResult::Unsupported);
+        return Ok(());
+    }
+    let mcp = ctx.binding == atip::Binding::Mcp;
+    for op in ops {
+        if ctx.fixture.is_not_run(&op) {
+            ctx.skip(ID, format!("{op}: stream: notRun"));
+            continue;
+        }
+        let Some(invocation) = ctx.fixture.entries(&op).ok.first().cloned() else {
+            missing(
+                ctx,
+                ID,
+                format!("{op} resumes a stream and the fixture lists no ok request of it"),
+            );
+            continue;
+        };
+        let mut request = Request::new(op.clone(), invocation.arguments);
+        if mcp {
+            request = request.with_progress();
+        }
+        let unknown = ctx.send(
+            &request
+                .clone()
+                .with("cursor", json!("atip-check-unknown-cursor")),
+        )?;
+        if unknown.code() != Some("CURSOR_INVALID")
+            || !unknown.refused()
+            || unknown.is_stream()
+            || !events(&unknown).is_empty()
+        {
+            ctx.fail_at(
+                ID,
+                &unknown,
+                format!(
+                    "an unknown cursor answered {}, not a CURSOR_INVALID refusal before the stream",
+                    unknown.outcome_words()
+                ),
+            );
+        }
+        let first = ctx.send(&request)?;
+        // a stream that was cut off without its end line is `L2.stream`'s
+        if first.is_stream() && first.envelope().is_none() {
+            continue;
+        }
+        ctx.keep(&first);
+        if !ctx.listed_ok(ID, &first) {
+            continue;
+        }
+        let all = events(&first);
+        // what the resumed stream starts after, and the cursor it is asked with
+        let (at, cursor) = if mcp {
+            if all.len() < 2 || !takes(&ctx.arguments(&op), "limit") {
+                ctx.note(
+                    ID,
+                    format!("{op}: resuming was not tried: it needs two events and limit"),
+                );
+                continue;
+            }
+            let two = ctx.send_after(&first, &request.clone().with("limit", json!(2)))?;
+            let Some(cursor) = two.meta()["page"]["nextCursor"].as_str() else {
+                if all.len() > 2 {
+                    ctx.fail_at(
+                        ID,
+                        &two,
+                        "a stream bounded by limit 2 answered no meta.page.nextCursor to go on from",
+                    );
+                }
+                continue;
+            };
+            (1, cursor.to_string())
+        } else {
+            let Some((at, cursor)) = all
+                .iter()
+                .enumerate()
+                .filter_map(|(at, (id, _))| id.map(|id| (at, id)))
+                .nth(1)
+            else {
+                ctx.note(
+                    ID,
+                    format!(
+                        "{op}: resuming was not tried: the stream has not two events with an id"
+                    ),
+                );
+                continue;
+            };
+            (at, cursor.to_string())
+        };
+        let resumed = ctx.send_after(&first, &request.with("cursor", Value::String(cursor)))?;
+        let expected = all.get(at + 1).map(|(_, data)| *data);
+        if !resumed.succeeded() || events(&resumed).first().map(|(_, data)| *data) != expected {
+            ctx.fail_at(
+                ID,
+                &resumed,
+                format!(
+                    "resuming after event {} answered {}, not the stream from the event after it",
+                    at + 1,
+                    resumed.outcome_words()
+                ),
+            );
+        }
+    }
+    Ok(())
+}
+
+/// `L0.unverifiable`: a check that could examine nothing in its scope does not succeed: each `emptyScope` request of
+/// the fixture is `UNVERIFIABLE`, `refused: false` (ATIP-0002 3.3).
+fn unverifiable(ctx: &mut Ctx<'_>) -> Res<()> {
+    const ID: &str = "L0.unverifiable";
+    let fixture = ctx.fixture;
+    if fixture
+        .operations
+        .values()
+        .all(|entries| entries.empty_scope.is_empty())
+    {
+        ctx.set(ID, CheckResult::Unsupported);
+        return Ok(());
+    }
+    for (op, entries) in &fixture.operations {
+        if fixture.is_not_run(op) && !entries.empty_scope.is_empty() {
+            ctx.skip(ID, format!("{op}: emptyScope: notRun"));
+            continue;
+        }
+        for invocation in &entries.empty_scope {
+            let answer = ctx.send(&Request::new(op.clone(), invocation.arguments.clone()))?;
+            if answer.code() != Some("UNVERIFIABLE") || answer.refused() {
+                ctx.fail_at(
+                    ID,
+                    &answer,
+                    format!(
+                        "a check of a scope that holds nothing answered {}, not UNVERIFIABLE with refused: false",
+                        answer.outcome_words()
+                    ),
+                );
+            }
         }
     }
     Ok(())

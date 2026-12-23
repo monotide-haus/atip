@@ -84,9 +84,10 @@ verdict) or `SHOULD` (an advisory; reported, never failing). Each run reports, p
 A level is passed (the checker's verdict, evidence for a claim and not the claim) when no MUST check fails **and** no
 MUST check of that level is `unprovided`: a tool cannot pass by withholding fixtures. `unsupported` is decided from
 the tool's catalog (an operation without `batch` makes the batch check `unsupported`), never from the fixture: a
-fixture can name what to run, not declare a feature absent. One exception: whether an HTTP deployment takes a credential
+fixture can name what to run, not declare a feature absent. Two exceptions: whether an HTTP deployment takes a credential
 is the deployment's, and no catalog says it (ATIP-0017 1.1), so `L0.http-authentication` is `unsupported` when the
-fixture's `serve.http` entry gives no `credentials`. A SHOULD check whose subject the run never met is
+fixture's `serve.http` entry gives no `credentials`; and no catalog says which operation is a check (ATIP-0002 3.3), so
+`L0.unverifiable` is `unsupported` when the fixture gives no `emptyScope`. A SHOULD check whose subject the run never met is
 `unsupported`; a MUST check is never `unsupported` that way. `entailed` does not fail the level when every rule it names
 passed in the same run; it is never reported as `pass`, because nothing exercised the rule itself.
 
@@ -154,12 +155,13 @@ The exit is judged by ATIP-0011 Table T3: 0 for `ok: true`, 2 for a refusal, 1 f
 
 - **Default: interface mode.** The checks that judge the documents of a few ordinary requests, all in **one shared copy**
   of the fixture state: `--version`; an unknown operation in JSON and in text mode; a bare request; the tree and the
-  registries; the probe, with an unknown option before and after `--json` and after `--`; from L1 `--help` and
-  `--help --json`; last, the control run of the first `missingValue` request. One copy serves them all because none of
+  registries; the probe, with an unknown option before and after `--json` and after `--`; `--help` (and `schema --json`
+  when its first line names it) and from L1 `--help --json`; last, the control run of the first `missingValue` request. One copy serves them all because none of
   them writes by the contract, and the one request that might if the tool broke it runs last. The report says
   `mode: interface` and names the checks it did not run in `deepChecks`; its verdict is "interface checks passed",
   never that the level is met. The interface checks are `L0.envelope`, `L0.no-null`, `L0.compact`, `L0.contract`,
-  `L0.outcome`, `L0.error-class`, `L0.registry`, `L0.unknown-operation`, `L1.unknown-operation`,
+  `L0.outcome`, `L0.error-class`, `L0.registry`, `L0.unknown-operation`, `L1.unknown-operation`, `L0.step-secrets`,
+  `L0.help-schema`,
   `L0.bare`, `L1.bare`, `L1.unknown-argument`,
   `L1.version`, `L1.version-format`, `L0.text-refusal`, `L0.json-mode`, `L0.one-document`, `L0.stderr`,
   `L0.stderr-quiet`, `L0.no-prompt` (the control run only), `L1.tree`, `L1.help-line`, `L1.help-json` and
@@ -326,9 +328,14 @@ which the driver renders for its binding:
       "missingValue": [{"operation": "items.get", "arguments": {}}],
       "domainRejects": {"id": ["a b", "a/b"]}
     },
+    "items.check": {
+      "ok": [{"operation": "items.check", "arguments": {"tag": "red"}}],
+      "emptyScope": [{"operation": "items.check", "arguments": {"tag": "green"}}]
+    },
     "items.create": {
       "ok": [{"operation": "items.create", "arguments": {"name": "gamma", "size": 3, "tag": ["red"]}}],
-      "batchFailsAt": [{"input": [{"name": "delta", "size": 1}, {"name": "alpha", "size": 9}, {"name": "epsilon"}], "index": 1}]
+      "batchFailsAt": [{"input": [{"name": "delta", "size": 1}, {"name": "alpha", "size": 9}, {"name": "epsilon"}], "index": 1}],
+      "keyedBatches": [[{"name": "zeta", "idempotencyKey": "batch-zeta"}, {"name": "eta", "idempotencyKey": "batch-eta"}]]
     },
     "items.purge": {"preview": [{"operation": "items.purge", "arguments": {"below": 10}}]},
     "jobs.create": {
@@ -351,7 +358,7 @@ which the driver renders for its binding:
 | `serve.mcp` | How the MCP driver starts the tool as an MCP server over stdio (§3.5): `argv` after the binary and `env`. Required on MCP. |
 | `registry` | `"from-schema"` (the tool's `schema` registries, compared with nothing) or a list of `{code, refused, retryable, reasons?}` the tool's registry must equal. |
 | `warnings` | The warning codes the tool registers, when it answers no warning registry. |
-| `operations.<id>.ok` | Requests that succeed in the fixture state. |
+| `operations.<id>.ok` | Requests that succeed in the fixture state. `L2.stream-resume` resumes the first of a stream operation that declares `cursor`. |
 | `operations.<id>.missingValue` | Requests that leave a required value out (`L0.no-prompt`). |
 | `operations.<id>.paged` | Requests that answer `meta.page.nextCursor` in the fixture state (`L1.paging`). |
 | `operations.<id>.fields` | Field selections, each given as `fields` to the first `ok` request (`L1.fields`). |
@@ -359,6 +366,8 @@ which the driver renders for its binding:
 | `operations.<id>.preview` | Preview requests of a destructive operation (`L2.destructive-*`); `L2.destructive-key` sends the first. |
 | `operations.<id>.allowedEffects` | Paths a successful `read` with an `effectNote` may change (`L0.effects`). |
 | `operations.<id>.batchFailsAt` | Batches that stop during execution at `index` (`L2.batch`). |
+| `operations.<id>.emptyScope` | Requests of a check operation whose scope holds nothing, each answered `UNVERIFIABLE` (`L0.unverifiable`). |
+| `operations.<id>.keyedBatches` | Batches, each a list of input documents that carry an `idempotencyKey`, that succeed: each is sent twice (`L2.idempotency-key`, CLI). An operation that declares `input.batch` and `idempotencyKey` and lists none is `unprovided`. |
 | `operations.<id>.async` | The request that starts accepted work, the variable the tool's test build reads to pick its worker's outcome, and the outcomes that worker supports (`L2.work`). `L2.dry-run`, `L2.dry-run-key` and `L2.idempotency-key` send this request, else the first `ok` one. |
 | `search` | Queries whose expected operation is among the first five of the `schema` search (`L1.search`). |
 
@@ -411,6 +420,9 @@ only".
 | L0.mcp-discover | M | I | MCP only | `server/discover` answers a result of `resultType` `"complete"` with `supportedVersions` `["2026-07-28"]`, `capabilities`, `cacheScope` `"public"` and an integer `ttlMs` | ATIP-0012 3.1 |
 | L0.http-order | M | D | HTTP only | a request with two faults is answered for the earlier step of ATIP-0038 Table T10: an invalid credential before the route, a missing caller before the method, the method before the media type, the media type before the query string, the query string before the size, the size before the body; a pair is judged where each fault alone was answered right | ATIP-0038 1 steps 1, 3, 4, 6, 7, 9 and 10 |
 | L0.effects | M | D | Outcome | `--help`, `--version` and successful reads change only what `allowedEffects` lists under an `effectNote` | ATIP-0008 1.1, 2 |
+| L0.unverifiable | M | D | Outcome | each `emptyScope` request of the fixture is `UNVERIFIABLE` with `refused: false` | ATIP-0002 3.3 |
+| L0.step-secrets | M | I | Steps | no followable step of any answer (`error.hint` or a detail's `hint` that names an operation, `meta.next`) carries a secret in an argument: one whose name says it holds a secret, or whose value has a well-known credential form (`atip::holds_secret`), a reserved argument and a value of a closed set excepted; a finding names the argument, never its value | ATIP-0006 1.1 |
+| L0.help-schema | M | I | CLI only | when the first line of the root `--help` names `<tool> schema --json`, that call succeeds | ATIP-0035 1.3 |
 
 ### L1
 
@@ -421,12 +433,12 @@ only".
 | L1.unknown-argument | M | I | CLI only | the probe with an undeclared long option (alone, joined to a value, before a word) and with an unused short letter is refused with `UNKNOWN_ARGUMENT`, a pointer at the name, and `expected` listing the declared arguments | ATIP-0024 1.1; ATIP-0033 2.4 |
 | L1.version | M | I | CLI only | `--version` exits 0, prints on stdout, nothing on stderr | ATIP-0035 1.1 |
 | L1.version-format | S | I | CLI only | `--version` prints one line `<tool> <version>` | ATIP-0035 1.1 |
-| L1.http-method | M | I | HTTP only | `OPTIONS` carries `Link: <{base}/{surface}/openapi.json>; rel="service-desc"`; every response on a route that takes `QUERY` (except a `401` `MISSING`) carries `Accept-Query: application/json`; `POST` to `/{surface}/openapi.json` is `405` with `Allow: GET, HEAD, OPTIONS` | ATIP-0037 2.2, 2.3; ATIP-0052 1.2 |
+| L1.http-method | M | I | HTTP only | `OPTIONS` carries `Link: <{base}/{surface}/openapi.json>; rel="service-desc"`; every response on a route that takes `QUERY` (except a `401` `MISSING`) carries `Accept-Query: application/json`; `POST` to `/{surface}/openapi.json` is `405` with `Allow: GET, HEAD, OPTIONS`; the answer to a `QUERY` of a `paged` request with `meta.page.nextCursor` carries no `Link` with `rel="next"` (ATIP-0014 2) | ATIP-0037 2.2, 2.3; ATIP-0052 1.2 |
 | L1.http-authentication | M | I | HTTP only | `GET /{surface}/openapi.json` with the invalid credential is `401`, and without one answers where `schema` does | ATIP-0052 1.2 |
 | L1.mcp-tools-list | M | I | MCP only | `tools/list` is `read`, `write`, `destructive` in that order, each present only when the catalog has an operation of its effect, with the fixed description, the `inputSchema` whose `operation` is an `enum` of the ids of that effect in the catalog's order, `outputSchema` and ATIP-0040 Table T3b annotations and no other member (`title`, `execution`); the result has `resultType` `"complete"`, no `nextCursor`, an integer `ttlMs` of at least 0 and `cacheScope` `"public"` or `"private"` | ATIP-0040 4.1, 4.2 |
 | L1.mcp-unknown-tool | M | I | MCP only | a call of a tool that is none of the three (an operation id among them) is the JSON-RPC error `-32602` whose `data` is a refusal `OPERATION_NOT_FOUND` with `expected` the three names | ATIP-0040 1.2, ATIP-0013 3.1 |
 | L1.tree | M | I | Catalog | `schema` answers a valid tree of the run's binding at the claimed level or above, as the operation `schema` | ATIP-0022 1, 3.1, ATIP-0009 1.2 |
-| L1.catalog | M | D | Catalog | every `schema` answer is valid and the catalog has no problem of `atip::check::catalog_problems` (ATIP-0022 7, the derived `Input`, examples, schemas, registries, ATIP-0033 5.2, ATIP-0036 2, ATIP-0047 3) | ATIP-0022 7; ATIP-0033 5.2; ATIP-0036 2; ATIP-0047 3 |
+| L1.catalog | M | D | Catalog | every `schema` answer is valid and the catalog has no problem of `atip::check::catalog_problems` (ATIP-0022 7, the derived `Input`, examples, schemas, registries, a code of both registries with one `meaning`, ATIP-0033 5.2, ATIP-0036 2, ATIP-0047 3) | ATIP-0022 1.4, 7; ATIP-0033 5.2; ATIP-0036 2; ATIP-0047 3 |
 | L1.schema-answers | M | D | Catalog | every `schema` answer is what the catalog says for its arguments; each registry entry answers; what names nothing is refused at its argument's pointer | ATIP-0022 1, 1.3, 1.4 |
 | L1.no-state | M | D | Catalog | `schema` answers in an empty directory without fixture variables and writes nothing | ATIP-0022 2.1 |
 | L1.deterministic | S | D | Catalog | the tree and each operation document are the same bytes twice | ATIP-0022 2.1 |
@@ -440,7 +452,7 @@ only".
 | L1.input-type | M | D | Input | a value of another JSON type is refused at its pointer | ATIP-0019 1.1, ATIP-0024 1.1 |
 | L1.input-missing | M | D | Input | each required argument left out is refused at its pointer | ATIP-0024 1.1 |
 | L1.domains | M | D | Input | each value just outside a domain (and each `domainRejects`) is refused at its pointer; the bounds are accepted | ATIP-0024 1.1; ATIP-0020, ATIP-0019 2 |
-| L1.constraints | M | D | Input | a request breaking one constraint alone is refused with its code at one of its arguments; else `entailed` | ATIP-0023 1.1 |
+| L1.constraints | M | D | Input | a request breaking one constraint alone is refused with its code at one of its arguments; else `entailed`. No answer of the run refuses with `INPUT_INVALID` `CONSTRAINT` for an operation that declares no `constraints` | ATIP-0023 1.1 |
 | L1.validators | M | D | Input | every `rejects` document of every validator, in the state before `setup`, is refused with its code | ATIP-0023 1.1, ATIP-0024 1.1 |
 | L1.check-order | M | D | Input | an unknown argument is refused the same before `setup` as in the fixture state | ATIP-0024 1.1 |
 | L1.steps | M | D | Steps | every `next` step of a `read` the run saw runs through the driver without a stateless refusal | ATIP-0021 1.1 |
@@ -477,15 +489,16 @@ only".
 | L2.dry-run | M | D | Destructive | `dryRun: true` succeeds and changes nothing | ATIP-0042 1 |
 | L2.dry-run-key | M | D | Idempotency | for an operation that takes `dryRun` and `idempotencyKey`: the write under the key of a dry run does its work, and a dry run under the key of that write is not `IDEMPOTENCY_KEY_CONFLICT` | ATIP-0043 1 |
 | L2.destructive-key | M | D | Idempotency | for a `destructive` operation that takes `idempotencyKey`: a commit with a key commits after a preview without one and after a preview with the same one; the commit repeated with its key answers the first answer; a commit of another plan under its key is `IDEMPOTENCY_KEY_CONFLICT`; a preview under the key of a commit is not; two commits of one plan with one fresh key at once answer one commit; after a commit refused for a stale digest, the commit with the right digest under the same key commits | ATIP-0043 1; ATIP-0041 1.2 |
-| L2.idempotency-key | M | D | Idempotency | for an operation that is not `destructive`: a repeated key answers the first answer; a concurrent pair answers one result; another payload is `IDEMPOTENCY_KEY_CONFLICT` | ATIP-0043 1 |
+| L2.idempotency-key | M | D | Idempotency | for an operation that is not `destructive`: a repeated key answers the first answer; a concurrent pair answers one result; another payload is `IDEMPOTENCY_KEY_CONFLICT`. On the CLI, for one that also takes a batch: each `keyedBatches` entry sent again reports every item with the `status` and `data` of its first run and makes no new effect | ATIP-0043 1; ATIP-0047 2.5 |
 | L2.work | M | D | Work | accepted work leads with its monitor; driven to `done`, `failed` and the time limit, each ends as the core says; an unknown work id is a `NOT_FOUND` code | ATIP-0044 1 |
 | L2.stream | M | D | Stream | start, events and end by `atip::check::stream_problems` (on MCP the `end` line's envelope); a refusal before the stream is one plain envelope | ATIP-0045 1, 1.1; ATIP-0048 1; ATIP-0054 1.1 |
+| L2.stream-resume | M | D | Stream | for a stream operation that declares `cursor`, with its first `ok` request: a `cursor` the tool never gave is refused with `CURSOR_INVALID` and no stream item; the `id` of the second event, sent as `cursor`, goes on with the third. On MCP, whose events carry no `id`, the stream goes on from the `meta.page.nextCursor` of the request with `limit: 2` | ATIP-0045 1.4 |
 | L2.batch | M | D | CLI only | an all-`ok` batch succeeds; a stateless failure is refused at `/<index>/…` with no `data`; a batch whose last element is not an object is `NOT_OBJECT` at `/<index>` of that element; a stop is `BATCH_INCOMPLETE` with statuses | ATIP-0047 1.2, 2 |
 | L2.skills | M | D | Guide | `skills.list` answers without state and changes nothing; `skills.get` answers each guide it lists; an unknown id is refused at `/id` with `expected` | ATIP-0046 1; ATIP-0035 3 |
 | L2.guide-commands | M | D | Guide | every fenced step line of a guide (`{"operation", "arguments"}`) validates against its operation's `Input`; on the CLI, every fenced line that starts with the tool name parses as a request of the catalog | ATIP-0046 1.2; ATIP-0035 3 |
 | L2.http-accepted | M | D | HTTP only | a success of an operation with `async` is `202`, with `Location` naming the monitor's `GET` route when the monitor step renders to a `GET` | ATIP-0051 1.1 |
 | L2.mcp-progress | M | D | MCP only | a stream operation called with a `progressToken` sends one `notifications/progress` per event with that token, `progress` 1, 2, … and `message` the event's data as compact JSON; no call without a token gets one | ATIP-0054 1.2 |
-| L2.mcp-tasks | M | D | MCP only | when an operation has `async`, `server/discover` declares `io.modelcontextprotocol/tasks`; a client declaring it gets a `CreateTaskResult` (`resultType: "task"`, `status: "working"`) for accepted work and a `complete` result for a refusal before it; `tasks/get` drives the task to `"completed"` (with `isError` matching the outcome) or leaves it `"working"`, `tasks/cancel` acknowledges, and `subscriptions/listen` acknowledges and closes gracefully; an unknown `taskId` is `-32602`, and a task method without the capability is `-32021` | ATIP-0055 1.1, 2, 3.1 |
+| L2.mcp-tasks | M | D | MCP only | when an operation has `async`, `server/discover` declares `io.modelcontextprotocol/tasks`; a client declaring it gets a `CreateTaskResult` (`resultType: "task"`, `status: "working"`) for accepted work and a `complete` result for a refusal before it; `tasks/get` drives the task to `"completed"` (with `isError` matching the outcome) or leaves it `"working"`, `tasks/cancel` acknowledges, and `subscriptions/listen` acknowledges and closes gracefully; an unknown `taskId` is `-32602`, and a task method without the capability is `-32021`; no work id is reported under two monitors (ATIP-0055 2.2) | ATIP-0055 1.1, 2, 3.1 |
 | L2.mcp-skills | M | D | MCP only | the guides of `skills.list` and `skills.get` are also served through `io.modelcontextprotocol/skills` and `resources`: `server/discover` declares both and the first line of its `instructions` also names `skills.list` and `skills.get`; `skills/list` and `skills/get` match the `SKILL.md` files served by `resources/read`, `resources/list` lists them and `resources/templates/list` lists none; an unknown skill or resource is `-32602` | ATIP-0053 1, 2.1; ATIP-0040 3.1 |
 | L2.http-sse | M | D | HTTP only | an event stream is `200` for an operation with a stream output and never a refusal; each event one `event:` naming the line's `type` and one `data:` line, no other field, ended by a blank line | ATIP-0050 1.1, 1.2 |
 
@@ -510,16 +523,17 @@ run on the CLI.
 
 A check that never fails proves nothing, so every check is tested against a seeded violation of its rule. The
 checker's test suite has a **fake tool** (`crates/atip-check/fake-tool/`), an `atip/2` tool built on the crate `atip`
-whose catalog has every feature the checks need: paging, field selection, a destructive operation, accepted work, a
-stream, a batch, a server that does not end, a guide. `fake serve` serves the same operations over HTTP with the crate's
+whose catalog has every feature the checks need: paging, field selection, a destructive operation, accepted work under
+two monitors, a stream a caller can resume, a batch whose elements carry keys, a check over a scope that can hold
+nothing, a server that does not end, a guide. `fake serve` serves the same operations over HTTP with the crate's
 `atip::http`, the credential `Bearer fake-token` and `schema`, `skills.list` and `skills.get` open; with `FAKE_MCP` set
-it serves them as an MCP server over stdio with `atip::mcp`, speaking MCP `2026-07-28` alone. With no seeds it passes
 every check of L2 on the three
 bindings and the parity checks of its CLI with each server binding. A seed is a name in the file `<binary>.seeds` next
 to the binary; the test `seeds` copies the fake once per seed and asserts that the deep L2 run fails exactly the seed's
 check and every other MUST check passes or is `unsupported`. Every check has at least one seed: the core and CLI checks
 on the CLI, the HTTP checks (and `L0.outcome` read from the status) on HTTP, the MCP checks (and `L0.outcome` read from
 `isError`) on MCP, and the parity checks on the CLI with MCP; a sample of the core seeds runs on HTTP and on MCP too.
+`L0.help-schema`'s seed shows only on a tool without a tree, so it is judged at L0 beside the seed that removes the tree.
 `crates/atip-check/tests/seeds.rs` lists them. Examples:
 
 | Seed | Check that must fail |
@@ -543,6 +557,15 @@ on the CLI, the HTTP checks (and `L0.outcome` read from the status) on HTTP, the
 | `mcpTaskUnknownInternal`: `tasks/get` of an unknown `taskId` answers `-32603` instead of `-32602` | L2.mcp-tasks |
 | `mcpSkillDigestStale`: `skills/list` reports a digest that does not match `SKILL.md` | L2.mcp-skills |
 | `parityAnswerDiffers`: the MCP binding answers `items.get` with another size | L1.parity-answers |
+| `emptyScopeOk`: a check of an empty scope succeeds | L0.unverifiable |
+| `stepSecret`: a `next` step carries a credential as an argument | L0.step-secrets |
+| `helpNamesSchema`: a tool without a tree names `schema --json` in `--help` | L0.help-schema |
+| `streamResumeRepeats`: a resumed stream repeats the event it was given | L2.stream-resume |
+| `batchKeyIgnored`: the key of a batch element is not looked up | L2.idempotency-key |
+| `httpQueryLinkNext`: a `QUERY` answer carries `Link: rel="next"` | L1.http-method |
+| `warningMeaningDiffers`: a warning takes an error code's name for another meaning | L1.catalog |
+| `undeclaredConstraint`: an operation without `constraints` refuses with `CONSTRAINT` | L1.constraints |
+| `workIdShared`: two monitors report one work id | L2.mcp-tasks |
 
 ## 8. What the tool's own tests must cover
 
@@ -556,7 +579,7 @@ own tests must cover them and its CI must show the evidence:
 | Constraints and validators of writes beyond the fixture | the checker runs only listed requests | unit tests per validator predicate and per constraint |
 | A preview's `effects` are complete and a commit does exactly them | the checker sees files, not remote state | tool tests against fake stores |
 | Remote effects of reads and refusals | outside the snapshot | tests with fake backends asserting no calls |
-| Secrets never appear in errors, `next` or reports | the checker has no secrets to look for | tests that inject a known secret and grep all outputs |
+| Secrets never appear in errors, `next` or reports | the checker has no secrets to look for: `L0.step-secrets` sees only what the name or the form of a step's argument shows | tests that inject a known secret and grep all outputs |
 | Commit atomicity against concurrent changes | needs controlled interleaving | tool tests |
 | Idempotency keys: atomic reservation, a crash between the remote effect and recording it, retention expiry | needs fault injection and a controllable clock | tool tests against a fake backend |
 | A stream cut off mid-way leaves no half-applied state | the checker can only kill the process | tests that kill the stream writer between events |

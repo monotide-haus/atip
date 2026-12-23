@@ -122,6 +122,7 @@ const REGISTRY_VERDICT: &str = "registry.verdict";
 const REGISTRY_REASON: &str = "registry.reason-twice";
 const REGISTRY_MISSING: &str = "registry.core-code-missing";
 const WARNING_TWICE: &str = "registry.warning-twice";
+const REGISTRY_MEANING: &str = "registry.meaning-differs";
 
 const DOMAIN_TYPE: &str = "domain.value-type";
 const DOMAIN_KEYWORD: &str = "domain.keyword";
@@ -2293,6 +2294,16 @@ fn registry_problems(catalog: &Catalog, out: &mut Vec<String>) {
         out.push(bad(
             WARNING_TWICE,
             "warnings: a code appears twice (ATIP-0002 7 rule 13)",
+        ));
+    }
+    if catalog.warnings.iter().any(|warning| {
+        catalog.errors.iter().any(|entry| {
+            entry["code"] == warning["code"] && entry["meaning"] != warning["meaning"]
+        })
+    }) {
+        out.push(bad(
+            REGISTRY_MEANING,
+            "registry: a code of both registries has one meaning (ATIP-0022 1.4)",
         ));
     }
 }

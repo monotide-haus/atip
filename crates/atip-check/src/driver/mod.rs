@@ -58,6 +58,9 @@ pub struct Request {
     /// The request of an operation that does not end on its own (`notRun`): its answer is read up to its first
     /// document, then the request is ended.
     pub served: bool,
+    /// On MCP, the caller asks for the progress notifications of a stream (a `progressToken`, ATIP-0054 1.2); the other
+    /// bindings stream as they are.
+    pub progress: bool,
 }
 
 impl Request {
@@ -70,6 +73,7 @@ impl Request {
             env: Vec::new(),
             measure: false,
             served: false,
+            progress: false,
         }
     }
 
@@ -103,6 +107,13 @@ impl Request {
     #[must_use]
     pub fn until_first_document(mut self) -> Self {
         self.served = true;
+        self
+    }
+
+    /// The same request from a caller that wants each event of a stream.
+    #[must_use]
+    pub fn with_progress(mut self) -> Self {
+        self.progress = true;
         self
     }
 

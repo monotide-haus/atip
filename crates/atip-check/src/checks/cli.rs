@@ -48,7 +48,7 @@ pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
     version(ctx)?;
     text_refusal(ctx)?;
     probe_variants(ctx)?;
-    if ctx.runs("L1.help-line") || ctx.runs("L2.help-guide") {
+    if ctx.runs("L0.help-schema") || ctx.runs("L1.help-line") || ctx.runs("L2.help-guide") {
         help_line(ctx)?;
     }
     if ctx.runs("L1.help-json") {
@@ -89,6 +89,9 @@ pub fn run_after(ctx: &mut Ctx<'_>) -> Res<()> {
     }
     if ctx.runs("L2.batch") {
         batch(ctx)?;
+    }
+    if ctx.runs("L2.idempotency-key") {
+        keyed_batches(ctx)?;
     }
     if ctx.runs("L0.effects") {
         text_effects(ctx)?;
@@ -514,25 +517,40 @@ fn switch_again(ctx: &mut Ctx<'_>, tried: &mut bool) -> Res<()> {
 }
 
 /// `L1.help-line`, `L2.help-guide`: the first line of the root `--help` names `<tool> schema --json` and, at L2,
-/// `<tool> skills list` and `<tool> skills get <ID>` (ATIP-0035 1.3).
+/// `<tool> skills list` and `<tool> skills get <ID>`. `L0.help-schema`: a first line that names `<tool> schema --json`
+/// is followed once, and the call answers a success (ATIP-0035 1.3).
 fn help_line(ctx: &mut Ctx<'_>) -> Res<()> {
     let answer = send_call(ctx, &Call::new(["--help"]))?;
     let text = stdout(&answer);
     let first = text.lines().next().unwrap_or_default().to_string();
     let tool = ctx.tool_name().to_string();
-    if answer.cli().exit != Exit::Code(0) {
+    if ctx.runs("L1.help-line") && answer.cli().exit != Exit::Code(0) {
         ctx.fail_at(
             "L1.help-line",
             &answer,
             format!("--help exited {:?}", answer.cli().exit),
         );
     }
-    if !first.contains(&format!("{tool} schema --json")) {
+    let schema = first.contains(&format!("{tool} schema --json"));
+    if ctx.runs("L1.help-line") && !schema {
         ctx.fail_at(
             "L1.help-line",
             &answer,
             format!("the first line of --help, {first:?}, does not name `{tool} schema --json`"),
         );
+    }
+    if ctx.runs("L0.help-schema") && schema {
+        let described = send_call(ctx, &Call::new(["schema", "--json"]))?;
+        if !described.succeeded() {
+            ctx.fail_at(
+                "L0.help-schema",
+                &described,
+                format!(
+                    "the first line of --help names `{tool} schema --json`, which answered {}",
+                    described.outcome_words()
+                ),
+            );
+        }
     }
     if ctx.runs("L2.help-guide") {
         let unnamed: Vec<String> = [
@@ -1362,8 +1380,110 @@ fn item(arguments: &Map<String, Value>) -> Value {
     )
 }
 
-/// Static fixture-coverage check for CLI-only `L2.batch` (issue #180).
+/// The call of operation `id` with the batch `items`.
+fn batch_call(id: &str, items: &Value) -> Call {
+    let mut words: Vec<String> = atip::id::words(id).map(str::to_string).collect();
+    words.push(format!("--input={items}"));
+    words.push("--json".to_string());
+    Call::new(words)
+}
+
+/// The operations that take a batch whose elements carry an `idempotencyKey` of their own.
+fn keyed_batch_operations(ctx: &Ctx<'_>) -> Vec<String> {
+    ctx.operation_ids()
+        .into_iter()
+        .filter(|id| {
+            ctx.op(id).is_some_and(|op| op["input"]["batch"] == true)
+                && ctx
+                    .arguments(id)
+                    .iter()
+                    .any(|argument| atip::catalog::name_of(argument) == "idempotencyKey")
+        })
+        .collect()
+}
+
+fn no_keyed_batches(ctx: &mut Ctx<'_>, id: &str) {
+    ctx.unprovided(
+        "L2.idempotency-key",
+        Detail::new(
+            "missing-fixture-entry",
+            format!("{id} takes a batch and idempotencyKey and the fixture lists no keyedBatches of it"),
+        ),
+    );
+}
+
+/// The items of a batch report.
+fn report_items(answer: &Answer) -> &[Value] {
+    answer
+        .data()
+        .and_then(|data| data["items"].as_array())
+        .map_or(&[], Vec::as_slice)
+}
+
+/// `L2.idempotency-key`, its batches: each `keyedBatches` entry of the fixture is sent twice, and the second run reports
+/// every item with the `status` and `data` of the first and makes no new effect (ATIP-0047 2.5).
+fn keyed_batches(ctx: &mut Ctx<'_>) -> Res<()> {
+    const ID: &str = "L2.idempotency-key";
+    let fixture = ctx.fixture;
+    for id in keyed_batch_operations(ctx) {
+        if fixture.is_not_run(&id) {
+            ctx.skip(ID, format!("{id}: keyedBatches: notRun"));
+            continue;
+        }
+        let batches = &fixture.entries(&id).keyed_batches;
+        if batches.is_empty() {
+            no_keyed_batches(ctx, &id);
+        }
+        for batch in batches {
+            let call = batch_call(&id, &Value::Array(batch.clone()));
+            let first = ctx.cli().run(&call)?;
+            ctx.seen(&first);
+            if !ctx.listed_ok(ID, &first) {
+                continue;
+            }
+            ctx.keep(&first);
+            let again = ctx.cli().run_after(&first, &call.measured())?;
+            ctx.seen(&again);
+            let (reported, repeated) = (report_items(&first), report_items(&again));
+            if !again.succeeded()
+                || reported.len() != repeated.len()
+                || reported.iter().zip(repeated).any(|(one, other)| {
+                    one["status"] != other["status"] || one.get("data") != other.get("data")
+                })
+            {
+                ctx.fail_at(
+                    ID,
+                    &again,
+                    format!(
+                        "the keyed batch sent again answered {}, not the status and data of each item of its first run",
+                        again.outcome_words()
+                    ),
+                );
+            } else if !again.changes.is_empty() {
+                ctx.fail_at(
+                    ID,
+                    &again,
+                    format!(
+                        "the keyed batch sent again changed {}",
+                        again.changes.join(", ")
+                    ),
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Static fixture-coverage check of the CLI binding's batches: `L2.batch` (issue #180) and the `keyedBatches` of
+/// `L2.idempotency-key`.
 pub(crate) fn check_static(ctx: &mut Ctx<'_>) {
+    if ctx.runs("L2.idempotency-key") {
+        for id in keyed_batch_operations(ctx) {
+            if ctx.fixture.entries(&id).keyed_batches.is_empty() {
+                no_keyed_batches(ctx, &id);
+            }
+        }
+    }
     if !ctx.runs("L2.batch") {
         return;
     }
@@ -1431,12 +1551,7 @@ fn batch(ctx: &mut Ctx<'_>) -> Res<()> {
         let one = item(&invocation.arguments);
         let mut bad = one.clone();
         bad["bogusXyz"] = json!(1);
-        let call = |items: &Value| {
-            let mut words: Vec<String> = atip::id::words(&id).map(str::to_string).collect();
-            words.push(format!("--input={items}"));
-            words.push("--json".to_string());
-            Call::new(words)
-        };
+        let call = |items: &Value| batch_call(&id, items);
         let mut calls = vec![
             call(&json!([one.clone()])),
             call(&json!([one.clone(), bad])),

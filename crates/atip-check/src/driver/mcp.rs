@@ -29,6 +29,9 @@ use crate::fixture::{Fixture, McpServe};
 use crate::platform;
 use crate::snapshot::changed;
 
+/// The progress token the checker gives a call that asks for progress notifications.
+pub const PROGRESS_TOKEN: &str = "atip-check-progress";
+
 /// One JSON-RPC request and what came back while it was open.
 #[derive(Debug, Clone)]
 pub struct Exchange {
@@ -566,12 +569,14 @@ impl Context<'_> {
         } else {
             None
         };
-        let exchange = server.exchange(
-            "tools/call",
-            self.params(request),
-            self.runner.timeout(),
-            true,
-        );
+        let mut params = self.params(request);
+        if request.progress {
+            params.insert(
+                "_meta".to_string(),
+                json!({"progressToken": PROGRESS_TOKEN}),
+            );
+        }
+        let exchange = server.exchange("tools/call", params, self.runner.timeout(), true);
         let operation = (!request.operation.is_empty()).then(|| request.operation.clone());
         let mut answer = Self::answer(operation, request.arguments.clone(), exchange, number);
         if let Some(before) = before {

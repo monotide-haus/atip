@@ -8,18 +8,16 @@
 //!
 //! [`McpDriver`]: crate::driver::McpDriver
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use serde_json::{json, Map, Value};
 
 use super::compare::{differences, show};
 use super::{Ctx, Res};
-use crate::driver::mcp::{Exchange, Raw};
+use crate::driver::mcp::{Exchange, Raw, PROGRESS_TOKEN};
 use crate::driver::{Answer, State};
 use crate::report::{CheckResult, Detail};
-
-/// The progress token the checker gives a call that asks for progress notifications.
-const TOKEN: &str = "atip-check-progress";
 
 /// The state the raw calls of a run use: the shared copy in interface mode, a fresh one in a deep run.
 fn state(ctx: &Ctx<'_>) -> State {
@@ -730,8 +728,8 @@ fn progress(ctx: &mut Ctx<'_>) -> Res<()> {
             continue;
         };
         let tool = tool_of(ctx, &id);
-        let raw =
-            Raw::call(&tool, json!({"operation": id, "arguments": base})).with_token(json!(TOKEN));
+        let raw = Raw::call(&tool, json!({"operation": id, "arguments": base}))
+            .with_token(json!(PROGRESS_TOKEN));
         let answer = send(ctx, &raw)?;
         ran = true;
         if !ctx.listed_ok(ID, &answer) {
@@ -743,7 +741,7 @@ fn progress(ctx: &mut Ctx<'_>) -> Res<()> {
         let mut problems = Vec::new();
         for (at, note) in exchange.progress().into_iter().enumerate() {
             let params = &note["params"];
-            if params["progressToken"] != TOKEN {
+            if params["progressToken"] != PROGRESS_TOKEN {
                 problems.push(format!(
                     "notification {at} carries the token {}, not the caller's",
                     params["progressToken"]
@@ -873,7 +871,8 @@ fn task_method(method: &str, task_id: &str) -> Raw {
 /// result for a refusal before it; `tasks/get` drives the task to `"completed"` with the monitor's result (`isError`
 /// false for done work, true for failed work) or leaves it `"working"`, and `tasks/cancel` acknowledges; an unknown
 /// `taskId` is `-32602`, and a task method from a client that does not declare the extension `-32021` (ATIP-0055 2).
-/// The answers to a client that does not declare it are `L2.work`'s (ATIP-0055 1.1).
+/// The answers to a client that does not declare it are `L2.work`'s (ATIP-0055 1.1). One work id is under one monitor
+/// ([`unique_work`]).
 fn tasks(ctx: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L2.mcp-tasks";
     let ops: Vec<String> = ctx
@@ -943,6 +942,8 @@ fn tasks(ctx: &mut Ctx<'_>) -> Res<()> {
     for problem in subscription_problems(&listened) {
         fail_rpc(ctx, ID, &listened, problem);
     }
+    // the task ids accepted here, each with its operation
+    let mut created_tasks = Vec::new();
     for op in ops {
         let Some(asynchronous) = ctx.fixture.entries(&op).asynchronous.clone() else {
             ctx.unprovided(
@@ -1003,6 +1004,7 @@ fn tasks(ctx: &mut Ctx<'_>) -> Res<()> {
             let Some(task_id) = created["taskId"].as_str().map(str::to_string) else {
                 continue;
             };
+            created_tasks.push((task_id.clone(), op.clone()));
             let got = ctx
                 .mcp()
                 .rpc_in(sequence, &task_method("tasks/get", &task_id));
@@ -1090,8 +1092,55 @@ fn tasks(ctx: &mut Ctx<'_>) -> Res<()> {
             }
         }
     }
+    unique_work(ctx, &created_tasks);
     ctx.judged(ID);
     Ok(())
+}
+
+/// The monitor that follows the work `operation` accepts.
+fn monitor_of<'c>(ctx: &'c Ctx<'_>, operation: &str) -> Option<&'c str> {
+    ctx.op(operation)?["async"]["monitor"].as_str()
+}
+
+/// `L2.mcp-tasks`: a `taskId` names no operation, so one work id that two monitors report, in any answer of the run or
+/// task of it, is a task the server cannot find (ATIP-0055 2.2). `tasks` holds the task ids and their operations.
+fn unique_work(ctx: &mut Ctx<'_>, tasks: &[(String, String)]) {
+    let shared: Vec<Detail> = {
+        let ids = ctx.operation_ids();
+        let monitors: BTreeSet<&str> = ids.iter().filter_map(|id| monitor_of(ctx, id)).collect();
+        if monitors.len() < 2 {
+            return;
+        }
+        // the work an answer of a monitor, or of an operation that accepts work, reports
+        let reported = ctx.answers.iter().filter_map(|answer| {
+            let operation = answer.operation.as_deref()?;
+            let monitor = monitor_of(ctx, operation).or_else(|| monitors.get(operation).copied())?;
+            Some((answer.meta()["work"]["id"].as_str()?, monitor))
+        });
+        let created = tasks
+            .iter()
+            .filter_map(|(id, operation)| Some((id.as_str(), monitor_of(ctx, operation)?)));
+        let mut seen = BTreeMap::new();
+        let mut shared = BTreeMap::new();
+        for (id, monitor) in reported.chain(created) {
+            let first = *seen.entry(id).or_insert(monitor);
+            if first != monitor {
+                shared.entry(id).or_insert((first, monitor));
+            }
+        }
+        shared
+            .into_iter()
+            .map(|(id, (first, second))| {
+                Detail::new(
+                    "mcp-extension",
+                    format!("the work id {id} is reported under the monitors {first} and {second}: a taskId names no operation, so work ids are unique across monitors (ATIP-0055 2.2)"),
+                )
+            })
+            .collect()
+    };
+    for detail in shared {
+        ctx.fail("L2.mcp-tasks", detail);
+    }
 }
 
 /// The lower-case hexadecimal SHA-256 of `text`.

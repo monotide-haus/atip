@@ -1,6 +1,6 @@
 {
   "name": "@monotide/atip",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "The atip/2 contract for TypeScript tools on Effect 4, with operations in zod 4 or Effect Schema: defineOperation, defineTool, one transport-free core, and the CLI, HTTP and MCP adapters",
   "keywords": [
     "agents",

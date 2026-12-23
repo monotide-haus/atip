@@ -653,6 +653,19 @@ impl std::error::Error for Error {}
 
 const REDACTED: &str = "<redacted>";
 
+/// The prefixes of well-known credential forms.
+const TOKEN_PREFIXES: [&str; 9] = [
+    "sk-",
+    "ghp_",
+    "gho_",
+    "ghs_",
+    "github_pat_",
+    "xoxb-",
+    "xoxp-",
+    "AKIA",
+    "eyJ",
+];
+
 /// What a `received` value may keep (ATIP-0006 1.1): an argument named for a secret (the last token of `field` holds
 /// `token`, `secret`, `password`, `key`, … and does not end in `file`) loses its whole value; in a string, a
 /// `NAME=value` environment assignment keeps only the name, and a token-shaped word (a well-known prefix, a bearer
@@ -708,31 +721,127 @@ fn redact_value(value: &Value) -> Value {
     }
 }
 
-fn redact_text(received: &str) -> String {
-    const TOKEN_PREFIXES: [&str; 9] = [
-        "sk-",
-        "ghp_",
-        "gho_",
-        "ghs_",
-        "github_pat_",
-        "xoxb-",
-        "xoxp-",
-        "AKIA",
-        "eyJ",
-    ];
-    if let Some((name, value)) = received.split_once('=') {
-        let env_name = name.starts_with(|c: char| c.is_ascii_uppercase())
-            && name
-                .chars()
-                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_');
-        if env_name && !value.is_empty() {
-            return format!("{name}={REDACTED}");
+/// Whether `value`, given as the argument `name` of a step a caller can follow, is a secret (ATIP-0006 1.1). Narrower
+/// than [`redact`], which may replace too much where this fails a tool: a string is a secret when a word of the name
+/// says so (`apiToken`, `password`, `secretKey`; not `author`, `sortKey` or `maxTokens`, nor a `…File`, a path), or
+/// when it has the form of a well-known credential (a known prefix or `Bearer` before an opaque word, or a `NAME=value`
+/// assignment whose name says so). An opaque id of any length is none. Arrays and objects are judged member by member,
+/// a member of an object also by its own name.
+pub fn holds_secret(name: &str, value: &Value) -> bool {
+    holds_under(named_for_secret(name), value)
+}
+
+/// [`holds_secret`] of a value under a name that does (`named`) or does not say it is a secret.
+fn holds_under(named: bool, value: &Value) -> bool {
+    match value {
+        Value::String(text) => {
+            !text.is_empty() && text != REDACTED && (named || is_credential(text))
         }
+        Value::Array(items) => items.iter().any(|item| holds_under(named, item)),
+        Value::Object(members) => members
+            .iter()
+            .any(|(name, member)| holds_under(named || named_for_secret(name), member)),
+        _ => false,
+    }
+}
+
+/// Whether a word of the camelCase, snake_case or kebab-case `name` names a secret. `key` does only when the word
+/// before it says whose it is (`apiKey`, `SECRET_KEY`): a bare `key` or a `sortKey` looks something up.
+fn named_for_secret(name: &str) -> bool {
+    const WORDS: [&str; 9] = [
+        "token",
+        "secret",
+        "password",
+        "passwd",
+        "passphrase",
+        "signature",
+        "credential",
+        "credentials",
+        "auth",
+    ];
+    const WHOSE_KEY: [&str; 6] = [
+        "api",
+        "access",
+        "private",
+        "secret",
+        "signing",
+        "encryption",
+    ];
+    let whose = |word: &str| WHOSE_KEY.iter().any(|it| word.eq_ignore_ascii_case(it));
+    let bytes = name.as_bytes();
+    let (mut start, mut previous, mut found) = (0, "", false);
+    for end in 1..=bytes.len() {
+        // a word ends before `_`, `-` and a capital: `apiKey`, `APIKey`
+        let boundary = end == bytes.len()
+            || matches!(bytes[end], b'_' | b'-')
+            || bytes[end].is_ascii_uppercase()
+                && (!bytes[end - 1].is_ascii_uppercase()
+                    || bytes.get(end + 1).is_some_and(u8::is_ascii_lowercase));
+        if !boundary {
+            continue;
+        }
+        let word = name[start..end].trim_matches(['_', '-']);
+        start = end;
+        if word.is_empty() {
+            continue;
+        }
+        // `signatureFile` names a path, which is no secret
+        if end == bytes.len() && word.eq_ignore_ascii_case("file") {
+            return false;
+        }
+        let length = word.len();
+        found |= WORDS.iter().any(|it| word.eq_ignore_ascii_case(it))
+            || word.eq_ignore_ascii_case("key") && whose(previous)
+            || length > 3
+                && word.is_char_boundary(length - 3)
+                && word[length - 3..].eq_ignore_ascii_case("key")
+                && whose(&word[..length - 3]);
+        previous = word;
+    }
+    found
+}
+
+/// Whether `text` has the form of a well-known credential.
+fn is_credential(text: &str) -> bool {
+    if let Some((name, value)) = env_assignment(text) {
+        return value != REDACTED && named_for_secret(name);
+    }
+    // What follows a prefix or `Bearer` is opaque: one long word with a digit, which `sk-SK`, a locale, is not.
+    let opaque = |word: &str| {
+        word.len() >= 16
+            && !word.contains(char::is_whitespace)
+            && word.bytes().any(|byte| byte.is_ascii_digit())
+    };
+    let word = text.trim();
+    match bearer(word) {
+        Some(token) => opaque(token.trim_start()),
+        None => TOKEN_PREFIXES.iter().any(|prefix| word.starts_with(prefix)) && opaque(word),
+    }
+}
+
+/// The name and value of a `NAME=value` environment assignment.
+fn env_assignment(text: &str) -> Option<(&str, &str)> {
+    let (name, value) = text.split_once('=')?;
+    let env_name = name.starts_with(|c: char| c.is_ascii_uppercase())
+        && name
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_');
+    (env_name && !value.is_empty()).then_some((name, value))
+}
+
+/// What follows `Bearer ` in `word`.
+fn bearer(word: &str) -> Option<&str> {
+    word.get(..7)
+        .filter(|prefix| prefix.eq_ignore_ascii_case("bearer "))
+        .map(|_| &word[7..])
+}
+
+fn redact_text(received: &str) -> String {
+    if let Some((name, _)) = env_assignment(received) {
+        return format!("{name}={REDACTED}");
     }
     let word = received.trim();
-    let bearer = word
-        .get(..7)
-        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("bearer "));
+    let bearer = bearer(word).is_some();
     let token_alphabet = word.len() >= 24
         && word
             .chars()
@@ -851,6 +960,35 @@ mod tests {
             json!({"password": REDACTED, "name": "n"})
         );
         assert_eq!(redact(None, &json!("sha256:9f2c")), json!("sha256:9f2c"));
+    }
+
+    #[test]
+    fn a_step_argument_is_a_secret_by_its_name_or_a_credential_form() {
+        for (name, value) in [
+            ("apiToken", json!("abc")),
+            ("APIKey", json!("abc")),
+            ("SECRET_KEY", json!("abc")),
+            ("note", json!("ghp_0123456789abcdefgh")),
+            ("header", json!("Bearer 0123456789abcdefgh")),
+            ("env", json!(["DB_PASSWORD=x"])),
+            ("options", json!({"password": "p"})),
+        ] {
+            assert!(holds_secret(name, &value), "{name} {value}");
+        }
+        // an id, a locale, a bare or sorting key and a path are no secrets, whatever `redact` makes of them
+        for (name, value) in [
+            ("member", json!("Q7f3kLm9Zp2Xv8Rt4Bn6Hs1D")),
+            ("locale", json!("sk-SK")),
+            ("author", json!("alice")),
+            ("keyword", json!("x")),
+            ("sortKey", json!("name")),
+            ("maxTokens", json!("100")),
+            ("tokenFile", json!("t.txt")),
+            ("env", json!("REGION=eu")),
+            ("auth", json!(true)),
+        ] {
+            assert!(!holds_secret(name, &value), "{name} {value}");
+        }
     }
 
     #[test]

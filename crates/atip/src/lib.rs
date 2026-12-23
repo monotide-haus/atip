@@ -14,7 +14,7 @@
 //! - [`outcome`]: each binding's outcome signal (ATIP-0011 Table T3, ATIP-0014 Table T3, ATIP-0013 Table T3): the CLI exit status, the HTTP status of a condition and of a
 //!   failure (ATIP-0052 Table T12), MCP's `isError`.
 //! - [`error`]: the error object [`Error`] with `refused`, a JSON Pointer `field`, a [`Hint`] and `retryAfter`; the
-//!   registry rows [`CodeInfo`], [`ReasonInfo`] and [`WarningInfo`]; [`redact`].
+//!   registry rows [`CodeInfo`], [`ReasonInfo`] and [`WarningInfo`]; [`redact`] and [`holds_secret`].
 //! - [`step`]: [`Step`] `{operation, arguments}` and its three renderings (ATIP-0034 Table T9, ATIP-0037 Table T9, ATIP-0040 Table T9): argv, an HTTP request folded from
 //!   the catalog, a `tools/call` of the tool of its operation's effect.
 //! - [`mcp`]: the MCP binding's three tools `read`, `write` and `destructive`, their fixed `tools/list`, the refusal of an
@@ -91,8 +91,8 @@ pub use envelope::{
     line, print_line, Envelope, Meta, Page, StreamLine, Truncated, Warning, Work, WorkState,
 };
 pub use error::{
-    count_refusals, find_code, find_warning, pointer, redact, refusal_reasons, with_row, CodeInfo,
-    Error, Hint, ReasonInfo, WarningInfo,
+    count_refusals, find_code, find_warning, holds_secret, pointer, redact, refusal_reasons,
+    with_row, CodeInfo, Error, Hint, ReasonInfo, WarningInfo,
 };
 pub use help::{json_request, refuse_help, refuse_version, require_operation};
 pub use idempotency::{MemoryStore, Store};

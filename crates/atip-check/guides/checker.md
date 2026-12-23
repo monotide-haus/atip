@@ -79,10 +79,12 @@ The fixture tells the checker what state to build and which requests to send. Ev
 `credentials` headers and the operations `open` without one; `serve.mcp`: the `argv` and `env` that start the MCP
 server over stdio), and per operation in `operations`: the requests that succeed
 (`ok`), page (`paged`), preview (`preview`) or leave a required value out (`missingValue`), field selections
-(`fields`), values outside a pattern (`domainRejects`), `allowedEffects`, `batchFailsAt` and `async`. An operation that
-takes `idempotencyKey` lists a second `ok` request when every argument has a `pattern`: `L2.idempotency-key` sends it
-with the key of the first. A fixture can
-name what to run, never declare a feature absent: a check whose entry is missing is `unprovided`, which fails the level.
+(`fields`), values outside a pattern (`domainRejects`), `allowedEffects`, `batchFailsAt`, `async`, the requests of a
+check whose scope holds nothing (`emptyScope`) and the batches of keyed documents sent twice (`keyedBatches`). An
+operation that takes `idempotencyKey` lists a second `ok` request when every argument has a `pattern`:
+`L2.idempotency-key` sends it with the key of the first. A fixture can name what to run, never declare a feature absent:
+a check whose entry is missing is `unprovided`, which fails the level (`L0.unverifiable`, which no catalog can ask for,
+is `unsupported` without `emptyScope`).
 
 ```json
 {
