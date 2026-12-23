@@ -1,17 +1,20 @@
 ---
 id: ATIP-0037
 title: HTTP request
-status: draft
+status: candidate
 requirement: mandatory
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0015@2.1, ATIP-0021@1.1, ATIP-0024@2.0, ATIP-0029@1.0]
+depends: [ATIP-0015@2.2, ATIP-0021@1.2, ATIP-0024@2.1, ATIP-0029@1.1]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how an operation becomes an HTTP request: method and path, where each argument travels, how a caller renders a step, and what a URL never carries, moved from the HTTP binding and the core without a change of rule"}
   - {rev: "2.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D64-id-admits-colon-and-at.md, summary: "an `id` and a `parent` travel in a path segment unencoded and match `^[A-Za-z0-9._~:@-]+$`; a client renders `:` and `@` of a segment as they are"}
   - {rev: "3.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D63-level-is-per-sentence.md, summary: "the rule that a secret never travels in a URL or an `Idempotency-Key` header, and is never an item `id`, a `parent` id, a `cursor` or a `planDigest`, is stated at L0"}
   - {rev: "4.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Pr86Review, summary: "every `401 Unauthorized` (`AUTHENTICATION_REQUIRED`, any reason) is exempt from `Accept-Query`, no longer only the reason `MISSING`: ATIP-0038 1 answers a `401` at step 1 before the route resolves, and the methods of a route would leak its shape"}
+  - {rev: "4.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0037: HTTP request

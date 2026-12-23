@@ -1,15 +1,18 @@
 ---
 id: ATIP-0032
 title: Included relations
-status: draft
+status: candidate
 requirement: optional
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0031@1.0, ATIP-0030@2.0]
+depends: [ATIP-0031@1.1, ATIP-0030@2.2]
 registers: [reasons, reserved-arguments]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how a caller asks for related items inside each item, moved from the core and Annex Q without a change of rule"}
+  - {rev: "1.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0032: Included relations

@@ -1,18 +1,21 @@
 ---
 id: ATIP-0019
 title: Input document
-status: draft
+status: candidate
 requirement: mandatory
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0018@3.0, ATIP-0022@1.0]
+depends: [ATIP-0018@3.1, ATIP-0022@1.2]
 registers: [catalog-rules, core-codes, reasons, unknown-values]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: the input document, the value types, the derived `Input` schema, the reserved arguments, the argument object and the size bound, moved from the core and Annexes S and V without a change of rule"}
   - {rev: "2.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D64-id-admits-colon-and-at.md, summary: "the `domain.pattern` of the reserved arguments `id` and `parent` is `^[A-Za-z0-9._~:@-]+$`; an operation that defines a shared argument in full may change `required`, `default`, the `cli` member except `cli.valueName` and an enum to a subset, and keeps its `valueType`, `repeatable` and `domain` (stated in `ATIP-0027` 1.3)"}
   - {rev: "3.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D63-level-is-per-sentence.md, summary: "the bound on a request body is stated at L0: at L0 every request body has a bound and a body over it is refused before JSON parsing; the bound of an operation is its `input.maxBytes`"}
   - {rev: "4.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D63-level-is-per-sentence.md, summary: "the L0 bound on a request body is the `input.maxBytes` of an operation once the tool serves operation documents, and one bound of the tool's own before that; a CLI `--input` payload is bounded before its JSON is parsed"}
+  - {rev: "4.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0019: Input document

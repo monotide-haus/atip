@@ -1,16 +1,19 @@
 ---
 id: ATIP-0050
 title: HTTP streams
-status: draft
+status: candidate
 requirement: optional
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0045@1.1, ATIP-0015@2.1]
+depends: [ATIP-0045@1.3, ATIP-0015@2.2]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L2
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how stream items travel as Server-Sent Events, moved from the HTTP binding without a change of rule"}
   - {rev: "1.1", date: "2026-12-17", class: minor, author: atip-COL, reviewer: PendingReview, summary: "emit SSE `id:` when `event.id` is set and define `Last-Event-ID` resumption with `CURSOR_INVALID` pre-stream refusal"}
   - {rev: "2.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: CoverageReview, summary: "1.1: resumption by the `Last-Event-ID` header is withdrawn; an operation resumes with `cursor` (ATIP-0045 1.4)"}
+  - {rev: "2.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0050: HTTP streams

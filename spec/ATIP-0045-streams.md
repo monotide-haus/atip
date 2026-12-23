@@ -1,16 +1,19 @@
 ---
 id: ATIP-0045
 title: Streams
-status: draft
+status: candidate
 requirement: optional
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0022@1.0]
+depends: [ATIP-0022@1.2]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L2
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how an operation answers with a sequence of items that ends in one envelope, moved from the core without a change of rule"}
   - {rev: "1.1", date: "2026-12-17", class: minor, author: atip-COL, reviewer: PendingReview, summary: "add optional single-line `id` on `event` items for resumable streams"}
   - {rev: "1.2", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CoverageReview, summary: "1.4: an operation resumes a stream with `cursor`, on every binding"}
+  - {rev: "1.3", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0045: Streams

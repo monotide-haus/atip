@@ -1,5 +1,7 @@
 {
   "rows": [
+    {"spec":"ATIP-0000","section":"2.2","text":"A proposal has no number and MUST NOT be referred to by one.","reason":"Which document a number in prose means is a matter of meaning."},
+    {"spec":"ATIP-0000","section":"3.5","text":"A spec MUST NOT depend on a document its own readers cannot open.","reason":"Who can open a document of another repository is not in the documents."},
     {"spec":"ATIP-0001","section":"1","text":"Every JSON document emitted by a tool MUST be compact (no space, tab, CR or LF outside JSON strings) and encoded in UTF-8.","checks":["L0.compact","L0.json-mode","L0.envelope","L0.one-document"]},
     {"spec":"ATIP-0002","section":"1.1","text":"`code` (REQUIRED): an `UPPER_SNAKE_CASE` identifier of at most 63 characters, registered in the tool's error registry (section 5).","checks":["L0.envelope","L0.registry","L1.catalog"]},
     {"spec":"ATIP-0002","section":"1.1","text":"`refused` (REQUIRED): a boolean stating whether the operation refused before starting (1.2).","checks":["L0.envelope","L0.error-class"]},

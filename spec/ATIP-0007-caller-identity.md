@@ -1,16 +1,19 @@
 ---
 id: ATIP-0007
 title: Caller identity
-status: draft
+status: candidate
 requirement: mandatory
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0002@4.0]
+depends: [ATIP-0002@4.1]
 registers: [core-codes, reasons]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L0
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how a credential becomes a caller, moved from the core without a change of rule"}
   - {rev: "1.1", date: "2026-12-10", class: minor, author: atip-COL, reviewer: Issue164Review, summary: "1.1: a credential that was valid once and is presented again is refused with AUTHENTICATION_REQUIRED, reason REPLAYED, as an invalid or expired one is (ATIP-0002 4.3; issue #164)"}
+  - {rev: "1.2", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0007: Caller identity

@@ -1,15 +1,18 @@
 ---
 id: ATIP-0039
 title: MCP call
-status: draft
+status: candidate
 requirement: mandatory
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0013@2.0, ATIP-0024@2.0]
+depends: [ATIP-0013@2.1, ATIP-0024@2.1]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how a `tools/call` carries `{operation, arguments}` and the order in which the server resolves it, moved from the MCP binding without a change of rule"}
   - {rev: "2.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Pr86Review, summary: "`NOT_OBJECT` for `arguments` that is no object carries no `received`: the value given is not repeated (ATIP-0006 1.1)"}
+  - {rev: "2.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0039: MCP call

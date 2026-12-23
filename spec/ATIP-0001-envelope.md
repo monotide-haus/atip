@@ -1,17 +1,20 @@
 ---
 id: ATIP-0001
 title: Response envelope
-status: draft
+status: candidate
 requirement: mandatory
 binds: [tool, caller]
 wire: atip/2
 depends: []
 registers: [meta-members]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L0
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: response envelope, moved from the core without a change of rule"}
   - {rev: "2.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D63-level-is-per-sentence.md, summary: "the rule that `meta.operation` on `OPERATION_REQUIRED` is the collection name the request named says \"At L1\": a collection is part of the operation ids"}
   - {rev: "3.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: BriefReview, summary: "1.7: a failure without `data` carries the version of the first output declared unless another specification selects one; the sentence on a batch moved to `ATIP-0047` 2.4"}
+  - {rev: "3.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0001: Response envelope

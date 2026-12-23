@@ -1,12 +1,14 @@
 ---
 id: ATIP-0047
 title: CLI batches
-status: draft
+status: candidate
 requirement: optional
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0034@3.0]
+depends: [ATIP-0034@3.1]
 registers: [core-codes, reasons, unknown-values]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L2
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how one command line runs an operation over several input documents and reports each, moved from the CLI binding without a change of rule"}
@@ -15,6 +17,7 @@ revisions:
   - {rev: "3.1", date: "2026-12-05", class: minor, author: atip-COL, reviewer: Pr86Review, summary: "the order of the two refusals of the framing of a batch is stated: the elements are read in order and the first fault, a NOT_OBJECT element or a control argument inside an object, is the one refused; both runtimes already did so"}
   - {rev: "4.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: BriefReview, summary: "the refusal of a batch an operation does not take moved to `ATIP-0034` 2.2; 2.4 states which output a batch selects, from `ATIP-0001` 1.7 and `ATIP-0030` 6"}
   - {rev: "5.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: CoverageReview, summary: "2.5: a keyed element of a batch is replayed as a single request with that key is (issue #212)"}
+  - {rev: "5.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0047: CLI batches

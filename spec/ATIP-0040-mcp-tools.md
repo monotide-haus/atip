@@ -1,17 +1,20 @@
 ---
 id: ATIP-0040
 title: MCP tools
-status: draft
+status: candidate
 requirement: mandatory
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0021@1.1, ATIP-0025@1.1, ATIP-0039@2.0]
+depends: [ATIP-0021@1.2, ATIP-0025@1.2, ATIP-0039@2.1]
 registers: [reasons]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how operations are represented as MCP tools: the tools, `tools/list`, annotations, the wrong-tool refusal, the `instructions` pointer, and how a caller renders a step into a call, moved from the MCP binding and the core without a change of rule"}
   - {rev: "2.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Pr86Review, summary: "the hint of `WRONG_TOOL` is the step of the operation without `arguments`: the arguments were not read and are not repeated (ATIP-0006 1.1)"}
   - {rev: "3.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: ToolTextReview, summary: "4.1 item 2: a tool's `description` points at the `schema` entry of one operation, and at the whole listing only when no name of the `enum` fits (issue #230)"}
+  - {rev: "3.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0040: MCP tools

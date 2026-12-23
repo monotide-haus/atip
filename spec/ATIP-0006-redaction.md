@@ -1,15 +1,18 @@
 ---
 id: ATIP-0006
 title: Redaction
-status: draft
+status: candidate
 requirement: mandatory
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0002@4.0]
+depends: [ATIP-0002@4.1]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L0
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: redaction, moved from the core without a change of rule"}
   - {rev: "2.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Pr86Review, summary: "a refusal produced by input validation, framing or the binding no longer carries `received` and repeats no input value in `message`, `hint` or `details`; `received` is for a tool's own refusal of a value it knows holds no secret; a followable step may carry the validated arguments it needs, never those of an operation that may hold a secret"}
+  - {rev: "2.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0006: Redaction

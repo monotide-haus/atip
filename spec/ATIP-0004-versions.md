@@ -1,18 +1,21 @@
 ---
 id: ATIP-0004
 title: Versions
-status: draft
+status: candidate
 requirement: mandatory
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0001@3.0]
+depends: [ATIP-0001@3.1]
 registers: [unknown-values]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L0
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: versions, moved from the core without a change of rule"}
   - {rev: "2.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D60-minor-is-a-list-of-revisions.md, summary: "a minor of atip/2 is a fixed list of specification revisions; a closed list is written in the specification, an open one is generated into spec/MINORS.md"}
   - {rev: "3.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D62-no-patch-number.md, summary: "a contract version is MAJOR.MINOR: the patch number and its bullet are removed; an editorial change changes no minor"}
   - {rev: "3.1", date: "2026-12-05", class: minor, author: atip-COL, reviewer: Pr86Review, summary: "2.5.1: the site serves a copy of each published schema at its $id, and no client depends on it; the derived OpenAPI document (ATIP-0052) carries the contract's schemas it names as components, a client-generation view beside the published schemas (issue #83)"}
+  - {rev: "3.2", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "5.3: the minor `2.0` is closed; candidate"}
 ---
 
 # ATIP-0004: Versions
@@ -95,4 +98,62 @@ the contract.
 changes. Until then the minor is open: its list is generated from the headers of the specifications in `spec/MINORS.md`,
 changes as they are numbered and revised, and binds no one.
 
-5.3. No minor of `atip/2` is closed yet.
+5.3. **The list of `2.0`.**
+
+| Specification | Revision |
+| --- | --- |
+| `ATIP-0001` | 3.1 |
+| `ATIP-0002` | 4.1 |
+| `ATIP-0003` | 1.1 |
+| `ATIP-0004` | 3.2 |
+| `ATIP-0005` | 1.2 |
+| `ATIP-0006` | 2.1 |
+| `ATIP-0007` | 1.2 |
+| `ATIP-0008` | 2.1 |
+| `ATIP-0009` | 2.1 |
+| `ATIP-0010` | 1.1 |
+| `ATIP-0011` | 1.1 |
+| `ATIP-0012` | 2.1 |
+| `ATIP-0013` | 2.1 |
+| `ATIP-0014` | 2.2 |
+| `ATIP-0015` | 2.2 |
+| `ATIP-0016` | 1.1 |
+| `ATIP-0017` | 1.3 |
+| `ATIP-0018` | 3.1 |
+| `ATIP-0019` | 4.1 |
+| `ATIP-0020` | 1.1 |
+| `ATIP-0021` | 1.2 |
+| `ATIP-0022` | 1.2 |
+| `ATIP-0023` | 1.1 |
+| `ATIP-0024` | 2.1 |
+| `ATIP-0025` | 1.2 |
+| `ATIP-0026` | 1.1 |
+| `ATIP-0027` | 2.1 |
+| `ATIP-0028` | 2.2 |
+| `ATIP-0029` | 1.1 |
+| `ATIP-0030` | 2.2 |
+| `ATIP-0031` | 1.1 |
+| `ATIP-0032` | 1.1 |
+| `ATIP-0033` | 3.1 |
+| `ATIP-0034` | 3.1 |
+| `ATIP-0035` | 3.1 |
+| `ATIP-0036` | 1.1 |
+| `ATIP-0037` | 4.1 |
+| `ATIP-0038` | 3.4 |
+| `ATIP-0039` | 2.1 |
+| `ATIP-0040` | 3.1 |
+| `ATIP-0041` | 3.1 |
+| `ATIP-0042` | 1.1 |
+| `ATIP-0043` | 5.1 |
+| `ATIP-0044` | 1.1 |
+| `ATIP-0045` | 1.3 |
+| `ATIP-0046` | 1.1 |
+| `ATIP-0047` | 5.1 |
+| `ATIP-0048` | 1.1 |
+| `ATIP-0049` | 1.1 |
+| `ATIP-0050` | 2.1 |
+| `ATIP-0051` | 1.1 |
+| `ATIP-0052` | 3.2 |
+| `ATIP-0053` | 1.1 |
+| `ATIP-0054` | 1.1 |
+| `ATIP-0055` | 1.1 |

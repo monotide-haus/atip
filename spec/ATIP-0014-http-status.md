@@ -1,18 +1,21 @@
 ---
 id: ATIP-0014
 title: HTTP status
-status: draft
+status: candidate
 requirement: mandatory
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0002@4.0]
+depends: [ATIP-0002@4.1]
 registers: [http-status]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L0
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: which status code and headers an HTTP answer has, by outcome and condition, moved from the HTTP binding without a change of rule"}
   - {rev: "1.1", date: "2026-12-05", class: minor, author: atip-COL, reviewer: Pr86Review, summary: "a framing failure row for a request body not complete in time, 408 Request Timeout with Connection: close (ATIP-0038 2.1); note 1 names the reason BODY_TIMEOUT as the 408 of INPUT_INVALID"}
   - {rev: "2.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: BriefReview, summary: "3.2: every `401 Unauthorized` is exempt from `Accept-Query`, whatever its reason, as `ATIP-0037` 2.2 says"}
   - {rev: "2.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CoverageReview, summary: "2: how the `Location` of a `201` is read when `get` requires an argument besides `id` and `parent` (issue #243)"}
+  - {rev: "2.2", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0014: HTTP status

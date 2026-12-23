@@ -1,17 +1,20 @@
 ---
 id: ATIP-0041
 title: Preview and commit
-status: draft
+status: candidate
 requirement: mandatory
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0021@1.1, ATIP-0023@1.0]
+depends: [ATIP-0021@1.2, ATIP-0023@1.1]
 registers: [core-codes, reserved-arguments]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L2
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how a destructive operation previews its plan and commits only that plan: `commit`, `planDigest`, `PLAN_STALE`, moved from the core without a change of rule"}
   - {rev: "2.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Pr86Review, summary: "paging a plan: `limit`, `cursor`, `all` and `fields` on a preview or a commit shape only what the answer lists; a commit carries out the whole plan its `planDigest` covers, and accepts the cursor its commit step repeats (issue #90)"}
   - {rev: "3.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Pr86Review, summary: "the fresh preview step that PLAN_STALE leads meta.next with is the first page of the new plan: it drops the cursor of the commit request as it drops commit and planDigest, and keeps limit, all and fields"}
+  - {rev: "3.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0041: Preview and commit

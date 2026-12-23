@@ -1,15 +1,18 @@
 ---
 id: ATIP-0042
 title: Dry run
-status: draft
+status: candidate
 requirement: optional
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0019@4.0]
+depends: [ATIP-0019@4.1]
 registers: [reserved-arguments]
+conformance: spec/coverage.json
+implemented-in: [packages/atip]
 x-level: L2
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how a write operation runs every check and changes nothing: `dryRun`, moved from the core without a change of rule"}
+  - {rev: "1.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0042: Dry run

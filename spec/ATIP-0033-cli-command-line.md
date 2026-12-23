@@ -1,17 +1,20 @@
 ---
 id: ATIP-0033
 title: CLI command line
-status: draft
+status: candidate
 requirement: mandatory
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0022@1.0, ATIP-0029@1.0, ATIP-0010@1.0, ATIP-0011@1.0, ATIP-0027@2.0]
+depends: [ATIP-0022@1.2, ATIP-0029@1.1, ATIP-0010@1.1, ATIP-0011@1.1, ATIP-0027@2.1]
 registers: [cli-flags]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how argv names an operation and its arguments, the reserved flags and the rules a CLI catalog keeps, moved from the CLI binding and the core without a change of rule"}
   - {rev: "2.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Pr86Review, summary: "the refusal of an empty piece of a comma list carries no `received` (ATIP-0006 1.1)"}
   - {rev: "3.0", date: "2026-12-22", class: major, author: atip-COL, reviewer: BriefReview, summary: "which argv is malformed, the reason and `field` of each case, and the order in which faults are reported; rule 5 of 5.1 is dropped, since a request that names no operation is answered so whatever options follow"}
+  - {rev: "3.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0033: CLI command line

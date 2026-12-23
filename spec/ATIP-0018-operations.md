@@ -1,17 +1,20 @@
 ---
 id: ATIP-0018
 title: Operations
-status: draft
+status: candidate
 requirement: mandatory
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0008@2.0, ATIP-0022@1.0]
+depends: [ATIP-0008@2.1, ATIP-0022@1.2]
 registers: [catalog-rules, core-codes, reserved-arguments]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how an operation is named, what collections, parents, singletons and root operations are, the five standard verbs and the rules on `id` and `parent`, moved from the core and Annex S without a change of rule"}
   - {rev: "2.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D64-id-admits-colon-and-at.md, summary: "the value of `id` and `parent` also admits `:` and `@`, which RFC 3986 §3.3 allows in a path segment: the pattern is `^[A-Za-z0-9._~:@-]+$`"}
   - {rev: "3.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D63-level-is-per-sentence.md, summary: "the `fields` argument of `list` and `get` is taken when the output declares field selection, which is optional"}
+  - {rev: "3.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0018: Operations

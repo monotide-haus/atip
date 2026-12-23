@@ -1,15 +1,18 @@
 ---
 id: ATIP-0005
 title: Caller tolerance
-status: draft
+status: candidate
 requirement: mandatory
 binds: [caller]
 wire: atip/2
-depends: [ATIP-0002@4.0, ATIP-0004@3.1]
+depends: [ATIP-0002@4.1, ATIP-0004@3.2]
+conformance: spec/coverage.json
+implemented-in: [packages/atip]
 x-level: L0
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: caller tolerance, moved from the core without a change of rule"}
   - {rev: "1.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CoverageReview, summary: "1.1: the rule on unknown strings excepts `meta.contract`, whose unknown value the table of the same section refuses"}
+  - {rev: "1.2", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0005: Caller tolerance

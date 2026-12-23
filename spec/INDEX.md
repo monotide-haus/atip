@@ -4,59 +4,59 @@
 
 | Id | Title | Status | Requirement | Binds | Successor | Path |
 | --- | --- | --- | --- | --- | --- | --- |
-| ATIP-0000 | Numbered specifications | draft | mandatory | repository | — | [ATIP-0000.md](ATIP-0000.md) |
-| ATIP-0001 | Response envelope | draft | mandatory | tool, caller | — | [ATIP-0001-envelope.md](ATIP-0001-envelope.md) |
-| ATIP-0002 | Errors | draft | mandatory | tool, caller | — | [ATIP-0002-errors.md](ATIP-0002-errors.md) |
-| ATIP-0003 | Warnings | draft | optional | tool, caller | — | [ATIP-0003-warnings.md](ATIP-0003-warnings.md) |
-| ATIP-0004 | Versions | draft | mandatory | tool, caller | — | [ATIP-0004-versions.md](ATIP-0004-versions.md) |
-| ATIP-0005 | Caller tolerance | draft | mandatory | caller | — | [ATIP-0005-caller-tolerance.md](ATIP-0005-caller-tolerance.md) |
-| ATIP-0006 | Redaction | draft | mandatory | tool | — | [ATIP-0006-redaction.md](ATIP-0006-redaction.md) |
-| ATIP-0007 | Caller identity | draft | mandatory | tool | — | [ATIP-0007-caller-identity.md](ATIP-0007-caller-identity.md) |
-| ATIP-0008 | Effects | draft | mandatory | tool | — | [ATIP-0008-effects.md](ATIP-0008-effects.md) |
-| ATIP-0009 | Conformance | draft | mandatory | tool, caller | — | [ATIP-0009-conformance.md](ATIP-0009-conformance.md) |
-| ATIP-0010 | CLI JSON mode | draft | mandatory | tool, caller | — | [ATIP-0010-cli-json-mode.md](ATIP-0010-cli-json-mode.md) |
-| ATIP-0011 | CLI exit status | draft | mandatory | tool | — | [ATIP-0011-cli-exit-status.md](ATIP-0011-cli-exit-status.md) |
-| ATIP-0012 | MCP revision | draft | mandatory | tool | — | [ATIP-0012-mcp-revision.md](ATIP-0012-mcp-revision.md) |
-| ATIP-0013 | MCP result | draft | mandatory | tool, caller | — | [ATIP-0013-mcp-result.md](ATIP-0013-mcp-result.md) |
-| ATIP-0014 | HTTP status | draft | mandatory | tool, caller | — | [ATIP-0014-http-status.md](ATIP-0014-http-status.md) |
-| ATIP-0015 | HTTP problem details | draft | mandatory | tool, caller | — | [ATIP-0015-http-problem-details.md](ATIP-0015-http-problem-details.md) |
-| ATIP-0016 | HTTP caching | draft | mandatory | tool | — | [ATIP-0016-http-caching.md](ATIP-0016-http-caching.md) |
-| ATIP-0017 | HTTP authentication | draft | optional | tool, caller | — | [ATIP-0017-http-authentication.md](ATIP-0017-http-authentication.md) |
-| ATIP-0018 | Operations | draft | mandatory | tool, caller | — | [ATIP-0018-operations.md](ATIP-0018-operations.md) |
-| ATIP-0019 | Input document | draft | mandatory | tool | — | [ATIP-0019-input-document.md](ATIP-0019-input-document.md) |
-| ATIP-0020 | Argument domains | draft | optional | tool | — | [ATIP-0020-argument-domains.md](ATIP-0020-argument-domains.md) |
-| ATIP-0021 | Steps | draft | mandatory | tool, caller | — | [ATIP-0021-steps.md](ATIP-0021-steps.md) |
-| ATIP-0022 | Catalog | draft | mandatory | tool | — | [ATIP-0022-catalog.md](ATIP-0022-catalog.md) |
-| ATIP-0023 | Argument constraints | draft | mandatory | tool | — | [ATIP-0023-argument-constraints.md](ATIP-0023-argument-constraints.md) |
-| ATIP-0024 | Request processing | draft | mandatory | tool | — | [ATIP-0024-request-processing.md](ATIP-0024-request-processing.md) |
-| ATIP-0025 | Binding projection | draft | mandatory | tool | — | [ATIP-0025-binding-projection.md](ATIP-0025-binding-projection.md) |
-| ATIP-0026 | Catalog search | draft | optional | tool | — | [ATIP-0026-catalog-search.md](ATIP-0026-catalog-search.md) |
-| ATIP-0027 | Operation design | draft | mandatory | tool | — | [ATIP-0027-operation-design.md](ATIP-0027-operation-design.md) |
-| ATIP-0028 | Paging | draft | mandatory | tool, caller | — | [ATIP-0028-paging.md](ATIP-0028-paging.md) |
-| ATIP-0029 | Field paths | draft | optional | tool, caller | — | [ATIP-0029-field-paths.md](ATIP-0029-field-paths.md) |
-| ATIP-0030 | Field selection | draft | optional | tool | — | [ATIP-0030-field-selection.md](ATIP-0030-field-selection.md) |
-| ATIP-0031 | Query profile | draft | optional | tool | — | [ATIP-0031-query-profile.md](ATIP-0031-query-profile.md) |
-| ATIP-0032 | Included relations | draft | optional | tool, caller | — | [ATIP-0032-included-relations.md](ATIP-0032-included-relations.md) |
-| ATIP-0033 | CLI command line | draft | mandatory | tool, caller | — | [ATIP-0033-cli-command-line.md](ATIP-0033-cli-command-line.md) |
-| ATIP-0034 | CLI input document | draft | mandatory | tool, caller | — | [ATIP-0034-cli-input.md](ATIP-0034-cli-input.md) |
-| ATIP-0035 | CLI help and discovery | draft | mandatory | tool | — | [ATIP-0035-cli-help.md](ATIP-0035-cli-help.md) |
-| ATIP-0036 | CLI artifacts | draft | optional | tool | — | [ATIP-0036-cli-artifacts.md](ATIP-0036-cli-artifacts.md) |
-| ATIP-0037 | HTTP request | draft | mandatory | tool, caller | — | [ATIP-0037-http-request.md](ATIP-0037-http-request.md) |
-| ATIP-0038 | HTTP request order | draft | mandatory | tool | — | [ATIP-0038-http-request-order.md](ATIP-0038-http-request-order.md) |
-| ATIP-0039 | MCP call | draft | mandatory | tool, caller | — | [ATIP-0039-mcp-call.md](ATIP-0039-mcp-call.md) |
-| ATIP-0040 | MCP tools | draft | mandatory | tool, caller | — | [ATIP-0040-mcp-tools.md](ATIP-0040-mcp-tools.md) |
-| ATIP-0041 | Preview and commit | draft | mandatory | tool | — | [ATIP-0041-preview-commit.md](ATIP-0041-preview-commit.md) |
-| ATIP-0042 | Dry run | draft | optional | tool | — | [ATIP-0042-dry-run.md](ATIP-0042-dry-run.md) |
-| ATIP-0043 | Idempotency keys | draft | optional | tool, caller | — | [ATIP-0043-idempotency-keys.md](ATIP-0043-idempotency-keys.md) |
-| ATIP-0044 | Accepted work | draft | optional | tool, caller | — | [ATIP-0044-accepted-work.md](ATIP-0044-accepted-work.md) |
-| ATIP-0045 | Streams | draft | optional | tool, caller | — | [ATIP-0045-streams.md](ATIP-0045-streams.md) |
-| ATIP-0046 | Guides | draft | mandatory | tool | — | [ATIP-0046-guides.md](ATIP-0046-guides.md) |
-| ATIP-0047 | CLI batches | draft | optional | tool, caller | — | [ATIP-0047-cli-batches.md](ATIP-0047-cli-batches.md) |
-| ATIP-0048 | CLI streams | draft | optional | tool | — | [ATIP-0048-cli-streams.md](ATIP-0048-cli-streams.md) |
-| ATIP-0049 | HTTP Idempotency-Key header | draft | optional | tool | — | [ATIP-0049-http-idempotency-key.md](ATIP-0049-http-idempotency-key.md) |
-| ATIP-0050 | HTTP streams | draft | optional | tool | — | [ATIP-0050-http-streams.md](ATIP-0050-http-streams.md) |
-| ATIP-0051 | HTTP accepted work | draft | optional | tool | — | [ATIP-0051-http-accepted-work.md](ATIP-0051-http-accepted-work.md) |
-| ATIP-0052 | Derived OpenAPI document | draft | mandatory | tool | — | [ATIP-0052-http-openapi.md](ATIP-0052-http-openapi.md) |
-| ATIP-0053 | MCP Skills extension | draft | mandatory | tool | — | [ATIP-0053-mcp-skills.md](ATIP-0053-mcp-skills.md) |
-| ATIP-0054 | MCP progress notifications | draft | optional | tool | — | [ATIP-0054-mcp-progress.md](ATIP-0054-mcp-progress.md) |
-| ATIP-0055 | MCP Tasks extension | draft | optional | tool, host | — | [ATIP-0055-mcp-tasks.md](ATIP-0055-mcp-tasks.md) |
+| ATIP-0000 | Numbered specifications | candidate | mandatory | repository | — | [ATIP-0000.md](ATIP-0000.md) |
+| ATIP-0001 | Response envelope | candidate | mandatory | tool, caller | — | [ATIP-0001-envelope.md](ATIP-0001-envelope.md) |
+| ATIP-0002 | Errors | candidate | mandatory | tool, caller | — | [ATIP-0002-errors.md](ATIP-0002-errors.md) |
+| ATIP-0003 | Warnings | candidate | optional | tool, caller | — | [ATIP-0003-warnings.md](ATIP-0003-warnings.md) |
+| ATIP-0004 | Versions | candidate | mandatory | tool, caller | — | [ATIP-0004-versions.md](ATIP-0004-versions.md) |
+| ATIP-0005 | Caller tolerance | candidate | mandatory | caller | — | [ATIP-0005-caller-tolerance.md](ATIP-0005-caller-tolerance.md) |
+| ATIP-0006 | Redaction | candidate | mandatory | tool | — | [ATIP-0006-redaction.md](ATIP-0006-redaction.md) |
+| ATIP-0007 | Caller identity | candidate | mandatory | tool | — | [ATIP-0007-caller-identity.md](ATIP-0007-caller-identity.md) |
+| ATIP-0008 | Effects | candidate | mandatory | tool | — | [ATIP-0008-effects.md](ATIP-0008-effects.md) |
+| ATIP-0009 | Conformance | candidate | mandatory | tool, caller | — | [ATIP-0009-conformance.md](ATIP-0009-conformance.md) |
+| ATIP-0010 | CLI JSON mode | candidate | mandatory | tool, caller | — | [ATIP-0010-cli-json-mode.md](ATIP-0010-cli-json-mode.md) |
+| ATIP-0011 | CLI exit status | candidate | mandatory | tool | — | [ATIP-0011-cli-exit-status.md](ATIP-0011-cli-exit-status.md) |
+| ATIP-0012 | MCP revision | candidate | mandatory | tool | — | [ATIP-0012-mcp-revision.md](ATIP-0012-mcp-revision.md) |
+| ATIP-0013 | MCP result | candidate | mandatory | tool, caller | — | [ATIP-0013-mcp-result.md](ATIP-0013-mcp-result.md) |
+| ATIP-0014 | HTTP status | candidate | mandatory | tool, caller | — | [ATIP-0014-http-status.md](ATIP-0014-http-status.md) |
+| ATIP-0015 | HTTP problem details | candidate | mandatory | tool, caller | — | [ATIP-0015-http-problem-details.md](ATIP-0015-http-problem-details.md) |
+| ATIP-0016 | HTTP caching | candidate | mandatory | tool | — | [ATIP-0016-http-caching.md](ATIP-0016-http-caching.md) |
+| ATIP-0017 | HTTP authentication | candidate | optional | tool, caller | — | [ATIP-0017-http-authentication.md](ATIP-0017-http-authentication.md) |
+| ATIP-0018 | Operations | candidate | mandatory | tool, caller | — | [ATIP-0018-operations.md](ATIP-0018-operations.md) |
+| ATIP-0019 | Input document | candidate | mandatory | tool | — | [ATIP-0019-input-document.md](ATIP-0019-input-document.md) |
+| ATIP-0020 | Argument domains | candidate | optional | tool | — | [ATIP-0020-argument-domains.md](ATIP-0020-argument-domains.md) |
+| ATIP-0021 | Steps | candidate | mandatory | tool, caller | — | [ATIP-0021-steps.md](ATIP-0021-steps.md) |
+| ATIP-0022 | Catalog | candidate | mandatory | tool | — | [ATIP-0022-catalog.md](ATIP-0022-catalog.md) |
+| ATIP-0023 | Argument constraints | candidate | mandatory | tool | — | [ATIP-0023-argument-constraints.md](ATIP-0023-argument-constraints.md) |
+| ATIP-0024 | Request processing | candidate | mandatory | tool | — | [ATIP-0024-request-processing.md](ATIP-0024-request-processing.md) |
+| ATIP-0025 | Binding projection | candidate | mandatory | tool | — | [ATIP-0025-binding-projection.md](ATIP-0025-binding-projection.md) |
+| ATIP-0026 | Catalog search | candidate | optional | tool | — | [ATIP-0026-catalog-search.md](ATIP-0026-catalog-search.md) |
+| ATIP-0027 | Operation design | candidate | mandatory | tool | — | [ATIP-0027-operation-design.md](ATIP-0027-operation-design.md) |
+| ATIP-0028 | Paging | candidate | mandatory | tool, caller | — | [ATIP-0028-paging.md](ATIP-0028-paging.md) |
+| ATIP-0029 | Field paths | candidate | optional | tool, caller | — | [ATIP-0029-field-paths.md](ATIP-0029-field-paths.md) |
+| ATIP-0030 | Field selection | candidate | optional | tool | — | [ATIP-0030-field-selection.md](ATIP-0030-field-selection.md) |
+| ATIP-0031 | Query profile | candidate | optional | tool | — | [ATIP-0031-query-profile.md](ATIP-0031-query-profile.md) |
+| ATIP-0032 | Included relations | candidate | optional | tool, caller | — | [ATIP-0032-included-relations.md](ATIP-0032-included-relations.md) |
+| ATIP-0033 | CLI command line | candidate | mandatory | tool, caller | — | [ATIP-0033-cli-command-line.md](ATIP-0033-cli-command-line.md) |
+| ATIP-0034 | CLI input document | candidate | mandatory | tool, caller | — | [ATIP-0034-cli-input.md](ATIP-0034-cli-input.md) |
+| ATIP-0035 | CLI help and discovery | candidate | mandatory | tool | — | [ATIP-0035-cli-help.md](ATIP-0035-cli-help.md) |
+| ATIP-0036 | CLI artifacts | candidate | optional | tool | — | [ATIP-0036-cli-artifacts.md](ATIP-0036-cli-artifacts.md) |
+| ATIP-0037 | HTTP request | candidate | mandatory | tool, caller | — | [ATIP-0037-http-request.md](ATIP-0037-http-request.md) |
+| ATIP-0038 | HTTP request order | candidate | mandatory | tool | — | [ATIP-0038-http-request-order.md](ATIP-0038-http-request-order.md) |
+| ATIP-0039 | MCP call | candidate | mandatory | tool, caller | — | [ATIP-0039-mcp-call.md](ATIP-0039-mcp-call.md) |
+| ATIP-0040 | MCP tools | candidate | mandatory | tool, caller | — | [ATIP-0040-mcp-tools.md](ATIP-0040-mcp-tools.md) |
+| ATIP-0041 | Preview and commit | candidate | mandatory | tool | — | [ATIP-0041-preview-commit.md](ATIP-0041-preview-commit.md) |
+| ATIP-0042 | Dry run | candidate | optional | tool | — | [ATIP-0042-dry-run.md](ATIP-0042-dry-run.md) |
+| ATIP-0043 | Idempotency keys | candidate | optional | tool, caller | — | [ATIP-0043-idempotency-keys.md](ATIP-0043-idempotency-keys.md) |
+| ATIP-0044 | Accepted work | candidate | optional | tool, caller | — | [ATIP-0044-accepted-work.md](ATIP-0044-accepted-work.md) |
+| ATIP-0045 | Streams | candidate | optional | tool, caller | — | [ATIP-0045-streams.md](ATIP-0045-streams.md) |
+| ATIP-0046 | Guides | candidate | mandatory | tool | — | [ATIP-0046-guides.md](ATIP-0046-guides.md) |
+| ATIP-0047 | CLI batches | candidate | optional | tool, caller | — | [ATIP-0047-cli-batches.md](ATIP-0047-cli-batches.md) |
+| ATIP-0048 | CLI streams | candidate | optional | tool | — | [ATIP-0048-cli-streams.md](ATIP-0048-cli-streams.md) |
+| ATIP-0049 | HTTP Idempotency-Key header | candidate | optional | tool | — | [ATIP-0049-http-idempotency-key.md](ATIP-0049-http-idempotency-key.md) |
+| ATIP-0050 | HTTP streams | candidate | optional | tool | — | [ATIP-0050-http-streams.md](ATIP-0050-http-streams.md) |
+| ATIP-0051 | HTTP accepted work | candidate | optional | tool | — | [ATIP-0051-http-accepted-work.md](ATIP-0051-http-accepted-work.md) |
+| ATIP-0052 | Derived OpenAPI document | candidate | mandatory | tool | — | [ATIP-0052-http-openapi.md](ATIP-0052-http-openapi.md) |
+| ATIP-0053 | MCP Skills extension | candidate | mandatory | tool | — | [ATIP-0053-mcp-skills.md](ATIP-0053-mcp-skills.md) |
+| ATIP-0054 | MCP progress notifications | candidate | optional | tool | — | [ATIP-0054-mcp-progress.md](ATIP-0054-mcp-progress.md) |
+| ATIP-0055 | MCP Tasks extension | candidate | optional | tool, host | — | [ATIP-0055-mcp-tasks.md](ATIP-0055-mcp-tasks.md) |

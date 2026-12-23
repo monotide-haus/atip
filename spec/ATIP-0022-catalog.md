@@ -1,16 +1,19 @@
 ---
 id: ATIP-0022
 title: Catalog
-status: draft
+status: candidate
 requirement: mandatory
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0003@1.0, ATIP-0004@3.1, ATIP-0019@4.0]
+depends: [ATIP-0003@1.1, ATIP-0004@3.2, ATIP-0019@4.1]
 registers: [catalog-rules, unknown-values]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: the documents a tool describes itself with and the `schema` operation that serves them, moved from the core and Annex S without a change of rule"}
   - {rev: "1.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CoverageReview, summary: "5.2: a finer code registered in place of `INPUT_INVALID` MAY be listed, as both implementations accept"}
+  - {rev: "1.2", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0022: Catalog
