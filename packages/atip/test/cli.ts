@@ -163,7 +163,7 @@ const fileStore = (): IdempotencyStore => {
     release: async (scope) => rmSync(pathOf(scope), { force: true }),
     markUnknown: async (scope) => {
       const row = read(scope);
-      if (row !== undefined) write({ ...row, state: "unknown" });
+      if (row?.state === "in-flight") write({ ...row, state: "unknown" });
     },
   };
 };

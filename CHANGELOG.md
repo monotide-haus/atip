@@ -12,6 +12,9 @@ versions are at the top.
   imports only `@monotide/atip/client`, which has neither `effect` nor `zod` in it.
 - **`@monotide/atip/generate`** exports the two halves of the command, `readCatalog` and `clientSource`, for a script that
   has the server's handler in the same repository.
+- **`IdempotencyStore.markUnknown` changes only an `in-flight` row.** A `settle` that threw may still have stored its
+  answer, and the package then calls `markUnknown`. A store of your own that overwrites any row loses that answer. Fix:
+  add the condition on the state.
 
 ## TypeScript 0.10.1 (2026-12-23)
 
