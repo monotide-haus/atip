@@ -304,7 +304,10 @@ test("F7: no schema is built in a call, and a suspend thunk only returns a const
   }
 });
 
-/** A process where no code can be built at run time and the globals a phone engine lacks are gone. */
+/**
+ * A process where no code can be built at run time and the globals a phone engine lacks are gone. Effect makes a
+ * TextEncoder and a TextDecoder as it loads, for which an app has a polyfill; no verdict may use either.
+ */
 const BARE = `
 const forbidden = () => {
   throw new EvalError("code was built at run time");
@@ -315,13 +318,18 @@ Reflect.set(globalThis, "Function", inert);
 Reflect.set(globalThis, "eval", forbidden);
 for (const name of ["URL", "URLSearchParams", "TextEncoder", "TextDecoder"])
   Reflect.deleteProperty(globalThis, name);
+const unused = () => {
+  throw new Error("a text codec was used");
+};
+globalThis.TextEncoder = class { encode = unused; encodeInto = unused; };
+globalThis.TextDecoder = class { decode = unused; };
 // dynamic: nothing may be loaded before the globals are gone
 const { decode } = await import("./decoders.js");
 const members = JSON.parse(process.argv[2]).map((value) => decode("shapes.read", "data", value)?.member ?? null);
 process.stdout.write(JSON.stringify(members));
 `;
 
-test("F7: the verdicts are the same without eval, Function, URL and TextDecoder", async () => {
+test("F7: the verdicts are the same without eval, Function and URL, and use no text codec", async () => {
   const folder = await mkdtemp(join(tmpdir(), "atip-bare-"));
   try {
     const source = decoderSource(BOARDS);
@@ -329,7 +337,7 @@ test("F7: the verdicts are the same without eval, Function, URL and TextDecoder"
       join(folder, "decoders.ts"),
       source.replace('from "effect";', `from ${JSON.stringify(EFFECT)};`),
     );
-    // bundled as an app ships it: the modules of Effect that hold a TextEncoder are not in it
+    // bundled as an app ships it: only the modules of Effect that the decoders reach are loaded
     const built = await Bun.build({
       entrypoints: [join(folder, "decoders.ts")],
       target: "browser",
