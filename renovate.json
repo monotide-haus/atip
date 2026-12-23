@@ -1,0 +1,12 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "packageRules": [
+    {
+      "description": "The committed 0.0.0 of the launcher's platform packages is a placeholder: publish-check.yml writes the released version at publish time",
+      "matchFileNames": ["npm/atip-check/package.json"],
+      "matchDepTypes": ["optionalDependencies"],
+      "matchPackageNames": ["@monotide/atip-check-{darwin,linux}-*"],
+      "enabled": false
+    }
+  ]
+}
