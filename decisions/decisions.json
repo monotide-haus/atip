@@ -484,6 +484,13 @@
       "version": "2.0 (draft)",
       "title": "A TypeScript client is one generated file, made from what the server serves",
       "file": "D69-typescript-client.md"
+    },
+    {
+      "id": "D70",
+      "date": "2026-12-23",
+      "version": "2.0",
+      "title": "The specifications are `candidate`, and the minor `2.0` is closed",
+      "file": "D70-candidate-and-closed-minor.md"
     }
   ]
 }

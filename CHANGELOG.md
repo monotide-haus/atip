@@ -3,7 +3,16 @@
 What each version of the contract, the Rust crates and the TypeScript package changed, newest first. Unreleased
 versions are at the top.
 
-## TypeScript 0.13.0, crate atip 0.12.0 and checker atip-check 0.16.0 (unreleased)
+## The minor 2.0 of the contract (unreleased)
+
+- **The 55 specifications of `atip/2` and the grammar ATIP-0000 are `candidate`, and the minor `2.0` is a closed list
+  (ATIP-0004 5.3, D70).** Nothing changes for a tool: `meta.contractVersion` stays `"2.0"`, and no rule is new. A conformance
+  claim may now cite the specifications. From here on, a new MUST that a conforming tool can fail needs `atip/3`, and an
+  addition needs `2.1`.
+- **The gate of `candidate` asks for a check for every MUST, or the reason why no program can judge it (ATIP-0000 4.1).**
+- The rows of the nine registries are `beta`.
+
+## TypeScript 0.13.0, crate atip 0.12.0 and checker atip-check 0.16.0 (2026-12-23)
 
 Raise the library before the checker.
 
