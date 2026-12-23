@@ -65,7 +65,7 @@ const purger = (directory: string) => {
           outputs: [report("Added", { type: "object" })],
           examples: [{}],
         },
-        (input) => Effect.sync(() => ({ n: ++world.ran, key: input.idempotencyKey })),
+        (input) => Effect.sync(() => ({ n: ++world.ran, key: input.idempotencyKey ?? null })),
       ),
       defineOperation(
         {
@@ -77,7 +77,7 @@ const purger = (directory: string) => {
           outputs: [report("Marked", { type: "object" })],
           examples: [{}],
         },
-        (input) => Effect.sync(() => ({ n: ++world.ran, key: input.idempotencyKey })),
+        (input) => Effect.sync(() => ({ n: ++world.ran, key: input.idempotencyKey ?? null })),
       ),
     ],
   });
