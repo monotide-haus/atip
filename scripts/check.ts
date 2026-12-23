@@ -507,9 +507,12 @@ function projectOperation(op: JO): JO {
   const out = clone(op)
   out.arguments = asList(out.arguments).map((a) => (isObject(a) ? omit(a, ["cli"]) : a))
   out.input = omit(out.input as JO, ["batch", "maxItems"])
+  if (isObject(out.planMemory)) out.planMemory = omit(out.planMemory, ["directory"])
   out.outputs = asList(out.outputs).filter((o) => isObject(o) && o.batch !== true && o.kind !== "artifact")
   return out
 }
+/** The contract minor a catalog's tool declares (ATIP-0004 2.4): `2.1` where an operation remembers the plan it showed (ATIP-0041 1.6). */
+const minorOf = (cat: Catalog): string => ([...cat.ops.values()].some((op) => isObject(op.planMemory)) ? "2.1" : "2.0")
 const hasPathArgument = (cat: Catalog, op: JO) => fullArguments(op, cat).some((a) => argType(a) === "path")
 
 /** The catalog a binding serves, from the full (CLI) catalog: no `cli`, no batch, no `path` argument without a shared file system (ATIP-0025 2.1). */
@@ -1228,7 +1231,7 @@ function deriveOpenApi(cat: Catalog): JO {
       title: cat.tool,
       version: cat.toolVersion,
       description: `${cat.tool} over HTTP: operations under /${surface}. The operation schema describes every collection, operation, argument and error${named}.`,
-      "x-atip": { contract: "atip/2", contractVersion: "2.0", surface, level: cat.level },
+      "x-atip": { contract: "atip/2", contractVersion: minorOf(cat), surface, level: cat.level },
     },
     paths,
     components: { schemas },
@@ -1567,7 +1570,11 @@ function constraintProblems(op: JO, args: JO[], doc: JO): string[] {
       if (holds && c.rule === "forbids") for (const t of asList(c.forbid)) if (given(doc, String(t), args)) out.push(bad(CON.names, `${String(cond.name)} forbids ${String(t)}`))
     }
   }
-  if (names.has("commit") && names.has("planDigest") && given(doc, "commit", args) !== given(doc, "planDigest", args)) out.push(bad(CON.pair, "commit and planDigest require each other"))
+  if (names.has("commit") && names.has("planDigest")) {
+    const commit = given(doc, "commit", args)
+    // where the plan is remembered, a commit may leave its digest out (ATIP-0041 1.6)
+    if (commit !== given(doc, "planDigest", args) && !(commit && isObject(op.planMemory))) out.push(bad(CON.pair, "commit and planDigest require each other"))
+  }
   return out
 }
 /** Whether the `if` of a `requires` or `forbids` constraint holds: its argument is given and, with `in`, has one of those values. */
@@ -2460,6 +2467,13 @@ function catalogProblems(cat: Catalog): string[] {
     }
     if (op.effect === "destructive" && !(names.includes("commit") && names.includes("planDigest"))) out.push(bad(CAT.commit, `${where}: a destructive operation takes commit and planDigest (ATIP-0041 1)`))
     if (names.includes("commit") !== names.includes("planDigest")) out.push(bad(CAT.commit, `${where}: commit and planDigest come together`))
+    if (isObject(op.planMemory)) {
+      if (op.effect !== "destructive") out.push(bad(CAT.commit, `${where}: planMemory is declared only by a destructive operation (ATIP-0041 1.6)`))
+      if (asList(op.constraints).some((c) => isObject(c) && c.rule === "requires" && isObject(c.if) && c.if.name === "commit" && asList(c.require).includes("planDigest"))) out.push(bad(CAT.commit, `${where}: with planMemory commit does not require planDigest (ATIP-0041 1.3)`))
+      const directory = op.planMemory.directory !== undefined
+      if (cat.binding === "cli" && !directory) out.push(bad(CAT.commit, `${where}: planMemory on the CLI names its directory (ATIP-0022 5.1)`))
+      if (cat.binding !== "cli" && directory) out.push(bad(CAT.cliMember, `${where}: planMemory.directory is a CLI fact (ATIP-0025 2.1)`))
+    }
     if (names.includes("limit") !== names.includes("cursor") && names.includes("cursor")) out.push(bad(CAT.cursor, `${where}: cursor without limit`))
 
     // the CLI-only members
@@ -3029,7 +3043,9 @@ function previewProblems(op: JO, env: JO, request: Request | undefined): string[
       const step = next[0]
       if (!step) return [...out, bad(PRV.next, "a preview's meta.next leads with the commit step")]
       const a = isObject(step.arguments) ? step.arguments : {}
-      if (step.operation !== meta.operation || a.commit !== true || a.planDigest !== data.planDigest) out.push(bad(PRV.nextWrong, "a preview's meta.next[0] is its operation with commit: true and the planDigest"))
+      // where the plan is remembered for the party, the step leaves its digest out (ATIP-0041 1.6)
+      const digestLeftOut = isObject(op.planMemory) && !Object.hasOwn(a, "planDigest")
+      if (step.operation !== meta.operation || a.commit !== true || (!digestLeftOut && a.planDigest !== data.planDigest)) out.push(bad(PRV.nextWrong, "a preview's meta.next[0] is its operation with commit: true and the planDigest"))
       if (args) {
         if (!same(omit(a, ["commit", "planDigest"]), omit(args, ["commit", "planDigest"]))) out.push(bad(PRV.nextArgs, "a preview's commit step repeats the request's arguments"))
         if (given(args, "commit")) out.push(bad(PRV.commitIsPreview, "a request with commit is not a preview"))
@@ -3719,7 +3735,7 @@ function schemaAnswerProblems(cat: Catalog, env: JO, args: JO): string[] {
     if (!expected.data) return [bad(HTP.schemaUnknown, `the schema operation answers although ${JSON.stringify(args)} names nothing`)]
     const out: string[] = []
     if (!same(env.data, expected.data)) out.push(bad(HTP.schemaAnswer, "the schema answer differs from the catalog's document"))
-    if (meta.operation !== "schema" || meta.schemaVersion !== "2.0") out.push(bad(HTP.schemaMeta, "a schema answer has meta.operation schema and meta.schemaVersion 2.0"))
+    if (meta.operation !== "schema" || meta.schemaVersion !== meta.contractVersion) out.push(bad(HTP.schemaMeta, "a schema answer has meta.operation schema and its contract minor as meta.schemaVersion"))
     return out
   }
   const code = prop(env.error, "code")
@@ -4043,7 +4059,8 @@ function httpExchange(ex: Exchange, cat: Catalog, base: string, auth: Authentica
     if (expect.step <= 5 && prop(env.meta, "operation") !== undefined && !["OPERATION_REQUIRED", "OPERATION_NOT_FOUND", "AUTHENTICATION_REQUIRED"].includes(expect.code)) out.push(bad(HTP.t10, `meta.operation is omitted before the route resolves (T10 steps 1 to 5, ATIP-0038 1)`))
     if (expect.step >= 6 && op) {
       const meta = env.meta as JO
-      const version = opIsSchema(op) ? "2.0" : String(objects(op.outputs).find((o) => o.batch !== true)?.schemaVersion ?? "1.0")
+      // a `schema` answer follows its contract minor
+      const version = opIsSchema(op) ? String(meta.contractVersion) : String(objects(op.outputs).find((o) => o.batch !== true)?.schemaVersion ?? "1.0")
       if (meta.schemaVersion !== version) out.push(bad(HTP.t10, `meta.schemaVersion is ${String(meta.schemaVersion)}, the version of the output the request would have produced is ${version} (ATIP-0001 1.7)`))
     }
     return out
@@ -4633,7 +4650,8 @@ function checkCoreFile(dir: string, name: string, cat: Catalog, substituted: boo
     if (shapeProblem) return [shapeProblem]
     const data = doc.data as JO
     const problems = entryProblems(cat, data)
-    if (prop(doc.meta, "schemaVersion") !== "2.0") problems.push(bad(EXF.schemaVersion, `a schema answer's schemaVersion is its contract minor 2.0, not ${String(prop(doc.meta, "schemaVersion"))}`))
+    const minor = prop(doc.meta, "contractVersion")
+    if (prop(doc.meta, "schemaVersion") !== minor) problems.push(bad(EXF.schemaVersion, `a schema answer's schemaVersion is its contract minor ${String(minor)}, not ${String(prop(doc.meta, "schemaVersion"))}`))
     if (data.kind === "tree" && data.query !== undefined) {
       // each entry is an entry of the tool's tree, unchanged; the order is the tool's ranking and is not compared (ATIP-0026 1.1)
       const entries = new Map(objects(cat.tree.operations).map((e) => [String(e.operation), e]))
