@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "DecoderReview",
+    "role": "reviewer"
+  },
+  "at": "2026-12-23T11:13:01.012103042Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "client-decoders",
+  "code_tree": "9fec3ca4f23ebb8864e2dfb96e3f31fa8756c647",
+  "digest": "sha256:c4f5ecdd1736d595549ec838e9349cc40b9dd253a44e2eef6a3d9e5665a45198",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "| F7 | the cases of F2 to F5 pass without `URL`, `TextDecoder` and the other globals the client does without, and with `eval` and `Function` disabled | a schema built in a call, counted after the module has loaded, or code built at run time fails the test |",
+    "prefix": "n input union has no such arm |\n",
+    "suffix": "\n\n## Questions and assumptions\n\n"
+  },
+  "file_ref": ".canon/changes/client-decoders/brief.md:186",
+  "introduced_by": "16b9513e1f4852b286805e4350ebc591343e2a48",
+  "kind": "finding",
+  "review_id": "01MAH9NFPFC12ZY3P31ZAF1NYX",
+  "reviewed_sha": "97f451a7bec424b565a0a1b419f1f826c7f5f094",
+  "reviewer": "DecoderReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "P2: F7 failing case 'a schema built in a call, counted after the module has loaded' names no observable to count, and Effect builds parsers lazily on first call. Fix: state the check, e.g. the generated file has no Schema constructor call inside a function body (suspend thunks only return a named constant).",
+  "worktree_dirty": true
+}

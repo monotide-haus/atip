@@ -97,7 +97,7 @@ Source: https://openapi-ts.dev/openapi-fetch/, https://heyapi.dev/docs/openapi/t
 | Unit | Does | Files, under `packages/atip/` unless rooted | After |
 |---|---|---|---|
 | U1 Runtime | the `decode` option, `malformed`, checked streams, the types `Decode` and `Unlisted` | `src/client/index.ts`; `test/client/decode.test.ts` (new), `test/client/cases.ts`, `test/client/without-globals.ts`, `test/client/size.test.ts` | |
-| U2 Generator | the decoder printer, the new arm, `decoderSource` | `src/generate/decoders.ts` (new), `src/generate/index.ts`, `src/generate/print.ts`, `src/bundle.ts` (the selector rule, shared); `test/generate/decoders.test.ts` (new), `test/generate/types.test.ts`, `test/generate/source.test.ts`, `test/generate/support.ts` | the types of U1 |
+| U2 Generator | the selector rule, the decoder printer, the new arm, `decoderSource` | `src/generate/decoders.ts` (new), `src/generate/index.ts`, `src/generate/print.ts`; `test/generate/decoders.test.ts` (new), `test/generate/types.test.ts`, `test/generate/source.test.ts`, `test/generate/support.ts` | the types of U1 |
 | U3 Command | `--decoders`, and `--check` of both files | `src/generate/cli.ts`; `test/generate/cli.test.ts` | U2 |
 | U4 Release | the record, the docs, the version, the export list | at the root: `decisions/D71-client-decoding.md`, `decisions/decisions.json`, `decisions/decisions.gen.md`, `approaches/typescript.md`, `CHANGELOG.md`; in the package: `README.md`, `package.json`, `test/export-surface.json` | U1 to U3 |
 
@@ -131,15 +131,21 @@ Only a missing required member or a value of another JSON type fails.
 | a string that breaks `pattern` or `format`, a value out of its bounds | passes: not a type |
 
 - **The caller gets the parsed answer itself,** never what the decoder returns. Effect Schema drops undeclared members by default, and its option for them can otherwise only fail.
-- **The selector** is the member ATIP-0052 1.1 item 5 selects a union by. The generator finds it by the same rule where a document marks none. In the schemas the selector alone keeps its known values.
+- **The selector** is found by the generator's own rule, in `anyOf` as in `oneOf`, whether or not the document marks the union. zod and Effect publish their unions as `anyOf`, which ATIP-0052 1.1 item 5 does not mark. The OpenAPI document does not change.
+- **The rule:** the selector is a member that every arm declares as a string `const` or `enum`. Each arm is an object, no string is in two arms, and at most one arm does not require it. A `null` arm is set aside. Of several such members, the one that sorts first counts. In the schemas the selector alone keeps its known values.
 - **A union without a selector** passes when one arm passes. Arms may overlap, since enum values are not asked for.
+- **An object schema without members** still refuses a value that is no object.
+- **An integer** is a number without a fraction, of any size.
+- **A schema that refers to itself** is printed through `suspend`.
+- **`allOf`** is refused as unprintable.
 
 ### F4 The failure
 
 `{ ok: false, error: { code: "malformed", operation, member, message, refused: false, retryable }, meta }`
 
 - `member` is a JSON Pointer into the envelope, such as `/data/items/3/title`. It names the first mismatch.
-- In a union it names the member inside the arm when exactly one arm has the value's JSON type, as for a nullable object. Otherwise it names the union.
+- In a union with a selector it names the member inside the arm the selector names.
+- In a union without one it names the member inside the arm when exactly one arm has the value's JSON type, as for a nullable object. Otherwise it names the union.
 - `message` says what type was expected and what was found. It never holds the value, which may be a secret.
 - `refused` is `false`: the server answered success and may have changed something. `retryable` is `true` only where a repeat is safe.
 - `onFailure` hears it once. A `decode` that throws is `malformed` too; no call rejects.
@@ -154,36 +160,36 @@ An event is checked before it is yielded. At the first that fails, the client ca
 
 In answer types, a union selected by a member gets one more arm: that member alone, typed `Unlisted`.
 
-- `Unlisted` is exported by `@monotide/atip/client`. It is a string that equals none of the known values.
+- `Unlisted` is exported by `@monotide/atip/client`: a `string` with a required brand on a `unique symbol`. No value the client knows is one.
 - A `switch` on the member narrows the known arms as today. Its `default` holds the new arm, so an exhaustiveness check does not compile until the caller handles it.
 - The arm is there with and without `decode`, since such a value arrives either way. It replaces the choice of the change `typescript-client` to type the union without the document's `Unknown` arm.
-- Input types print the closed union.
+- Input types print the closed union. A named type that both an input and an answer use keeps its name for the answer. Where the two differ, the input is a closed `<Name>Input`.
 - Enums stay typed closed, as ATIP-0052 1.1 has them. An unknown value reaches the caller as it is.
 
-Cost: a caller that assigns such a union to a closed type of its own no longer compiles until it handles the arm.
+Cost: a caller that assigns such a union to a closed type of its own no longer compiles until it handles the arm. A member common to all known arms is read only after narrowing to them.
 
 ### F7 Phone engines
 
-- Each schema and its decoder is a constant of the module, made when it loads and never in a call.
+- Each schema and its decoder is a constant of the module, made when it loads. The generated file has no schema constructor call inside a function body; a `suspend` thunk only returns a constant.
 - Effect 4 interprets a schema unless its compiler is installed. The file installs none, so no code is built at run time, which some engines forbid.
 - The schemas of all operations are in the bundle: one value holds them, and nothing is shaken out.
 - The package's tests record the gzipped size of the reference tool's decoders beyond Effect. The app measures decoding time and bundle size on its devices later.
 
 ## Acceptance
 
-==**Each requirement has a passing and a failing case, run by the package's tests against the reference tool.**==
+==**Each requirement has a passing and a failing case, run by the package's tests against the reference tool and written catalogs.**==
 
 | Flow | Passes | Failure case |
 |---|---|---|
-| F1 | the client and decoders of the reference tool pass the type check; a saved catalog and the running server give the same bytes | a schema that cannot be printed exits 2 with `CATALOG_INVALID`, names the operation and writes no file; a changed output schema makes `--check` exit 1 and names it |
+| F1 | the client and decoders of the reference tool pass the type check, as do those of a schema that refers to itself; a saved catalog and the running server give the same bytes | a schema that cannot be printed, such as one with `allOf`, exits 2 with `CATALOG_INVALID`, names the operation and writes no file; a changed output schema makes `--check` exit 1 and names it |
 | F2, one switch | with `decode`, a wrong answer of each operation is `malformed`; every success answer of the reference tool and of `examples/http` passes | an object of decoders for single operations as `decode` fails the type check; an operation the decoders do not know answers `malformed` |
 | F2, core | a client made without `decode` bundles no `effect` and no schema and stays under 4,096 B gzipped | an import of `effect` or `zod` by `@monotide/atip/client` fails the test |
 | F2, requests | the input types are those of today | an unknown argument, enum value or union kind in an input fails the type check |
-| F3 | an extra member at every depth, an unknown enum value and an unknown union kind reach the caller deep-equal to what was sent | a known kind without a required member is `malformed` and does not pass as an unknown kind; so is a string where an object is declared |
-| F4 | the failure holds the operation and the pointer of the member, also inside a nullable object, and reaches `onFailure` once | a secret string in a member of the wrong type appears in no field of the failure; a `decode` that throws answers a failure and rejects nothing |
+| F3 | an extra member at every depth, an unknown enum value, an integer past 2^53 and an unknown union kind reach the caller deep-equal to what was sent; the kind also from an `anyOf` union that the document does not mark | a known kind without a required member is `malformed`, in `anyOf` as in `oneOf`, and passes neither as an unknown kind nor as another arm; so is a string where an object is declared, with members or without |
+| F4 | the failure holds the operation and the pointer of the member, also inside a nullable object and inside the arm a selector names, and reaches `onFailure` once | a secret string in a member of the wrong type appears in no field of the failure; a `decode` that throws answers a failure and rejects nothing |
 | F5 | good events and a good end pass | a wrong third event: two are yielded, the request is cancelled and `end()` names the member; wrong end data makes `end()` `malformed` |
-| F6 | a `switch` on the kind narrows each known arm to its members | an exhaustiveness check that leaves out the new arm fails the type check; an input union has no such arm |
-| F7 | the cases of F2 to F5 pass without `URL`, `TextDecoder` and the other globals the client does without, and with `eval` and `Function` disabled | a schema built in a call, counted after the module has loaded, or code built at run time fails the test |
+| F6 | a `switch` on the kind of a `oneOf` or `anyOf` union narrows each known arm to its members | an exhaustiveness check that leaves out the new arm fails the type check; an input union has no such arm, also where an answer uses the same named type |
+| F7 | the cases of F2 to F5 pass without `URL`, `TextDecoder` and the other globals the client does without, and with `eval` and `Function` disabled | a schema constructor inside a function body of the generated file, a `suspend` thunk that does more than return a constant, or code built at run time fails the test |
 
 ## Questions and assumptions
 
@@ -193,7 +199,7 @@ No question needs an answer before the work starts.
 - **Assumption:** enums stay closed in the types. To force a caller to handle an unknown value too, answer types would widen every enum, and each place that assigns one to a closed type would stop compiling.
 - **Assumption:** one mismatch is reported, the first.
 - **Assumption:** the cost of a decoded copy is accepted until it is measured. If decoding is too slow on a device, Effect's ahead-of-time compiler is the next thing to try, with a brief of its own.
-- **Assumption:** TypeScript narrows the known arms beside `Unlisted` when it is declared as a literal type of its own. The type test of F6 proves it; if no declaration passes, this brief changes.
+- **Assumption:** TypeScript narrows the known arms beside `Unlisted` as F6 declares it. The type test of F6 proves it; if it does not, this brief changes.
 - **Assumption:** the catalog of the app that asks can be printed, and Effect Schema runs on its engine. Neither was run.
 
 ## Out of scope
