@@ -4,38 +4,22 @@
  */
 import { describe, expect, test } from "bun:test";
 import { connect, type ClientOptions } from "../../src/client/index.ts";
-import { META, NAMES, type Reply, refusal, reply, ROWS, success, type TestClient } from "./hand.ts";
-
-const bytes = (text: string) => new Uint8Array(Buffer.from(text));
-const event = (data: unknown, id?: string) => ({
-  type: "event",
-  ...(id === undefined ? {} : { id }),
-  data,
-});
-const end = (result: unknown) => ({ type: "end", result });
-const frame = (item: { readonly type: string }) =>
-  `event: ${item.type}\ndata: ${JSON.stringify(item)}\n\n`;
-const START = frame({ type: "start" });
-
-/** A stream reply of the given chunks; `open` leaves it unfinished until it is cancelled. */
-const streamed = (chunks: ReadonlyArray<Uint8Array>, open = false) => {
-  const state = { cancelled: false };
-  const body = new ReadableStream<Uint8Array>({
-    start(controller) {
-      for (const chunk of chunks) controller.enqueue(chunk);
-      if (!open) controller.close();
-    },
-    cancel() {
-      state.cancelled = true;
-    },
-  });
-  const answer: Reply = {
-    status: 200,
-    text: () => Promise.resolve(Buffer.concat(chunks).toString()),
-    body,
-  };
-  return { answer, state };
-};
+import {
+  bytes,
+  end,
+  event,
+  frame,
+  META,
+  NAMES,
+  type Reply,
+  refusal,
+  reply,
+  ROWS,
+  START,
+  streamed,
+  success,
+  type TestClient,
+} from "./hand.ts";
 
 const clientOf = (answer: Reply, options: Partial<ClientOptions> = {}) =>
   connect<TestClient>(

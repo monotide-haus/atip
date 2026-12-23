@@ -1,4 +1,4 @@
-/** The cases of brief F4 to F8 (cases.ts) here, and again in a process without the globals brief F9 names. */
+/** The cases of cases.ts here, and again in a process without the globals and the code building it names. */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { cases } from "./cases.ts";
@@ -22,7 +22,7 @@ describe("against a served acme", () => {
     });
 });
 
-test("F9: they pass without URL, URLSearchParams, TextEncoder, TextDecoder, AbortSignal.any and AbortSignal.timeout", async () => {
+test("F9: they pass without URL, URLSearchParams, TextEncoder, TextDecoder, AbortSignal.any, AbortSignal.timeout, eval and Function", async () => {
   const server = serveAcme();
   try {
     const child = Bun.spawn(

@@ -40,15 +40,17 @@ export interface GeneratedClient {
   remove(): Promise<void>;
 }
 
+/** The catalog of `acme`, read from the handler in memory. */
+export const acmeCatalog = () =>
+  readCatalog({
+    url: "https://acme.example/api/v1",
+    fetch: acmeHandler(),
+    headers: { authorization: TOKEN },
+  });
+
 /** The client of `acme`, in a file of its own that imports the runtime's sources. */
 export const generateAcmeClient = async (): Promise<GeneratedClient> => {
-  const source = clientSource(
-    await readCatalog({
-      url: "https://acme.example/api/v1",
-      fetch: acmeHandler(),
-      headers: { authorization: TOKEN },
-    }),
-  );
+  const source = clientSource(await acmeCatalog());
   const directory = await mkdtemp(join(tmpdir(), "atip-client-"));
   const path = join(directory, "client.ts");
   const runtime = JSON.stringify(join(import.meta.dir, "../../src/client/index.ts"));
