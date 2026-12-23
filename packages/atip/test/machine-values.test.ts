@@ -272,6 +272,10 @@ test("an MCP party that is shown no planDigest previews and commits without one"
   const unshown = await call("destructive", "purge", { commit: true });
   expect([unshown.error?.code, unshown.error?.field]).toEqual(["INPUT_INVALID", "/commit"]);
   expect(JSON.stringify(unshown)).not.toContain("planDigest");
+  // the names a refusal lists, those in its `details` among them
+  const unknown = await call("destructive", "purge", { one: 1, two: 2 });
+  expect(unknown.error?.code).toBe("INPUT_INVALID");
+  expect(JSON.stringify(unknown)).not.toContain("planDigest");
   const preview = await call("destructive", "purge", {});
   expect(JSON.stringify(preview)).not.toContain("planDigest");
   // a digest sent all the same still counts

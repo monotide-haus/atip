@@ -1953,7 +1953,9 @@ fn purge(request: &atip::input::Request) -> Reply {
                 .is_ok();
         if written && !seeded("digestInStep") {
             step.arguments.remove("planDigest");
-            if hides_digest() && let Some(data) = data.as_object_mut() {
+            if hides_digest()
+                && let Some(data) = data.as_object_mut()
+            {
                 data.remove("planDigest");
             }
         }

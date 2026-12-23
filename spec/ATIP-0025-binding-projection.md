@@ -34,7 +34,8 @@ operations and collections reachable on that binding). The same request (`{opera
 answer the same envelope on both bindings, apart from the values that differ between two runs of that request on one
 binding (an id or a time the tool makes), the `planDigest` of a commit step, which is left out where the plan was
 remembered for the party, `data.planDigest` where an MCP server does not show it to that party (ATIP-0041 1.7), and the
-answer to a commit without `planDigest` where one binding knows the party and the other does not (ATIP-0041 1.6). A binding's own framing of the answer (an exit status, an HTTP status and the
+answer to a commit without `planDigest` where one binding knows the party and the other does not (ATIP-0041 1.6), or
+where an MCP server does not show the party a digest (ATIP-0041 1.7). A binding's own framing of the answer (an exit status, an HTTP status and the
 four top-level RFC 9457 problem members of ATIP-0015 1.1, an MCP task wrapper, a stream frame) is not
 part of the envelope.
 

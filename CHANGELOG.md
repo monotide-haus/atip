@@ -21,12 +21,16 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
 
-## TypeScript 0.17.0 and checker atip-check 0.19.0 (unreleased)
+## TypeScript 0.17.0, crate atip 0.13.1 and checker atip-check 0.19.0 (2026-12-24)
 
-- **`mcpHandler` takes `hidePlanDigest`.** With `session`, the connection is shown no `planDigest` for the operations
-  that declare `planMemory` (ATIP-0041 1.7). A digest it sends all the same is used as before.
-- **`atip check` accepts an MCP server that shows a party no digest**: its catalog may lack the `planDigest` argument of
-  an operation with `planMemory`, and its previews `data.planDigest`, on MCP alone and beside another binding.
+- **`mcpHandler` takes `hidePlanDigest`** (TypeScript). With `session`, the connection is shown no `planDigest` for the
+  operations that declare `planMemory` (ATIP-0041 1.7). A digest it sends all the same is used as before. Replicas then
+  need one `plans` store between them.
+- **The catalog and envelope rules accept an MCP server that shows a party no digest** (crate atip): its catalog may lack
+  the `planDigest` argument of an operation with `planMemory`, and its previews `data.planDigest`. No public item
+  changed.
+- **`atip check` accepts such a server** (atip-check), on MCP alone and beside another binding. Where nothing but the
+  digest could have shown what a commit did, the commit is taken at its word.
 
 ## Checker atip-check 0.18.2 (2026-12-24)
 

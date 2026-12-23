@@ -92,7 +92,7 @@ with such an operation declares contract version `2.1` (ATIP-0004 2.4).
   (ATIP-0012 1.1).
 - **The commit.** `commit: true` without `planDigest` uses the note, and a `planDigest` that is given wins. No limit of
   time or number applies. With no note the commit is refused with `INPUT_INVALID`, reason `CONSTRAINT`, `field`
-  `"/planDigest"`, and nothing changes; so is a commit that finds the note taken by another. A digest from the note that
+  `"/planDigest"` (but for 1.7), and nothing changes; so is a commit that finds the note taken by another. A digest from the note that
   no longer fits is `PLAN_STALE` (1.3) with `field` `"/commit"`, since the request has no `planDigest`. A repeat under a
   used `idempotencyKey` is answered from the key (ATIP-0043 1 step 3) before any note is looked up.
 - **The commit step.** `meta.next[0]` of a preview leaves `planDigest` out exactly when the party's note then holds that

@@ -607,11 +607,19 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
                     }
                 });
                 if !replanned {
-                    ctx.fail_at(
-                        IDS[3],
-                        &committed,
-                        "the commit changed no file and the same preview after it answers the same plan",
-                    );
+                    if unnamed && again.data().is_some() {
+                        // nothing the run sees tells a commit that did nothing from one that changed the digest alone
+                        ctx.note(
+                            IDS[3],
+                            format!("{op} shows no digest: the commit is taken at its word"),
+                        );
+                    } else {
+                        ctx.fail_at(
+                            IDS[3],
+                            &committed,
+                            "the commit changed no file and the same preview after it answers the same plan",
+                        );
+                    }
                 }
             }
             if remembers && ctx.binding == atip::Binding::Cli {

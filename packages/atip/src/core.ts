@@ -1750,19 +1750,25 @@ const schemaAnswer = (core: Core, catalog: Catalog, args: JsonObject): Answer_ =
   return answer(catalog.tree);
 };
 
-/** `refused` without `planDigest` among the argument names it lists (ATIP-0041 1.7). */
-const unlisted = (refused: Envelope): Envelope => {
-  const error = refused["error"] as JsonObject;
-  const names = ["expected", "suggestions"].flatMap((member) => {
+/** `error` without `planDigest` among the argument names it lists, its `details` too. */
+const unlistedNames = (error: JsonObject): JsonObject => {
+  const lists = ["expected", "suggestions", "details"].flatMap((member) => {
     const list = error[member];
-    return Array.isArray(list)
-      ? [[member, list.filter((name: Json) => name !== "planDigest")] as const]
-      : [];
+    if (!Array.isArray(list)) return [];
+    const kept =
+      member === "details"
+        ? list.map((detail: Json) => unlistedNames(detail as JsonObject))
+        : list.filter((name: Json) => name !== "planDigest");
+    return [[member, kept] as const];
   });
-  return names.length === 0
-    ? refused
-    : { ...refused, error: { ...error, ...Object.fromEntries(names) } };
+  return lists.length === 0 ? error : { ...error, ...Object.fromEntries(lists) };
 };
+
+/** `refused` as a party that is shown no `planDigest` reads it (ATIP-0041 1.7). */
+const unlisted = (refused: Envelope): Envelope => ({
+  ...refused,
+  error: unlistedNames(refused["error"] as JsonObject),
+});
 
 /** The cursor of `skills.list` at `offset`: base64url of `skill:<offset>`, without padding. */
 const skillCursor = (offset: number): string =>

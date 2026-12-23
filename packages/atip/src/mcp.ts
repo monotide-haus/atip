@@ -67,7 +67,9 @@ export interface McpHandlerOptions {
   readonly session?: string;
   /**
    * With `session`: what this connection is shown of an operation that declares `planMemory` leaves `planDigest` out,
-   * since its party commits without it (ATIP-0041 1.7). A digest the caller sends all the same still counts.
+   * since its party commits without it (ATIP-0041 1.7). A digest the caller sends all the same still counts. Replicas
+   * need one store of plans between them (the tool's `plans`, in memory by default): a commit that reaches a replica
+   * without the party's note is refused, and the party has no digest to send instead.
    */
   readonly hidePlanDigest?: boolean;
   /**
