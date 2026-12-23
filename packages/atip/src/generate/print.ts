@@ -3,9 +3,12 @@
  * A constraint a type cannot state, such as `pattern`, is left to the server. An unconstrained schema is `Json`; a shape
  * the printer does not know is refused, never printed as `Json`.
  *
+ * `walk` reads the keywords for this printer and for that of the decoders (decoders.ts), so the two hold to one reading.
+ *
  * The members of an object, the arms of a union and the parts of an intersection are printed in text order, so the order
  * of the declarations they came from changes nothing.
  */
+import { type Selector, selectorOf } from "../bundle.ts";
 import { isJsonObject, type Json, type JsonObject } from "../json.ts";
 
 /** A printed type. */
@@ -24,8 +27,41 @@ export interface Printed {
 /** A schema the printer has no type for; the message says which part of it. */
 export class Unprintable extends Error {}
 
-/** The type text of a `$ref`: the name of what it refers to. It throws when the reference leads nowhere. */
-export type Resolve = (reference: string) => string;
+/** What the type printer asks of the catalog around a schema. */
+export interface Scope {
+  /** The type name of what a `$ref` refers to. It throws when the reference leads nowhere. */
+  readonly resolve: (reference: string) => string;
+  readonly components: JsonObject;
+  /** Whether the type is of an answer, where a union selected by a member also has the arm of a value unknown here. */
+  readonly answer: boolean;
+  /** Told of each union selected by a member. */
+  readonly selected: () => void;
+}
+
+/** What a printer makes of a schema, part by part. */
+export interface Target<T> {
+  readonly components: JsonObject;
+  /** Every value: the schema says nothing of it. */
+  readonly any: T;
+  readonly never: T;
+  /** Every value but `null`. */
+  readonly nonNull: T;
+  readonly reference: (reference: string) => T;
+  /** A `$ref` under `not`, which states no shape: only that it leads somewhere is asked. */
+  readonly follow: (reference: string) => void;
+  readonly scalar: (type: "string" | "boolean" | "null" | "integer" | "number") => T;
+  readonly object: (schema: JsonObject) => T;
+  readonly array: (schema: JsonObject) => T;
+  /** The values of `const` or `enum`; `typed` reads what `type` says of them, where the schema has one. */
+  readonly values: (values: ReadonlyArray<Json>, typed: (() => T) | undefined) => T;
+  readonly union: (parts: ReadonlyArray<T>) => T;
+  /** A union of `arms` that a member selects among. */
+  readonly select: (arms: ReadonlyArray<Json>, selector: Selector) => T;
+  /** What a branch of `allOf` adds to the value. */
+  readonly branch: (part: T) => T;
+  /** What one value is at once: a `$ref` beside other keywords, the branches of `allOf`. */
+  readonly intersection: (parts: ReadonlyArray<T>) => T;
+}
 
 /** Keywords under which a schema means something the printer does not read. */
 const REFUSED = ["$dynamicRef", "$recursiveRef", "additionalItems", "nullable"];
@@ -130,7 +166,7 @@ const intersection = (parts: ReadonlyArray<Printed>): Printed => {
   };
 };
 
-const propertyKey = (name: string): string =>
+export const propertyKey = (name: string): string =>
   /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name) ? name : JSON.stringify(name);
 
 /** An object type of `members`; with none, the object that has no member. */
@@ -153,7 +189,7 @@ const literal = (value: Json): Printed => {
 };
 
 /** The keyword's value as a list; `undefined` when the schema lacks the keyword. */
-const list = (schema: JsonObject, keyword: string): ReadonlyArray<Json> | undefined => {
+export const list = (schema: JsonObject, keyword: string): ReadonlyArray<Json> | undefined => {
   const value = schema[keyword];
   if (value === undefined) return undefined;
   if (!Array.isArray(value)) throw new Unprintable(`${keyword} that is no array`);
@@ -161,34 +197,32 @@ const list = (schema: JsonObject, keyword: string): ReadonlyArray<Json> | undefi
 };
 
 /** The keyword's value as a map of names to schemas; empty when the schema lacks the keyword. */
-const map = (schema: JsonObject, keyword: string): JsonObject => {
+export const map = (schema: JsonObject, keyword: string): JsonObject => {
   const value = schema[keyword];
   if (value === undefined) return {};
   if (!isJsonObject(value)) throw new Unprintable(`${keyword} that is no object`);
   return value;
 };
 
-const objectType = (schema: JsonObject, resolve: Resolve): Printed => {
+const objectType = (schema: JsonObject, target: Target<Printed>): Printed => {
   const properties = map(schema, "properties");
   const required = new Set(list(schema, "required") as ReadonlyArray<string> | undefined);
   const extra = schema["additionalProperties"];
   const matched = Object.entries(map(schema, "patternProperties")).map(([pattern, value]) => ({
     pattern,
-    type: printSchema(value, resolve),
+    type: walk(value, target),
   }));
   const additional =
     extra === false
       ? NEVER
       : extra === undefined || extra === true
         ? JSON_TYPE
-        : printSchema(extra, resolve);
+        : walk(extra, target);
   const fields = [...new Set([...Object.keys(properties), ...required])]
     .sort(byText)
     .map((name) => ({
       name,
-      type: Object.hasOwn(properties, name)
-        ? printSchema(properties[name] as Json, resolve)
-        : additional,
+      type: Object.hasOwn(properties, name) ? walk(properties[name] as Json, target) : additional,
     }));
   const members = fields.map(
     ({ name, type }) =>
@@ -215,29 +249,57 @@ const objectType = (schema: JsonObject, resolve: Resolve): Printed => {
   return object(members, json);
 };
 
-const arrayType = (schema: JsonObject, resolve: Resolve): Printed => {
+const arrayType = (schema: JsonObject, target: Target<Printed>): Printed => {
   const items = schema["items"];
   if (Array.isArray(items)) throw new Unprintable("items that is an array");
   const prefix = list(schema, "prefixItems");
   if (prefix === undefined) {
     if (items === false) return atom("readonly []");
-    const element = printSchema(items ?? true, resolve);
+    const element = walk(items ?? true, target);
     return atom(`ReadonlyArray<${element.text}>`, element.json);
   }
   const least = typeof schema["minItems"] === "number" ? schema["minItems"] : 0;
   let json = false;
   const elements = prefix.map((item, index) => {
-    const element = printSchema(item, resolve);
+    const element = walk(item, target);
     json ||= element.json;
     return index < least ? element.text : `${wrap(element, 2)}?`;
   });
   const most = schema["maxItems"];
   if (items !== false && !(typeof most === "number" && most <= prefix.length)) {
-    const rest = printSchema(items ?? true, resolve);
+    const rest = walk(items ?? true, target);
     json ||= rest.json;
     elements.push(`...ReadonlyArray<${rest.text}>`);
   }
   return atom(`readonly [${elements.join(", ")}]`, json);
+};
+
+/** The type of `schema`. */
+export const printSchema = (schema: Json, scope: Scope): Printed => {
+  const target: Target<Printed> = {
+    components: scope.components,
+    any: JSON_TYPE,
+    never: NEVER,
+    nonNull: atom("NonNullable<Json>", true),
+    reference: (reference) => atom(scope.resolve(reference)),
+    follow: (reference) => {
+      scope.resolve(reference);
+    },
+    scalar: (type) => atom(type === "integer" ? "number" : type),
+    object: (node) => objectType(node, target),
+    array: (node) => arrayType(node, target),
+    values: (values) => union(values.map(literal)),
+    union,
+    select: (arms, { member }) => {
+      scope.selected();
+      const parts = arms.map((arm) => walk(arm, target));
+      if (scope.answer) parts.push(object([`readonly ${propertyKey(member)}: Unlisted`], false));
+      return union(parts);
+    },
+    branch: (part) => part,
+    intersection,
+  };
+  return walk(schema, target);
 };
 
 const has = (schema: JsonObject, keywords: ReadonlyArray<string>): boolean =>
@@ -247,11 +309,11 @@ const has = (schema: JsonObject, keywords: ReadonlyArray<string>): boolean =>
  * What `type` and the keywords of objects and arrays say; `undefined` when they say nothing. `bare` marks an object or an
  * array of which nothing else is said, which another part of the same schema (a `$ref`, a union) says better.
  */
-const shape = (
+const shape = <T>(
   schema: JsonObject,
   withoutNull: boolean,
-  resolve: Resolve,
-): { readonly printed: Printed; readonly bare: boolean } | undefined => {
+  target: Target<T>,
+): { readonly printed: T; readonly bare: boolean } | undefined => {
   const objectKeys = ["properties", "additionalProperties", "patternProperties"];
   const arrayKeys = ["items", "prefixItems"];
   const declared = schema["type"];
@@ -266,14 +328,13 @@ const shape = (
       case "string":
       case "boolean":
       case "null":
-        return atom(type);
       case "integer":
       case "number":
-        return atom("number");
+        return target.scalar(type);
       case "object":
-        return objectType(schema, resolve);
+        return target.object(schema);
       case "array":
-        return arrayType(schema, resolve);
+        return target.array(schema);
       default:
         throw new Unprintable(`the type ${JSON.stringify(type)}`);
     }
@@ -282,27 +343,27 @@ const shape = (
     types.length === 1 &&
     ((types[0] === "object" && !has(schema, [...objectKeys, "required"])) ||
       (types[0] === "array" && !has(schema, arrayKeys)));
-  return { printed: union(kinds), bare };
+  return { printed: target.union(kinds), bare };
 };
 
-/** The type of `schema`; `resolve` names what a `$ref` in it refers to. */
-export const printSchema = (schema: Json, resolve: Resolve): Printed => {
-  if (schema === true) return JSON_TYPE;
-  if (schema === false) return NEVER;
+/** What `target` makes of `schema`. */
+export const walk = <T>(schema: Json, target: Target<T>): T => {
+  if (schema === true) return target.any;
+  if (schema === false) return target.never;
   if (!isJsonObject(schema)) throw new Unprintable("a value that is no schema");
   const refused = REFUSED.find((keyword) => Object.hasOwn(schema, keyword));
   if (refused !== undefined) throw new Unprintable(`the keyword ${refused}`);
   const not = schema["not"];
-  if (not === true || (isJsonObject(not) && Object.keys(not).length === 0)) return NEVER;
+  if (not === true || (isJsonObject(not) && Object.keys(not).length === 0)) return target.never;
   const withoutNull = isJsonObject(not) && not["type"] === "null" && Object.keys(not).length === 1;
   // any other `not` rules values out, which no type states: the server holds it, and only its reference is followed here
-  if (isJsonObject(not) && typeof not["$ref"] === "string") resolve(not["$ref"]);
+  if (isJsonObject(not) && typeof not["$ref"] === "string") target.follow(not["$ref"]);
 
-  const parts: Array<Printed> = [];
+  const parts: Array<T> = [];
   const reference = schema["$ref"];
   if (reference !== undefined) {
     if (typeof reference !== "string") throw new Unprintable("a $ref that is no string");
-    parts.push(atom(resolve(reference)));
+    parts.push(target.reference(reference));
   }
   for (const keyword of ["oneOf", "anyOf"]) {
     const arms = list(schema, keyword);
@@ -310,28 +371,45 @@ export const printSchema = (schema: Json, resolve: Resolve): Printed => {
     // the arm a marked union reads an unknown value with would stop its selector from telling the others apart
     const known = arms.filter((arm) => !(isJsonObject(arm) && arm["title"] === "Unknown"));
     if (known.length === 0) throw new Unprintable(`${keyword} with no arm`);
-    parts.push(union(known.map((arm) => printSchema(arm, resolve))));
+    // the generator's own rule, marked by the document or not; a `null` arm does not tell the others apart
+    const objects = known.filter((arm) => !(isJsonObject(arm) && arm["type"] === "null"));
+    const selector = selectorOf(objects, target.components);
+    parts.push(
+      target.union(
+        selector === undefined
+          ? known.map((arm) => walk(arm, target))
+          : [
+              target.select(objects, selector),
+              ...known.filter((arm) => !objects.includes(arm)).map((arm) => walk(arm, target)),
+            ],
+      ),
+    );
   }
-  for (const branch of list(schema, "allOf") ?? []) parts.push(printSchema(branch, resolve));
+  for (const branch of list(schema, "allOf") ?? []) parts.push(target.branch(walk(branch, target)));
 
-  if (Object.hasOwn(schema, "const")) parts.push(literal(schema["const"] as Json));
+  const values = Object.hasOwn(schema, "const") ? [schema["const"] as Json] : list(schema, "enum");
+  if (values !== undefined)
+    parts.push(
+      target.values(
+        values,
+        schema["type"] === undefined
+          ? undefined
+          : () => shape(schema, withoutNull, target)?.printed ?? target.any,
+      ),
+    );
   else {
-    const values = list(schema, "enum");
-    if (values !== undefined) parts.push(union(values.map(literal)));
-    else {
-      const own = shape(schema, withoutNull, resolve);
-      if (own !== undefined && !(own.bare && parts.some((part) => part.text !== "Json")))
-        parts.push(own.printed);
-    }
+    const own = shape(schema, withoutNull, target);
+    if (own !== undefined && !(own.bare && parts.some((part) => part !== target.any)))
+      parts.push(own.printed);
   }
 
-  if (parts.length > 0) return intersection(parts);
-  // nothing says what the value is: it is `Json` only when every keyword here is known to say nothing about that
+  if (parts.length > 0) return target.intersection(parts);
+  // nothing says what the value is: it is any value only when every keyword here is known to say nothing about that
   const unknown = Object.keys(schema).find(
     (keyword) => !Object.hasOwn(UNCONSTRAINING, keyword) && !keyword.startsWith("x-"),
   );
   if (unknown !== undefined) throw new Unprintable(`the keyword ${unknown}`);
-  return withoutNull ? atom("NonNullable<Json>", true) : JSON_TYPE;
+  return withoutNull ? target.nonNull : target.any;
 };
 
 /** The words of a component's or an operation's name as one type name: `members.get.Member` is `MembersGetMember`. */

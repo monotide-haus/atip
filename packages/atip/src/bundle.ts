@@ -19,7 +19,7 @@ import { isJsonObject, type Json } from "./json.ts";
 const ID_BASE = "https://atip.chorok.dev/2/";
 
 /** Where the components of a derived document are referred to from. */
-const COMPONENTS = "#/components/schemas/";
+export const COMPONENTS = "#/components/schemas/";
 
 /** A schema of the contract: a whole file of `schema/` (by its stem), or one entry of its `$defs`. */
 export type ContractRef = { readonly stem: string; readonly def: string | undefined };
@@ -223,8 +223,8 @@ const rewriteEverywhere = (value: Json, wanted: Wanted, named = false): void => 
 /** The title, so the name a generator gives, of the arm that reads a selector value no arm names. */
 const UNKNOWN = "Unknown";
 
-/** The member of a `oneOf` that selects its arm (ATIP-0052 1.1 item 5, unions). */
-type Selector = {
+/** The member of a union that selects its arm (ATIP-0052 1.1 item 5, unions). */
+export type Selector = {
   /** The member every arm declares as a string `const` or `enum`. */
   readonly member: string;
   /** The values each arm names, in the order of the arms. */
@@ -248,18 +248,16 @@ const valuesOf = (schema: unknown): ReadonlyArray<string> | undefined => {
 };
 
 /**
- * The selector of the `oneOf` `node` of the component `home`, when it has one: two or more arms (a `$ref` to another
- * component, or inline), each an object, that all declare one member as strings, no string for two arms, and of which at
- * most one does not require it. The member that sorts first is the selector when several qualify.
+ * The selector of a union of `arms`, when it has one: two or more arms (a `$ref` to a component other than `home`, the
+ * one that holds the union, or inline), each an object, that all declare one member as strings, no string for two arms,
+ * and of which at most one does not require it. The member that sorts first is the selector when several qualify.
  */
-const selectorOf = (
-  node: Record<string, Json>,
-  components: Record<string, Json>,
-  home: string,
+export const selectorOf = (
+  arms: ReadonlyArray<Json>,
+  components: Readonly<Record<string, Json>>,
+  home?: string,
 ): Selector | undefined => {
-  if (Object.hasOwn(node, "discriminator")) return undefined;
-  const arms = node["oneOf"];
-  if (!Array.isArray(arms) || arms.length < 2) return undefined;
+  if (arms.length < 2) return undefined;
   const schemas: Array<Record<string, Json>> = [];
   for (const arm of arms) {
     if (!isJsonObject(arm)) return undefined;
@@ -348,8 +346,11 @@ const markIn = (
 ): void => {
   if (!isJsonObject(node)) return;
   const object = node as Record<string, Json>;
-  const found = selectorOf(object, components, home);
-  if (found !== undefined) mark(object, found, pointer);
+  const arms = object["oneOf"];
+  if (Array.isArray(arms) && !Object.hasOwn(object, "discriminator")) {
+    const found = selectorOf(arms, components, home);
+    if (found !== undefined) mark(object, found, pointer);
+  }
   for (const key of SCHEMA_KEYWORDS)
     if (Object.hasOwn(object, key))
       markIn(object[key] as Json, `${pointer}/${token(key)}`, components, home);

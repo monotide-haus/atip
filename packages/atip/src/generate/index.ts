@@ -1,13 +1,15 @@
 /**
  * `@monotide/atip/generate`: a typed TypeScript client of an atip/2 server, made from what the server serves: its
  * OpenAPI document (ATIP-0052), and for the error codes, which that document does not name, the document of each
- * operation, which `schema` answers (ATIP-0022). `readCatalog` reads them and `clientSource` prints the one file; the
- * same catalog gives the same bytes.
+ * operation, which `schema` answers (ATIP-0022). `readCatalog` reads them, `clientSource` prints the client and
+ * `decoderSource` the schemas that check its answers; the same catalog gives the same bytes.
  */
+import { COMPONENTS } from "../bundle.ts";
 import { impliedCodes } from "../catalog.ts";
 import { camel } from "../client/camel.ts";
 import { isJsonObject, type Json, type JsonObject } from "../json.ts";
-import { printSchema, typeName, Unprintable } from "./print.ts";
+import { decoderModule } from "./decoders.ts";
+import { printSchema, type Scope, typeName, Unprintable } from "./print.ts";
 
 /** What `readCatalog` reads and a saved file holds. */
 export interface SavedCatalog {
@@ -42,8 +44,6 @@ const at = (value: unknown, ...keys: ReadonlyArray<string>): Json | undefined =>
 };
 
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
-
-const COMPONENTS = "#/components/schemas/";
 
 /** `[collection "."] verb`, each a kebab-case word (ATIP-0018 1.1). */
 const OPERATION_ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*(\.[a-z][a-z0-9]*(-[a-z0-9]+)*)?$/;
@@ -226,6 +226,7 @@ const TAKEN = [
   "Record",
   "Row",
   "StreamAnswer",
+  "Unlisted",
 ];
 
 /** The input of an operation as one object schema: its parameters and the members of its body (ATIP-0037 3). */
@@ -305,13 +306,16 @@ const answerOf = ({ id, object }: Listed, components: JsonObject) => {
 interface Method {
   readonly id: string;
   /** The lines of the member, without indentation. */
-  readonly lines: ReadonlyArray<string>;
+  readonly lines: Array<string>;
 }
 
 /**
  * The text of the client of `catalog`: the types, `interface Client` and `createClient`, which needs only
  * `@monotide/atip/client`. It refuses a `$ref` that leads nowhere, a schema it cannot print, two operations or two types
  * of one name, and a root operation `then`.
+ *
+ * A named type that holds a union selected by a member, itself or through a type it names, is open in an answer. Where an
+ * input uses it too, the input has a closed type of its own, `<Name>Input`.
  */
 export const clientSource = (catalog: SavedCatalog): string => {
   const { listed, documents, components } = checked(catalog);
@@ -335,23 +339,48 @@ export const clientSource = (catalog: SavedCatalog): string => {
 
   let current = "";
   let usesJson = false;
-  const named = new Set<string>();
-  const pending: Array<string> = [];
-  const resolve = (reference: string): string => {
-    const name = reference.startsWith(COMPONENTS) ? reference.slice(COMPONENTS.length) : "";
-    if (!Object.hasOwn(components, name))
-      throw new Unprintable(`the $ref ${reference} leads nowhere`);
-    const type = typeName(name);
-    if (!named.has(name)) {
-      claim(type, `the schema ${name}`, current);
-      named.add(name);
-      pending.push(name);
-    }
-    return type;
-  };
-  const print = (schema: Json, where: string) => {
+  let usesUnlisted = false;
+  const declared = new Map<string, string>();
+  const pending: Array<readonly [name: string, type: string]> = [];
+  // the component whose declaration is being printed, the components each one names in an answer, and those of them
+  // that are open in an answer, and so are not the type an input has
+  let within: string | undefined;
+  const names = new Map<string, Array<string>>();
+  const open = new Set<string>();
+
+  const scopeOf = (answer: boolean): Scope => ({
+    components,
+    answer,
+    resolve: (reference) => {
+      const name = reference.startsWith(COMPONENTS) ? reference.slice(COMPONENTS.length) : "";
+      if (!Object.hasOwn(components, name))
+        throw new Unprintable(`the $ref ${reference} leads nowhere`);
+      if (answer && within !== undefined) names.get(within)?.push(name);
+      const closed = !answer && open.has(name);
+      const type = closed ? `${typeName(name)}Input` : typeName(name);
+      if (declared.get(type) !== name) {
+        claim(
+          type,
+          closed ? `the input form of the schema ${name}` : `the schema ${name}`,
+          current,
+        );
+        declared.set(type, name);
+        pending.push([name, type]);
+      }
+      return type;
+    },
+    selected: () => {
+      if (!answer) return;
+      usesUnlisted = true;
+      if (within !== undefined) open.add(within);
+    },
+  });
+  const answers = scopeOf(true);
+  const inputs = scopeOf(false);
+
+  const print = (schema: Json, where: string, scope: Scope) => {
     try {
-      const printed = printSchema(schema, resolve);
+      const printed = printSchema(schema, scope);
       usesJson ||= printed.json;
       return printed;
     } catch (error) {
@@ -359,13 +388,26 @@ export const clientSource = (catalog: SavedCatalog): string => {
       throw error;
     }
   };
-
   const ids = new Set(listed.map(({ id }) => id));
+  /** Declares the types that were named and not declared yet, and theirs. */
+  const declareNamed = (scope: Scope): void => {
+    for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+      const [name, type] = next;
+      within = name;
+      names.set(name, []);
+      const { text } = print(components[name] as Json, `the schema ${name}`, scope);
+      // it stands with the operation whose id its name starts with
+      const owner = name.slice(0, name.lastIndexOf("."));
+      addDeclaration(ids.has(owner) ? owner : "", `export type ${type} = ${text};`);
+    }
+    within = undefined;
+  };
+
+  // the member of `Client` of each operation, and what its answer holds
   const members = new Map<string, Method | Map<string, Method>>();
-  const operations = listed.map((operation) => {
-    const { id, method, path, object } = operation;
+  const answered = listed.map((operation) => {
+    const { id } = operation;
     current = id;
-    const document = documents.get(id) as JsonObject;
 
     const words = id.split(".").map(camel);
     const [first = "", verb] = words;
@@ -381,18 +423,45 @@ export const clientSource = (catalog: SavedCatalog): string => {
       throw invalid(`it and ${held.id} are both client.${first}`, id);
     else if (held?.has(verb) === true)
       throw invalid(`it and ${held.get(verb)?.id} are both client.${first}.${verb}`, id);
+    const member: Method = { id, lines: [] };
+    if (verb === undefined) members.set(first, member);
+    else if (held instanceof Map) held.set(verb, member);
+    else members.set(first, new Map([[verb, member]]));
 
     const Name = typeName(id);
     claim(`${Name}Input`, `the input of ${id}`, id);
     claim(`${Name}Code`, `the codes of ${id}`, id);
 
+    const answer = answerOf(operation, components);
+    const event =
+      answer.event === undefined ? undefined : print(answer.event, "its events", answers).text;
+    const data = print(answer.data, "its data", answers).text;
+    declareNamed(answers);
+    return { operation, Name, name: verb ?? first, member, event, data };
+  });
+
+  // a type that names an open one is open too
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const [name, named] of names)
+      if (!open.has(name) && named.some((other) => open.has(other))) {
+        open.add(name);
+        grew = true;
+      }
+  }
+
+  const operations = answered.map(({ operation, Name, name, member, event, data }) => {
+    const { id, method, path, object } = operation;
+    current = id;
+    const document = documents.get(id) as JsonObject;
+
     const input = inputOf(operation);
-    const names = Object.keys(input.properties);
+    const args = Object.keys(input.properties);
     // a destructive operation previews without `commit` and is carried out only with the digest of a preview
     const committed =
       object["x-atip-effect"] === "destructive" &&
-      names.includes("commit") &&
-      names.includes("planDigest");
+      args.includes("commit") &&
+      args.includes("planDigest");
     const { commit: _commit, planDigest, ...others } = input.properties;
     const properties = committed ? others : input.properties;
     const required = committed
@@ -400,23 +469,21 @@ export const clientSource = (catalog: SavedCatalog): string => {
       : input.required;
     let inputType = "";
     if (!committed || Object.keys(properties).length > 0) {
-      const printed = print({ ...input.schema, type: "object", properties, required }, "its input");
+      const schema = { ...input.schema, type: "object", properties, required };
+      const printed = print(schema, "its input", inputs);
       inputType = committed && printed.level === 0 ? `(${printed.text})` : printed.text;
     }
     if (committed) {
-      const digest = print(planDigest as Json, "its planDigest").text;
+      const digest = print(planDigest as Json, "its planDigest", inputs).text;
       const union = `{ readonly commit?: false; readonly planDigest?: never } | { readonly commit: true; readonly planDigest: ${digest} }`;
       inputType = inputType === "" ? union : `${inputType} & (${union})`;
     }
-
-    const answer = answerOf(operation, components);
-    const event = answer.event === undefined ? undefined : print(answer.event, "its events").text;
-    const data = print(answer.data, "its data").text;
+    declareNamed(inputs);
 
     // the implied codes of ATIP-0022 5.2, but for the two that exist only on the CLI
     const implied = impliedCodes(
       document,
-      names.map((name) => ({ name })),
+      args.map((name) => ({ name })),
     ).filter((code) => code !== "INPUT_CONFLICT" && code !== "BATCH_INCOMPLETE");
     const codes = [
       ...new Set([...((document["errors"] ?? []) as ReadonlyArray<string>), ...implied]),
@@ -428,25 +495,11 @@ export const clientSource = (catalog: SavedCatalog): string => {
         ? `Answer<${data}, ${Name}Code>`
         : `StreamAnswer<${event}, ${data}, ${Name}Code>`;
     const signature = `(input${required.length > 0 ? "" : "?"}: ${Name}Input, options?: CallOptions): Promise<${result}>;`;
-    const member: Method = {
-      id,
-      lines: [
-        ...(typeof summary === "string" && summary !== ""
-          ? [`/** ${summary.replace(/[\r\n\u2028\u2029]+/g, " ").replaceAll("*/", "*\\/")} */`]
-          : []),
-        `${verb ?? first}${signature}`,
-      ],
-    };
-    if (verb === undefined) members.set(first, member);
-    else if (held instanceof Map) held.set(verb, member);
-    else members.set(first, new Map([[verb, member]]));
-
-    // the types its schemas refer to, and theirs; each stands with the operation whose id its name starts with
-    for (let name = pending.pop(); name !== undefined; name = pending.pop()) {
-      const { text } = print(components[name] as Json, `the schema ${name}`);
-      const owner = name.slice(0, name.lastIndexOf("."));
-      addDeclaration(ids.has(owner) ? owner : "", `export type ${typeName(name)} = ${text};`);
-    }
+    if (typeof summary === "string" && summary !== "")
+      member.lines.push(
+        `/** ${summary.replace(/[\r\n\u2028\u2029]+/g, " ").replaceAll("*/", "*\\/")} */`,
+      );
+    member.lines.push(`${name}${signature}`);
 
     const repeatable =
       object["x-atip-effect"] === "read" || object["x-atip-idempotency"] === "replay-safe";
@@ -468,6 +521,7 @@ export const clientSource = (catalog: SavedCatalog): string => {
     ...(usesJson ? ["type Json"] : []),
     "type Row",
     ...(operations.some(({ stream }) => stream) ? ["type StreamAnswer"] : []),
+    ...(usesUnlisted ? ["type Unlisted"] : []),
   ];
   // the names of the declarations of a block are distinct, and `export type ` starts each: text order is name order
   for (const block of blocks.values()) block.sort(byText);
@@ -505,4 +559,17 @@ export const clientSource = (catalog: SavedCatalog): string => {
     `const NAMES: ReadonlyArray<string> = ${JSON.stringify(codeNames)};`,
     "export const createClient = (options: ClientOptions): Client =>\n  connect<Client>(options, ROWS, NAMES);",
   ].join("\n\n")}\n`;
+};
+
+/**
+ * The text of the decoders of `catalog`: an Effect schema of each type an answer has and `decode`, which `createClient`
+ * takes. It refuses a `$ref` that leads nowhere and a schema it cannot print as one.
+ */
+export const decoderSource = (catalog: SavedCatalog): string => {
+  const { listed, components } = checked(catalog);
+  return decoderModule(
+    listed.map((operation) => ({ id: operation.id, ...answerOf(operation, components) })),
+    components,
+    invalid,
+  );
 };

@@ -1,4 +1,8 @@
 /** What the generator's tests read: the reference tool served in memory, and catalogs written for one shape. */
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Decode } from "../../src/client/index.ts";
 import { CatalogError, readCatalog, type SavedCatalog } from "../../src/generate/index.ts";
 import { fetchHandler } from "../../src/index.ts";
 import type { Json, JsonObject } from "../../src/json.ts";
@@ -10,6 +14,22 @@ export const acmeHandler = () => fetchHandler(acme(newWorld()), { base: "/api" }
 
 export const readAcme = (): Promise<SavedCatalog> =>
   readCatalog({ url: "http://acme.test/api/v1", fetch: acmeHandler() });
+
+/** Where the generated decoders take Effect from when a test loads them from a folder of its own. */
+export const EFFECT = Bun.resolveSync("effect", import.meta.dir);
+
+/** `decode` of the text `decoderSource` printed, loaded as an app loads the file; `effect` is what it imports. */
+export const loadDecoders = async (source: string, effect: string = EFFECT): Promise<Decode> => {
+  const directory = await mkdtemp(join(tmpdir(), "atip-decoders-"));
+  try {
+    const path = join(directory, "decoders.ts");
+    await writeFile(path, source.replace('from "effect";', `from ${JSON.stringify(effect)};`));
+    // dynamic: the module is the file written above
+    return ((await import(path)) as { readonly decode: Decode }).decode;
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+};
 
 interface Written {
   readonly data?: Json;
