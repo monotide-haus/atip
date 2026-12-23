@@ -290,6 +290,7 @@ A release is a version bump on main and a tag. Each tag must name its package's 
 | `atip-crate-vX.Y.Z` | crate `atip` | `crates/atip/Cargo.toml` |
 | `atip-check-vX.Y.Z` | binaries for each platform, the npm packages, crate `atip-check` | `crates/atip-check/Cargo.toml` |
 | `atip-ts-vX.Y.Z` | `@monotide/atip` | `packages/atip/package.json` |
+| `vX.Y` | nothing: it marks the text of the closed minor `X.Y` (ATIP-0004 5.2) | |
 
 A checker release that needs a new `atip` waits for it on crates.io, so push the crate tag first or together. The
 TypeScript workflow checks, tests, builds and runs `npm publish --provenance --access public`; a version with a hyphen

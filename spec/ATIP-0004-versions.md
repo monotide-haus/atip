@@ -15,7 +15,7 @@ revisions:
   - {rev: "2.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D60-minor-is-a-list-of-revisions.md, summary: "a minor of atip/2 is a fixed list of specification revisions; a closed list is written in the specification, an open one is generated into spec/MINORS.md"}
   - {rev: "3.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D62-no-patch-number.md, summary: "a contract version is MAJOR.MINOR: the patch number and its bullet are removed; an editorial change changes no minor"}
   - {rev: "3.1", date: "2026-12-05", class: minor, author: atip-COL, reviewer: Pr86Review, summary: "2.5.1: the site serves a copy of each published schema at its $id, and no client depends on it; the derived OpenAPI document (ATIP-0052) carries the contract's schemas it names as components, a client-generation view beside the published schemas (issue #83)"}
-  - {rev: "3.2", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "5.3: the minor `2.0` is closed; candidate"}
+  - {rev: "3.2", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "2.1: a minor may correct a sentence that contradicts another or that no tool can meet; 5.2: the text of a closed minor is at its tag; 5.3: the minor `2.0` is closed; candidate"}
 ---
 
 # ATIP-0004: Versions
@@ -39,9 +39,11 @@ written `<ID>@<revision>` as `ATIP-0000` 3.2 writes a dependency. A tool declare
 says where the lists are kept.
 
 - A **MINOR** (`2.1`, `2.2`) only adds OPTIONAL members, reserved arguments, kinds, conditions or listed string values,
-  SHOULD or MAY rules, and MUST rules that bind only documents declaring that minor.
+  SHOULD or MAY rules, and MUST rules that bind only documents declaring that minor. It may also correct a sentence that
+  contradicts another of the minor before it, or that no tool can meet, when every tool that passes the checks of that
+  minor passes them still.
 - A **MAJOR** (`atip/3`) removes or renames a member, reserved argument, core code or kind, changes an existing
-  meaning, changes an HTTP method or status mapping, or adds a MUST rule that an existing conforming tool can fail.
+  meaning (but for such a correction), changes an HTTP method or status mapping, or adds a MUST rule that an existing conforming tool can fail.
 
 The list of a minor differs from the list of the minor before it only by revisions whose changes are those the
 **MINOR** bullet allows; a change the **MAJOR** bullet names cannot enter any minor of `atip/2`. A change that alters no rule
@@ -96,7 +98,8 @@ the contract.
 
 5.2. A minor is closed by a revision of this specification that writes its list in this section; a closed list never
 changes. Until then the minor is open: its list is generated from the headers of the specifications in `spec/MINORS.md`,
-changes as they are numbered and revised, and binds no one.
+changes as they are numbered and revised, and binds no one. A later revision edits a specification in place (`ATIP-0000`
+6.3), so the commit that closes a minor is tagged `v` and the minor, `v2.0`: the text of the minor is the text at its tag.
 
 5.3. **The list of `2.0`.**
 

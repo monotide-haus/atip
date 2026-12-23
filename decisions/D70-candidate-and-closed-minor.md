@@ -16,7 +16,12 @@ What it settles:
   part has to be judged too (ATIP-0000 7).
 - **The list of `2.0`** is in ATIP-0004 5.3. Every specification entered it with the revision that made it `candidate`.
 - **After the close,** a new MUST that a conforming tool can fail, a rename and a changed meaning need `atip/3`. An
-  optional member, a new value, a SHOULD and a MAY can enter `2.1`. A sentence that is only made clearer changes no list.
+  optional member, a new value, a SHOULD, a MAY and a MUST that binds only documents declaring `2.1` can enter `2.1`. A
+  sentence that is only made clearer changes no list.
+- **A wrong sentence can still be corrected.** Two sentences of `2.0` may turn out to contradict each other, or one may ask
+  what no tool can do. ATIP-0004 2.1 lets the next minor correct it, as long as every tool that passes the checks of `2.0`
+  passes them still.
+- **The text of `2.0`** is the text at the tag `v2.0`. A `candidate` is edited in place, so the files on the main branch move on.
 
 Set aside:
 

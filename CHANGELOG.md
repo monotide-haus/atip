@@ -7,8 +7,10 @@ versions are at the top.
 
 - **The 55 specifications of `atip/2` and the grammar ATIP-0000 are `candidate`, and the minor `2.0` is a closed list
   (ATIP-0004 5.3, D70).** Nothing changes for a tool: `meta.contractVersion` stays `"2.0"`, and no rule is new. A conformance
-  claim may now cite the specifications. From here on, a new MUST that a conforming tool can fail needs `atip/3`, and an
-  addition needs `2.1`.
+  claim may now cite the specifications. From here on, a new MUST that a conforming tool can fail needs `atip/3`. An
+  addition, and a MUST that binds only documents declaring `2.1`, need `2.1`. The text of `2.0` is at the tag `v2.0`.
+- **A minor may correct a sentence that contradicts another of the minor before it, or that no tool can meet (ATIP-0004 2.1).**
+  Every tool that passes the checks of that minor has to pass them still.
 - **The gate of `candidate` asks for a check for every MUST, or the reason why no program can judge it (ATIP-0000 4.1).**
 - **The `Location` of a `201` identifies the created item, whether or not the collection declares a `get` (ATIP-0014 2,
   issue #248).** Tools already answer so. A caller looks for `get` in the catalog before it reads that URL.

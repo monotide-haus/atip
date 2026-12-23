@@ -118,7 +118,7 @@
 - 2026-12-23 · ATIP-0001@3.1 · candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it (author atip-COL; reviewer CloseReview; status candidate)
 - 2026-12-23 · ATIP-0002@4.1 · candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it (author atip-COL; reviewer CloseReview; status candidate)
 - 2026-12-23 · ATIP-0003@1.1 · candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it (author atip-COL; reviewer CloseReview; status candidate)
-- 2026-12-23 · ATIP-0004@3.2 · 5.3: the minor `2.0` is closed; candidate (author atip-COL; reviewer CloseReview; status candidate)
+- 2026-12-23 · ATIP-0004@3.2 · 2.1: a minor may correct a sentence that contradicts another or that no tool can meet; 5.2: the text of a closed minor is at its tag; 5.3: the minor `2.0` is closed; candidate (author atip-COL; reviewer CloseReview; status candidate)
 - 2026-12-23 · ATIP-0005@1.2 · candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it (author atip-COL; reviewer CloseReview; status candidate)
 - 2026-12-23 · ATIP-0005@1.1 · 1.1: the rule on unknown strings excepts `meta.contract`, whose unknown value the table of the same section refuses (author atip-COL; reviewer CoverageReview)
 - 2026-12-23 · ATIP-0006@2.1 · candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it (author atip-COL; reviewer CloseReview; status candidate)
