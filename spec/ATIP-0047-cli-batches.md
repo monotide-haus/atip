@@ -64,7 +64,9 @@ The marker `batch: true` of an output is in `ATIP-0022` 5.3, which owns the docu
 
 2.5. **Keys.** An element that gives `idempotencyKey` MUST be handled as the single request with that key would be
 (ATIP-0043 1): a replayed element reports the `status` and `data` of its first run and makes no new effect, and an
-element whose key conflicts fails.
+element whose key conflicts fails. The `data` of an element that ran or replayed under a key is what the single request
+answers, the default field selection of the output that answers it included (ATIP-0030), and the schema of the batch output
+admits that `data`.
 
 ## 3. Batches in the CLI catalog
 

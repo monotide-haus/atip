@@ -564,8 +564,8 @@ fn undeclared_constraint(ctx: &mut Ctx<'_>, answer: &Answer) {
 }
 
 /// `L0.step-secrets`: no step a caller can follow, an `error.hint` or a detail's `hint` that names an operation, or one
-/// of `meta.next`, carries a secret in an argument (ATIP-0006 1.1). A reserved argument (ATIP-0019 4.1) holds none, nor
-/// does a value of a closed set. A finding names the argument, never its value, and not the request, which may have
+/// of `meta.next`, carries a secret in an argument (ATIP-0006 1.1). A reserved argument (ATIP-0019 4.1) holds none but
+/// `id` and `parent`, which travel in a URL (ATIP-0037 5.1); nor does a value of a closed set. A finding names the argument, never its value, and not the request, which may have
 /// been such a step.
 fn step_secrets(ctx: &mut Ctx<'_>, answer: &Answer, seen: &mut BTreeSet<String>) {
     const ID: &str = "L0.step-secrets";
@@ -583,10 +583,9 @@ fn step_secrets(ctx: &mut Ctx<'_>, answer: &Answer, seen: &mut BTreeSet<String>)
             continue;
         };
         for (name, value) in arguments {
-            if RESERVED_ARGUMENTS
-                .iter()
-                .any(|reserved| reserved.name == name)
-                || !atip::holds_secret(name, value)
+            if RESERVED_ARGUMENTS.iter().any(|reserved| {
+                reserved.name == name && !matches!(reserved.name, "id" | "parent")
+            }) || !atip::holds_secret(name, value)
                 || ctx.arguments(operation).iter().any(|argument| {
                     atip::catalog::name_of(argument) == name
                         && atip::catalog::value_type_of(argument) == "enum"

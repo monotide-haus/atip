@@ -35,8 +35,8 @@
 // to it and then the sentences of each item. MUST counts in capitals outside code spans and fenced code; the line that names
 // the BCP 14 key words holds no obligation. The section of a sentence is the number of the heading or numbered paragraph it
 // stands under, followed by " step N" in the row or item N of a numbered list there, as spec/LEVELS.md names them. A row quotes
-// a sentence of its section when, with runs of white space read as one space, its text is inside the sentence or the sentence
-// is inside its text.
+// a MUST of its section when, with runs of white space read as one space, its text is a part of the sentence that holds this
+// MUST, or holds the whole sentence. A sentence with two MUSTs therefore has a row that quotes it whole, or a row for each.
 //
 // Fixtures. Each directory of scripts/fixtures/specs/ is a set of files laid over the files of `valid/`. Its file `expect` lists,
 // one per line, every problem the check must find in it, as the check words it (rule, file, message; empty for a valid set); the
@@ -666,7 +666,8 @@ const opening = (sentence: string) => {
   const words = sentence.split(" ")
   return JSON.stringify(words.length > 8 ? `${words.slice(0, 8).join(" ")}…` : sentence)
 }
-type Sentence = { place: string; text: string; must: boolean }
+/** A sentence, and the places in its text of the MUSTs that bind. */
+type Sentence = { place: string; text: string; musts: number[] }
 /** The sentences of a body, in its order, as the head of this file cuts them. */
 const sentencesOf = (body: string): Sentence[] => {
   const source = body.split("\n")
@@ -685,8 +686,12 @@ const sentencesOf = (body: string): Sentence[] => {
     const marker = /^(?:(?:#{1,6}|[-*+]|\d+(?:\.\d+)*\.)\s+)*/.exec(text)?.[0].length ?? 0
     let from = marker
     const cut = (to: number) => {
-      const sentence = text.slice(from, to).replace(/\s+/g, " ").trim()
-      if (sentence !== "") out.push({ place, text: sentence, must: /\bMUST\b/.test(bare.slice(from, to)) && !/^The key words MUST\b.*\bBCP 14\b/.test(sentence) })
+      const oneSpace = (s: string) => s.replace(/\s+/g, " ").trim()
+      const sentence = oneSpace(text.slice(from, to))
+      // the sentence with every character of its code masked and none taken out, so that a MUST keeps its place
+      const masked = oneSpace(text.slice(from, to).split("").map((c, i) => (bare[from + i] === " " && c.trim() !== "" ? "\0" : c)).join(""))
+      const musts = /^The key words MUST\b.*\bBCP 14\b/.test(sentence) ? [] : [...masked.matchAll(/\bMUST\b/g)].map((m) => m.index)
+      if (sentence !== "") out.push({ place, text: sentence, musts })
       from = to
     }
     for (const m of bare.slice(marker).matchAll(/[.!?]["')\]*]*(?=\s)/g)) {
@@ -764,8 +769,11 @@ const checkCoverage = (head: Root, specs: Spec[], bad: (where: string, text: str
   }
   for (const [id, { spec, sentences }] of read) {
     if (asString(spec.header["wire"]) === "none" || statusOf(spec) === "withdrawn") continue
-    for (const { place, text, must } of sentences) {
-      if (must && !(quotes.get(`${id} ${place}`) ?? []).some((q) => q.includes(text) || text.includes(q))) bad(COVERAGE, `${id} ${place} ${opening(text)}: no row quotes this sentence of spec/${spec.file}`)
+    for (const { place, text, musts } of sentences) {
+      const held = quotes.get(`${id} ${place}`) ?? []
+      const missed = musts.filter((at) => !held.some((q) => q.includes(text) || [...text.matchAll(new RegExp(RegExp.escape(q), "g"))].some((m) => m.index <= at && at < m.index + q.length)))
+      if (missed.length > 0 && missed.length === musts.length) bad(COVERAGE, `${id} ${place} ${opening(text)}: no row quotes this sentence of spec/${spec.file}`)
+      else for (const at of missed) bad(COVERAGE, `${id} ${place} ${opening(text)}: no row quotes its ${opening(text.slice(at))} of spec/${spec.file}`)
     }
   }
   return { counts: `coverage: ${whole} judged whole, ${part} judged in part, ${reasoned} only a reason` }

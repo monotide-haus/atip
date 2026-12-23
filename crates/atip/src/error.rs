@@ -722,9 +722,8 @@ fn redact_value(value: &Value) -> Value {
 }
 
 /// Whether `value`, given as the argument `name` of a step a caller can follow, is a secret (ATIP-0006 1.1). Narrower
-/// than [`redact`], which may replace too much where this fails a tool: a string is a secret when a word of the name
-/// says so (`apiToken`, `password`, `secretKey`; not `author`, `sortKey` or `maxTokens`, nor a `…File`, a path), or
-/// when it has the form of a well-known credential (a known prefix or `Bearer` before an opaque word, or a `NAME=value`
+/// than [`redact`], which may replace too much where this fails a tool: a string is a secret when the last word of the
+/// name says so (`apiToken`, `password`, `secretKey`; not `tokenId`, `secretName`, `sortKey` or `signatureFile`), or when it has the form of a well-known credential (a known prefix or `Bearer` before an opaque word, or a `NAME=value`
 /// assignment whose name says so). An opaque id of any length is none. Arrays and objects are judged member by member,
 /// a member of an object also by its own name.
 pub fn holds_secret(name: &str, value: &Value) -> bool {
@@ -745,10 +744,12 @@ fn holds_under(named: bool, value: &Value) -> bool {
     }
 }
 
-/// Whether a word of the camelCase, snake_case or kebab-case `name` names a secret. `key` does only when the word
-/// before it says whose it is (`apiKey`, `SECRET_KEY`): a bare `key` or a `sortKey` looks something up.
+/// Whether the last word of the camelCase, snake_case or kebab-case `name`, which says what the value is, names a secret:
+/// `apiToken` holds one, `tokenId` and `secretName` tell which one is meant. A last `value` or `text` is read through to
+/// the word before it. `key` names a secret only when the word before it says whose it is (`apiKey`, `SECRET_KEY`): a
+/// bare `key` or a `sortKey` looks something up.
 fn named_for_secret(name: &str) -> bool {
-    const WORDS: [&str; 9] = [
+    const WORDS: [&str; 8] = [
         "token",
         "secret",
         "password",
@@ -757,7 +758,6 @@ fn named_for_secret(name: &str) -> bool {
         "signature",
         "credential",
         "credentials",
-        "auth",
     ];
     const WHOSE_KEY: [&str; 6] = [
         "api",
@@ -767,9 +767,10 @@ fn named_for_secret(name: &str) -> bool {
         "signing",
         "encryption",
     ];
-    let whose = |word: &str| WHOSE_KEY.iter().any(|it| word.eq_ignore_ascii_case(it));
+    let is = |word: &str, of: &[&str]| of.iter().any(|it| word.eq_ignore_ascii_case(it));
     let bytes = name.as_bytes();
-    let (mut start, mut previous, mut found) = (0, "", false);
+    // the last word that is no `value` or `text`, and the word before it
+    let (mut start, mut previous, mut last) = (0, "", "");
     for end in 1..=bytes.len() {
         // a word ends before `_`, `-` and a capital: `apiKey`, `APIKey`
         let boundary = end == bytes.len()
@@ -782,23 +783,18 @@ fn named_for_secret(name: &str) -> bool {
         }
         let word = name[start..end].trim_matches(['_', '-']);
         start = end;
-        if word.is_empty() {
+        if word.is_empty() || end == bytes.len() && is(word, &["value", "text"]) {
             continue;
         }
-        // `signatureFile` names a path, which is no secret
-        if end == bytes.len() && word.eq_ignore_ascii_case("file") {
-            return false;
-        }
-        let length = word.len();
-        found |= WORDS.iter().any(|it| word.eq_ignore_ascii_case(it))
-            || word.eq_ignore_ascii_case("key") && whose(previous)
-            || length > 3
-                && word.is_char_boundary(length - 3)
-                && word[length - 3..].eq_ignore_ascii_case("key")
-                && whose(&word[..length - 3]);
-        previous = word;
+        (previous, last) = (last, word);
     }
-    found
+    // `apikey`, written as one word
+    let joined = last
+        .len()
+        .checked_sub(3)
+        .filter(|&at| last.is_char_boundary(at) && is(&last[at..], &["key"]))
+        .is_some_and(|at| is(&last[..at], &WHOSE_KEY));
+    is(last, &WORDS) || is(last, &["key"]) && is(previous, &WHOSE_KEY) || joined
 }
 
 /// Whether `text` has the form of a well-known credential.
@@ -968,6 +964,11 @@ mod tests {
             ("apiToken", json!("abc")),
             ("APIKey", json!("abc")),
             ("SECRET_KEY", json!("abc")),
+            ("apikey", json!("abc")),
+            ("dbPassword", json!("abc")),
+            ("clientSecret", json!("abc")),
+            ("secretValue", json!("abc")),
+            ("credentialId", json!("ghp_0123456789abcdefgh")),
             ("note", json!("ghp_0123456789abcdefgh")),
             ("header", json!("Bearer 0123456789abcdefgh")),
             ("env", json!(["DB_PASSWORD=x"])),
@@ -975,8 +976,17 @@ mod tests {
         ] {
             assert!(holds_secret(name, &value), "{name} {value}");
         }
-        // an id, a locale, a bare or sorting key and a path are no secrets, whatever `redact` makes of them
+        // the id, the name or the kind of a secret, an opaque id, a locale, a bare or sorting key and a path are none,
+        // whatever `redact` makes of them
         for (name, value) in [
+            ("credentialId", json!("cred-7")),
+            ("tokenId", json!("t7")),
+            ("secretName", json!("db")),
+            ("credentialName", json!("deploy")),
+            ("tokenProvider", json!("github")),
+            ("authMode", json!("oidc")),
+            ("auth", json!("oidc")),
+            ("value", json!("x")),
             ("member", json!("Q7f3kLm9Zp2Xv8Rt4Bn6Hs1D")),
             ("locale", json!("sk-SK")),
             ("author", json!("alice")),

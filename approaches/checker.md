@@ -421,7 +421,7 @@ only".
 | L0.http-order | M | D | HTTP only | a request with two faults is answered for the earlier step of ATIP-0038 Table T10: an invalid credential before the route, a missing caller before the method, the method before the media type, the media type before the query string, the query string before the size, the size before the body; a pair is judged where each fault alone was answered right | ATIP-0038 1 steps 1, 3, 4, 6, 7, 9 and 10 |
 | L0.effects | M | D | Outcome | `--help`, `--version` and successful reads change only what `allowedEffects` lists under an `effectNote` | ATIP-0008 1.1, 2 |
 | L0.unverifiable | M | D | Outcome | each `emptyScope` request of the fixture is `UNVERIFIABLE` with `refused: false` | ATIP-0002 3.3 |
-| L0.step-secrets | M | I | Steps | no followable step of any answer (`error.hint` or a detail's `hint` that names an operation, `meta.next`) carries a secret in an argument: one whose name says it holds a secret, or whose value has a well-known credential form (`atip::holds_secret`), a reserved argument and a value of a closed set excepted; a finding names the argument, never its value | ATIP-0006 1.1 |
+| L0.step-secrets | M | I | Steps | no followable step of any answer (`error.hint` or a detail's `hint` that names an operation, `meta.next`) carries a secret in an argument: one whose name says it holds a secret, or whose value has a well-known credential form (`atip::holds_secret`), a reserved argument other than `id` and `parent` and a value of a closed set excepted; a finding names the argument, never its value | ATIP-0006 1.1 |
 | L0.help-schema | M | I | CLI only | when the first line of the root `--help` names `<tool> schema --json`, that call succeeds | ATIP-0035 1.3 |
 
 ### L1
