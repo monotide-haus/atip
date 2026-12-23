@@ -1,14 +1,14 @@
 {
   "name": "atip-workspace",
   "private": true,
-  "packageManager": "bun@1.4.5",
+  "packageManager": "bun@1.5.0",
   "workspaces": ["packages/*", "site"],
   "scripts": {
     "prepare": "bun run --cwd packages/atip generate"
   },
   "devDependencies": {
     "@effect/tsgo": "^0.78.0",
-    "@types/bun": "^1.4.5",
+    "@types/bun": "^1.5.0",
     "effect": "^4.2.0",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.97.0",
