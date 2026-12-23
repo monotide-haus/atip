@@ -4,24 +4,24 @@ use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use regex::Regex;
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use super::envelope_rules::{
     code_entry, contract_problem, envelope_problems, rest_of, stream_problems,
 };
 use super::exchange::{
-    js_text, recorded_envelope, render_http, request_answer_problems, schema_answer_problems,
-    sse_events, ENUMERATION, SCHEMA_ANSWER, SCHEMA_REFUSAL,
+    ENUMERATION, SCHEMA_ANSWER, SCHEMA_REFUSAL, js_text, recorded_envelope, render_http,
+    request_answer_problems, schema_answer_problems, sse_events,
 };
 use super::json::{is_compact, list, omit, same, text};
-use super::{bad, rule_of, Request};
+use super::{Request, bad, rule_of};
 use crate::catalog::Catalog;
-use crate::condition::{condition_of, Condition};
-use crate::http::{parse_sf_string, percent_decode, resolve, Target};
+use crate::condition::{Condition, condition_of};
+use crate::http::{Target, parse_sf_string, percent_decode, resolve};
 use crate::id;
 use crate::outcome::code_statuses;
 use crate::schema::Shape;
-use crate::step::{encode_component, CONTROL_ARGUMENTS};
+use crate::step::{CONTROL_ARGUMENTS, encode_component};
 
 const CHALLENGE: &str = "http.challenge-missing";
 const CHALLENGE_BARE: &str = "http.challenge-bare";
@@ -122,12 +122,19 @@ fn challenge_problems(value: Option<&str>, reason: &Value) -> Vec<String> {
     let params = found.get(1).map_or("", |params| params.as_str()).trim();
     let quoted = Value::from(value);
     if params.is_empty() {
-        return vec![bad(CHALLENGE_BARE, format!("the Bearer challenge {quoted} is bare: it carries at least a realm (RFC 6750 3, ATIP-0017 2.2)"))];
+        return vec![bad(
+            CHALLENGE_BARE,
+            format!(
+                "the Bearer challenge {quoted} is bare: it carries at least a realm (RFC 6750 3, ATIP-0017 2.2)"
+            ),
+        )];
     }
     if reason == "MISSING" && ERROR_ATTRIBUTE.is_match(params) {
         return vec![bad(
             CHALLENGE_ERROR,
-            format!("the challenge {quoted} carries an error attribute although the request presented no credential (RFC 6750 3.1, ATIP-0017 2.2)"),
+            format!(
+                "the challenge {quoted} carries an error attribute although the request presented no credential (RFC 6750 3.1, ATIP-0017 2.2)"
+            ),
         )];
     }
     if (reason == "INVALID" || reason == "EXPIRED" || reason == "REPLAYED")
@@ -135,7 +142,9 @@ fn challenge_problems(value: Option<&str>, reason: &Value) -> Vec<String> {
     {
         return vec![bad(
             CHALLENGE_ERROR,
-            format!("the challenge {quoted} for an invalid, expired or replayed credential carries error=\"invalid_token\" (RFC 6750 3.1, ATIP-0017 2.2)"),
+            format!(
+                "the challenge {quoted} for an invalid, expired or replayed credential carries error=\"invalid_token\" (RFC 6750 3.1, ATIP-0017 2.2)"
+            ),
         )];
     }
     Vec::new()
@@ -679,9 +688,11 @@ pub(crate) fn http_exchange(
         {
             out.push(bad(PROBLEM_TYPE, format!("type is {wanted_type}")));
         }
-        if let Some(entry) = code_entry(catalog, &code) && body
+        if let Some(entry) = code_entry(catalog, &code)
+            && body
                 .get("title")
-                .is_some_and(|title| *title != entry["meaning"]) {
+                .is_some_and(|title| *title != entry["meaning"])
+        {
             out.push(bad(PROBLEM_TITLE, "title is the code's registered meaning"));
         }
         if body
@@ -920,7 +931,9 @@ fn expect_problems(
             ),
         ));
     }
-    if let Some(field) = &expect.field && error["field"] != field.as_str() {
+    if let Some(field) = &expect.field
+        && error["field"] != field.as_str()
+    {
         out.push(bad(
             FIELD_FRAMING,
             format!(

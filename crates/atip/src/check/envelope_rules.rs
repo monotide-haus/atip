@@ -4,17 +4,17 @@
 
 use std::collections::BTreeSet;
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
-use super::input::{addable_arguments, input_problems, query_of, MISSING};
+use super::input::{MISSING, addable_arguments, input_problems, query_of};
 use super::json::{has, list, omit, pointer_get, pointer_tokens, same, text, texts};
-use super::projection::{key_path, present_in, projected_root, selection_plan, Plan};
+use super::projection::{Plan, key_path, present_in, projected_root, selection_plan};
 use super::validator::{describe, named_rejection, user_validator};
-use super::{bad, rule_of, Request};
-use crate::catalog::{cut_node, name_of_ref, Catalog};
-use crate::condition::{condition_of, is_refusal, Condition};
+use super::{Request, bad, rule_of};
+use crate::catalog::{Catalog, cut_node, name_of_ref};
+use crate::condition::{Condition, condition_of, is_refusal};
 use crate::mcp;
-use crate::schema::{def_problems, problems, Shape};
+use crate::schema::{Shape, def_problems, problems};
 use crate::step::CONTROL_ARGUMENTS;
 
 const SHAPE_ENVELOPE: &str = "shape.envelope";
@@ -167,22 +167,28 @@ pub fn contract_problem(shape: Shape, value: &Value) -> Option<String> {
     let mut prefix = "";
     match shape {
         Shape::Envelope => {
-            if let Some(ok) = value["ok"].as_bool() && let Some(branch) =
+            if let Some(ok) = value["ok"].as_bool()
+                && let Some(branch) =
                     def_problems(shape, if ok { "success" } else { "failure" }, value)
-                        .filter(|lines| !lines.is_empty()) {
+                        .filter(|lines| !lines.is_empty())
+            {
                 found = branch;
                 label = "envelope".to_string();
             }
         }
         Shape::StreamLine => {
-            if let Some(kind) = value["type"].as_str() && let Some(branch) =
-                    def_problems(shape, kind, value).filter(|lines| !lines.is_empty()) {
+            if let Some(kind) = value["type"].as_str()
+                && let Some(branch) =
+                    def_problems(shape, kind, value).filter(|lines| !lines.is_empty())
+            {
                 found = branch;
             }
         }
         Shape::Catalog => {
-            if let Some(kind) = value["data"]["kind"].as_str() && let Some(branch) =
-                    def_problems(shape, kind, &value["data"]).filter(|lines| !lines.is_empty()) {
+            if let Some(kind) = value["data"]["kind"].as_str()
+                && let Some(branch) =
+                    def_problems(shape, kind, &value["data"]).filter(|lines| !lines.is_empty())
+            {
                 found = branch;
                 prefix = "/data ";
             }
@@ -321,7 +327,12 @@ fn field_problems(
         if error["field"] == "/arguments" {
             Vec::new()
         } else {
-            vec![bad(FIELD_NOT_OBJECT, format!("{at}: NOT_OBJECT on an MCP tool call names the arguments member: field \"/arguments\""))]
+            vec![bad(
+                FIELD_NOT_OBJECT,
+                format!(
+                    "{at}: NOT_OBJECT on an MCP tool call names the arguments member: field \"/arguments\""
+                ),
+            )]
         }
     };
     if error["reason"] == "NOT_OBJECT" && catalog.binding() == "mcp" && operation_id.is_some() {
@@ -334,7 +345,12 @@ fn field_problems(
         return if field == "/operation" {
             Vec::new()
         } else {
-            vec![bad(FIELD_WRONG_TOOL, format!("{at}: WRONG_TOOL names the operation member of the tool arguments: field \"/operation\""))]
+            vec![bad(
+                FIELD_WRONG_TOOL,
+                format!(
+                    "{at}: WRONG_TOOL names the operation member of the tool arguments: field \"/operation\""
+                ),
+            )]
         };
     }
     let operation = operation_id.and_then(|id| catalog.operations.get(id));
@@ -349,16 +365,20 @@ fn field_problems(
     let reason = text(&error["reason"]);
     let frame = FRAMING_REASONS.contains(&reason.as_ref());
     // A batch element that is not an object is named by its index, the first such element of the request's batch.
-    if reason == "NOT_OBJECT" && let Some(first) = request
+    if reason == "NOT_OBJECT"
+        && let Some(first) = request
             .and_then(|request| request.batch.as_deref())
-            .and_then(|items| items.iter().position(|item| !item.is_object())) {
+            .and_then(|items| items.iter().position(|item| !item.is_object()))
+    {
         let named = format!("/{first}");
         return if field == named {
             Vec::new()
         } else {
             vec![bad(
                 FIELD_FRAME,
-                format!("{at}: a batch element that is not an object is named by its index (\"{named}\"), not by field {field:?}"),
+                format!(
+                    "{at}: a batch element that is not an object is named by its index (\"{named}\"), not by field {field:?}"
+                ),
             )]
         };
     }
@@ -430,7 +450,10 @@ fn field_problems(
     if reason == "UNKNOWN_ARGUMENT" {
         return Vec::new();
     }
-    if let Some(first) = tokens.first() && !names.is_empty() && !names.contains(first) {
+    if let Some(first) = tokens.first()
+        && !names.is_empty()
+        && !names.contains(first)
+    {
         return vec![bad(
             FIELD_UNKNOWN_ARGUMENT,
             format!(
@@ -542,8 +565,10 @@ pub fn envelope_problems(
         ));
     }
     let code_is = |code: &str| error.is_some_and(|error| error["code"] == code);
-    if let Some(id) = operation_id && operation.is_none()
-            && !(code_is("OPERATION_REQUIRED") && catalog.collections.contains_key(id)) {
+    if let Some(id) = operation_id
+        && operation.is_none()
+        && !(code_is("OPERATION_REQUIRED") && catalog.collections.contains_key(id))
+    {
         out.push(bad(
             OPERATION_UNKNOWN,
             format!("meta.operation {id} is not an operation of the catalog"),
@@ -563,7 +588,10 @@ pub fn envelope_problems(
             "meta.operation is absent although an operation resolved",
         ));
     }
-    if let Some(id) = operation_id && id != "schema" && code_is("OPERATION_NOT_FOUND") {
+    if let Some(id) = operation_id
+        && id != "schema"
+        && code_is("OPERATION_NOT_FOUND")
+    {
         out.push(bad(
             NOT_FOUND_OPERATION,
             format!("OPERATION_NOT_FOUND names no operation, yet meta.operation is {id}"),
@@ -572,7 +600,9 @@ pub fn envelope_problems(
     if operation.is_some() && code_is("OPERATION_REQUIRED") {
         out.push(bad(REQUIRED_OPERATION, format!("OPERATION_REQUIRED names a collection or nothing, yet meta.operation is the operation {}", operation_id.unwrap_or_default())));
     }
-    if code_is("AUTHENTICATION_REQUIRED") && let Some(id) = operation_id {
+    if code_is("AUTHENTICATION_REQUIRED")
+        && let Some(id) = operation_id
+    {
         out.push(bad(AUTH_OPERATION, format!("AUTHENTICATION_REQUIRED tells a caller without a credential nothing about the route, yet meta.operation is {id} (ATIP-0001 1.5)")));
     }
     if let (true, Some(error)) = (code_is("OPERATION_REQUIRED"), error) {
@@ -611,7 +641,9 @@ pub fn envelope_problems(
     if let (Some(resolved), Some(id)) = (
         request.and_then(|request| request.operation.as_deref()),
         operation_id,
-    ) && catalog.operations.contains_key(resolved) && id != resolved {
+    ) && catalog.operations.contains_key(resolved)
+        && id != resolved
+    {
         out.push(bad(
             RESOLVED,
             format!(
@@ -729,7 +761,9 @@ pub fn envelope_problems(
                         .iter()
                         .any(|name| *name == mcp::tool_name(*effect))
                 });
-            if let (Some(named), true) = (&named, has(error, "expected")) && !all_tools {
+            if let (Some(named), true) = (&named, has(error, "expected"))
+                && !all_tools
+            {
                 let want = expected_value(catalog, Some(named));
                 if !same(&error["expected"], &want) {
                     out.push(bad(
@@ -1138,10 +1172,11 @@ fn infer_arguments(
     if !top.is_empty() {
         out.insert(
             "fields".into(),
-            json!(top
-                .into_iter()
-                .filter(|path| !keep.contains(path))
-                .collect::<Vec<_>>()),
+            json!(
+                top.into_iter()
+                    .filter(|path| !keep.contains(path))
+                    .collect::<Vec<_>>()
+            ),
         );
     }
     let mut include = Map::new();
@@ -1374,7 +1409,9 @@ fn preview_problems(operation: &Value, envelope: &Value, request: Option<&Reques
             )];
         };
         if committed {
-            if let Some(arguments) = &arguments && !given(arguments, "commit") {
+            if let Some(arguments) = &arguments
+                && !given(arguments, "commit")
+            {
                 out.push(bad(
                     PREVIEW_COMMITTED_WITHOUT,
                     "committed: true answers a request without commit",
@@ -1447,10 +1484,12 @@ fn preview_problems(operation: &Value, envelope: &Value, request: Option<&Reques
                 {
                     out.push(bad(PREVIEW_STALE_WRONG, "PLAN_STALE's meta.next[0] is the preview: the operation without commit and planDigest"));
                 }
-                if let Some(arguments) = &arguments && !same(
+                if let Some(arguments) = &arguments
+                    && !same(
                         step_arguments,
                         &omit(arguments, &["commit", "planDigest", "cursor"]),
-                    ) {
+                    )
+                {
                     out.push(bad(
                         PREVIEW_STALE_ARGS,
                         "PLAN_STALE's preview step repeats the request's other arguments, without its cursor (ATIP-0041 1.3)",
@@ -1500,7 +1539,9 @@ fn page_problems(envelope: &Value, request: Option<&Request>) -> Vec<String> {
             "meta.next holds a step with cursor, but meta.page has no nextCursor",
         ));
     }
-    if let Some(records) = envelope["data"]["items"].as_array() && page["returned"].as_f64() != Some(records.len() as f64) {
+    if let Some(records) = envelope["data"]["items"].as_array()
+        && page["returned"].as_f64() != Some(records.len() as f64)
+    {
         out.push(bad(
             PAGE_RETURNED,
             format!(
@@ -1550,11 +1591,7 @@ pub(crate) fn epoch_millis(stamp: &str) -> Option<i128> {
         Some(b'Z' | b'z') if at + 1 == bytes.len() => 0,
         Some(sign @ (b'+' | b'-')) if at + 6 == bytes.len() && bytes[at + 3] == b':' => {
             let minutes = number(at + 1, at + 3)? * 60 + number(at + 4, at + 6)?;
-            if *sign == b'+' {
-                minutes
-            } else {
-                -minutes
-            }
+            if *sign == b'+' { minutes } else { -minutes }
         }
         _ => return None,
     };
@@ -1596,10 +1633,13 @@ fn work_problems(
     let id = text(&operation["operation"]);
     let is_monitor = monitors.iter().any(|monitor| *monitor == id);
     let refused = envelope["error"]["refused"] == true;
-    if let Some(work) = work && let (Some(updated), Some(created)) = (
+    if let Some(work) = work
+        && let (Some(updated), Some(created)) = (
             work["updatedAt"].as_str().and_then(epoch_millis),
             work["createdAt"].as_str().and_then(epoch_millis),
-        ) && updated < created {
+        )
+        && updated < created
+    {
         out.push(bad(WORK_STAMPS, "meta.work.updatedAt is before createdAt"));
     }
     let first = list(&meta["next"]).iter().find(|step| step.is_object());
@@ -1771,7 +1811,9 @@ fn batch_problems(
     if failed.len() > 1 {
         out.push(bad(BATCH_TWO_FAILED, "at most one item failed"));
     }
-    if let Some(batch) = request.and_then(|request| request.batch.as_ref()) && items.len() != batch.len() {
+    if let Some(batch) = request.and_then(|request| request.batch.as_ref())
+        && items.len() != batch.len()
+    {
         out.push(bad(
             BATCH_COUNT,
             format!(
@@ -1992,7 +2034,9 @@ pub fn stream_problems(
         .unwrap_or(&empty);
     let events = name_of_ref(&text(&output["eventRef"])).to_string();
     for (index, line) in lines.iter().enumerate() {
-        if line["type"] == "event" && let Some(why) = named_rejection(schemas, &events, &line["data"]) {
+        if line["type"] == "event"
+            && let Some(why) = named_rejection(schemas, &events, &line["data"])
+        {
             out.push(bad(
                 STREAM_EVENT,
                 format!(
@@ -2011,11 +2055,11 @@ mod tests {
     use serde_json::json;
 
     use super::{
-        batch_problems, envelope_problems_without_catalog, epoch_millis, page_problems,
-        BATCH_ITEM_DATA, PAGE_CURSOR_STEP,
+        BATCH_ITEM_DATA, PAGE_CURSOR_STEP, batch_problems, envelope_problems_without_catalog,
+        epoch_millis, page_problems,
     };
-    use crate::check::{rule_of, Request};
     use crate::Catalog;
+    use crate::check::{Request, rule_of};
 
     /// The rules `envelope_problems_without_catalog` reports for `envelope` on every binding, which must agree.
     fn without_catalog(envelope: &serde_json::Value, request: Option<&Request>) -> Vec<String> {

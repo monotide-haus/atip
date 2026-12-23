@@ -864,9 +864,9 @@ mod tests {
     use super::*;
     use crate::condition::Condition;
     #[cfg(feature = "validate")]
-    use crate::schema::drift::{chooses, holds};
-    #[cfg(feature = "validate")]
     use crate::schema::Shape;
+    #[cfg(feature = "validate")]
+    use crate::schema::drift::{chooses, holds};
 
     const NOT_FOUND: CodeInfo = CodeInfo::of(
         "MEMBER_NOT_FOUND",

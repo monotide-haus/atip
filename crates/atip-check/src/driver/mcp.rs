@@ -21,9 +21,9 @@ use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
-use super::pool::{note_evidence, tail, Host, Left, Lent, Pool, Secrets};
+use super::pool::{Host, Left, Lent, Pool, Secrets, note_evidence, tail};
 use super::{Answer, Driver, Request, State, Transport};
 use crate::exec::{Call, RunError, Runner, Setting};
 use crate::fixture::{Fixture, McpServe};
@@ -562,7 +562,9 @@ impl Context<'_> {
             .unwrap_or_default();
         let mut answer = Self::answer(raw.operation.clone(), arguments, exchange, number);
         answer.context = Some(context_of(self.catalog, &raw.params));
-        if let Some(before) = before && (answer.refused() || lent) {
+        if let Some(before) = before
+            && (answer.refused() || lent)
+        {
             let changes = changed(&before, &self.runner.snapshot(number)?);
             left.unchanged = changes.is_empty();
             if answer.refused() {
@@ -678,7 +680,9 @@ impl Host for Context<'_> {
                     answer.changes = changes;
                 }
             }
-            if answer.refused() && let Some(probe) = self.probe {
+            if answer.refused()
+                && let Some(probe) = self.probe
+            {
                 let probed = server.exchange(
                     "tools/call",
                     self.params(probe),
@@ -690,8 +694,7 @@ impl Host for Context<'_> {
                     .and_then(|probe| probe.get("data").cloned());
                 // What the probe wrote is in the copy the next request would find.
                 if lent && left.unchanged {
-                    left.unchanged =
-                        changed(&before, &self.runner.snapshot(number)?).is_empty();
+                    left.unchanged = changed(&before, &self.runner.snapshot(number)?).is_empty();
                 }
             }
         }
@@ -1063,7 +1066,7 @@ impl Driver for McpDriver {
 mod tests {
     use serde_json::json;
 
-    use super::{context_of, documents, Exchange};
+    use super::{Exchange, context_of, documents};
 
     fn exchange(response: serde_json::Value) -> Exchange {
         Exchange {

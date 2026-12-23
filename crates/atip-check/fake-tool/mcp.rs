@@ -10,12 +10,12 @@
 use std::io::{BufRead, Write};
 use std::sync::LazyLock;
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use atip::mcp::{Lookup, Refusal, Skills, TaskSettings};
 use atip::{Binding, Catalog, Error};
 
-use crate::{failure, guides, outgoing, run, seeded, served, Reply, DESCRIBED, TOOL, VERSION};
+use crate::{DESCRIBED, Reply, TOOL, VERSION, failure, guides, outgoing, run, seeded, served};
 
 /// The catalog the MCP binding serves over stdio, where the operations with a `path` argument stay (ATIP-0025 2.1).
 pub static CATALOG: LazyLock<Catalog> =
@@ -66,7 +66,9 @@ fn handle(line: &str) {
     };
     served("request");
     let params = &message["params"];
-    if !seeded("mcpAnyVersion") && let Some(refusal) = atip::mcp::protocol_error(params) {
+    if !seeded("mcpAnyVersion")
+        && let Some(refusal) = atip::mcp::protocol_error(params)
+    {
         send(&json!({"jsonrpc": "2.0", "id": id, "error": refusal}));
         return;
     }
@@ -85,10 +87,14 @@ fn handle(line: &str) {
         "server/discover" => Ok(discover()),
         "tools/list" => {
             let mut result = atip::mcp::tools_list_result(&CATALOG, TTL_MS);
-            if seeded("mcpToolsListOrder") && let Some(tools) = result["tools"].as_array_mut() {
+            if seeded("mcpToolsListOrder")
+                && let Some(tools) = result["tools"].as_array_mut()
+            {
                 tools.swap(1, 2);
             }
-            if seeded("mcpToolsListNoEnum") && let Some(tools) = result["tools"].as_array_mut() {
+            if seeded("mcpToolsListNoEnum")
+                && let Some(tools) = result["tools"].as_array_mut()
+            {
                 for tool in tools {
                     if let Some(operation) =
                         tool["inputSchema"]["properties"]["operation"].as_object_mut()
@@ -138,7 +144,9 @@ fn handle(line: &str) {
 /// The result of `server/discover`; with `mcpInstructionsOld`, instructions that point at a tool named `schema`.
 fn discover() -> Value {
     let mut result = atip::mcp::discover_result(&CATALOG, TTL_MS);
-    if seeded("mcpDiscoverNoHints") && let Some(members) = result.as_object_mut() {
+    if seeded("mcpDiscoverNoHints")
+        && let Some(members) = result.as_object_mut()
+    {
         members.remove("ttlMs");
     }
     if seeded("mcpInstructionsOld") {
@@ -179,7 +187,7 @@ fn call(params: &Value) -> Result<Value, Value> {
                     (operation, given)
                 }
                 (_, operation) => {
-                    return Ok(result(&envelope_of(failure(operation.as_deref(), error))))
+                    return Ok(result(&envelope_of(failure(operation.as_deref(), error))));
                 }
             }
         }
@@ -214,7 +222,10 @@ fn call(params: &Value) -> Result<Value, Value> {
             let accepting = CATALOG
                 .operation(&operation)
                 .is_some_and(|document| document["async"].is_object());
-            if accepting && atip::mcp::declares_tasks(params) && let Some(task) = atip::mcp::create_task_result(&value, TASKS) {
+            if accepting
+                && atip::mcp::declares_tasks(params)
+                && let Some(task) = atip::mcp::create_task_result(&value, TASKS)
+            {
                 return Ok(task);
             }
             Ok(result(&value))

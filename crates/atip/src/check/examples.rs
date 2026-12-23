@@ -8,9 +8,9 @@ use serde_json::Value;
 
 use super::catalog_rules::catalog_problems;
 use super::envelope_rules::{
-    contract_problem, envelope_problems, rest_of, stream_problems, STREAM_COMPACT,
+    STREAM_COMPACT, contract_problem, envelope_problems, rest_of, stream_problems,
 };
-use super::exchange::{exchange_problems, Reference, SHAPE};
+use super::exchange::{Reference, SHAPE, exchange_problems};
 use super::input::input_problems;
 use super::json::{is_compact, list, same, text};
 use super::{bad, rule_of};

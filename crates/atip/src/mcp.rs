@@ -18,10 +18,10 @@
 //!   `meta.work.id` equals the id, and the id is unknown (`-32602`) only when every monitor said it is no work the caller
 //!   may see; [`task_result`] is a task object, the nested `result` without `resultType`. A task gets no progress.
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::catalog::Catalog;
-use crate::condition::{condition_of, Condition};
+use crate::condition::{Condition, condition_of};
 use crate::doc::{Effect, Level};
 use crate::envelope::line;
 use crate::error::{Error, Hint};
@@ -253,7 +253,9 @@ pub fn protocol_error(params: &Value) -> Option<Value> {
     else {
         return Some(rpc_error(
             INVALID_PARAMS,
-            &format!("Invalid params: every request carries {VERSION_KEY} and {CAPABILITIES_KEY} in _meta"),
+            &format!(
+                "Invalid params: every request carries {VERSION_KEY} and {CAPABILITIES_KEY} in _meta"
+            ),
             Some(json!({"supported": [REVISION]})),
         ));
     };
@@ -286,7 +288,9 @@ pub fn monitors(catalog: &Catalog) -> Vec<&str> {
     for id in catalog.operation_ids() {
         if let Some(monitor) = catalog
             .operation(id)
-            .and_then(|operation| operation["async"]["monitor"].as_str()) && !out.contains(&monitor) {
+            .and_then(|operation| operation["async"]["monitor"].as_str())
+            && !out.contains(&monitor)
+        {
             out.push(monitor);
         }
     }
@@ -409,7 +413,7 @@ pub fn resolve(
                 Error::core("INPUT_INVALID", "operation is an operation id, a string")
                     .reason("INVALID_VALUE")
                     .field("/operation"),
-            ))
+            ));
         }
         None => {
             return Err(refused(
@@ -417,7 +421,7 @@ pub fn resolve(
                 Error::core("INPUT_INVALID", "the tool's arguments name no operation")
                     .reason("MISSING_ARGUMENT")
                     .field("/operation"),
-            ))
+            ));
         }
     };
     let given = tool_arguments.get("arguments");

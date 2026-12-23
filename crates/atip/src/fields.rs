@@ -27,9 +27,9 @@ use std::fmt;
 
 use serde_json::{Map, Value};
 
-use crate::catalog::{self, name_of_ref, path_segments, Catalog, PathSegment};
+use crate::catalog::{self, Catalog, PathSegment, name_of_ref, path_segments};
 use crate::doc::Fields;
-use crate::error::{pointer, pointer_tokens, Error};
+use crate::error::{Error, pointer, pointer_tokens};
 use crate::help::nearest;
 
 /// Whether `name` is an identifier (`[A-Za-z_][A-Za-z0-9_]*`), which a path writes with a dot and never in brackets.
@@ -1399,14 +1399,18 @@ mod tests {
         }
         let mut wrong_records = fields(&["id"], &[], &[]);
         wrong_records.records = "/team".to_string();
-        assert!(check(wrong_records)
-            .iter()
-            .any(|p| p.contains("a record") || p.contains("records") || p.contains("cut node")));
+        assert!(
+            check(wrong_records)
+                .iter()
+                .any(|p| p.contains("a record") || p.contains("records") || p.contains("cut node"))
+        );
         let mut missing_member = fields(&["id"], &[], &[]);
         missing_member.records = "/nosuch".to_string();
-        assert!(check(missing_member)
-            .iter()
-            .any(|p| p.contains("does not declare as a member")));
+        assert!(
+            check(missing_member)
+                .iter()
+                .any(|p| p.contains("does not declare as a member"))
+        );
     }
 
     #[test]

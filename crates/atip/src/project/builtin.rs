@@ -6,7 +6,7 @@
 //! here, exactly as the `acme` reference shows them (`examples/core/schema-operation-acme.schema.json`,
 //! `schema-operation-acme.skills.get.json`, `schema-operation-acme.skills.list.json`).
 
-use clap::{value_parser, Arg, ArgAction, ArgGroup, Command};
+use clap::{Arg, ArgAction, ArgGroup, Command, value_parser};
 use serde_json::json;
 
 use crate::condition::Condition;

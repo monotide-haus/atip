@@ -2,8 +2,8 @@
 //! out at their default, a parser the projection cannot read refused rather than guessed, the shared and reserved
 //! arguments named, and the line `--help` opens with. The reference tool `acme` is `tests/project_acme.rs`.
 
-use clap::{value_parser, Arg, ArgAction, Command};
-use serde_json::{json, Value};
+use clap::{Arg, ArgAction, Command, value_parser};
+use serde_json::{Value, json};
 
 use atip::check::catalog_problems;
 use atip::doc::{Constraint, Level, ValueType};
@@ -284,8 +284,8 @@ fn a_shared_argument_is_defined_once_and_an_operation_whose_own_differs_defines_
 }
 
 #[test]
-fn a_reserved_argument_is_named_when_it_has_the_fixed_shape_and_no_help_and_defined_when_it_says_more(
-) {
+fn a_reserved_argument_is_named_when_it_has_the_fixed_shape_and_no_help_and_defined_when_it_says_more()
+ {
     let run = |limit: Arg| {
         Command::new("run")
             .arg(limit)

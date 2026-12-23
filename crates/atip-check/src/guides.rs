@@ -2,7 +2,7 @@
 //! embedded at build time from `crates/atip-check/guides/`, so a guide always matches the binary it ships in and reads
 //! no state.
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use atip::doc::Output;
 use atip::fields::{Declared, Plan};
@@ -135,11 +135,11 @@ pub fn list(arguments: &Map<String, Value>) -> Result<Listed, Error> {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::{json, Map, Value};
+    use serde_json::{Map, Value, json};
 
     use atip::schema::Shape;
 
-    use super::{get, ids, list, GUIDES};
+    use super::{GUIDES, get, ids, list};
 
     #[test]
     fn every_guide_validates_and_its_command_lines_parse() {

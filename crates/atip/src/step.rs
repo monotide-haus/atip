@@ -268,11 +268,7 @@ impl Step {
             .map(|(name, value)| (name.clone(), value.clone()))
             .collect();
         let method = if operation["effect"] == "read" {
-            if body.is_empty() {
-                "GET"
-            } else {
-                "QUERY"
-            }
+            if body.is_empty() { "GET" } else { "QUERY" }
         } else {
             match id::split(&self.operation).1 {
                 "update" => "PATCH",
@@ -328,9 +324,9 @@ mod tests {
 
     use super::*;
     #[cfg(feature = "validate")]
-    use crate::schema::drift::holds;
-    #[cfg(feature = "validate")]
     use crate::schema::Shape;
+    #[cfg(feature = "validate")]
+    use crate::schema::drift::holds;
 
     #[test]
     fn the_id_pattern_admits_colon_and_at_and_no_other_delimiter() {

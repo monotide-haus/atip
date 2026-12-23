@@ -3,18 +3,18 @@
 
 use std::collections::BTreeSet;
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use super::bad;
-use super::input::{collection_action_verbs, input_problems, PARENT_VERB};
+use super::input::{PARENT_VERB, collection_action_verbs, input_problems};
 use super::json::{has, is_identifier, list, omit, pointer_tokens, same, text, texts};
 use super::validator::{rejection, user_validator};
 use crate::catalog::{
-    cut_node, implied_codes, is_repeatable, name_of_ref, output_refs, path_segments, reach,
-    reserved_argument, schema_refs, value_schema, value_type_of, walk_schemas, Catalog,
-    SAFE_INTEGER,
+    Catalog, SAFE_INTEGER, cut_node, implied_codes, is_repeatable, name_of_ref, output_refs,
+    path_segments, reach, reserved_argument, schema_refs, value_schema, value_type_of,
+    walk_schemas,
 };
-use crate::condition::{condition_of, core_code, Condition};
+use crate::condition::{Condition, condition_of, core_code};
 use crate::domain::pattern_problem;
 use crate::id;
 
@@ -249,14 +249,21 @@ fn domain_problems(value_type: &str, domain: &Map<String, Value>, at: &str, out:
                     ));
                 }
             }
-            if value_type == "json" && !nested && key == "properties" && let Some(children) = value.as_object() {
+            if value_type == "json"
+                && !nested
+                && key == "properties"
+                && let Some(children) = value.as_object()
+            {
                 for (name, child) in children {
                     if let Some(child) = child.as_object() {
                         below.push((child, format!("{at}.{name}"), true));
                     }
                 }
             }
-            if value_type == "json" && (key == "items" || key == "additionalProperties") && let Some(child) = value.as_object() {
+            if value_type == "json"
+                && (key == "items" || key == "additionalProperties")
+                && let Some(child) = value.as_object()
+            {
                 below.push((child, format!("{at}.{key}"), true));
             }
         }
@@ -413,7 +420,9 @@ fn argument_problems(
             }
             domain
         });
-        if let Some(wanted) = wanted && (!argument["domain"].is_object() || !same(&argument["domain"], &wanted)) {
+        if let Some(wanted) = wanted
+            && (!argument["domain"].is_object() || !same(&argument["domain"], &wanted))
+        {
             out.push(bad(
                 ARG_RESERVED,
                 format!("{at}: reserved argument {name} keeps the domain {wanted}"),
@@ -640,7 +649,7 @@ fn projectable_reason(node: Option<&Value>) -> Option<String> {
         _ => {
             return Some(
                 "a cut node is an object or array schema, a $ref or a nullable union".to_string(),
-            )
+            );
         }
     };
     let extra: Vec<&str> = keys
@@ -1051,7 +1060,12 @@ fn collection_problems(catalog: &Catalog, out: &mut Vec<String>) {
                 }
             }
             Some(collection) if !names.iter().any(|name| name == collection) => {
-                out.push(bad(COLLECTION_UNDECLARED, format!("{id}: its collection {collection} is not in tree.collections (ATIP-0018 2)")));
+                out.push(bad(
+                    COLLECTION_UNDECLARED,
+                    format!(
+                        "{id}: its collection {collection} is not in tree.collections (ATIP-0018 2)"
+                    ),
+                ));
             }
             Some(_) => {}
         }
@@ -1244,7 +1258,9 @@ fn query_registry_problems(
             .schemas
             .get(id)
             .and_then(|answer| answer["schemas"].as_object());
-        if let (Some(schemas), Some(item_name)) = (schemas, item_name) && schemas.contains_key(item_name) {
+        if let (Some(schemas), Some(item_name)) = (schemas, item_name)
+            && schemas.contains_key(item_name)
+        {
             item_schemas = Some(schemas);
         }
     }
@@ -1256,7 +1272,9 @@ fn query_registry_problems(
     for field in fields {
         let label = format!("{at} field {}", text(&field["name"]));
         let field_name = text(&field["name"]);
-        if let (Some(item), Some(schemas)) = (item, item_schemas) && resolve_path(schemas, item, &field_name).is_none() {
+        if let (Some(item), Some(schemas)) = (item, item_schemas)
+            && resolve_path(schemas, item, &field_name).is_none()
+        {
             out.push(bad(
                 QUERY_FIELD,
                 format!("{label} is no path into the item schema (ATIP-0029 1)"),
@@ -1344,7 +1362,9 @@ fn query_registry_problems(
                 format!("{label}: maxLimit only with many"),
             ));
         }
-        if relation["fields"].is_array() && let Some((paths, keep)) = catalog.target_fields(&target) {
+        if relation["fields"].is_array()
+            && let Some((paths, keep)) = catalog.target_fields(&target)
+        {
             for path in texts(&relation["fields"]) {
                 if !paths.contains(&path) && !keep.contains(&path) {
                     out.push(bad(
@@ -1943,7 +1963,9 @@ pub fn catalog_problems(catalog: &Catalog) -> Vec<String> {
                     out.push(bad(CONSTRAINT_NAME, format!("{at}: constraint names {member}, which is no argument (ATIP-0023 2 rule 5)")));
                 }
             }
-            if let Some(code) = constraint.get("code") && !listed(&text(code)) {
+            if let Some(code) = constraint.get("code")
+                && !listed(&text(code))
+            {
                 out.push(bad(
                     CONSTRAINT_CODE,
                     format!("{at}: constraint code {} is not in errors", text(code)),
@@ -2041,7 +2063,10 @@ pub fn catalog_problems(catalog: &Catalog) -> Vec<String> {
         }
         for argument in &arguments {
             let name = &argument["name"];
-            if let Some(default) = argument.get("default") && (name == "id" || name == "parent") && scope.contains(&text(default).as_ref()) {
+            if let Some(default) = argument.get("default")
+                && (name == "id" || name == "parent")
+                && scope.contains(&text(default).as_ref())
+            {
                 out.push(bad(R2, format!("{at}: the default {} of {} is the verb of an action on the collection (R2)", text(default), text(name))));
             }
         }
@@ -2331,7 +2356,7 @@ fn registry_problems(catalog: &Catalog, out: &mut Vec<String>) {
 mod tests {
     use serde_json::json;
 
-    use super::{argument_problems, comma_pattern, CLI_VALUE_NAME};
+    use super::{CLI_VALUE_NAME, argument_problems, comma_pattern};
     use crate::catalog::Catalog;
     use crate::check::rule_of;
 

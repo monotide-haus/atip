@@ -4,12 +4,12 @@
 
 use std::collections::BTreeSet;
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use super::bad;
 use super::json::{escape_pointer, given, list, same, text, texts};
-use super::validator::{input_issue, named_rejection, rejection, Class};
-use crate::catalog::{derive_input, value_schema, Catalog, ID_PATTERN};
+use super::validator::{Class, input_issue, named_rejection, rejection};
+use crate::catalog::{Catalog, ID_PATTERN, derive_input, value_schema};
 use crate::id;
 
 pub(crate) const CONSTRAINT: &str = "input.constraint";
@@ -306,7 +306,9 @@ fn where_limits(root: &Value, limits: &Value, at: &str) -> (u64, Vec<String>) {
                 for (operator, operand) in operators {
                     conditions += 1;
                     if let (true, Some(items)) =
-                        (operator == "$in" || operator == "$nin", operand.as_array()) && items.len() as f64 > list_items {
+                        (operator == "$in" || operator == "$nin", operand.as_array())
+                        && items.len() as f64 > list_items
+                    {
                         problems.push(bad(
                             Q_LIST_ITEMS,
                             format!(
@@ -779,7 +781,9 @@ pub(crate) fn max_limit_problems(
     };
     let mut out = Vec::new();
     let max_limit = &query["limits"]["maxLimit"];
-    if let (Some(asked), Some(bound)) = (document["limit"].as_f64(), max_limit.as_f64()) && asked > bound {
+    if let (Some(asked), Some(bound)) = (document["limit"].as_f64(), max_limit.as_f64())
+        && asked > bound
+    {
         out.push(bad(
             Q_MAX_LIMIT,
             format!(
@@ -799,7 +803,9 @@ pub(crate) fn max_limit_problems(
                 .filter(|options| options.is_object())
                 .map(|options| &options["limit"]);
             if let (Some(asked), Some(bound)) =
-                (asked.and_then(Value::as_f64), relation["maxLimit"].as_f64()) && asked > bound {
+                (asked.and_then(Value::as_f64), relation["maxLimit"].as_f64())
+                && asked > bound
+            {
                 out.push(bad(
                     Q_MAX_LIMIT,
                     format!(
@@ -843,7 +849,9 @@ pub fn input_problems(
             }
         }
     }
-    if !missing.is_empty() && let Some(required) = input.get_mut("required").and_then(Value::as_array_mut) {
+    if !missing.is_empty()
+        && let Some(required) = input.get_mut("required").and_then(Value::as_array_mut)
+    {
         required.retain(|name| !missing.iter().any(|left| *name == left.as_str()));
     }
     if let Some((class, at, message)) = input_issue(&input, document) {

@@ -84,24 +84,24 @@ pub mod short;
 pub mod step;
 
 pub use argv::{argv_refusal, argv_wants_json, json_mode, set_json_mode, wants_json};
-pub use catalog::{derive_input, Catalog};
+pub use catalog::{Catalog, derive_input};
 pub use condition::{
-    condition_of, is_finer_input_code, is_refusal, registration_problem, Condition, CORE_CODES,
+    CORE_CODES, Condition, condition_of, is_finer_input_code, is_refusal, registration_problem,
 };
 pub use doc::Binding;
 pub use envelope::{
-    line, print_line, Envelope, Meta, Page, StreamLine, Truncated, Warning, Work, WorkState,
+    Envelope, Meta, Page, StreamLine, Truncated, Warning, Work, WorkState, line, print_line,
 };
 pub use error::{
-    count_refusals, find_code, find_warning, holds_secret, pointer, redact, refusal_reasons,
-    with_row, CodeInfo, Error, Hint, ReasonInfo, WarningInfo,
+    CodeInfo, Error, Hint, ReasonInfo, WarningInfo, count_refusals, find_code, find_warning,
+    holds_secret, pointer, redact, refusal_reasons, with_row,
 };
 pub use help::{json_request, refuse_help, refuse_version, require_operation};
 pub use idempotency::{MemoryStore, Store};
 pub use input::{Host, Process, Received, Spec};
-pub use outcome::{failure_status, Outcome, EXIT_FAILED, EXIT_REFUSED, EXIT_SUCCESS};
+pub use outcome::{EXIT_FAILED, EXIT_REFUSED, EXIT_SUCCESS, Outcome, failure_status};
 pub use plan::{Effect, Plan, PlanDigest, Preview};
 pub use project::{ArgRow, Collection, Op, Problem, Projection, Table};
 pub use schema::{CONTRACT, CONTRACT_VERSION};
-pub use short::{match_short, short_form, short_forms, ShortMatch};
+pub use short::{ShortMatch, match_short, short_form, short_forms};
 pub use step::{HttpRequest, Step};

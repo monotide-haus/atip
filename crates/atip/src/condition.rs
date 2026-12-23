@@ -476,8 +476,10 @@ mod tests {
                 assert_eq!(registration_problem(code, false, retryable), None);
             }
         }
-        assert!(registration_problem("LINT_FAILED", true, false)
-            .is_some_and(|problem| problem.contains("fixes false")));
+        assert!(
+            registration_problem("LINT_FAILED", true, false)
+                .is_some_and(|problem| problem.contains("fixes false"))
+        );
         assert!(registration_problem("STORE_UNAVAILABLE", true, false).is_some());
         assert!(registration_problem("PROMOTE_REFUSED", true, false).is_some());
         assert!(registration_problem("USAGE", true, false).is_some());

@@ -26,9 +26,9 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
-use crate::condition::{is_refusal, Condition};
+use crate::condition::{Condition, is_refusal};
 use crate::doc::Constraint;
 use crate::error::{CodeInfo, Error, Hint};
 use crate::jcs;
@@ -277,7 +277,10 @@ impl Unpaired {
         } else {
             "commit"
         };
-        let message = format!("{given} needs {}: a commit repeats the digest of the preview, and a digest is for a commit", self.missing);
+        let message = format!(
+            "{given} needs {}: a commit repeats the digest of the preview, and a digest is for a commit",
+            self.missing
+        );
         let error = match finer {
             Some(row) => Error::new(row, message),
             None => Error::core("INPUT_INVALID", message).reason("CONSTRAINT"),
@@ -400,7 +403,9 @@ pub fn stopped_by_changed_plan(
     stopped_part_way(
         incomplete,
         "PLAN_STALE",
-        format!("the plan changed after {done} of {of} effects were made; the effects already made were not undone"),
+        format!(
+            "the plan changed after {done} of {of} effects were made; the effects already made were not undone"
+        ),
         what_was_done,
     )
 }
@@ -574,8 +579,8 @@ mod tests {
     }
 
     #[test]
-    fn the_gate_passes_a_preview_and_the_current_digest_and_refuses_a_stale_one_with_the_preview_step(
-    ) {
+    fn the_gate_passes_a_preview_and_the_current_digest_and_refuses_a_stale_one_with_the_preview_step()
+     {
         let request = map(
             json!({"team": "core", "before": "2020-01-01", "commit": true, "planDigest": "sha256:old"}),
         );
@@ -646,8 +651,8 @@ mod tests {
     );
 
     #[test]
-    fn a_commit_that_stops_part_way_reports_the_incomplete_code_with_the_refused_code_as_its_reason(
-    ) {
+    fn a_commit_that_stops_part_way_reports_the_incomplete_code_with_the_refused_code_as_its_reason()
+     {
         let read = Step::new("purge_status", map(json!({"purge": "p-1"})))
             .reason("see what the stop left");
         let stopped = stopped_by_changed_plan(&INCOMPLETE, 2, 5, read.clone());
@@ -680,7 +685,7 @@ mod tests {
     #[cfg(feature = "validate")]
     #[test]
     fn the_answers_are_valid_documents() {
-        use crate::schema::{problems, Shape};
+        use crate::schema::{Shape, problems};
         let request = map(json!({"team": "core"}));
         let digest = plan("x").digest().expect("digest");
         for step in [

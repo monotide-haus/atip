@@ -20,8 +20,8 @@
 use std::hint::black_box;
 use std::time::{Duration, Instant};
 
-use clap::{value_parser, Arg, ArgAction, Command};
-use serde_json::{json, Value};
+use clap::{Arg, ArgAction, Command, value_parser};
+use serde_json::{Value, json};
 
 use atip::doc::Level;
 use atip::project::schema_command;

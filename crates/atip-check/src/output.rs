@@ -300,7 +300,7 @@ pub fn failure(operation: Option<&str>, error: Error) -> Answer {
 
 #[cfg(test)]
 mod tests {
-    use super::{failure, row, ERRORS, WARNINGS};
+    use super::{ERRORS, WARNINGS, failure, row};
 
     #[test]
     fn the_registries_are_sorted_and_every_row_follows_its_condition() {
@@ -313,10 +313,12 @@ mod tests {
                 "{}",
                 entry.code
             );
-            assert!(entry
-                .reasons
-                .windows(2)
-                .all(|pair| pair[0].reason < pair[1].reason));
+            assert!(
+                entry
+                    .reasons
+                    .windows(2)
+                    .all(|pair| pair[0].reason < pair[1].reason)
+            );
         }
         assert!(row("SCRATCH_FAILED").retryable && !row("SCRATCH_FAILED").refused);
     }

@@ -8,8 +8,8 @@ mod support;
 use std::net::TcpListener;
 use std::path::Path;
 
-use serde_json::{json, Value};
-use support::{atip_in, check_deep_on, fixture, scratch, seeded_fake, Output};
+use serde_json::{Value, json};
+use support::{Output, atip_in, check_deep_on, fixture, scratch, seeded_fake};
 
 /// How long the fake's server takes to start with `slowStart`.
 const START_MS: u64 = 100;

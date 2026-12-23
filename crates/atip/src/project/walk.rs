@@ -49,7 +49,9 @@ fn check(cmd: &Command, id: &str) -> Result<(), Problem> {
     if !id::is_word(word) {
         return Err(unsupported(
             id,
-            format!("the command word `{word}` is not a word of an operation id (lower-case letters, digits, single `-` inside)"),
+            format!(
+                "the command word `{word}` is not a word of an operation id (lower-case letters, digits, single `-` inside)"
+            ),
         ));
     }
     if cmd.get_all_aliases().next().is_some()

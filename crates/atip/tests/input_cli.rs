@@ -2,12 +2,12 @@
 //! of its operation, `atip::input::read` over what clap parsed, and the steps the answer renders back to argv (ATIP-0034 Table T9)
 //! read again by the same command.
 
-use atip::catalog::{derive_input, Catalog};
+use atip::catalog::{Catalog, derive_input};
 use atip::doc::{Argument, Cli, Constraint, InputDoc, ValueType};
 use atip::input::{self, Process, Received, Request, Spec};
 use atip::{cursor, help, plan};
 use clap::{Arg, ArgAction, Command};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 fn argument(name: &str, value_type: ValueType) -> Argument {
     let mut argument = Argument::new(name, "help");

@@ -41,15 +41,15 @@ use std::fmt::Display;
 
 use serde_json::{Map, Value};
 
-pub use argv::{parse_argv, render_cli_forms, ParsedArgv};
+pub use argv::{ParsedArgv, parse_argv, render_cli_forms};
 pub use catalog_rules::catalog_problems;
 pub use envelope_rules::{
     contract_problem, envelope_problems, envelope_problems_without_catalog, stream_problems,
 };
 pub use examples::{
-    cli_input_problems, core_file_problems, exchange_file_problems, is_foreign, REFERENCE_TOOL,
+    REFERENCE_TOOL, cli_input_problems, core_file_problems, exchange_file_problems, is_foreign,
 };
-pub use exchange::{exchange_problems, schema_answer_problems, substitute, Reference};
+pub use exchange::{Reference, exchange_problems, schema_answer_problems, substitute};
 pub use generator_rules::generator_advisories;
 pub use input::input_problems;
 
@@ -97,7 +97,7 @@ mod tests {
     use std::fs;
     use std::path::Path;
 
-    use serde_json::{json, Value};
+    use serde_json::{Value, json};
 
     use super::{catalog_problems, is_foreign, parse_argv, rule_of};
     use crate::Catalog;

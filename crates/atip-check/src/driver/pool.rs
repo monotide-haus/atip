@@ -591,13 +591,15 @@ impl<S: Send + Sync> Pool<S> {
         let next = AtomicUsize::new(0);
         thread::scope(|scope| {
             for _ in 0..jobs {
-                scope.spawn(|| loop {
-                    let at = next.fetch_add(1, Ordering::Relaxed);
-                    if at >= requests.len() {
-                        break;
+                scope.spawn(|| {
+                    loop {
+                        let at = next.fetch_add(1, Ordering::Relaxed);
+                        if at >= requests.len() {
+                            break;
+                        }
+                        let result = run_one(at);
+                        *slots[at].lock().unwrap_or_else(PoisonError::into_inner) = Some(result);
                     }
-                    let result = run_one(at);
-                    *slots[at].lock().unwrap_or_else(PoisonError::into_inner) = Some(result);
                 });
             }
         });

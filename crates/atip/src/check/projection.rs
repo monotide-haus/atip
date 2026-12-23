@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use serde_json::{Map, Value};
 
 use super::json::{is_identifier, list, pointer_tokens, text, texts};
-use crate::catalog::{name_of_ref, Catalog};
+use crate::catalog::{Catalog, name_of_ref};
 
 /// How deep the projected schema follows nested members before it leaves a node as it is: a schema that refers to itself
 /// would never end.

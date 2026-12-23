@@ -14,7 +14,7 @@ use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::Path;
 use std::process::{Child, Command, ExitStatus};
 
-use nix::sys::signal::{killpg, Signal};
+use nix::sys::signal::{Signal, killpg};
 use nix::unistd::Pid;
 
 /// The `PATH` of a child when the checker's own environment has none.
@@ -131,7 +131,7 @@ pub(crate) fn raw_terminal() -> io::Result<Pty> {
 /// (`OPOST` off, so a `\n` the tool writes arrives as `\n`, not `\r\n`). The byte is that end-of-file character.
 pub(crate) fn canonical_terminal() -> io::Result<(Pty, u8)> {
     use nix::sys::termios::{
-        tcgetattr, tcsetattr, InputFlags, LocalFlags, OutputFlags, SetArg, SpecialCharacterIndices,
+        InputFlags, LocalFlags, OutputFlags, SetArg, SpecialCharacterIndices, tcgetattr, tcsetattr,
     };
     let pty = nix::pty::openpty(None, None).map_err(io::Error::from)?;
     let mut settings = tcgetattr(&pty.slave).map_err(io::Error::from)?;
@@ -161,7 +161,7 @@ pub(crate) fn readable(
     second: &impl AsFd,
     block: bool,
 ) -> io::Result<(bool, bool)> {
-    use nix::poll::{poll, PollFd, PollFlags, PollTimeout};
+    use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
     loop {
         let mut fds = [
             PollFd::new(first.as_fd(), PollFlags::POLLIN),

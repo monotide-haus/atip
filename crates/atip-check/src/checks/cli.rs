@@ -5,9 +5,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::time::Duration;
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
-use super::{plain, valid_value, Ctx, Res};
+use super::{Ctx, Res, plain, valid_value};
 use crate::driver::cli::render;
 use crate::driver::{Answer, Request};
 use crate::exec::{Call, Exit};
@@ -1026,10 +1026,13 @@ fn compared(ctx: &Ctx<'_>) -> Vec<(String, Map<String, Value>)> {
         for invocation in &entries.ok {
             out.push((id.clone(), invocation.arguments.clone()));
         }
-        if entries.ok.is_empty() && ctx.effect(&id) == "read" && let Some(example) = ctx
+        if entries.ok.is_empty()
+            && ctx.effect(&id) == "read"
+            && let Some(example) = ctx
                 .op(&id)
                 .and_then(|op| op["examples"].get(0))
-                .and_then(Value::as_object) {
+                .and_then(Value::as_object)
+        {
             out.push((id.clone(), example.clone()));
         }
     }
@@ -1975,7 +1978,9 @@ mod tests {
                 &full
             )
             .expect("a form"),
-            ["items", "create", "--quiet", "--size=3", "--tag=a", "--tag=b", "--json", "alpha"]
+            [
+                "items", "create", "--quiet", "--size=3", "--tag=a", "--tag=b", "--json", "alpha"
+            ]
         );
     }
 }

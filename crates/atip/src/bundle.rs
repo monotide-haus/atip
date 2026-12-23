@@ -11,10 +11,10 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::LazyLock;
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
-use crate::catalog::{walk_schemas_mut, LIST_KEYWORDS, MAP_KEYWORDS, SCHEMA_KEYWORDS};
-use crate::schema::{Shape, ID_BASE};
+use crate::catalog::{LIST_KEYWORDS, MAP_KEYWORDS, SCHEMA_KEYWORDS, walk_schemas_mut};
+use crate::schema::{ID_BASE, Shape};
 
 /// Where the components of a derived document are referred to from.
 const COMPONENTS: &str = "#/components/schemas/";
@@ -123,7 +123,9 @@ impl ContractRef {
 /// schemas it named added to `wanted`.
 pub(crate) fn rewrite(schema: &mut Value, wanted: &mut BTreeSet<ContractRef>) {
     walk_schemas_mut(schema, &mut |node| {
-        if let Some(Value::String(reference)) = node.get_mut("$ref") && let Some(found) = ContractRef::published(reference) {
+        if let Some(Value::String(reference)) = node.get_mut("$ref")
+            && let Some(found) = ContractRef::published(reference)
+        {
             *reference = found.pointer();
             wanted.insert(found);
         }
@@ -170,7 +172,9 @@ fn typed(node: &mut Value, home: Shape, found: &mut BTreeSet<ContractRef>) {
     if object.remove("patternProperties").is_some() || closed {
         object.insert("additionalProperties".into(), Value::Bool(true));
     }
-    if let Some(Value::String(reference)) = object.get_mut("$ref") && let Some(target) = ContractRef::within(reference, home) {
+    if let Some(Value::String(reference)) = object.get_mut("$ref")
+        && let Some(target) = ContractRef::within(reference, home)
+    {
         *reference = target.pointer();
         found.insert(target);
     }

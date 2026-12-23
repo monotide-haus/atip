@@ -22,7 +22,7 @@ mod pool;
 
 use std::rc::Rc;
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::exec::RunError;
 use crate::report::{Detail, Servers};

@@ -10,12 +10,12 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::time::Duration;
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use atip::http::Target;
 
 use super::{Ctx, Res};
-use crate::driver::http::{Credential, Raw, PROBLEM_MEMBERS};
+use crate::driver::http::{Credential, PROBLEM_MEMBERS, Raw};
 use crate::driver::{Answer, Request, State};
 use crate::report::{CheckResult, Detail};
 use crate::wire;
@@ -603,9 +603,11 @@ fn challenge_problems(answer: &Answer, challenge: Option<&str>) -> Vec<String> {
         (Some("MISSING"), Some(error)) => vec![format!(
             "{rendering} answered {challenge:?} with error={error:?} for a request with no credential: no error attribute then (RFC 6750 section 3.1)"
         )],
-        (Some("INVALID" | "EXPIRED" | "REPLAYED"), error) if error != Some("invalid_token") => vec![format!(
-            "{rendering} answered {challenge:?} for an invalid credential: error=\"invalid_token\" (RFC 6750 section 3.1)"
-        )],
+        (Some("INVALID" | "EXPIRED" | "REPLAYED"), error) if error != Some("invalid_token") => {
+            vec![format!(
+                "{rendering} answered {challenge:?} for an invalid credential: error=\"invalid_token\" (RFC 6750 section 3.1)"
+            )]
+        }
         _ => Vec::new(),
     }
 }

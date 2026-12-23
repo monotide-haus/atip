@@ -26,8 +26,8 @@ use std::sync::{LazyLock, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use clap::error::{ContextKind, ContextValue, ErrorKind};
-use clap::{value_parser, Arg, ArgAction, Command};
-use serde_json::{json, Map, Value};
+use clap::{Arg, ArgAction, Command, value_parser};
+use serde_json::{Map, Value, json};
 
 use atip::doc::{
     Argument, Constraint, Fields, Idempotency, InputDoc, Level, On, OperationDoc, Output, Validator,
@@ -933,7 +933,9 @@ fn argv_refused(args: &[String], resolved: &Resolved, mut error: Error) -> Reply
 /// Rewrites the `--input` documents of `args` with `change`.
 fn rewrite_input(args: &mut [String], change: impl Fn(&mut Map<String, Value>)) {
     for arg in args.iter_mut() {
-        if let Some(text) = arg.strip_prefix("--input=") && let Ok(Value::Object(mut document)) = serde_json::from_str::<Value>(text) {
+        if let Some(text) = arg.strip_prefix("--input=")
+            && let Ok(Value::Object(mut document)) = serde_json::from_str::<Value>(text)
+        {
             change(&mut document);
             *arg = format!("--input={}", Value::Object(document));
         }
@@ -952,7 +954,9 @@ fn preprocess(args: &mut Vec<String>) {
     if words == "items create" {
         if seeded("numericStringAccepted") {
             rewrite_input(args, |document| {
-                if let Some(Value::String(size)) = document.get("size").cloned() && let Ok(size) = size.parse::<u64>() {
+                if let Some(Value::String(size)) = document.get("size").cloned()
+                    && let Ok(size) = size.parse::<u64>()
+                {
                     document.insert("size".into(), json!(size));
                 }
             });
@@ -980,7 +984,10 @@ fn preprocess(args: &mut Vec<String>) {
                 document.entry("name").or_insert_with(|| json!("unnamed"));
             });
         }
-        if seeded("separateValueMisread") && let Some(at) = args.iter().position(|arg| arg == "--size") && let Some(size) = args.get(at + 1).and_then(|word| word.parse::<u64>().ok()) {
+        if seeded("separateValueMisread")
+            && let Some(at) = args.iter().position(|arg| arg == "--size")
+            && let Some(size) = args.get(at + 1).and_then(|word| word.parse::<u64>().ok())
+        {
             args[at + 1] = (size + 1).min(100).to_string();
         }
     }
@@ -1324,9 +1331,11 @@ fn schema(args: &Map<String, Value>) -> Reply {
             }
             if data["kind"] == "operation"
                 && data["operation"] == "items.list"
-                && seeded("defaultMember") && let Some(argument) = data["arguments"]
+                && seeded("defaultMember")
+                && let Some(argument) = data["arguments"]
                     .as_array_mut()
-                    .and_then(|arguments| arguments.iter_mut().find(|a| a["name"] == "kind")) {
+                    .and_then(|arguments| arguments.iter_mut().find(|a| a["name"] == "kind"))
+            {
                 argument["required"] = json!(false);
             }
             success("schema", data)
@@ -1391,7 +1400,9 @@ fn skills_get(args: &Map<String, Value>) -> Result<Value, Error> {
 fn skills_list(request: &atip::input::Request) -> Reply {
     const OPERATION: &str = "skills.list";
     let args = &request.arguments;
-    if let Some(cursor) = args.get("cursor").and_then(Value::as_str) && let Err(error) = atip::cursor::resume(cursor, OPERATION, args, &Map::new(), None) {
+    if let Some(cursor) = args.get("cursor").and_then(Value::as_str)
+        && let Err(error) = atip::cursor::resume(cursor, OPERATION, args, &Map::new(), None)
+    {
         return failure(Some(OPERATION), error);
     }
     let declared = &DESCRIBED.skill_fields;
@@ -1551,7 +1562,9 @@ fn items_list(request: &atip::input::Request) -> Reply {
             None,
         );
         plan.apply(&mut data);
-        if seeded("fieldsLeaveUnselected") && let Some(records) = data["items"].as_array_mut() {
+        if seeded("fieldsLeaveUnselected")
+            && let Some(records) = data["items"].as_array_mut()
+        {
             for record in records {
                 if record.get("size").is_none() {
                     record["size"] = json!(0);
@@ -1653,7 +1666,7 @@ fn create_one(args: &Map<String, Value>, flags_only: bool) -> Result<Value, Erro
                 "ITEM_EXISTS",
                 format!("an item {name} exists with other content"),
             )
-            .field("/name"))
+            .field("/name"));
         }
         None => "written",
     };
@@ -2144,11 +2157,9 @@ fn tail(request: &atip::input::Request) -> Reply {
     let issue =
         |position: u64| atip::cursor::issue(OPERATION, args, &context, None, &position.to_string());
     let mut meta = meta(Some(OPERATION));
-    let mut lines: Vec<Value> =
-        vec![
-            serde_json::to_value(atip::StreamLine::<Value, Value>::start(&meta))
-                .unwrap_or_default(),
-        ];
+    let mut lines: Vec<Value> = vec![
+        serde_json::to_value(atip::StreamLine::<Value, Value>::start(&meta)).unwrap_or_default(),
+    ];
     for n in from..end {
         let mut line =
             serde_json::to_value(atip::StreamLine::<Value, Value>::Event(json!({"n": n})))
@@ -2260,7 +2271,10 @@ fn postprocess(envelope: &mut Value) {
     if seeded("nullHint") && code == "OPERATION_NOT_FOUND" {
         envelope["error"]["hint"] = Value::Null;
     }
-    if seeded("notFoundNoExpected") && code == "OPERATION_NOT_FOUND" && let Some(error) = envelope["error"].as_object_mut() {
+    if seeded("notFoundNoExpected")
+        && code == "OPERATION_NOT_FOUND"
+        && let Some(error) = envelope["error"].as_object_mut()
+    {
         error.remove("expected");
     }
     if seeded("inputRetryable") && code == "INPUT_INVALID" {
@@ -2277,7 +2291,11 @@ fn postprocess(envelope: &mut Value) {
             envelope["meta"]["contractVersion"] = json!("2.1");
         }
     }
-    if seeded("statusNoOperation") && operation == "status" && envelope["ok"] == true && let Some(meta) = envelope["meta"].as_object_mut() {
+    if seeded("statusNoOperation")
+        && operation == "status"
+        && envelope["ok"] == true
+        && let Some(meta) = envelope["meta"].as_object_mut()
+    {
         meta.remove("operation");
     }
     if seeded("toolVersionDiffers") && operation == "items.get" && envelope["ok"] == true {
@@ -2286,7 +2304,11 @@ fn postprocess(envelope: &mut Value) {
     if seeded("missingFieldWrong") && envelope["error"]["reason"] == "MISSING_ARGUMENT" {
         envelope["error"]["field"] = json!("/nosuch");
     }
-    if seeded("noOperationOnSuccess") && operation == "items.get" && envelope["ok"] == true && let Some(meta) = envelope["meta"].as_object_mut() {
+    if seeded("noOperationOnSuccess")
+        && operation == "items.get"
+        && envelope["ok"] == true
+        && let Some(meta) = envelope["meta"].as_object_mut()
+    {
         meta.remove("operation");
     }
 }

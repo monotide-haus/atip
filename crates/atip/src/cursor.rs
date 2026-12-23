@@ -24,7 +24,7 @@ use serde_json::{Map, Value};
 
 use crate::error::{Error, Hint, ReasonInfo};
 use crate::jcs;
-use crate::step::{is_control, Step};
+use crate::step::{Step, is_control};
 
 /// The first word of every cursor this crate writes.
 const PREFIX: &str = "atip";
@@ -367,10 +367,11 @@ mod tests {
         let hint = error.hint_value().expect("a hint");
         assert_eq!(hint.operation, None, "prose: it repeats no argument");
         assert_eq!(hint.arguments, None);
-        assert!(hint
-            .text
-            .as_deref()
-            .is_some_and(|text| text.contains("restart")));
+        assert!(
+            hint.text
+                .as_deref()
+                .is_some_and(|text| text.contains("restart"))
+        );
         let reordered = arguments(json!({"tag": ["a", "b"], "team": "core"}));
         assert!(
             resume(&cursor, "members.list", &reordered, &none(), None).is_ok(),

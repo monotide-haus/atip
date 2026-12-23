@@ -6,8 +6,8 @@
 //! `INPUT_INVALID` and `EXPIRED`, its `reason` and `field` ([`failure_status`]); a derived OpenAPI document lists every
 //! status a code can map to ([`code_statuses`]) with the fixed description of ATIP-0052 Table T12 ([`status_description`]).
 
-use crate::condition::condition_of;
 use crate::condition::Condition;
+use crate::condition::condition_of;
 use crate::error::Error;
 
 /// The CLI exit status of a success (ATIP-0011 1.1).

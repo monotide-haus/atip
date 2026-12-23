@@ -8,7 +8,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use atip::plan::{digest_of, Plan};
+use atip::plan::{Plan, digest_of};
 
 /// Every vector of the directory.
 const VECTORS: [&str; 9] = [

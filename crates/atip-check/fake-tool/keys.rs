@@ -10,9 +10,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use atip::idempotency::{Claim, Key, Settled, Store};
 use atip::Error;
-use serde_json::{json, Value};
+use atip::idempotency::{Claim, Key, Settled, Store};
+use serde_json::{Value, json};
 
 const DIR: &str = "keys";
 

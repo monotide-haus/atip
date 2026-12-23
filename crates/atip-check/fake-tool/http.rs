@@ -7,16 +7,16 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::LazyLock;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use atip::http::{Access, Call, Deployment, Framed, Head, Refusal, Response, Target};
 use atip::{Binding, Catalog, Envelope, Error};
 
-use crate::{meta, outgoing, run, seeded, served, Reply, DESCRIBED, TOOL};
+use crate::{DESCRIBED, Reply, TOOL, meta, outgoing, run, seeded, served};
 
 /// The base every route of the fake hangs under.
 pub const BASE: &str = "/fake";
@@ -249,7 +249,9 @@ impl Server<'_> {
 /// The seeds that change an answer: its body becomes the envelope as the seeds left it (`value`), its status and
 /// content type as the `http…` seeds say.
 fn seeded_response(response: &mut Response, value: &Value) {
-    if !response.body.is_empty() && let Ok(Value::Object(mut body)) = serde_json::from_str::<Value>(&response.body) {
+    if !response.body.is_empty()
+        && let Ok(Value::Object(mut body)) = serde_json::from_str::<Value>(&response.body)
+    {
         if let Some(members) = value.as_object() {
             for (name, member) in members {
                 body.insert(name.clone(), member.clone());
@@ -270,7 +272,9 @@ fn seeded_response(response: &mut Response, value: &Value) {
     }
     if status != response.status {
         response.status = status;
-        if let Ok(Value::Object(mut body)) = serde_json::from_str::<Value>(&response.body) && body.contains_key("status") {
+        if let Ok(Value::Object(mut body)) = serde_json::from_str::<Value>(&response.body)
+            && body.contains_key("status")
+        {
             body.insert("status".into(), json!(status));
             response.body = atip::line(&Value::Object(body));
         }
@@ -404,7 +408,11 @@ fn respond(
     let framed = match atip::http::frame(catalog, BASE, &head, access) {
         Ok(framed) => framed,
         Err(mut refusal) => {
-            if seeded("httpEnumerableRoutes") && refusal.status == 401 && let Target::Route(route) = &target && let Some(operation) = route.operations.first() {
+            if seeded("httpEnumerableRoutes")
+                && refusal.status == 401
+                && let Target::Route(route) = &target
+                && let Some(operation) = route.operations.first()
+            {
                 refusal.error = Error::core(
                     "AUTHENTICATION_REQUIRED",
                     format!(

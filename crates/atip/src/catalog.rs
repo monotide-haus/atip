@@ -17,11 +17,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::bundle;
 use crate::doc::{Binding, ValueType};
-use crate::error::{pointer_tokens, Error};
+use crate::error::{Error, pointer_tokens};
 use crate::id;
 use crate::outcome::{code_statuses, status_description};
 use crate::schema::{CONTRACT, CONTRACT_VERSION, MINORS};
@@ -160,7 +160,9 @@ pub fn implied_codes(operation: &Value, arguments: &[Value]) -> Vec<&'static str
         "INTERNAL",
     ];
     for argument in arguments {
-        if let Some(code) = reserved_argument(name_of(argument)).and_then(|reserved| reserved.code) && !codes.contains(&code) {
+        if let Some(code) = reserved_argument(name_of(argument)).and_then(|reserved| reserved.code)
+            && !codes.contains(&code)
+        {
             codes.push(code);
         }
     }
@@ -461,7 +463,9 @@ pub fn walk_schemas_mut(node: &mut Value, visit: &mut impl FnMut(&mut Map<String
                 if let Some(children) = child.as_array_mut() {
                     todo.extend(children.iter_mut());
                 }
-            } else if MAP_KEYWORDS.contains(&key) && let Some(children) = child.as_object_mut() {
+            } else if MAP_KEYWORDS.contains(&key)
+                && let Some(children) = child.as_object_mut()
+            {
                 todo.extend(children.values_mut());
             }
         }
@@ -896,7 +900,10 @@ impl Catalog {
         let fields_declared = list(&operation["outputs"])
             .iter()
             .any(|output| output.get("fields").is_some());
-        if fields_declared && !out.iter().any(|argument| name_of(argument) == "fields") && let Some(fields) = reserved_argument("fields") {
+        if fields_declared
+            && !out.iter().any(|argument| name_of(argument) == "fields")
+            && let Some(fields) = reserved_argument("fields")
+        {
             out.push(fields.to_value());
         }
         out
@@ -1037,7 +1044,9 @@ impl Catalog {
                 operations.contains_key(entry["operation"].as_str().unwrap_or_default())
             });
         }
-        if binding != Binding::Cli && let Some(arguments) = tree.get_mut("arguments").and_then(Value::as_array_mut) {
+        if binding != Binding::Cli
+            && let Some(arguments) = tree.get_mut("arguments").and_then(Value::as_array_mut)
+        {
             for argument in arguments.iter_mut() {
                 *argument = without(argument, &["cli"]);
             }
@@ -1387,7 +1396,10 @@ impl Catalog {
             }
         }
         for target in targets {
-            if let Some(node) = target.resolve_mut(&mut schemas) && node["type"] != json!("array") && let Some(object) = node.as_object_mut() {
+            if let Some(node) = target.resolve_mut(&mut schemas)
+                && node["type"] != json!("array")
+                && let Some(object) = node.as_object_mut()
+            {
                 object.remove("required");
             }
         }
@@ -1589,7 +1601,9 @@ impl Catalog {
 /// Every `#/schemas/X` of a schema rewritten by `target`.
 fn rewrite_refs(schema: &mut Value, target: &dyn Fn(&str) -> String) {
     walk_schemas_mut(schema, &mut |node| {
-        if let Some(Value::String(reference)) = node.get_mut("$ref") && let Some(name) = reference.strip_prefix("#/schemas/") {
+        if let Some(Value::String(reference)) = node.get_mut("$ref")
+            && let Some(name) = reference.strip_prefix("#/schemas/")
+        {
             *reference = target(name);
         }
     });

@@ -17,16 +17,16 @@
 //!
 //! The discovery routes (ATIP-0015 2.1, ATIP-0052 1) are [`Framed::Discovery`]; [`discovery`] answers them.
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
-use crate::catalog::{Catalog, RouteSegment, METHOD_ORDER};
-use crate::envelope::{line, Envelope, Meta};
+use crate::catalog::{Catalog, METHOD_ORDER, RouteSegment};
+use crate::envelope::{Envelope, Meta, line};
 use crate::error::Error;
 use crate::fields::split_list;
 use crate::id;
 use crate::jcs;
 use crate::outcome::failure_status;
-use crate::step::{is_control, Step};
+use crate::step::{Step, is_control};
 
 /// The media type of every success that is not a stream, and of a request body (ATIP-0037 3.3, ATIP-0014 1.1).
 pub const JSON: &str = "application/json";
@@ -157,7 +157,7 @@ pub fn resolve<'c>(catalog: &'c Catalog, base: &str, path: &str) -> Target<'c> {
     match segments.as_slice() {
         [only] if only == "openapi.json" => return Target::OpenApi,
         [schema, errors, code] if schema == "schema" && errors == "errors" => {
-            return Target::ErrorEntry(code.clone())
+            return Target::ErrorEntry(code.clone());
         }
         _ => {}
     }
@@ -510,7 +510,7 @@ impl Call<'_> {
                         Error::core("INPUT_INVALID", "the body is JSON and not an object")
                             .reason("NOT_OBJECT")
                             .field(""),
-                    )))
+                    )));
                 }
                 Err(error) => {
                     return Err(self.refuse(Refusal::new(
@@ -521,7 +521,7 @@ impl Call<'_> {
                         )
                         .reason("NOT_JSON")
                         .field(""),
-                    )))
+                    )));
                 }
             }
         };
@@ -1004,14 +1004,18 @@ pub fn respond(
                 ));
                 response.header("Location", location);
             }
-            if accepted && let Some(location) =
-                    monitor_location(catalog, deployment.base, meta.next.first()) {
+            if accepted
+                && let Some(location) =
+                    monitor_location(catalog, deployment.base, meta.next.first())
+            {
                 response.header("Location", location);
             }
-            if matches!(call.method, "GET" | "HEAD") && let Some(cursor) = meta
+            if matches!(call.method, "GET" | "HEAD")
+                && let Some(cursor) = meta
                     .page
                     .as_ref()
-                    .and_then(|page| page.next_cursor.as_deref()) {
+                    .and_then(|page| page.next_cursor.as_deref())
+            {
                 response.header("Link", next_link(head, cursor));
             }
             response.body = line(envelope);

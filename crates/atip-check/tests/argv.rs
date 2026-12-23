@@ -4,7 +4,7 @@
 #[expect(dead_code, reason = "this test uses a part of the shared helpers")]
 mod support;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use support::{atip_in, scratch};
 
@@ -62,7 +62,9 @@ fn an_undeclared_option_is_named_and_lists_the_declared_arguments() {
     ] {
         let error = refused(args, "INPUT_INVALID", Some("UNKNOWN_ARGUMENT"), Some(field));
         let operation = if args[0] == "check" {
-            json!(["bin", "fixture", "level", "binding", "deep", "static", "spec", "jobs"])
+            json!([
+                "bin", "fixture", "level", "binding", "deep", "static", "spec", "jobs"
+            ])
         } else {
             json!(["id", "full"])
         };

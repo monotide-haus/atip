@@ -14,7 +14,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 #[cfg(feature = "validate")]
 use jsonschema::{Registry, Resource, Validator};
 #[cfg(feature = "validate")]
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 /// `meta.contract`: the contract every document follows.
 pub const CONTRACT: &str = "atip/2";
@@ -186,7 +186,7 @@ pub fn def_problems(shape: Shape, def: &str, value: &Value) -> Option<Vec<String
 mod tests {
     use serde_json::json;
 
-    use super::{def_problems, problems, Shape};
+    use super::{Shape, def_problems, problems};
 
     #[test]
     fn every_contract_schema_compiles_and_names_its_id() {
@@ -215,17 +215,21 @@ mod tests {
         );
         let mut old = meta.clone();
         old["command"] = json!("members get");
-        assert!(!problems(
-            Shape::Envelope,
-            &json!({"ok": true, "data": {}, "meta": old})
-        )
-        .is_empty());
-        assert!(def_problems(
-            Shape::Envelope,
-            "success",
-            &json!({"ok": true, "data": 1, "meta": meta})
-        )
-        .is_some_and(|problems| problems.is_empty()));
+        assert!(
+            !problems(
+                Shape::Envelope,
+                &json!({"ok": true, "data": {}, "meta": old})
+            )
+            .is_empty()
+        );
+        assert!(
+            def_problems(
+                Shape::Envelope,
+                "success",
+                &json!({"ok": true, "data": 1, "meta": meta})
+            )
+            .is_some_and(|problems| problems.is_empty())
+        );
         assert!(def_problems(Shape::Envelope, "nothing", &json!({})).is_none());
     }
 }
@@ -237,9 +241,9 @@ pub(crate) mod drift {
     use std::collections::BTreeSet;
 
     use serde::Serialize;
-    use serde_json::{json, Value};
+    use serde_json::{Value, json};
 
-    use super::{compile, problems_of, Shape};
+    use super::{Shape, compile, problems_of};
 
     /// The variants of an enum, each listed once: a variant that is not listed here does not compile.
     macro_rules! variants {

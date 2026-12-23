@@ -23,7 +23,7 @@ use std::sync::{LazyLock, Mutex, PoisonError};
 
 #[cfg(feature = "validate")]
 use jsonschema::Validator;
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::catalog::SAFE_INTEGER;
 use crate::doc::ValueType;
@@ -218,7 +218,9 @@ fn check_node(value_type: ValueType, node: &Value, at: &str, problems: &mut Vec<
                 "{at}: {keyword} admits only scalar values in a domain (ATIP-0020 2)"
             ));
         }
-        if keyword == "properties" && let Some(children) = value.as_object() {
+        if keyword == "properties"
+            && let Some(children) = value.as_object()
+        {
             for (name, child) in children {
                 check_node(
                     value_type,
@@ -285,7 +287,9 @@ pub fn pattern_problem(pattern: &str) -> Option<String> {
         .chars()
         .position(|c| matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}'))
     {
-        return Some(format!("carries a raw line terminator at offset {at}: the contract's schema requires `^\\^.*\\$$`, and `.` does not match one (write `\\n`, `\\r`, `\\p{{Zl}}`, `\\p{{Zp}}`)"));
+        return Some(format!(
+            "carries a raw line terminator at offset {at}: the contract's schema requires `^\\^.*\\$$`, and `.` does not match one (write `\\n`, `\\r`, `\\p{{Zl}}`, `\\p{{Zp}}`)"
+        ));
     }
     if let Some(problem) = iregexp_problem(body) {
         return Some(problem);
@@ -535,7 +539,7 @@ impl Scan {
                 '.' => return self.fail(". outside a character class"),
                 '^' | '$' => return self.fail(&format!("{c} outside a character class")),
                 '*' | '+' | '?' | '{' | '}' | ']' => {
-                    return self.fail(&format!("{c} without an atom"))
+                    return self.fail(&format!("{c} without an atom"));
                 }
                 _ => self.i += 1,
             }
@@ -569,7 +573,9 @@ fn beyond_the_profile(domain: &Value, value: &Value, _keyword: &str) -> Result<b
 
 #[cfg(not(feature = "validate"))]
 fn beyond_the_profile(domain: &Value, _value: &Value, keyword: &str) -> Result<bool, String> {
-    Err(format!("the domain {domain} uses `{keyword}`, which is outside the domain profile and is judged only with the feature `validate`"))
+    Err(format!(
+        "the domain {domain} uses `{keyword}`, which is outside the domain profile and is judged only with the feature `validate`"
+    ))
 }
 
 /// A domain compiled by the JSON Schema validator, once, for a caller that asks it of many values. The reference
@@ -645,7 +651,7 @@ pub fn merge(a: Option<Value>, b: Option<Value>) -> Result<Option<Value>, String
                     _ => {
                         return Err(format!(
                             "the domains give `{keyword}` two values: {existing} and {value}"
-                        ))
+                        ));
                     }
                 };
                 if take_new {
@@ -722,23 +728,29 @@ mod tests {
 
     #[test]
     fn the_profile_is_by_value_type_and_bounds_are_safe_integers() {
-        assert!(profile_problems(
-            ValueType::Integer,
-            &json!({ "minimum": 1, "maximum": 4_294_967_295_u64 })
-        )
-        .is_empty());
+        assert!(
+            profile_problems(
+                ValueType::Integer,
+                &json!({ "minimum": 1, "maximum": 4_294_967_295_u64 })
+            )
+            .is_empty()
+        );
         assert!(!profile_problems(ValueType::Integer, &json!({ "minLength": 1 })).is_empty());
-        assert!(!profile_problems(
-            ValueType::Integer,
-            &json!({ "minimum": 9_007_199_254_740_992_i64 })
-        )
-        .is_empty());
+        assert!(
+            !profile_problems(
+                ValueType::Integer,
+                &json!({ "minimum": 9_007_199_254_740_992_i64 })
+            )
+            .is_empty()
+        );
         assert!(profile_problems(ValueType::Number, &json!({ "maximum": 1e20 })).is_empty());
-        assert!(profile_problems(
-            ValueType::String,
-            &json!({ "minLength": 1, "pattern": "^[a-z]+$", "format": "uri" })
-        )
-        .is_empty());
+        assert!(
+            profile_problems(
+                ValueType::String,
+                &json!({ "minLength": 1, "pattern": "^[a-z]+$", "format": "uri" })
+            )
+            .is_empty()
+        );
         assert!(!profile_problems(ValueType::String, &json!({ "anyOf": [] })).is_empty());
         assert!(!profile_problems(ValueType::Boolean, &json!({ "minimum": 1 })).is_empty());
         assert!(!profile_problems(ValueType::Enum, &json!({ "minimum": 1 })).is_empty());

@@ -11,11 +11,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use super::compare::{differences, show};
 use super::{Ctx, Res};
-use crate::driver::mcp::{Exchange, Raw, PROGRESS_TOKEN};
+use crate::driver::mcp::{Exchange, PROGRESS_TOKEN, Raw};
 use crate::driver::{Answer, State};
 use crate::report::{CheckResult, Detail};
 
@@ -538,10 +538,14 @@ fn resolution(ctx: &mut Ctx<'_>) -> Res<()> {
     fail(ctx, &number, problems);
     let omitted = send(ctx, &Raw::call("read", json!({"operation": "schema"})))?;
     if !omitted.succeeded() {
-        fail(ctx, &omitted, vec![format!(
-            "schema with arguments omitted answered {}: an omitted arguments is the empty input document",
-            omitted.outcome_words()
-        )]);
+        fail(
+            ctx,
+            &omitted,
+            vec![format!(
+                "schema with arguments omitted answered {}: an omitted arguments is the empty input document",
+                omitted.outcome_words()
+            )],
+        );
     }
     for given in [json!([]), json!("x"), Value::Null] {
         let answer = send(
@@ -611,10 +615,14 @@ fn resolution(ctx: &mut Ctx<'_>) -> Res<()> {
                 .is_some_and(|error| error["code"] == atip::mcp::INVALID_PARAMS)
         })
     {
-        fail(ctx, &unknown, vec![format!(
-            "an unknown tool with no operation answered {}: the tool name is resolved first (-32602)",
-            unknown.outcome_words()
-        )]);
+        fail(
+            ctx,
+            &unknown,
+            vec![format!(
+                "an unknown tool with no operation answered {}: the tool name is resolved first (-32602)",
+                unknown.outcome_words()
+            )],
+        );
     }
     // the size before the input document is read: a long string is too large before it is no object
     let max = ctx
@@ -972,7 +980,9 @@ fn tasks(ctx: &mut Ctx<'_>) -> Res<()> {
                 ctx,
                 ID,
                 &refused,
-                format!("{op} refused before it started work, to a client that declares the Tasks extension, with no ordinary result of resultType complete"),
+                format!(
+                    "{op} refused before it started work, to a client that declares the Tasks extension, with no ordinary result of resultType complete"
+                ),
             );
         }
         for outcome in ["done", "failed", "timeout"] {
@@ -1412,7 +1422,7 @@ fn skills(ctx: &mut Ctx<'_>) -> Res<()> {
 mod tests {
     use std::time::Duration;
 
-    use serde_json::{json, Value};
+    use serde_json::{Value, json};
 
     use super::{result_problems, subscription_problems};
     use crate::driver::mcp::Exchange;

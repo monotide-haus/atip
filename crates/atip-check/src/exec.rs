@@ -24,7 +24,7 @@ use std::time::{Duration, Instant, SystemTime};
 use tempfile::TempDir;
 
 use crate::platform;
-use crate::snapshot::{changed, changed_at, copy_or_clone, take, Snapshot, Source, Template, Time};
+use crate::snapshot::{Snapshot, Source, Template, Time, changed, changed_at, copy_or_clone, take};
 
 /// What the runner takes from the fixture, already rendered to argv by the driver: the environment, the time limit, the
 /// `prepare` programs, the `setup` requests and the probe that reads the remote state after a refusal.
@@ -584,7 +584,9 @@ impl Runner {
             .both(number)
             .map_err(|error| RunError::Scratch(error.to_string()))?;
         outcome.changes = changed(before, &after);
-        if outcome.exit == Exit::Code(2) && let Some(probe) = &self.probe {
+        if outcome.exit == Exit::Code(2)
+            && let Some(probe) = &self.probe
+        {
             outcome.probe_after = self
                 .execute(
                     &Call::new(probe.iter().cloned()),
@@ -658,13 +660,15 @@ impl Runner {
             calls.iter().map(|_| Mutex::new(None)).collect();
         thread::scope(|scope| {
             for _ in 0..jobs.min(calls.len()) {
-                scope.spawn(|| loop {
-                    let at = next.fetch_add(1, Ordering::Relaxed);
-                    let Some(call) = calls.get(at) else {
-                        break;
-                    };
-                    let result = run_one(at, call);
-                    *slots[at].lock().unwrap_or_else(PoisonError::into_inner) = Some(result);
+                scope.spawn(|| {
+                    loop {
+                        let at = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(call) = calls.get(at) else {
+                            break;
+                        };
+                        let result = run_one(at, call);
+                        *slots[at].lock().unwrap_or_else(PoisonError::into_inner) = Some(result);
+                    }
                 });
             }
         });
@@ -1442,8 +1446,8 @@ mod tests {
     }
 
     #[test]
-    fn atip_check_deep_04_a_kept_sequence_is_continued_after_later_ones_and_a_finished_one_is_removed(
-    ) {
+    fn atip_check_deep_04_a_kept_sequence_is_continued_after_later_ones_and_a_finished_one_is_removed()
+     {
         let mut runner = Runner::new(
             "/bin/sh".as_ref(),
             &fixture(&[&["-c", "echo seed > seeded"]], Duration::from_secs(10)),
@@ -1488,8 +1492,8 @@ mod tests {
     }
 
     #[test]
-    fn atip_check_deep_02_shared_calls_run_in_one_copy_that_no_other_call_sees_and_nothing_is_measured(
-    ) {
+    fn atip_check_deep_02_shared_calls_run_in_one_copy_that_no_other_call_sees_and_nothing_is_measured()
+     {
         let mut runner = Runner::new(
             "/bin/sh".as_ref(),
             &fixture(&[&["-c", "echo seed > seeded"]], Duration::from_secs(10)),
@@ -1647,8 +1651,8 @@ mod tests {
     }
 
     #[test]
-    fn atip_checkl1_prepare_programs_run_before_setup_with_the_fixture_environment_and_are_not_a_change_a_refusal_made(
-    ) {
+    fn atip_checkl1_prepare_programs_run_before_setup_with_the_fixture_environment_and_are_not_a_change_a_refusal_made()
+     {
         let mut prepared = fixture(
             &[&[
                 "-c",

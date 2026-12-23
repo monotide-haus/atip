@@ -6,7 +6,7 @@ use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
-use jsonschema::{error::ValidationErrorKind, Validator};
+use jsonschema::{Validator, error::ValidationErrorKind};
 use serde_json::{Map, Value};
 
 use super::json::escape_pointer;
@@ -94,7 +94,7 @@ pub(crate) fn input_issue(schema: &Value, value: &Value) -> Option<(Class, Strin
                 Class::Value,
                 String::new(),
                 format!("the schema does not compile: {error}"),
-            ))
+            ));
         }
     };
     let mut issues: Vec<(Class, String, String)> = Vec::new();

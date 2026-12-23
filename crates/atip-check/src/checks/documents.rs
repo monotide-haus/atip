@@ -216,7 +216,10 @@ fn envelope(ctx: &mut Ctx<'_>, answer: &Answer) {
             );
         }
     }
-    if let Some(tool) = answer.meta()["tool"].as_str() && !ctx.tool.is_empty() && tool != ctx.tool {
+    if let Some(tool) = answer.meta()["tool"].as_str()
+        && !ctx.tool.is_empty()
+        && tool != ctx.tool
+    {
         ctx.fail_at(
             "L0.envelope",
             answer,
@@ -292,7 +295,9 @@ fn error_class(ctx: &mut Ctx<'_>, answer: &Answer) {
     let Some(code) = error["code"].as_str() else {
         return;
     };
-    if let Some(refusal) = atip::is_refusal(code) && error["refused"] != refusal {
+    if let Some(refusal) = atip::is_refusal(code)
+        && error["refused"] != refusal
+    {
         ctx.fail_at(
             "L0.error-class",
             answer,
@@ -357,7 +362,9 @@ fn unregistered(known: &Known, answer: &Answer) -> Vec<String> {
             .into_iter()
             .flatten()
         {
-            if let Some(code) = warning["code"].as_str() && !warnings.iter().any(|known| known == code) {
+            if let Some(code) = warning["code"].as_str()
+                && !warnings.iter().any(|known| known == code)
+            {
                 out.push(format!("the warning {code} is not in the warning registry"));
             }
         }

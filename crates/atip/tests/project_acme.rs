@@ -13,8 +13,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
-use clap::{value_parser, Arg, ArgAction, Command};
-use serde_json::{json, Map, Value};
+use clap::{Arg, ArgAction, Command, value_parser};
+use serde_json::{Map, Value, json};
 
 use atip::doc::{
     Binding, Fields, Idempotency, Level, Limits, On, Query, QueryField, Relation, Validator,
@@ -895,7 +895,10 @@ fn the_projection_of_the_acme_tree_and_table_is_every_schema_answer_of_the_examp
                 .any(|kind| file.contains(kind))
         })
         .count();
-    assert_eq!(compared, documents, "every tree, collection, operation and schemas answer of the examples is projected, and no other");
+    assert_eq!(
+        compared, documents,
+        "every tree, collection, operation and schemas answer of the examples is projected, and no other"
+    );
 }
 
 #[test]

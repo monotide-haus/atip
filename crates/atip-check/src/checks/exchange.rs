@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::path::{Component, Path};
 use std::rc::Rc;
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use super::{Ctx, Res};
 use crate::driver::{Answer, Request, State};
@@ -344,7 +344,9 @@ fn fields(ctx: &mut Ctx<'_>) -> Res<()> {
             continue;
         };
         let mut selections = ctx.fixture.entries(&id).fields.clone();
-        if selections.is_empty() && let Some(path) = declared["paths"].get(0).and_then(Value::as_str) {
+        if selections.is_empty()
+            && let Some(path) = declared["paths"].get(0).and_then(Value::as_str)
+        {
             selections.push(vec![path.to_string()]);
         }
         let whole = ctx.send(&Request::new(id.clone(), base.clone()))?;
@@ -1027,7 +1029,9 @@ pub(crate) fn check_static(ctx: &mut Ctx<'_>) {
                     missing(
                         ctx,
                         ID,
-                        format!("{op} takes dryRun and idempotencyKey and the fixture lists no request of it"),
+                        format!(
+                            "{op} takes dryRun and idempotencyKey and the fixture lists no request of it"
+                        ),
                     );
                 }
             }
@@ -2373,8 +2377,10 @@ mod tests {
             problems(r#"{"operation":"items.find","arguments":{"name":"Alpha"}}"#)
                 .is_some_and(|found| !found.is_empty())
         );
-        assert!(problems(r#"{"operation":"items.find","arguments":{}}"#)
-            .is_some_and(|found| !found.is_empty()));
+        assert!(
+            problems(r#"{"operation":"items.find","arguments":{}}"#)
+                .is_some_and(|found| !found.is_empty())
+        );
         assert!(problems(r#"{"operation":"items.nosuch"}"#).is_some_and(|found| !found.is_empty()));
         assert_eq!(problems("fake items find --name alpha --json"), None);
     }
@@ -2451,11 +2457,13 @@ mod tests {
             ),
             Some(Vec::new())
         );
-        assert!(step_problems(
-            &catalog,
-            r#"{"operation":"items.find","arguments":{},"extra":1}"#
-        )
-        .is_some_and(|found| !found.is_empty()));
+        assert!(
+            step_problems(
+                &catalog,
+                r#"{"operation":"items.find","arguments":{},"extra":1}"#
+            )
+            .is_some_and(|found| !found.is_empty())
+        );
         assert!(
             step_problems(&catalog, r#"{"operaton":"items.find","arguments":{}}"#)
                 .is_some_and(|found| !found.is_empty())
