@@ -136,3 +136,5 @@ This is a minor (ATIP-0004 2.1). It adds one OPTIONAL member, a MAY and an optio
 - Closing the minor 2.1.
 - How `planDigest` is computed.
 - Keys filled on HTTP or CLI, and CLI batches.
+
+Approved: journey 2026-12-23T16:10:18Z (approval) — "clean plan review: round 2 approve, no open blocker (review 01MAHSPJR2C5R3KAWMMV7AJQHP)" (delegated to orchestrator secretariat under policy sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263 after review 01MAHSPJR2C5R3KAWMMV7AJQHP) (code tree 3d0f313e6d2bf4829b1a6a343eeb3656871b5242) (brief sha256:8a8c83046d24001476976f9119be5e6ed2de7e877f266ba8f0ca5632d8facbf0)
