@@ -64,6 +64,8 @@ All 56 specifications are `draft`, so no conformance claim may cite one. D61 rul
 - a check that the checker does not register, or a test file that does not exist;
 - a row with no check, no test and no `reason`.
 
+A passing run prints how many MUSTs a check judges whole, how many in part, and how many carry only a `reason`. An editor who writes a reason to avoid a check raises a number everyone sees.
+
 ATIP-0000 4.1 asks for "a check for every MUST", which 16 obligations cannot meet. Most bind a caller, whose code no checker runs. The gate becomes:
 
 > The conformance artefact exists and, for every MUST, names a check or says why no program can judge it; the registry rows are claimed; one implementation passes
@@ -144,6 +146,7 @@ One pull request carries them. The libraries are released before the checker.
 ==**The specification check passes with 56 `candidate` headers and no open minor.**==
 
 - F1: removing a row, misquoting a sentence, naming an unknown rule and leaving a row empty each fail X7 in a fixture of their own.
+- F1: a passing run prints the three counts, and a fixture pins them.
 - F2: each new or widened rule fails on a seeded fault of the fake tool and passes without it.
 - F2: the TypeScript example tool passes at L2 on the three bindings.
 - F3: a request with the id of the second event as `cursor` receives the third event first. An unknown id is refused with `CURSOR_INVALID` and no stream on each binding. A fake tool that streams after an unknown id fails `L2.stream-resume`.
@@ -153,7 +156,7 @@ One pull request carries them. The libraries are released before the checker.
 
 ## Questions and assumptions
 
-- Open: the owners of the two other repositories of ATIP-0000 10 acknowledge the new gate (8.4). Without both the change is not merged.
+- Open: of the owners of the two other repositories of ATIP-0000 10 (8.4), one acknowledged the new gate and the other was asked. Without both the change is not merged.
 - Assumed: the verdicts of the 168 rows, made by two readers of the code, hold. The review of the pull request samples them.
 - Assumed: the annexes are not counted. They bind only where a specification refers to them.
 - Assumed: no server reads `Last-Event-ID` for an atip/2 stream today. The two libraries and the one consumer read for this do not.
