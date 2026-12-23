@@ -1,0 +1,34 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "DecoderBrief",
+    "session_id": "01a2a28c-adac-74de-b50f-84f025273519"
+  },
+  "at": "2026-12-23T11:14:58.199939212Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "client-decoders",
+  "code_tree": "9fec3ca4f23ebb8864e2dfb96e3f31fa8756c647",
+  "digest": "sha256:84531d769e0e4e5a72272d060b0c67082cc6a108dc4b65594fbf124bf5df6939",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "In answer types, a union selected by a member gets one more arm: that member alone, typed `Unlisted`.",
+    "prefix": "F6 The type of an unknown kind\n\n",
+    "suffix": "\n\n- `Unlisted` is exported by `@"
+  },
+  "file_ref": ".canon/changes/client-decoders/brief.md:155",
+  "kind": "finding",
+  "reason": "answer keeps the name, input is a closed <Name>Input where they differ",
+  "resolution_code_tree": "dc6116a85b608cba4221f6ec9f7c5cb913032f66",
+  "resolution_sha": "da9e0c28c4394f320a9af0e8f7f5ee76b369bed5",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAH9NFPFC12ZY3P31ZAF1NYX",
+  "reviewed_sha": "97f451a7bec424b565a0a1b419f1f826c7f5f094",
+  "reviewer": "DecoderReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 6,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "P3: no rule for a named component that holds a selector union and is referenced by both input and answer types, which print.ts declares once. Fix: two declarations, or refuse.",
+  "worktree_dirty": true
+}

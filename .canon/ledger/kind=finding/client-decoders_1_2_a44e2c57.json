@@ -1,0 +1,35 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "DecoderBrief",
+    "session_id": "01a2a28c-adac-74de-b50f-84f025273519"
+  },
+  "at": "2026-12-23T11:14:57.127607405Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "client-decoders",
+  "code_tree": "9fec3ca4f23ebb8864e2dfb96e3f31fa8756c647",
+  "digest": "sha256:2c33d9c166aabac7aa0c9329fd85e5478e7d45a70a3dc3c538ccf9ac446109e5",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- In a union it names the member inside the arm when exactly one arm has the value's JSON type, as for a nullable object. Otherwise it names the union.",
+    "prefix": "`. It names the first mismatch.\n",
+    "suffix": "\n- `message` says what type was "
+  },
+  "file_ref": ".canon/changes/client-decoders/brief.md:142",
+  "introduced_by": "16b9513e1f4852b286805e4350ebc591343e2a48",
+  "kind": "finding",
+  "reason": "the pointer goes inside the arm the selector names",
+  "resolution_code_tree": "dc6116a85b608cba4221f6ec9f7c5cb913032f66",
+  "resolution_sha": "da9e0c28c4394f320a9af0e8f7f5ee76b369bed5",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAH9NFPFC12ZY3P31ZAF1NYX",
+  "reviewed_sha": "97f451a7bec424b565a0a1b419f1f826c7f5f094",
+  "reviewer": "DecoderReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "P2: a selected union of object arms reports only the union (/data for a root union), though the selector names one arm; the outcome promises the member. Fix: when the selector names an arm, point inside that arm.",
+  "worktree_dirty": true
+}

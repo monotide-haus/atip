@@ -1,0 +1,35 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "DecoderBrief",
+    "session_id": "01a2a28c-adac-74de-b50f-84f025273519"
+  },
+  "at": "2026-12-23T11:14:56.822866186Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "client-decoders",
+  "code_tree": "9fec3ca4f23ebb8864e2dfb96e3f31fa8756c647",
+  "digest": "sha256:46f29e48b42526376633a774d765473a7877aebbeee05f4e2491b91bc21db562",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- **The selector** is the member ATIP-0052 1.1 item 5 selects a union by. The generator finds it by the same rule where a document marks none. In the schemas the selector alone keeps its known values.",
+    "prefix": "r them can otherwise only fail.\n",
+    "suffix": "\n- **A union without a selector*"
+  },
+  "file_ref": ".canon/changes/client-decoders/brief.md:134",
+  "introduced_by": "16b9513e1f4852b286805e4350ebc591343e2a48",
+  "kind": "finding",
+  "reason": "selector rule covers anyOf and oneOf, marked or not; anyOf acceptance case",
+  "resolution_code_tree": "dc6116a85b608cba4221f6ec9f7c5cb913032f66",
+  "resolution_sha": "da9e0c28c4394f320a9af0e8f7f5ee76b369bed5",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAH9NFPFC12ZY3P31ZAF1NYX",
+  "reviewed_sha": "97f451a7bec424b565a0a1b419f1f826c7f5f094",
+  "reviewer": "DecoderReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "stage": "plan",
+  "summary": "P1: ATIP-0052 1.1 item 5 (and bundle.ts selectorOf) selects only oneOf unions; Effect and zod unions are anyOf, including 18 selector unions in the consumer's answers, so a new kind fails as malformed, gets no Unlisted arm, and a known kind can pass another arm. Fix: the decoder and type selector rule covers anyOf and oneOf, marked or not; add an anyOf acceptance case.",
+  "worktree_dirty": true
+}
