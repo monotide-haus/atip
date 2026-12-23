@@ -34,6 +34,8 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
   checks: a commit may leave `planDigest` out. The crate keeps no plans; a tool that declares it keeps its notes.
 - **`match_short`, `short_form` and `short_forms` (ATIP-0056).**
 - **Breaking:** `OperationDoc` and `Op` gain `plan_memory`, and `StreamLine::Start` gains `contract_version`.
+- **Edition 2024, `sha2` 0.11 and `jsonschema` 0.67.** `rust-version` stays 1.99. **Breaking** for a caller that uses
+  `jsonschema`'s own types: `compile`, `problems_of` and `contract_registry` give and take those of 0.67.
 
 ## TypeScript 0.15.0 (unreleased)
 
@@ -74,6 +76,7 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **A finding about an HTTP or MCP answer that is no envelope shows what came instead:** the first 500 characters of the
   answer and the last lines of that server's stderr, control characters escaped. The fixture's credentials and every
   `env` value of 8 characters or more, and the password of one that is a URL, are taken out, of startup errors too.
+- **It is built on Rust edition 2024 with `sha2` 0.11, `jsonschema` 0.67 and `nix` 0.32.** It judges as before.
 
 ## The minor 2.0 of the contract (2026-12-23)
 
