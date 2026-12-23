@@ -469,46 +469,48 @@ fn argv_order(ctx: &mut Ctx<'_>) -> Res<()> {
     Ok(())
 }
 
-/// The switch half of `L1.argv-grammar`: a read operation answers the same with `--json` once and twice, and with a
-/// declared boolean once and twice (ATIP-0033 2.4). The words are the operation's alone, so that nothing runs long.
+/// The switch half of `L1.argv-grammar`: every read operation answers the same with `--json` once and twice, and with
+/// each of its declared booleans once and twice (ATIP-0033 2.4). The words are the operation's alone, so that nothing
+/// runs long.
 fn switch_again(ctx: &mut Ctx<'_>, tried: &mut bool) -> Res<()> {
     const ID: &str = "L1.argv-grammar";
-    let operations = read_operations(ctx);
-    let Some((first, _)) = operations.first() else {
-        return Ok(());
-    };
-    *tried = true;
-    let json = "--json".to_string();
-    let mut pairs = vec![(
-        first.as_str(),
-        vec![json.clone()],
-        vec![json.clone(), json.clone()],
-    )];
-    if let Some((id, flag)) = first_option(&operations, |argument| {
-        atip::catalog::value_type_of(argument) == "boolean"
-    }) {
-        let once = vec![flag.clone(), json.clone()];
-        let twice = vec![flag.clone(), flag, json];
-        pairs.push((id, once, twice));
+    let mut once = Vec::new();
+    let mut twice = Vec::new();
+    for (id, arguments) in read_operations(ctx) {
+        once.push(argv_of(&id, &["--json"]));
+        twice.push(argv_of(&id, &["--json", "--json"]));
+        for argument in arguments.iter().filter(|argument| {
+            !argument["cli"]["position"].is_number()
+                && atip::catalog::value_type_of(argument) == "boolean"
+        }) {
+            let flag = format!(
+                "--{}",
+                atip::id::flag_name(atip::catalog::name_of(argument))
+            );
+            once.push(argv_of(&id, &[flag.as_str(), "--json"]));
+            twice.push(argv_of(&id, &[flag.as_str(), flag.as_str(), "--json"]));
+        }
     }
-    for (id, once, twice) in pairs {
-        let answers = send_calls(ctx, &[argv_of(id, &once), argv_of(id, &twice)])?;
-        let last = send_calls(ctx, &[argv_of(id, &once)])?.remove(0);
+    *tried |= !once.is_empty();
+    let first = send_calls(ctx, &once)?;
+    let between = send_calls(ctx, &twice)?;
+    let last = send_calls(ctx, &once)?;
+    for ((first, twice), last) in first.iter().zip(&between).zip(&last) {
         let mut volatile = BTreeSet::new();
         differences(
-            answers[0].data().unwrap_or(&Value::Null),
+            first.data().unwrap_or(&Value::Null),
             last.data().unwrap_or(&Value::Null),
             "",
             &mut volatile,
         );
-        if !same_answer(&answers[0], &answers[1], &volatile) {
+        if !same_answer(first, twice, &volatile) {
             ctx.fail_at(
                 ID,
-                &answers[1],
+                twice,
                 format!(
                     "a switch given twice answered {}, once {}",
-                    answers[1].outcome_words(),
-                    answers[0].outcome_words()
+                    twice.outcome_words(),
+                    first.outcome_words()
                 ),
             );
         }
@@ -1218,11 +1220,13 @@ fn input_framing(ctx: &mut Ctx<'_>) -> Res<()> {
 /// (ATIP-0033 2, 3.2).
 fn argv_grammar(ctx: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L1.argv-grammar";
-    let requests = compared(ctx);
-    let mut tried = false;
-    for (id, arguments) in &requests {
-        let full = ctx.arguments(id);
-        let Some(argv) = flag_form(id, arguments, &full) else {
+    // Of every listed request that has another form: its joined call, how many other forms it has, and those forms.
+    let mut joined = Vec::new();
+    let mut counts = Vec::new();
+    let mut others = Vec::new();
+    for (id, arguments) in compared(ctx) {
+        let full = ctx.arguments(&id);
+        let Some(argv) = flag_form(&id, &arguments, &full) else {
             continue;
         };
         let separate: Vec<String> = argv
@@ -1253,17 +1257,24 @@ fn argv_grammar(ctx: &mut Ctx<'_>) -> Res<()> {
                 words
             })
         };
-        if separate == argv && dashed.is_none() {
-            continue;
+        let before = others.len();
+        if separate != argv {
+            others.push(Call::new(separate));
         }
-        tried = true;
-        // The joined form runs first and again after the others, so a clock reading differs between its two answers
-        // whenever it differs between the first and a form in between.
-        let first = send_calls(ctx, &[Call::new(argv.clone())])?.remove(0);
-        let mut calls = vec![Call::new(separate)];
-        calls.extend(dashed.map(Call::new));
-        let between = send_calls(ctx, &calls)?;
-        let last = send_calls(ctx, &[Call::new(argv)])?.remove(0);
+        others.extend(dashed.map(Call::new));
+        if others.len() > before {
+            counts.push(others.len() - before);
+            joined.push(Call::new(argv));
+        }
+    }
+    let mut tried = !joined.is_empty();
+    // The joined forms run first and again after the others, so a clock reading differs between the two answers of one
+    // whenever it differs between the first and a form in between. Each call has a copy of the state of its own.
+    let first = send_calls(ctx, &joined)?;
+    let between = send_calls(ctx, &others)?;
+    let last = send_calls(ctx, &joined)?;
+    let mut between = between.iter();
+    for ((first, last), count) in first.iter().zip(&last).zip(counts) {
         let mut volatile = BTreeSet::new();
         differences(
             first.data().unwrap_or(&Value::Null),
@@ -1271,8 +1282,8 @@ fn argv_grammar(ctx: &mut Ctx<'_>) -> Res<()> {
             "",
             &mut volatile,
         );
-        for answer in &between {
-            if !same_answer(&first, answer, &volatile) {
+        for answer in between.by_ref().take(count) {
+            if !same_answer(first, answer, &volatile) {
                 ctx.fail_at(
                     ID,
                     answer,
@@ -1284,7 +1295,6 @@ fn argv_grammar(ctx: &mut Ctx<'_>) -> Res<()> {
                 );
             }
         }
-        break;
     }
     switch_again(ctx, &mut tried)?;
     for (id, base) in ctx.covered() {

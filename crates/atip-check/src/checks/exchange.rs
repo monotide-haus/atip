@@ -2058,7 +2058,9 @@ fn effects(ctx: &mut Ctx<'_>) -> Res<()> {
     }
     let answers = ctx.send_many(&requests)?;
     for answer in answers {
-        if !ctx.listed_ok(ID, &answer) {
+        // A stream cut off without its end line is `L2.stream`'s; what it changed is judged all the same.
+        let cut = answer.is_stream() && answer.envelope().is_none();
+        if !cut && !ctx.listed_ok(ID, &answer) {
             continue;
         }
         let op = answer.operation.clone().unwrap_or_default();
