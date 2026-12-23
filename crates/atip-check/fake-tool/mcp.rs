@@ -15,7 +15,7 @@ use serde_json::{json, Map, Value};
 use atip::mcp::{Lookup, Refusal, Skills, TaskSettings};
 use atip::{Binding, Catalog, Error};
 
-use crate::{failure, guides, outgoing, run, seeded, Reply, DESCRIBED, TOOL, VERSION};
+use crate::{failure, guides, outgoing, run, seeded, served, Reply, DESCRIBED, TOOL, VERSION};
 
 /// The catalog the MCP binding serves over stdio, where the operations with a `path` argument stay (ATIP-0025 2.1).
 pub static CATALOG: LazyLock<Catalog> =
@@ -64,6 +64,7 @@ fn handle(line: &str) {
     let (Some(method), Some(id)) = (message["method"].as_str(), message.get("id")) else {
         return;
     };
+    served("request");
     let params = &message["params"];
     if !seeded("mcpAnyVersion") {
         if let Some(refusal) = atip::mcp::protocol_error(params) {
@@ -198,6 +199,21 @@ fn call(params: &Value) -> Result<Value, Value> {
                 "requestedSchema": {"type": "object", "properties": {"id": {"type": "string"}}},
             }}),
         );
+    }
+    // `mcpBareFailure`: the handler of `items.get` fails without an envelope, and prints on stderr the `SHOWN_…`
+    // variables it was started with, and the password of one that is a URL.
+    if seeded("mcpBareFailure") && operation == "items.get" {
+        for (name, value) in std::env::vars() {
+            if !name.starts_with("SHOWN_") {
+                continue;
+            }
+            eprintln!("{name} is {value}");
+            if let Some((user, _)) = value.split_once('@') {
+                let password = user.rsplit(':').next().unwrap_or_default();
+                eprintln!("its password is {password}");
+            }
+        }
+        return Err(atip::mcp::rpc_error(-32603, "the handler failed", None));
     }
     match operate(&operation, &arguments) {
         Reply::One(envelope) => {

@@ -573,10 +573,8 @@ fn resolution(ctx: &mut Ctx<'_>) -> Res<()> {
             if tool == effect {
                 continue;
             }
-            let answer = send(
-                ctx,
-                &Raw::call(tool, json!({"operation": id, "arguments": base})),
-            )?;
+            let call = Raw::call(tool, json!({"operation": id, "arguments": base}));
+            let answer = send(ctx, &call.must_refuse())?;
             let mut problems = refusal_problems(
                 &answer,
                 "INPUT_INVALID",
@@ -656,7 +654,7 @@ fn resolution(ctx: &mut Ctx<'_>) -> Res<()> {
         ),
     ];
     for (raw, code, reason, what) in pairs {
-        let answer = send(ctx, &raw)?;
+        let answer = send(ctx, &raw.must_refuse())?;
         if answer.code() != Some(code) || answer.reason() != reason {
             fail(
                 ctx,
@@ -958,14 +956,13 @@ fn tasks(ctx: &mut Ctx<'_>) -> Res<()> {
         let tool = tool_of(ctx, &op);
         let mut refused_arguments = asynchronous.start.arguments.clone();
         refused_arguments.insert("bogusXyz".to_string(), json!(1));
-        let refused = ctx.mcp().rpc(
-            &Raw::call(
-                &tool,
-                json!({"operation": op, "arguments": refused_arguments}),
-            )
-            .with_tasks(),
-            State::Fresh,
-        )?;
+        let call = Raw::call(
+            &tool,
+            json!({"operation": op, "arguments": refused_arguments}),
+        );
+        let refused = ctx
+            .mcp()
+            .rpc(&call.with_tasks().must_refuse(), State::Fresh)?;
         // whether the failure result says isError is `L0.outcome`'s; here only that no task was made
         let plain = refused
             .result()

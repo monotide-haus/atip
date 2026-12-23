@@ -115,7 +115,7 @@ pub fn command() -> Command {
 
 const CHECK_AFTER_HELP: &str = "Modes:
   default  The interface checks of the level: the envelope, the exit status, the error codes and the registry, the schema tree, one document in JSON mode, no prompt. A few requests on one shared copy of the fixture state; the verdict reads `interface checks passed`, never that the level is met
-  --deep   Every check of the level, each request in a fresh copy of the state
+  --deep   Every check of the level, in fresh copies of the state
   --static Fixture coverage checks against the tool's schema without running operation requests
 Every MUST check passing exits 0, a failed level exits 1 (LEVEL_FAILED), a refusal exits 2.";
 

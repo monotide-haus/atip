@@ -57,7 +57,7 @@ pub fn discover(ctx: &mut Ctx<'_>, from_tree: bool) -> Res<()> {
             0
         };
     }
-    ctx.known.errors = rows(&answers[1], "errors").or_else(|| match &ctx.fixture.registry {
+    ctx.known.errors = rows(answers[1].newest(), "errors").or_else(|| match &ctx.fixture.registry {
         Registry::Listed(listed) => Some(
             listed
                 .iter()
@@ -75,7 +75,7 @@ pub fn discover(ctx: &mut Ctx<'_>, from_tree: bool) -> Res<()> {
         ),
         _ => None,
     });
-    ctx.known.warnings = rows(&answers[2], "warnings")
+    ctx.known.warnings = rows(answers[2].newest(), "warnings")
         .map(|rows| {
             rows.iter()
                 .filter_map(|row| row["code"].as_str().map(str::to_string))
@@ -83,8 +83,11 @@ pub fn discover(ctx: &mut Ctx<'_>, from_tree: bool) -> Res<()> {
         })
         .or_else(|| ctx.fixture.warnings.clone());
     if has_tree {
-        let mut catalog =
-            Catalog::from_answers(answers.iter().filter_map(|answer| answer.envelope()));
+        let mut catalog = Catalog::from_answers(
+            answers
+                .iter()
+                .filter_map(|answer| answer.newest().envelope()),
+        );
         // The MCP driver speaks stdio, where the server shares the caller's file system (ATIP-0025 2.1).
         catalog.stdio = ctx.binding == atip::Binding::Mcp;
         if ctx.deep && ctx.level >= 1 {
@@ -102,8 +105,8 @@ pub fn discover(ctx: &mut Ctx<'_>, from_tree: bool) -> Res<()> {
                 .collect();
             let found = ctx.send_many(&requests)?;
             for answer in &found {
-                if let Some(envelope) = answer.envelope().filter(|envelope| envelope["ok"] == true)
-                {
+                let envelope = answer.newest().envelope();
+                if let Some(envelope) = envelope.filter(|envelope| envelope["ok"] == true) {
                     catalog.insert(envelope["data"].clone());
                 }
             }
@@ -146,9 +149,8 @@ pub fn discover_static(ctx: &mut Ctx<'_>, from_tree: bool) -> Res<()> {
             if !requests.is_empty() {
                 let found = ctx.send_many(&requests)?;
                 for answer in &found {
-                    if let Some(envelope) =
-                        answer.envelope().filter(|envelope| envelope["ok"] == true)
-                    {
+                    let envelope = answer.newest().envelope();
+                    if let Some(envelope) = envelope.filter(|envelope| envelope["ok"] == true) {
                         catalog.insert(envelope["data"].clone());
                     }
                 }
@@ -251,7 +253,8 @@ const UNKNOWN: &str = "nosuch-xyz";
 fn unknown_operation(ctx: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L0.unknown-operation";
     const TREE: &str = "L1.unknown-operation";
-    let answer = ctx.send(&plain(ctx, Request::new(UNKNOWN, Map::new())))?;
+    let request = plain(ctx, Request::new(UNKNOWN, Map::new()).must_refuse());
+    let answer = ctx.send(&request)?;
     let Some(envelope) = answer.envelope() else {
         ctx.fail_at(ID, &answer, "an unknown operation answered no envelope");
         return Ok(());
@@ -572,6 +575,8 @@ fn deterministic(ctx: &mut Ctx<'_>) -> Res<()> {
         .iter()
         .map(|(args, _)| Request::new("schema", args.clone()))
         .collect();
+    // The second answer has to come from another process than the first.
+    ctx.driver.restart();
     let again = ctx.send_many(&requests)?;
     for ((args, first), second) in earlier.into_iter().zip(again) {
         if first.raw() != second.raw() {
@@ -607,7 +612,7 @@ fn collections(ctx: &mut Ctx<'_>) -> Res<()> {
     }
     let requests: Vec<Request> = names
         .iter()
-        .map(|name| Request::new(name.clone(), Map::new()))
+        .map(|name| Request::new(name.clone(), Map::new()).must_refuse())
         .collect();
     let answers = ctx.send_many(&requests)?;
     for (name, answer) in names.iter().zip(answers) {

@@ -114,6 +114,8 @@ fn steps(ctx: &mut Ctx<'_>) -> Res<()> {
             }
         }
     }
+    // A next step has to run in another process than the one that answered it.
+    ctx.driver.restart();
     let answers = ctx.send_many(&requests)?;
     for answer in answers {
         let stateless = answer.refused()
@@ -411,7 +413,11 @@ fn fields(ctx: &mut Ctx<'_>) -> Res<()> {
                 }
             }
         }
-        let unknown = ctx.send(&Request::new(id, base).with("fields", json!(["nosuchXyz"])))?;
+        let unknown = ctx.send(
+            &Request::new(id, base)
+                .with("fields", json!(["nosuchXyz"]))
+                .must_refuse(),
+        )?;
         if !unknown.refused()
             || !unknown
                 .field()
@@ -501,7 +507,11 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
             };
             let digest = data["planDigest"].as_str().unwrap_or_default();
             let stale = stale_digest(digest);
-            let refused = ctx.send(&Request::step(&commit).with("planDigest", json!(stale)))?;
+            let refused = ctx.send(
+                &Request::step(&commit)
+                    .with("planDigest", json!(stale))
+                    .must_refuse(),
+            )?;
             let leads = refused.next(0).is_some_and(|step| {
                 step.operation == op
                     && !step.arguments.contains_key("commit")
@@ -518,8 +528,8 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
                 );
             }
             let halves = ctx.send_many(&[
-                request.clone().with("commit", json!(true)),
-                request.with("planDigest", json!(digest)),
+                request.clone().with("commit", json!(true)).must_refuse(),
+                request.with("planDigest", json!(digest)).must_refuse(),
             ])?;
             for half in halves {
                 let at = half
@@ -1477,7 +1487,11 @@ fn stream(ctx: &mut Ctx<'_>) -> Res<()> {
                 ctx.fail_at(ID, &answer, problem);
             }
         }
-        let refused = ctx.send(&Request::new(op, base).with("bogusXyz", json!(1)))?;
+        let refused = ctx.send(
+            &Request::new(op, base)
+                .with("bogusXyz", json!(1))
+                .must_refuse(),
+        )?;
         if refused.is_stream() || !refused.refused() {
             ctx.fail_at(
                 ID,
@@ -1555,7 +1569,8 @@ fn stream_resume(ctx: &mut Ctx<'_>) -> Res<()> {
         let unknown = ctx.send(
             &request
                 .clone()
-                .with("cursor", json!("atip-check-unknown-cursor")),
+                .with("cursor", json!("atip-check-unknown-cursor"))
+                .must_refuse(),
         )?;
         if unknown.code() != Some("CURSOR_INVALID")
             || !unknown.refused()

@@ -166,14 +166,17 @@ The exit is judged by ATIP-0011 Table T3: 0 for `ok: true`, 2 for a refusal, 1 f
   `L1.version`, `L1.version-format`, `L0.text-refusal`, `L0.json-mode`, `L0.one-document`, `L0.stderr`,
   `L0.stderr-quiet`, `L0.no-prompt` (the control run only), `L1.tree`, `L1.help-line`, `L1.help-json` and
   `L2.help-guide`. The table is the `interface` column of `checks::CHECKS`; a check not marked there is deep.
-- **`--deep`.** Every check of the level: a fresh copy per sequence, every operation, argument, constraint, validator
-  and code probed, the runs on a terminal. The report says `mode: deep`.
+- **`--deep`.** Every check of the level: a fresh copy per sequence (over HTTP and MCP, see §3.4 for the requests that
+  share one), every operation, argument, constraint, validator and code probed, the runs on a terminal. The report says
+  `mode: deep`.
 
 ### 3.3 Requests alongside each other (`--jobs`)
 
 A deep run is mostly the checker waiting for the tool. `--jobs N` (at least 1) lets up to N independent requests run at
-once, each in a fresh copy of its own; `--jobs 1` runs them one after another. Without it N is half the processors, at
-most 4 and at least 1. Requests run alongside each other only where they are independent; the rest runs alone:
+once, each in a copy of the state no other running request uses; `--jobs 1` runs them one after another. Without it N is
+half the processors, at most 4 and at least 1. Over HTTP and MCP the requests that change nothing share servers (§3.4),
+so a greater N starts more of them and saves time only where requests write. Requests run alongside each other only
+where they are independent; the rest runs alone:
 
 - **Chains.** A request that continues another one's copy (a page and the next, a `next` step, a preview and its
   commit, the repeat of a write, accepted work and its monitor) runs in order after it.
@@ -189,18 +192,45 @@ The report of a run is the same whatever N is, but for what the tool prints that
 `--binding http` drives the tool as an HTTP server. The fixture's `serve.http` entry (§5) says how to start it; the
 checker starts the binary under test with `serve.http.argv`:
 
-- **Once per sequence.** Every sequence gets a fresh copy of the fixture state, as on the CLI, and a server of its own
-  started in it (cwd the copy, `HOME` inside it, the environment of §3.1 plus `serve.env` and the request's variables,
-  such as a worker's outcome; `env`, `url`, `ready` and `credentials` below are `serve.http`'s). The server lives as long as its sequence: a preview and its commit, a page and the next,
-  accepted work and its monitor reach the same process, so a tool that keeps its state in memory is checked as one that
-  keeps it in files. A sequence no later request continues has its server stopped, with its whole process group, when
-  the next request starts; the kept ones and the shared one of the interface mode stop when the run ends. `setup` runs
-  through a server started in the template, which is stopped before the first copy is made.
+- **Which server.** A sequence whose requests may write gets a fresh copy of the fixture state, as on the CLI, and a
+  server of its own started in it (cwd the copy, `HOME` inside it, the environment of §3.1 plus `serve.env` and the
+  request's variables, such as a worker's outcome; `env`, `url`, `ready` and `credentials` below are `serve.http`'s). The
+  server lives as long as its sequence: a preview and its commit, a page and the next, accepted work and its monitor
+  reach the same process, so a tool that keeps its state in memory is checked as one that keeps it in files. A sequence
+  no later request continues has its server stopped, with its whole process group, when the next request starts; the
+  kept ones and the shared one of the interface mode stop when the run ends. `setup` runs through a server started in the
+  template, which is stopped before the first copy is made.
+- **Requests that share a server.** A request that cannot change what the next one sees is sent, in a deep run, to a
+  server that answers others too, one at a time; there is at most one per job for copies of the fixture state and one per
+  job for the state before `setup`. Those are the requests of a `read` operation (and `schema`, the `skills` operations
+  and a request that names no operation), a raw request of the HTTP checks that stands for one of them, and the requests
+  every binding must refuse before an effect: an unknown argument or operation, a wrong type, a missing argument, a value
+  outside a domain, a broken constraint, a validator's reject, an unknown field or cursor, half a commit, a stale plan
+  digest, a collection without a verb. A request with variables of its own, a `notRun` operation, a request in the empty
+  state and one that sends a `Content-Length` with no body do not share.
+- **What a shared server has to show.** The copy it runs in is measured before and after every request, so a `read`
+  that writes and a refusal that writes are seen in the request that does it. A server whose copy changed gets no other
+  request, so each one finds the copy as the server's start left it. What a server keeps in memory is not measured. So a
+  request is sent again to a new server when one that answered before did not answer it whole, answered `5xx`, `-32603`,
+  `429` or `RATE_LIMITED`, changed the copy in a way a check judges, or ran a request that had to be refused or that was
+  sent by a method that may write. Where the two answers differ, that is a finding, never dropped: the check is given the
+  first, and fails as it would for any such answer, the finding saying what each server answered; the document rules judge
+  the second as well. A limit on requests (`429`, `RATE_LIMITED`) is the checker's own doing: the check is given the
+  second answer, and the difference is a note. Where two answers must come from two processes (the bytes of `schema`
+  twice, a `next` step of an earlier answer), the shared servers are stopped in between.
+- **What a deep run no longer sees** is a fault that only the first request of a process shows, in a request that shares
+  a server: of the `schema` documents of the operations, say, only the one a server gets first comes from a new process.
+  A request that may write still comes to a server of its own, and so do the requests of `L1.deterministic`, `L1.steps`
+  and the raw requests that do not share.
+- **What the report says.** `data.servers` is `{started, readyMs}`: how many servers the run started, and the time from
+  starting each until it was ready, summed; the text report has the same in a line.
 - **Where it listens.** `serve.url` is the base URL, `{port}` standing for a free port the checker picks (also replaced
   in `argv` and `env`); without it the base URL is the first `http://` URL the server prints on stdout, which it must
-  write at once rather than leave in a buffer. `serve.surface` is the tool's surface version segment under the base
+  write at once rather than leave in a buffer. A `url` without `{port}` is one address for every server: the run then
+  has one job, and stops the servers that answer any request before it starts another. `serve.surface` is the tool's surface version segment under the base
   (default `v1`). The server is ready once a `GET` of `serve.ready` (default `/{surface}/openapi.json`) under the base
-  answers, whatever the status, within the fixture's time limit.
+  answers with a status below `500` (a `4xx` counts), within the fixture's time limit; a server still answering `5xx`
+  then stops the run, which says so.
 - **Requests.** A request renders by ATIP-0037 Table T9 from the catalog: the route and method its `{collection}.{verb}`
   declaration folds into under `{base}/{surface}` (`GET`, `QUERY`, `POST`, `PATCH` or `DELETE`; `{base}/{surface}` for a
   request that names no operation), with `id` and `parent` in the path, the control arguments in the URL query string,
@@ -235,8 +265,11 @@ copies of the state.
 `--binding mcp` drives the tool as an MCP server over stdio (ATIP-0012 1.1). The fixture's `serve.mcp` entry (§5)
 says how to start it: the binary under test with `serve.mcp.argv` and `serve.mcp.env`.
 
-- **Once per sequence**, as on HTTP (§3.4): a server of its own in each fresh copy, living as long as its sequence and
-  stopped with its whole process group (stdin closed first). `setup` runs through a server started in the template;
+- **Which server**, as on HTTP (§3.4): a server of its own for a sequence that may write, stopped with its whole process
+  group (stdin closed first), and shared servers for the requests that change nothing, among them a call of an operation
+  through the tool of another effect and every method but `tools/call`; an `initialize` or another request without the
+  protocol fields and `subscriptions/listen` have a server to themselves. `setup` runs through a server started in the
+  template;
   before discovery the effects are unknown, so a setup request tries `read`, `write` and `destructive` until one is not
   `WRONG_TOOL`.
 - **MCP `2026-07-28` alone.** There is no handshake: every request carries `io.modelcontextprotocol/protocolVersion`
@@ -275,7 +308,8 @@ collections reachable on that binding), and the same envelope to the same reques
   on `schema` alone. An operation one catalog leaves out (such as one with a `path` argument over a remote transport or
   outside a binding's allowlist) is not compared; the report notes it.
 - `L1.parity-answers` sends each request the fixture lists to succeed (`ok`, `paged`, `preview`, the `async` start) of
-  an operation both hold, once on each binding, each in a fresh copy. Two envelopes that differ are compared again
+  an operation both hold, once on each binding, each in a copy no request has changed. Two envelopes that differ are
+  compared again
   without the places where a second run of the same request on the first binding answers otherwise (an id, a time).
 
 The level is the one claimed, else the lower of the two trees'. The report reads `ATIP 2.0 CLI+HTTP L2 parity met`.

@@ -2,10 +2,10 @@
 
 `atip check`: the conformance checker of [ATIP](https://github.com/journeyWorker/atip) (`atip/2`). It drives a built
 tool from outside through the driver of a binding and checks the contract. This version has the CLI driver (argv in;
-stdout, stderr, exit status and file-system changes out), the HTTP driver (the tool started as a server per copy of
-the state; each request on the route the catalog folds it into under `{base}/{surface}`; status, headers, body and
-file-system changes out) and the MCP driver (the tool started as an MCP server over stdio per copy of the state;
-`tools/call` in; the tool result, notifications and file-system changes out), and compares two bindings of one tool
+stdout, stderr, exit status and file-system changes out), the HTTP driver (the tool started as a server; each request on
+the route the catalog folds it into under `{base}/{surface}`; status, headers, body and file-system changes out) and the
+MCP driver (the tool started as an MCP server over stdio; `tools/call` in; the tool result, notifications and
+file-system changes out), and compares two bindings of one tool
 (parity). It knows nothing about the tool's source or framework. What it reports is evidence for or against a
 conformance claim such as "ATIP 2.0 CLI L2" or "ATIP 2.0 MCP L2", never the definition of one. `atip` itself is
 ATIP 2.0 CLI L2, and CI checks that claim with `atip check`.
@@ -38,9 +38,12 @@ need), `--binding` the binding to drive (`cli`, the default; `http` or `mcp`, wh
 `serve.http` or `serve.mcp` entry says; or two of them, comma-separated, for the parity checks of the pair), and
 `--deep` runs every check of the level
 instead of the interface checks only. `--jobs N` lets a deep run have up to N independent requests running at once,
-each in its own copy of the state (default: half the processors, at most 4; `--jobs 1` runs one at a time); the
-requests that continue another one's state, the timed and terminal runs and the `notRun` operations still run alone,
-and the report is the same whatever N is. A run that does not meet the level exits 1 with `LEVEL_FAILED`. The checks,
+each in a copy of the state no other running request uses (default: half the processors, at most 4; `--jobs 1` runs one
+at a time); the requests that continue another one's state, the timed and terminal runs and the `notRun` operations
+still run alone, and the report is the same whatever N is, but for the servers it counts. Over HTTP and MCP a request
+that may write has a server of its own and the requests that change nothing share servers; the report says how many
+servers were started and how long they took to be ready. A run that does not meet the level exits 1 with
+`LEVEL_FAILED`. The checks,
 their strengths and the fixture format are in
 [`approaches/checker.md`](https://github.com/journeyWorker/atip/blob/main/approaches/checker.md).
 

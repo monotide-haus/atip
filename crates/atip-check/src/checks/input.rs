@@ -89,7 +89,7 @@ fn expect_refused(
     let probes = sent;
     let requests: Vec<Request> = probes
         .iter()
-        .map(|(request, _, _)| request.clone())
+        .map(|(request, _, _)| request.clone().must_refuse())
         .collect();
     let answers = ctx.send_many(&requests)?;
     for ((_, field, what), answer) in probes.into_iter().zip(answers) {
@@ -489,7 +489,11 @@ fn constraints(ctx: &mut Ctx<'_>, covered: &[(String, Map<String, Value>)]) -> R
                 .as_str()
                 .unwrap_or("INPUT_INVALID")
                 .to_string();
-            probes.push((Request::new(id.clone(), document), code, names));
+            probes.push((
+                Request::new(id.clone(), document).must_refuse(),
+                code,
+                names,
+            ));
         }
     }
     if probes.is_empty() {
@@ -563,7 +567,9 @@ fn validators(ctx: &mut Ctx<'_>, covered: &[(String, Map<String, Value>)]) -> Re
             for document in rejects[at].as_array().into_iter().flatten() {
                 let arguments = document.as_object().cloned().unwrap_or_default();
                 probes.push((
-                    Request::new(id.clone(), arguments).in_state(State::WithoutSetup),
+                    Request::new(id.clone(), arguments)
+                        .in_state(State::WithoutSetup)
+                        .must_refuse(),
                     code.clone(),
                     names.clone(),
                 ));
@@ -608,7 +614,8 @@ fn check_order(ctx: &mut Ctx<'_>, covered: &[(String, Map<String, Value>)]) -> R
     for (id, base) in covered {
         let request = Request::new(id.clone(), base.clone())
             .with("bogusXyz", json!(1))
-            .in_state(State::WithoutSetup);
+            .in_state(State::WithoutSetup)
+            .must_refuse();
         if carried(ctx, ID, &request, "an unknown argument:") {
             requests.push(request);
         }
