@@ -262,7 +262,7 @@ so the published crate holds the ten schema files. The crate's test `examples_ve
 
 ### TypeScript package
 
-Needs Bun 1.4.5; the smoke step needs Node too.
+Needs Bun 1.5.0; the smoke step needs Node too.
 
 ```sh
 cd packages/atip
