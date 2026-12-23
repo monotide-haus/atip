@@ -618,6 +618,9 @@ pub struct Catalog {
     pub warnings: Vec<Value>,
     /// Whether an MCP catalog is served over stdio, sharing a file system with its caller (ATIP-0025 2.1).
     pub stdio: bool,
+    /// Whether the tool's MCP server gives idempotency keys itself (ATIP-0043 1 step 9), which makes the tool declare
+    /// `2.1` on every binding. It declares only: the server is what leaves `idempotencyKey` out on MCP and gives the key.
+    pub mcp_fills_keys: bool,
 }
 
 /// Why `schema` refuses its arguments (ATIP-0022 1.2, 1.3, 1.4): the code and the argument at fault.
@@ -820,13 +823,15 @@ impl Catalog {
     }
 
     /// The contract minor the tool of this catalog declares (ATIP-0004 2.4): `2.1` where an operation remembers the plan
-    /// it showed (`planMemory`, ATIP-0041 1.6), else [`CONTRACT_VERSION`]. A tool writes it into each
+    /// it showed (`planMemory`, ATIP-0041 1.6) or the MCP server gives idempotency keys
+    /// ([`Catalog::mcp_fills_keys`]), else [`CONTRACT_VERSION`]. A tool writes it into each
     /// [`Meta::contract_version`](crate::Meta).
     pub fn contract_version(&self) -> &'static str {
-        if self
-            .operations
-            .values()
-            .any(|operation| operation["planMemory"].is_object())
+        if self.mcp_fills_keys
+            || self
+                .operations
+                .values()
+                .any(|operation| operation["planMemory"].is_object())
         {
             MINORS[1]
         } else {
@@ -1091,6 +1096,7 @@ impl Catalog {
             errors: self.errors.clone(),
             warnings: self.warnings.clone(),
             stdio,
+            mcp_fills_keys: self.mcp_fills_keys,
         }
     }
 

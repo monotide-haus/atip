@@ -437,6 +437,32 @@ fn a_fake_tool_that_remembers_plans_passes_and_each_flaw_of_its_memory_is_found(
     }
 }
 
+/// A tool may declare `2.1` with no operation that remembers a plan, for the keys its MCP server gives (ATIP-0043 1
+/// step 9). Its `schema` answers follow the minor it declares (ATIP-0004 2.4), the refused ones too.
+#[test]
+fn a_fake_tool_that_declares_2_1_without_plan_memory_is_held_to_it_over_http() {
+    let failed = |seeds: &[&str]| {
+        let dir = scratch();
+        let bin = seeded_fake(dir.path(), seeds);
+        check_deep_on(dir.path(), &bin, "L2", "http")
+            .results()
+            .into_iter()
+            .filter(|(_, strength, result)| {
+                strength == "MUST" && (result == "fail" || result == "unprovided")
+            })
+            .map(|(id, _, _)| id)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(failed(&["fillsKeys"]), Vec::<String>::new());
+    let earlier = failed(&["fillsKeys", "schemaEarlierMinor"]);
+    for id in ["L0.http-media-type", "L0.http-query", "L0.http-body"] {
+        assert!(
+            earlier.iter().any(|found| found == id),
+            "{id} in {earlier:?}"
+        );
+    }
+}
+
 /// Notes under `.git/` lie in a repository (ATIP-0041 1.6). Where the fixture makes none, nothing can be remembered and
 /// the probes of the memory are `unprovided`; where it makes one, the tool is held to what it remembers.
 #[test]

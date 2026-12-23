@@ -795,6 +795,8 @@ static DESCRIBED: LazyLock<Described> = LazyLock::new(|| {
     let skill_fields = fields_of("skills.list");
     root.build();
     let mut catalog = projection.catalog;
+    // `fillsKeys`: the tool declares `2.1` for the keys its MCP server gives, and remembers no plan
+    catalog.mcp_fills_keys = seeded("fillsKeys");
     // a warning that takes an error code's name for another meaning (ATIP-0022 1.4)
     if seeded("warningMeaningDiffers") {
         catalog.warnings.insert(
@@ -825,7 +827,11 @@ enum Reply {
 }
 
 fn meta(operation: Option<&str>) -> Meta {
-    let version = operation.map_or("1.0", |id| DESCRIBED.catalog.schema_version(id));
+    let mut version = operation.map_or("1.0", |id| DESCRIBED.catalog.schema_version(id));
+    // `schemaEarlierMinor`: `schema` answers follow the minor before the one the tool declares
+    if operation == Some("schema") && seeded("schemaEarlierMinor") {
+        version = atip::CONTRACT_VERSION;
+    }
     let mut meta = Meta::new(TOOL, VERSION, version);
     meta.contract_version = DESCRIBED.catalog.contract_version();
     match operation {

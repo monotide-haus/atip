@@ -11,11 +11,11 @@ field projection, domains, and the contract's own JSON Schemas.
 
 ```toml
 [dependencies]
-atip = "0.13"
+atip = "0.14"
 
 [dev-dependencies]
 # The JSON Schema validators and the document rules (`atip::schema`, `atip::check`), for the tool's tests.
-atip = { version = "0.13", features = ["validate"] }
+atip = { version = "0.14", features = ["validate"] }
 ```
 
 `atip::idempotency::run` puts the rules of idempotency keys (ATIP-0043 1) over a `Store`: the work answers with a
