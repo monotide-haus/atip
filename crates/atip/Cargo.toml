@@ -31,7 +31,7 @@ serde_json = { workspace = true, features = ["float_roundtrip"] }
 # A JSON Schema validator, only with the feature `validate`: the contract's schemas (`schema::problems`), the rules of
 # `check` (a derived `Input`, an operation's output schemas) and the compiled domain (`domain::compile`). A tool that only
 # builds documents and refuses arguments does not link it.
-jsonschema = { version = "0.47.0", default-features = false, optional = true }
+jsonschema = { version = "0.67.0", default-features = false, features = ["idna"], optional = true }
 # The Rust reading of a domain `pattern` (ATIP-0020 3): a pattern must compile with the crate's default limits, and
 # `domain::admits` judges a `pattern` with it.
 regex = { workspace = true }
