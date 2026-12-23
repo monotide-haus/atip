@@ -11,18 +11,25 @@ import type {
   AnyOperation,
   AnyOutput,
   ArgumentDocument,
+  ArgumentObject,
   ArgumentsOf,
   ArtifactOutput,
   Authentication,
   AuthorizeAnswer,
   AuthorizeRequest,
+  BatchItem,
+  BatchReport,
   Binding,
   Builtin,
   Catalog,
+  CatalogData,
   CliFacts,
+  CliInput,
   CliIo,
   Collection,
+  CollectionDocument,
   CollectionSpec,
+  CollectionSummary,
   Condition,
   Constraint,
   ContextRequest,
@@ -35,19 +42,28 @@ import type {
   DestructiveHandler,
   DiscoveryCache,
   EmitOptions,
+  EndLine,
+  Envelope,
   ErrorDefinition,
+  ErrorDetail,
+  ErrorObject,
+  EventLine,
   FailureDetails,
+  FailureEnvelope,
   FailureOf,
   FetchHandlerOptions,
   FieldsDeclaration,
+  Guide,
   GuideSpec,
   Handler,
   HeldOutcome,
+  Hint,
   HttpStep,
   Idempotency,
   IdempotencyRow,
   IdempotencyStore,
   InputSchema,
+  Json,
   JsonObject,
   JsonRpcMessage,
   JsonSchema,
@@ -55,29 +71,46 @@ import type {
   McpHandler,
   McpHandlerOptions,
   McpTool,
+  Meta,
   Observation,
   Operation,
   OperationContext,
+  OperationDocument,
   OperationSpec,
+  Output,
   OutputSchema,
+  Page,
   Plan,
   QueryField,
   QueryLimits,
   QueryRegistry,
+  ReasonEntry,
   ReasonText,
   Reconciled,
   Reconciliation,
+  RegistryEntry,
   Relation,
   ReportOutput,
   Request,
   RequestContext,
+  SchemasDocument,
+  StartLine,
+  Step,
   StepLike,
+  StreamLine,
   StreamOutput,
+  SuccessEnvelope,
   Tool,
   ToolOptions,
   ToolSpec,
+  Tree,
+  TreeEntry,
+  Truncated,
   Validator,
   ValueType,
+  Warning,
+  WarningEntry,
+  Work,
   WorkState,
 } from "../src/index.ts";
 import * as atipClient from "../src/client/index.ts";
@@ -93,18 +126,25 @@ type PublicTypeSurface = {
   AnyOperation: AnyOperation;
   AnyOutput: AnyOutput;
   ArgumentDocument: ArgumentDocument;
+  ArgumentObject: ArgumentObject;
   ArgumentsOf: ArgumentsOf<InputSchema>;
   ArtifactOutput: ArtifactOutput;
   Authentication: Authentication;
   AuthorizeAnswer: AuthorizeAnswer;
   AuthorizeRequest: AuthorizeRequest;
+  BatchItem: BatchItem;
+  BatchReport: BatchReport;
   Binding: Binding;
   Builtin: Builtin;
   Catalog: Catalog;
+  CatalogData: CatalogData;
   CliFacts: CliFacts;
+  CliInput: CliInput;
   CliIo: CliIo;
   Collection: Collection;
+  CollectionDocument: CollectionDocument;
   CollectionSpec: CollectionSpec;
+  CollectionSummary: CollectionSummary;
   Condition: Condition;
   Constraint: Constraint;
   ContextRequest: ContextRequest;
@@ -117,19 +157,28 @@ type PublicTypeSurface = {
   DestructiveHandler: DestructiveHandler<unknown, unknown, CoreFailure>;
   DiscoveryCache: DiscoveryCache;
   EmitOptions: EmitOptions;
+  EndLine: EndLine;
+  Envelope: Envelope;
   ErrorDefinition: ErrorDefinition<string, string>;
+  ErrorDetail: ErrorDetail;
+  ErrorObject: ErrorObject;
+  EventLine: EventLine;
   FailureDetails: FailureDetails;
+  FailureEnvelope: FailureEnvelope;
   FailureOf: FailureOf<AnyDefinedError>;
   FetchHandlerOptions: FetchHandlerOptions;
   FieldsDeclaration: FieldsDeclaration;
+  Guide: Guide;
   GuideSpec: GuideSpec;
   Handler: Handler<unknown, unknown, CoreFailure>;
   HeldOutcome: HeldOutcome;
+  Hint: Hint;
   HttpStep: HttpStep;
   Idempotency: Idempotency;
   IdempotencyRow: IdempotencyRow;
   IdempotencyStore: IdempotencyStore;
   InputSchema: InputSchema;
+  Json: Json;
   JsonObject: JsonObject;
   JsonRpcMessage: JsonRpcMessage;
   JsonSchema: JsonSchema;
@@ -137,29 +186,46 @@ type PublicTypeSurface = {
   McpHandler: McpHandler;
   McpHandlerOptions: McpHandlerOptions;
   McpTool: McpTool;
+  Meta: Meta;
   Observation: Observation;
   Operation: Operation;
   OperationContext: OperationContext;
+  OperationDocument: OperationDocument;
   OperationSpec: OperationSpec<InputSchema, readonly AnyOutput[], AnyDefinedError>;
+  Output: Output;
   OutputSchema: OutputSchema;
+  Page: Page;
   Plan: Plan<unknown>;
   QueryField: QueryField;
   QueryLimits: QueryLimits;
   QueryRegistry: QueryRegistry;
+  ReasonEntry: ReasonEntry;
   ReasonText: ReasonText;
   Reconciled: Reconciled<unknown>;
   Reconciliation: Reconciliation<unknown, unknown, CoreFailure>;
+  RegistryEntry: RegistryEntry;
   Relation: Relation;
   ReportOutput: ReportOutput;
   Request: Request;
   RequestContext: RequestContext;
+  SchemasDocument: SchemasDocument;
+  StartLine: StartLine;
+  Step: Step;
   StepLike: StepLike;
+  StreamLine: StreamLine;
   StreamOutput: StreamOutput;
+  SuccessEnvelope: SuccessEnvelope;
   Tool: Tool;
   ToolOptions: ToolOptions;
   ToolSpec: ToolSpec;
+  Tree: Tree;
+  TreeEntry: TreeEntry;
+  Truncated: Truncated;
   Validator: Validator<unknown>;
   ValueType: ValueType;
+  Warning: Warning;
+  WarningEntry: WarningEntry;
+  Work: Work;
   WorkState: WorkState;
 };
 

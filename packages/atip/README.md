@@ -8,7 +8,7 @@ registries and the OpenAPI 3.2.1 document from those declarations, and serves th
 the CLI (`runCli`, `acme members list`), HTTP (`fetchHandler`, `GET /v1/members`) and MCP (`mcpHandler`, three tools
 named by effect: `read`, `write`, `destructive`) bindings.
 
-Version 0.10.1 is the current release. Version 0.3.0 cut over from `atip/1` to `atip/2`; no `atip/1` API remains in the
+Version 0.12.0 is the current release. Version 0.3.0 cut over from `atip/1` to `atip/2`; no `atip/1` API remains in the
 package. Tools on `atip/1` stay on `@monotide/atip` 0.1.
 
 ## Install
@@ -20,7 +20,7 @@ bun add @monotide/atip effect zod  # with zod
 
 `effect` (^4.2.0) is a peer dependency: your tool and this package share one copy of Effect, and handlers return an
 `Effect` whose error channel is typed to the operation's declared errors and the twelve core codes (`CoreErrors`). `zod`
-(^4.6.7) is a dependency of the package, which writes its own wire shapes in zod; add it to your tool when you declare
+(^4.6.7) is a dependency of the package, because operations may be declared in it; add it to your tool when you declare
 operations in zod. Both libraries take the same path through the package: Standard Schema to decode an input and JSON
 Schema (draft 2020-12) to publish the catalog, so a zod tool and an Effect tool that say the same thing publish the same
 catalog. The package ships ESM JavaScript with `.d.ts` files and runs on Node 22.2.0 or later and on Bun. The HTTP
@@ -926,12 +926,33 @@ await writeFile("src/acme.client.ts", clientSource(catalog));
 
 ## Wire shapes and `@monotide/atip/validate`
 
-`Wire` holds the zod schemas for every normative wire contract in `schema/`: `envelope`, `success`, `failure`, `meta`,
+`Wire` holds an Effect Schema for every normative wire contract in `schema/`: `envelope`, `success`, `failure`, `meta`,
 `work`, `page`, `truncated`, `warning`, `error`, `detail`, `hint`, `step`, `registryEntry`, `reasonEntry`,
 `warningEntry`, `schemaAnswer`, `catalogData`, `tree`, `treeEntry`, `collection`, `collectionSummary`, `operation`,
 `argument`, `output`, `schemas`, `errors`, `batchReport`, `batchItem`, `streamLine`, `start`, `event`, `end`, `guide`
-and `cliInput`. `wireProblems(schema, value)` returns an empty array when `value` conforms, or
-`"<RFC 6901 pointer> <message>"` strings when it does not.
+and `cliInput`.
+
+To check a document, call `wireProblems(schema, value)`. It returns an empty array when `value` conforms, or
+`"<RFC 6901 pointer> <message>"` strings when it does not (the pointer of the whole document is written `/`). To get the
+typed document, decode with Effect Schema:
+
+```ts
+import { Schema } from "effect";
+import { Wire, wireProblems } from "@monotide/atip";
+
+const value: unknown = JSON.parse(line);
+
+const problems = wireProblems(Wire.envelope, value); // [] when it conforms
+
+const decode = Schema.decodeUnknownResult(Wire.envelope, { onExcessProperty: "error" });
+const result = decode(value); // a Result: the typed envelope, or the error
+```
+
+Always pass `onExcessProperty: "error"` when you decode; `wireProblems` passes it for you. Without it, a closed object
+drops a member it does not name instead of refusing it, and a `oneOf` may then match two branches.
+
+The document types, such as `Envelope`, `Meta` and `CliInput`, are derived from `Wire`. Their members and arrays are
+readonly: copy a document before you change it, and type a list as `ReadonlyArray`.
 
 For test suites, `@monotide/atip/validate` exports pre-bound validators:
 

@@ -4,52 +4,96 @@
   "title": "atip/2 stream line",
   "description": "One line of a stream output (core: streams): a `start` line first, `event` lines, an `end` line last. An event's `data` follows the output's eventRef. The CLI prints a line as one NDJSON line and HTTP sends it as one server-sent event whose `event:` is the line's `type`; MCP has no frame and answers the `end` line's envelope. The order is a rule over the whole stream, checked by scripts/check.ts.",
   "oneOf": [
-    { "$ref": "#/$defs/start" },
-    { "$ref": "#/$defs/event" },
-    { "$ref": "#/$defs/end" }
+    {
+      "$ref": "#/$defs/start"
+    },
+    {
+      "$ref": "#/$defs/event"
+    },
+    {
+      "$ref": "#/$defs/end"
+    }
   ],
   "$defs": {
     "start": {
       "type": "object",
-      "required": ["type", "contract", "contractVersion", "tool", "toolVersion", "operation", "schemaVersion"],
+      "required": [
+        "type",
+        "contract",
+        "contractVersion",
+        "tool",
+        "toolVersion",
+        "operation",
+        "schemaVersion"
+      ],
       "properties": {
-        "type": { "const": "start" },
-        "contract": { "$ref": "https://atip.chorok.dev/2/envelope.schema.json#/$defs/contract" },
-        "contractVersion": { "$ref": "https://atip.chorok.dev/2/envelope.schema.json#/$defs/contractVersion" },
-        "tool": { "$ref": "https://atip.chorok.dev/2/envelope.schema.json#/$defs/tool" },
-        "toolVersion": { "$ref": "https://atip.chorok.dev/2/envelope.schema.json#/$defs/toolVersion" },
-        "operation": { "$ref": "https://atip.chorok.dev/2/step.schema.json#/$defs/operationId" },
-        "schemaVersion": { "$ref": "https://atip.chorok.dev/2/envelope.schema.json#/$defs/schemaVersion" },
+        "type": {
+          "const": "start"
+        },
+        "contract": {
+          "$ref": "https://atip.chorok.dev/2/envelope.schema.json#/$defs/contract"
+        },
+        "contractVersion": {
+          "$ref": "https://atip.chorok.dev/2/envelope.schema.json#/$defs/contractVersion"
+        },
+        "tool": {
+          "$ref": "https://atip.chorok.dev/2/envelope.schema.json#/$defs/tool"
+        },
+        "toolVersion": {
+          "$ref": "https://atip.chorok.dev/2/envelope.schema.json#/$defs/toolVersion"
+        },
+        "operation": {
+          "$ref": "https://atip.chorok.dev/2/step.schema.json#/$defs/operationId"
+        },
+        "schemaVersion": {
+          "$ref": "https://atip.chorok.dev/2/envelope.schema.json#/$defs/schemaVersion"
+        },
         "output": {
           "description": "The stream output that runs; required when the operation declares more than one output.",
           "$ref": "https://atip.chorok.dev/2/envelope.schema.json#/$defs/outputName"
         }
       },
-      "patternProperties": { "^x-[a-z][a-z0-9-]*$": true },
+      "patternProperties": {
+        "^x-[a-z][a-z0-9-]*$": {}
+      },
       "additionalProperties": false
     },
     "event": {
       "type": "object",
-      "required": ["type", "data"],
+      "required": [
+        "type",
+        "data"
+      ],
       "properties": {
-        "type": { "const": "event" },
+        "type": {
+          "const": "event"
+        },
         "id": {
+          "description": "Optional single-line event identifier for resumable streams (ATIP-0045 1.1, ATIP-0050 1.1).",
           "type": "string",
           "minLength": 1,
-          "pattern": "^[^\\r\\n\\u0000]+$",
-          "description": "Optional single-line event identifier for resumable streams (ATIP-0045 1.1, ATIP-0050 1.1)."
+          "pattern": "^[^\\r\\n\\u0000]+$"
         },
         "data": {}
       },
-      "patternProperties": { "^x-[a-z][a-z0-9-]*$": true },
+      "patternProperties": {
+        "^x-[a-z][a-z0-9-]*$": {}
+      },
       "additionalProperties": false
     },
     "end": {
       "type": "object",
-      "required": ["type", "result"],
+      "required": [
+        "type",
+        "result"
+      ],
       "properties": {
-        "type": { "const": "end" },
-        "result": { "$ref": "https://atip.chorok.dev/2/envelope.schema.json" }
+        "type": {
+          "const": "end"
+        },
+        "result": {
+          "$ref": "https://atip.chorok.dev/2/envelope.schema.json"
+        }
       },
       "additionalProperties": false
     }

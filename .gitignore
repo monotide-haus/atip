@@ -5,6 +5,9 @@ target/
 # The TypeScript package's dependencies and build output (packages/atip: `bun install`, `bun run build`).
 node_modules/
 /packages/atip/dist/
+# The package's modules made from the contract's schemas (its script `generate`; `bun install` runs it).
+/packages/atip/src/contract-schemas.ts
+/packages/atip/src/client/contract-types.ts
 .DS_Store
 # canon's sqlite file for task/handoff/run -- db file + WAL/SHM sidecars.
 .canon/progress.db*

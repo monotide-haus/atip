@@ -1,6 +1,6 @@
 [package]
 name = "atip"
-version = "0.11.0"
+version = "0.11.1"
 edition.workspace = true
 # The library's own floor, below the workspace's toolchain (docs/rust-coding-rules.md): CI's `msrv` job builds and tests
 # it on this release.
@@ -12,7 +12,8 @@ description = "The atip/2 contract pieces a tool shares, on the CLI, HTTP and MC
 readme = "README.md"
 keywords = ["cli", "mcp", "openapi", "agent", "contract"]
 categories = ["command-line-interface"]
-# The published crate: the sources and the schemas they embed. The tests read the repository around the crate
+# The published crate: the sources and the schemas they embed (`schema` is a link to `../../schema`, which `cargo package`
+# follows). The tests read the repository around the crate
 # (`../../examples`, `../../schema`) and stay in the repository.
 include = ["/src/**", "/schema/*.json", "/README.md"]
 

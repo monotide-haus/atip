@@ -127,10 +127,10 @@ Link the shared crate from crates.io:
 
 ```toml
 [dependencies]
-atip = "0.8"
+atip = "0.11"
 ```
 
-The crate `atip` 0.4 speaks `atip/2` on the CLI, HTTP and MCP bindings: it projects a clap tree and a table of
+The crate `atip` speaks `atip/2` on the CLI, HTTP and MCP bindings: it projects a clap tree and a table of
 collections and operations onto the catalog documents, derives `Input`, the layered query schemas, HTTP routes and
 OpenAPI 3.2.1, and provides MCP `tools/list`, the Tasks and Skills extensions, the error object with `refused` and
 `retryAfter`, the condition and outcome tables (exit, HTTP status, `isError`), steps `{operation, arguments}` and their
@@ -148,12 +148,12 @@ bun add @monotide/atip effect      # with Effect Schema
 bun add @monotide/atip effect zod  # with zod
 ```
 
-`@monotide/atip` 0.3 speaks `atip/2` (`spec/`). `defineCollection` declares a collection (with an optional query
+`@monotide/atip` speaks `atip/2` (`spec/`). `defineCollection` declares a collection (with an optional query
 registry) and `defineOperation` declares an operation (`[collection "."] verb`) with a zod object or Effect Schema
 struct as its input; `defineTool` derives the catalog, the registries, each `Input` schema and the OpenAPI 3.2.1
 document from the declarations and answers every request through one transport-free core, which `runCli`, `fetchHandler`
 and `mcpHandler` serve on the CLI, HTTP and MCP bindings (MCP `2026-07-28` as three tools named by effect: `read`,
-`write`, `destructive`, plus the Tasks and Skills extensions). The `atip/2` wire shapes are in zod, and
+`write`, `destructive`, plus the Tasks and Skills extensions). The `atip/2` wire shapes are in Effect Schema, and
 `@monotide/atip/validate` checks documents against them in a tool's tests. See
 [packages/atip/README.md](packages/atip/README.md) and [approaches/typescript.md](approaches/typescript.md).
 
@@ -165,7 +165,7 @@ and `mcpHandler` serve on the CLI, HTTP and MCP bindings (MCP `2026-07-28` as th
 | [spec/ATIP-0000.md](spec/ATIP-0000.md) | The grammar of numbered specifications, shared with two other products of the team: ids, the header ([schema](spec/ATIP-0000.header.schema.json)), status words, registries, revisions, and the seven rules of a check. It holds nothing of the protocol. |
 | [spec/core.md](spec/core.md), [binding-cli.md](spec/binding-cli.md), [binding-http.md](spec/binding-http.md), [binding-mcp.md](spec/binding-mcp.md) | The four documents the numbered specifications were divided from. Each section names the specification it moved to. The table of conformance levels is [spec/LEVELS.md](spec/LEVELS.md), generated from the headers and from the sentences that say "At L0", "At L1" or "At L2". |
 | [spec/annex-fields.md](spec/annex-fields.md), [annex-design.md](spec/annex-design.md), [annex-query.md](spec/annex-query.md), [annex-domains.md](spec/annex-domains.md) | Pointers to where the annexes went: field paths (F) are [ATIP-0029](spec/ATIP-0029-field-paths.md) and field selection and projection [ATIP-0030](spec/ATIP-0030-field-selection.md); operation design (S1) is [ATIP-0027](spec/ATIP-0027-operation-design.md) and the self-description rules (S2) are the registry `catalog-rules`; the query profile (`where`, `sort`) is [ATIP-0031](spec/ATIP-0031-query-profile.md) and `include` is [ATIP-0032](spec/ATIP-0032-included-relations.md). Argument domains and the pattern dialect (V) are [ATIP-0020](spec/ATIP-0020-argument-domains.md) and [ATIP-0019](spec/ATIP-0019-input-document.md) 2. |
-| [schema/](schema/) | JSON Schemas, draft 2020-12, normative for wire shapes. The `$id`s under `https://atip.chorok.dev/2/` are identifiers, not locations (and are also served at `https://atip.chorok.dev/2/`; see [site/README.md](site/README.md)). |
+| [schema/](schema/) | JSON Schemas, draft 2020-12, normative for wire shapes. They are generated: [edit the declaration](#edit-a-schema), not the file. The `$id`s under `https://atip.chorok.dev/2/` are identifiers, not locations (and are also served at `https://atip.chorok.dev/2/`; see [site/README.md](site/README.md)). |
 | [examples/](examples/README.md) | Documents and recorded exchanges that must pass, in `examples/{core,cli,http,mcp}/`, and ones that must be rejected, in their `invalid/` directories; plan digest test vectors in `examples/plan-digest/`. |
 | [approaches/](approaches/) | Not normative: [Rust](approaches/rust.md), [TypeScript](approaches/typescript.md) and [the checker](approaches/checker.md). |
 | [decisions/](decisions/README.md) | The owner's decisions and their reasons, kept out of the spec. |
@@ -177,13 +177,13 @@ and `mcpHandler` serve on the CLI, HTTP and MCP bindings (MCP `2026-07-28` as th
 | Path | What |
 |---|---|
 | `spec/`, `schema/`, `examples/`, `approaches/`, `decisions/`, `proposals/` | The documents above. |
-| `crates/atip/` | The Rust crate `atip` (`atip/2`). It embeds `crates/atip/schema/`, a copy of `schema/` that `scripts/validate.sh` keeps byte-identical (`diff -r schema crates/atip/schema`). |
+| `crates/atip/` | The Rust crate `atip` (`atip/2`). It embeds the ten files of `schema/` through `crates/atip/schema`, a symbolic link to `../../schema`. |
 | `crates/atip-check/` | The checker `atip check` (`atip/2`; it builds on the workspace crate `atip` with its feature `validate`), with its drivers (CLI, HTTP and MCP) and the parity checks, and its test subject, a fake tool whose violations are seeds planted one per check and which serves its HTTP binding with `fake serve` and its MCP binding over stdio with `FAKE_MCP` set (`fake-tool/`). |
 | `crates/atip-probe/` | Unpublished. The smallest tool that depends on `atip` with default features; `scripts/check_no_jsonschema.sh` proves with `cargo tree` that such a tool does not link `jsonschema`, which only the feature `validate` brings in. |
-| `packages/atip/` | The TypeScript package `@monotide/atip` (`atip/2`), with its own lockfile. |
+| `packages/atip/` | The TypeScript package `@monotide/atip` (`atip/2`), a member of the root Bun workspace. |
 | `npm/` | The checker's npm packages: `atip-check` (`@monotide/atip-check`, the launcher of the command `atip`) and `atip-check-<platform>` (the binaries, staged by the release workflow). |
 | `site/` | The static site served at `https://atip.chorok.dev` (`/2/<name>.schema.json` and `/spec/<file>.md`), built by `scripts/site.sh` ([site/README.md](site/README.md)). |
-| `scripts/` | `validate.sh` and `check.ts` (validation of the examples), `plan-digest.ts`, `regex-cases.json` (the cross-engine regex record, whose Rust column `crates/regex-parity` checks), `check_visibility.sh`, `check_no_jsonschema.sh`, `site.sh`. |
+| `scripts/` | `validate.sh` and `check.ts` (validation of the examples), `schemas.ts` (writes every JSON Schema file from its declaration) and `schemas/` (the declarations of the five schemas the repository keeps for itself), `plan-digest.ts`, `regex-cases.json` (the cross-engine regex record, whose Rust column `crates/regex-parity` checks), `check_visibility.sh`, `check_no_jsonschema.sh`, `site.sh`. |
 | `docs/` | `MAP.md` (the product map in Korean: architecture and service flow, with a link to the generated status), `atip.cli.json` (the checker's generated spec), `atip-vocabulary.tsv` (its value names), `rust-coding-rules.md` (the Rust rules of this workspace). |
 | `Cargo.toml`, `rust-toolchain.toml`, `clippy.toml`, `deny.toml`, `justfile`, `.github/workflows/` | The Cargo workspace (one `Cargo.lock`), the pinned toolchain, lint and dependency policy, contributor recipes, CI and release workflows. |
 
@@ -193,8 +193,8 @@ and `mcpHandler` serve on the CLI, HTTP and MCP bindings (MCP `2026-07-28` as th
 
 Needs `bun`. `scripts/check.ts` validates `examples/` against `schema/` with zod: the schemas are read with
 `z.fromJSONSchema`, their cross-file `$ref`s bundled, and each document then goes through the rules a schema cannot state
-(ATIP-0022 7 and the others the script lists). `scripts/validate.sh` installs the package's dependencies in `packages/atip` from its
-lock file when they are missing, never into the repository root, with Bun's cache under `TMPDIR`. With `cargo`, the
+(ATIP-0022 7 and the others the script lists). `scripts/validate.sh` installs the root
+workspace from its lock file when a package it needs is missing, with Bun's cache under `TMPDIR`. With `cargo`, the
 Rust regex check is built through the Cargo workspace (build output where `CARGO_TARGET_DIR` points); without it, that
 half is reported as skipped.
 
@@ -208,6 +208,31 @@ fails, an invalid one is accepted, the spec cites a section that does not exist,
 what an engine does. The ECMAScript half of `scripts/regex-cases.json` is recorded with Bun 1.4.4 (Unicode 17.0); a
 runtime with another Unicode version fails with "record the cases again". Re-run the cases through both engines and
 update the record.
+
+### Edit a schema
+
+The published JSON Schemas are normative, and they are generated from declarations in Effect Schema. Edit the
+declaration, never the generated file ([D68](decisions/D68-schemas-from-declarations.md)).
+
+| Generated file | Declared in |
+|---|---|
+| `schema/<name>.schema.json`, the ten wire shapes | `packages/atip/src/wire/<name>.ts` |
+| `decisions/decisions.schema.json` | `scripts/schemas/decisions.ts` |
+| `docs/atip.cli.schema.json` | `scripts/schemas/cli-snapshot.ts` |
+| `spec/ATIP-0000.header.schema.json` | `scripts/schemas/spec-header.ts` |
+| `spec/registries.schema.json` | `scripts/schemas/registries.ts` |
+| `spec/status.schema.json` | `scripts/schemas/status.ts` |
+
+1. Edit the declaration.
+2. From the repository root, write the files:
+
+   ```sh
+   bun run scripts/schemas.ts
+   ```
+
+3. Commit the changed schema files together with the declaration.
+
+`scripts/validate.sh` fails and names the file when a committed schema differs from its declaration.
 
 ### Rust crates
 
@@ -231,25 +256,30 @@ just ci         # everything .github/workflows/ci.yml runs but `package`
 
 Lint levels are set in `[workspace.lints]` in the root `Cargo.toml` and in CI, never in code; a suppression is
 `#[expect(lint, reason = "...")]`. Crate sources do not use `pub(super)` or `pub(in ..)`
-(`scripts/check_visibility.sh`). A schema edit of `atip/2` is made in `schema/` and copied with
-`cp schema/*.json crates/atip/schema/`; `scripts/validate.sh` fails while the two differ. The crate's test
-`examples_verdict` gives every document under `examples/` the verdict `scripts/check.ts` gives it.
+(`scripts/check_visibility.sh`). `crates/atip/schema` is a symbolic link to `../../schema`. `cargo package` follows it,
+so the published crate holds the ten schema files. The crate's test `examples_verdict` gives every document under
+`examples/` the verdict `scripts/check.ts` gives it.
 
 ### TypeScript package
 
-Needs Bun 1.4.4; the smoke step needs Node too.
+Needs Bun 1.4.5; the smoke step needs Node too.
 
 ```sh
 cd packages/atip
 bun install --frozen-lockfile
 bun run typecheck   # tsc over src/ and test/ (test/define-types.test.ts holds the negative type tests)
-bun run test        # bun test: every exchange of examples replayed, the catalog, the wire-shape parity
+bun run test        # bun test: every exchange of examples replayed, the catalog, the wire decoders against schema/
 bun run build       # dist/: ESM JavaScript and .d.ts
 bun run smoke       # the built package loaded by Node and by Bun
 ```
 
-A schema edit in `schema/` is made in `packages/atip/src/wire.ts` too, its zod form; the package's
-`test/wire-parity.test.ts` holds the zod form to the JSON Schemas' verdict on every example of `examples/`.
+`packages/atip/src/contract-schemas.ts` holds the ten files of `schema/` as a TypeScript module, and
+`packages/atip/src/client/contract-types.ts` the types of them that a generated client names. Both are generated, and git
+ignores them. `bun install` writes them, and `typecheck`, `test` and `build` write them again. The published package holds
+both.
+
+The wire shapes are declared in `packages/atip/src/wire/`; [Edit a schema](#edit-a-schema) says how to change one. The
+package's `test/decoder-parity.test.ts` holds the decoder of each shape to the verdict of its file in `schema/`.
 
 ### Releases
 

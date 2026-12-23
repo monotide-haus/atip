@@ -51,8 +51,8 @@ U1 declares every name but `Json`. U2 points `packages/atip/src/index.ts` at `./
 2. Edit `packages/atip/src/{core,http,index,validate}.ts` to import from `wire/index.ts`, and the comments that say the
    wire shapes are in zod.
 3. Delete `packages/atip/src/wire.ts` and `packages/atip/test/wire-parity.test.ts`.
-4. Edit `packages/atip/test/bundle.test.ts`: only the command named in its regeneration message; the module and its tests
-   stay.
+4. Edit `packages/atip/test/bundle.test.ts`: only the command named in its regeneration message; its tests stay, and hold
+   the untracked module equal to `schema/`.
 5. Edit `packages/atip/README.md`: the section on `Wire` and `wireProblems` (Effect Schemas, no `safeParse`), the sentence
    that zod is a dependency because the package writes its own wire shapes in it, and the current release.
 
@@ -97,8 +97,9 @@ Verify, after U3 has written the step 2 files:
 - Step 2 removes that `diff`, `schema-parity.ts` and `schema_parity.rs`, and keeps `schemas.ts --check` and its self-test.
 
 Generator outputs, never edited by hand: in step 1 `schema-generated/`, each candidate at its published path below it; in
-step 2 `schema/`, `crates/atip/schema/`, the five repository schemas and `packages/atip/src/contract-schemas.ts`. Step 2
-deletes `schema-parity.ts`, `schema_parity.rs` and `schema-generated/`.
+step 2 `schema/`, the five repository schemas and `packages/atip/src/contract-schemas.ts`, which git ignores: `bun install`
+(`prepare`) and the package's build write it. Step 2 deletes `schema-parity.ts`, `schema_parity.rs`, `schema-generated/` and
+the files of `crates/atip/schema/`, which becomes a link to `../../schema`.
 
 Verify, step 1, in this order:
 
@@ -140,9 +141,9 @@ Step 2:
 
 - `README.md` and `approaches/typescript.md`: how a schema is edited, the crate copy, the wire shapes in Effect Schema, the
   parity test, the package version.
-- The comment in `schema.rs` about the copy.
-- The versions: `crates/atip/Cargo.toml` 0.8.2, `crates/atip-check/Cargo.toml` 0.10.4, the `atip` entry of `Cargo.toml`,
-  `Cargo.lock`, and `packages/atip/package.json`, the next minor after issue #205.
+- The comments in `schema.rs` and `crates/atip/Cargo.toml` about the copy, which is now a link.
+- The versions: `crates/atip/Cargo.toml` 0.11.1, `crates/atip-check/Cargo.toml` 0.15.1, the `atip` entry of `Cargo.toml`,
+  `Cargo.lock`, and `packages/atip/package.json` 0.11.0.
 - `CHANGELOG.md`: the three versions, "raise all three and record `openapi.json` again", and a row for each break:
 
   | Break | Fix |
@@ -151,12 +152,6 @@ Step 2:
   | `wireProblems` takes an Effect Schema | pass a member of `Wire` or an Effect Schema, not a zod schema |
   | the 32 document types and `Json` are readonly | copy a document before changing it; type a list as `ReadonlyArray` |
 
-- `spec/status.json` and `spec/STATUS.md`, regenerated after the versions, `Cargo.lock` included. `--run` also refreshes the
-  stored run of the checker (`x-checkRun`), as a release does.
+Verify, last in step 2, after U3 and U2:
 
-Verify, last in step 2, after U3 and U2, in this order:
-
-1. `bun scripts/status.ts --run`
-2. `scripts/validate.sh && cargo test --workspace --locked && scripts/check_no_jsonschema.sh`
-
-A canon record added after that changes an input of the status: run `bun scripts/status.ts --write` again.
+1. `scripts/validate.sh && cargo test --workspace --locked && scripts/check_no_jsonschema.sh`

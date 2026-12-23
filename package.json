@@ -3,6 +3,9 @@
   "private": true,
   "packageManager": "bun@1.4.5",
   "workspaces": ["packages/*", "site"],
+  "scripts": {
+    "prepare": "bun run --cwd packages/atip generate"
+  },
   "devDependencies": {
     "@effect/tsgo": "^0.78.0",
     "@types/bun": "^1.4.5",

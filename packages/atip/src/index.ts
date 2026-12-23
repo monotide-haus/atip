@@ -4,9 +4,10 @@
  * for reserved, shared, `path` and `json` arguments come from `@monotide/atip/zod` and `@monotide/atip/effect`.
  * `defineTool` derives the catalog, the registries, `Input`, the OpenAPI document and `tools/list` from the operations
  * and serves them through one transport-free core, which `runCli`, `fetchHandler` and `mcpHandler` put on the CLI,
- * HTTP and MCP bindings. The wire shapes are in zod (`Wire`); `@monotide/atip/validate` checks documents against them.
+ * HTTP and MCP bindings. The wire shapes are Effect Schemas (`Wire`); `@monotide/atip/validate` checks documents against
+ * them.
  */
-export * from "./wire.ts";
+export * from "./wire/index.ts";
 
 export {
   CONDITIONS,
@@ -125,5 +126,5 @@ export {
   splitFieldList,
 } from "./fields.ts";
 export { canonicalJson, PLAN_DIGEST_PATTERN, planDigest } from "./plan.ts";
-export type { JsonObject, JsonSchema } from "./json.ts";
+export type { Json, JsonObject, JsonSchema } from "./json.ts";
 export { bundleContract } from "./bundle.ts";

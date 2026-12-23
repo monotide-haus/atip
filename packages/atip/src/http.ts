@@ -32,7 +32,7 @@ import {
 } from "./routes.ts";
 import { renderHttpStep } from "./steps.ts";
 import type { Tool } from "./tool.ts";
-import { isValidStreamEventId } from "./wire.ts";
+import { isValidStreamEventId } from "./wire/index.ts";
 
 /**
  * Who sent a request (ATIP-0038 Table T10 step 1): a caller id; the details of `AUTHENTICATION_REQUIRED` for a credential presented

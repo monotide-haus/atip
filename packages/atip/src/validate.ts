@@ -1,9 +1,9 @@
 /**
- * `@monotide/atip/validate`: validation against the atip/2 wire shapes (wire.ts, the zod form of `schema/`), for a
- * tool's test suite. Each function returns why its value is not of the shape, one line per problem (`/pointer
+ * `@monotide/atip/validate`: validation against the atip/2 wire shapes (`Wire`, whose verdicts are the published
+ * schemas'), for a tool's test suite. Each function returns why its value is not of the shape, one line per problem (`/pointer
  * message`), or nothing when it is.
  */
-import { Wire, wireProblems } from "./wire.ts";
+import { Wire, wireProblems } from "./wire/index.ts";
 
 /** Why a document is not an atip/2 envelope (empty: it is one). */
 export const envelopeProblems = (document: unknown): ReadonlyArray<string> =>

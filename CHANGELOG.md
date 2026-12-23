@@ -3,7 +3,7 @@
 What each version of the contract, the Rust crates and the TypeScript package changed, newest first. Unreleased
 versions are at the top.
 
-## TypeScript 0.11.0 (unreleased)
+## TypeScript 0.12.0 (unreleased)
 
 - **A typed TypeScript client for any atip/2 server (issue #195).** `atip-client generate <url> --out <file>` reads the
   OpenAPI document and the operation documents of a running server, or a file saved with `atip-client pull`, and writes one
@@ -15,6 +15,27 @@ versions are at the top.
 - **`IdempotencyStore.markUnknown` changes only an `in-flight` row.** A `settle` that threw may still have stored its
   answer, and the package then calls `markUnknown`. A store of your own that overwrites any row loses that answer. Fix:
   add the condition on the state.
+
+## TypeScript 0.11.0, crate atip 0.11.1 and checker atip-check 0.15.1 (2026-12-23)
+
+Raise all three together, then record `openapi.json` again. No document changes verdict, and no recorded OpenAPI document
+changes.
+
+- **The published JSON Schemas are written by a generator (issue #197).** They stay normative, and each keeps its path,
+  its `$id` and its definition names. Their layout differs, and some keywords are spelled another way, such as `{}` for
+  `true`. Fix, for a tool that compares the files as text: take the new files.
+- **The wire shapes of `@monotide/atip` are Effect Schemas (issue #197).** The package exports the same names. Three
+  changes break code that uses them:
+
+  | Break | Fix |
+  |---|---|
+  | A member of `Wire` is an Effect Schema, not a zod schema | Replace `Wire.x.safeParse(value)` with `wireProblems(Wire.x, value)`, or decode with Effect Schema and `onExcessProperty: "error"` |
+  | `wireProblems` takes an Effect Schema | Pass a member of `Wire` or an Effect Schema, not a zod schema |
+  | The 32 document types, such as `Envelope`, and `Json` are readonly | Copy a document before changing it; type a list as `ReadonlyArray` |
+
+- **A problem line may be worded differently.** `wireProblems` and the functions of `@monotide/atip/validate` still return
+  one `/pointer message` line per problem. Fix, for a test that compares the message: test whether the list is empty.
+- The crate and the checker change no API and no rule.
 
 ## TypeScript 0.10.1 (2026-12-23)
 

@@ -4,7 +4,6 @@
  * `@ts-expect-error` line must be an error.
  */
 import { expect, test } from "bun:test";
-import { join } from "node:path";
 import type { Hint } from "../../src/client/contract-types.ts";
 import type { Meta, WireError } from "../../src/client/index.ts";
 import type {
@@ -41,13 +40,4 @@ test("the client's Meta and error are the document types", () => {
   // @ts-expect-error so is a member less
   const less: Same<Omit<WireError, "received">, ErrorObject> = true;
   expect([...same, more, less]).not.toContain(false);
-});
-
-test("src/client/contract-types.ts is what scripts/client-types.ts prints", () => {
-  const repository = join(import.meta.dir, "../../../..");
-  const run = Bun.spawnSync([process.execPath, "scripts/client-types.ts", "--check"], {
-    cwd: repository,
-  });
-  expect(run.stderr.toString()).toBe("");
-  expect(run.exitCode).toBe(0);
 });

@@ -4,14 +4,24 @@
   "title": "atip/2 step",
   "description": "A runnable next step: an operation id and the arguments to call it with (core: next steps). The members of `meta.next` and the operation part of an `error.hint` are steps. A step holds no invocation in a binding's syntax; a caller renders it by the binding. It validates against the target operation's `Input` schema, which `scripts/check.ts` checks. Closed for tools of the current minor; callers read it open.",
   "type": "object",
-  "required": ["operation", "arguments"],
+  "required": [
+    "operation",
+    "arguments"
+  ],
   "properties": {
-    "operation": { "$ref": "#/$defs/operationId" },
-    "arguments": { "$ref": "#/$defs/arguments" },
-    "reason": { "type": "string", "minLength": 1 }
+    "operation": {
+      "$ref": "#/$defs/operationId"
+    },
+    "arguments": {
+      "$ref": "#/$defs/arguments"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
+    }
   },
   "patternProperties": {
-    "^x-[a-z][a-z0-9-]*$": true
+    "^x-[a-z][a-z0-9-]*$": {}
   },
   "additionalProperties": false,
   "$defs": {
@@ -33,13 +43,23 @@
     },
     "argumentValue": {
       "description": "One argument value: a string, a number, a boolean, an object or an array. Never null at this level; nulls nested inside a `json` value belong to that value.",
-      "type": ["string", "number", "boolean", "object", "array"]
+      "type": [
+        "string",
+        "number",
+        "boolean",
+        "object",
+        "array"
+      ]
     },
     "arguments": {
       "description": "An input document: one object holding arguments by name. No positional part, and no null except inside a `json` value.",
       "type": "object",
-      "propertyNames": { "$ref": "#/$defs/argumentName" },
-      "additionalProperties": { "$ref": "#/$defs/argumentValue" }
+      "additionalProperties": {
+        "$ref": "#/$defs/argumentValue"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/argumentName"
+      }
     }
   }
 }

@@ -1,6 +1,6 @@
 // The atip/2 JSON Schemas read with zod, as `z.fromJSONSchema` reads them: the cross-file `$ref`s of a set of schemas
 // bundled into one `$defs`, and each schema first put into a form zod reads as the draft does (`rewrite`). scripts/check.ts
-// reads the examples with it; scripts/schema-parity.ts reads the hand-written and the generated schemas with it.
+// reads the examples with it, and packages/atip/test/decoder-parity.test.ts compares the package's decoders with it.
 import { z } from "zod"
 
 export type J = string | number | boolean | null | J[] | { [key: string]: J }
