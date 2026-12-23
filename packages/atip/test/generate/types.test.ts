@@ -76,6 +76,7 @@ const CODES = [
   "aborted",
   "cut",
   "foreign",
+  "malformed",
   "network",
   "unlisted",
   "unsent",
@@ -278,8 +279,9 @@ import { createClient, type ShapesReadShapes } from "./client.ts";
 
 export const read = (shapes: ShapesReadShapes) => {
   shapes.origin satisfies { readonly kind: "gold" } | { readonly kind: "silver"; readonly since: 2024 };
-  // the arm named Unknown is left out, so kind tells the others apart
-  (shapes.shape.kind === "circle" ? shapes.shape.radius : shapes.shape.side) satisfies number;
+  // the arm named Unknown is left out, so kind tells the others apart, and a kind the client does not know from both
+  if (shapes.shape.kind === "circle") shapes.shape.radius satisfies number;
+  else if (shapes.shape.kind === "square") shapes.shape.side satisfies number;
   const [name, count] = shapes.pair;
   name satisfies string;
   count satisfies number;

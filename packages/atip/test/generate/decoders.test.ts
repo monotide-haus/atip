@@ -316,7 +316,7 @@ Reflect.set(globalThis, "eval", forbidden);
 for (const name of ["URL", "URLSearchParams", "TextEncoder", "TextDecoder"])
   Reflect.deleteProperty(globalThis, name);
 // dynamic: nothing may be loaded before the globals are gone
-const { decode } = await import("./decoders.ts");
+const { decode } = await import("./decoders.js");
 const members = JSON.parse(process.argv[2]).map((value) => decode("shapes.read", "data", value)?.member ?? null);
 process.stdout.write(JSON.stringify(members));
 `;
@@ -329,6 +329,13 @@ test("F7: the verdicts are the same without eval, Function, URL and TextDecoder"
       join(folder, "decoders.ts"),
       source.replace('from "effect";', `from ${JSON.stringify(EFFECT)};`),
     );
+    // bundled as an app ships it: the modules of Effect that hold a TextEncoder are not in it
+    const built = await Bun.build({
+      entrypoints: [join(folder, "decoders.ts")],
+      target: "browser",
+      minify: true,
+    });
+    await writeFile(join(folder, "decoders.js"), await built.outputs[0]!.text());
     await writeFile(join(folder, "bare.ts"), BARE);
     const values = [...PASSES.map(([, change]) => change), ...FAILS.map(([change]) => change)].map(
       (change) => ({ ...GOOD, ...change }),
