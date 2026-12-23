@@ -2297,9 +2297,10 @@ fn registry_problems(catalog: &Catalog, out: &mut Vec<String>) {
         ));
     }
     if catalog.warnings.iter().any(|warning| {
-        catalog.errors.iter().any(|entry| {
-            entry["code"] == warning["code"] && entry["meaning"] != warning["meaning"]
-        })
+        catalog
+            .errors
+            .iter()
+            .any(|entry| entry["code"] == warning["code"] && entry["meaning"] != warning["meaning"])
     }) {
         out.push(bad(
             REGISTRY_MEANING,

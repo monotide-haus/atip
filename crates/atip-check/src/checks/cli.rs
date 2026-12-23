@@ -1407,7 +1407,9 @@ fn no_keyed_batches(ctx: &mut Ctx<'_>, id: &str) {
         "L2.idempotency-key",
         Detail::new(
             "missing-fixture-entry",
-            format!("{id} takes a batch and idempotencyKey and the fixture lists no keyedBatches of it"),
+            format!(
+                "{id} takes a batch and idempotencyKey and the fixture lists no keyedBatches of it"
+            ),
         ),
     );
 }

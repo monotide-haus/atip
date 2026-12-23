@@ -1114,7 +1114,8 @@ fn unique_work(ctx: &mut Ctx<'_>, tasks: &[(String, String)]) {
         // the work an answer of a monitor, or of an operation that accepts work, reports
         let reported = ctx.answers.iter().filter_map(|answer| {
             let operation = answer.operation.as_deref()?;
-            let monitor = monitor_of(ctx, operation).or_else(|| monitors.get(operation).copied())?;
+            let monitor =
+                monitor_of(ctx, operation).or_else(|| monitors.get(operation).copied())?;
             Some((answer.meta()["work"]["id"].as_str()?, monitor))
         });
         let created = tasks

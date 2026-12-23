@@ -2054,9 +2054,8 @@ fn tail(request: &atip::input::Request) -> Reply {
         from = from.saturating_sub(1);
     }
     let end = limit.map_or(count, |limit| count.min(from.saturating_add(limit)));
-    let issue = |position: u64| {
-        atip::cursor::issue(OPERATION, args, &context, None, &position.to_string())
-    };
+    let issue =
+        |position: u64| atip::cursor::issue(OPERATION, args, &context, None, &position.to_string());
     let mut meta = meta(Some(OPERATION));
     let mut lines: Vec<Value> =
         vec![
