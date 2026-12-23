@@ -634,7 +634,7 @@ impl Host for Context<'_> {
             if let Ok(Some(status)) = server.child.try_wait() {
                 return Err(RunError::Spawn(format!(
                     "the server ended ({status}) before it was ready: {}",
-                    self.secrets.clean(&tail(&errors))
+                    tail(&errors, self.secrets)
                 )));
             }
             if started.elapsed() >= limit {
@@ -650,7 +650,7 @@ impl Host for Context<'_> {
                 return Err(RunError::Spawn(format!(
                     "the server was not ready within {} s: {waited}: {}",
                     limit.as_secs(),
-                    self.secrets.clean(&tail(&errors))
+                    tail(&errors, self.secrets)
                 )));
             }
             thread::sleep(Duration::from_millis(25));
@@ -785,8 +785,8 @@ impl HttpDriver {
             catalog: None,
         };
         let pool = Pool::new(lone);
-        let env = fixture.env.iter().map(|entry| (&entry.0, &entry.1));
-        let secrets = Secrets::of(serve.credentials.values(), env.chain(&serve.env));
+        let env = fixture.env.iter().map(|entry| &entry.1);
+        let secrets = Secrets::of(serve.credentials.values(), env.chain(serve.env.values()));
         if !fixture.setup.is_empty() {
             let template = runner.template_root().to_path_buf();
             let mut context = Context {

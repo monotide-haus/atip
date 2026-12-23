@@ -2155,7 +2155,7 @@ fn serve() -> Reply {
             return failure(
                 Some("serve"),
                 Error::core("INTERNAL", format!("cannot listen on {address}: {error}")),
-            )
+            );
         }
     };
     let url = match listener.local_addr() {

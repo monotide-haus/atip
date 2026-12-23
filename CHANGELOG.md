@@ -35,8 +35,8 @@ versions are at the top.
 - **A server that answers its readiness probe with a `5xx` is not ready yet.** It was taken as ready on any status. The
   checker now asks again until the time limit of the fixture, and the run that never gets another status says which.
 - **A finding about an HTTP or MCP answer that is no envelope shows what came instead:** the first 500 characters of the
-  answer and the last lines of that server's stderr, control characters escaped and the fixture's credentials and
-  secret variables taken out.
+  answer and the last lines of that server's stderr, control characters escaped. The fixture's credentials and every
+  `env` value of 8 characters or more, and the password of one that is a URL, are taken out, of startup errors too.
 
 ## The minor 2.0 of the contract (2026-12-23)
 

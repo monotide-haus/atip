@@ -68,11 +68,12 @@ impl Lent {
 pub(crate) struct Secrets(Vec<String>);
 
 impl Secrets {
-    /// The `credentials`, the token after a credential's scheme (`Bearer`) as well, and the values of the variables of
-    /// `env` that are named or shaped for a secret.
+    /// The `credentials`, the token after a credential's scheme (`Bearer`) as well, and every value the fixture gives
+    /// in `env` that is 8 characters or longer, whole, with the password of one that is a URL. A shorter value is a
+    /// switch or a number, which taken out would take half of a finding with it.
     pub(crate) fn of<'a>(
         credentials: impl IntoIterator<Item = &'a String>,
-        env: impl IntoIterator<Item = (&'a String, &'a String)>,
+        env: impl IntoIterator<Item = &'a String>,
     ) -> Secrets {
         let mut secrets: Vec<String> = Vec::new();
         for credential in credentials {
@@ -81,9 +82,12 @@ impl Secrets {
                 secrets.push(token.trim().to_string());
             }
         }
-        for (name, value) in env {
-            if atip::holds_secret(name, &Value::String(value.clone())) {
+        for value in env {
+            if value.chars().count() >= 8 {
                 secrets.push(value.clone());
+            }
+            if let Some(password) = password(value) {
+                secrets.push(password.to_string());
             }
         }
         secrets.retain(|secret| !secret.is_empty());
@@ -104,10 +108,19 @@ impl Secrets {
     }
 }
 
-/// The last lines of what a process printed, for an error or a finding.
-pub(crate) fn tail(bytes: &Mutex<Vec<u8>>) -> String {
+/// The password of `value`, where it is a URL that holds one.
+fn password(value: &str) -> Option<&str> {
+    let (_, rest) = value.split_once("://")?;
+    let authority = rest.split(['/', '?', '#']).next()?;
+    let (user, _) = authority.rsplit_once('@')?;
+    Some(user.split_once(':')?.1)
+}
+
+/// The last lines of what a process printed, for an error or a finding, the `secrets` taken out before the lines are
+/// parted, so that one that spans lines goes too.
+pub(crate) fn tail(bytes: &Mutex<Vec<u8>>, secrets: &Secrets) -> String {
     let bytes = bytes.lock().unwrap_or_else(PoisonError::into_inner);
-    let text = String::from_utf8_lossy(&bytes);
+    let text = secrets.clean(&String::from_utf8_lossy(&bytes));
     let lines: Vec<&str> = text.lines().rev().take(5).collect();
     lines.into_iter().rev().collect::<Vec<_>>().join(" | ")
 }
@@ -150,7 +163,7 @@ pub(crate) fn note_evidence(
         let start = escaped(sent.chars().take(500));
         answer.evidence = format!("; the answer starts \"{start}\"");
     }
-    let errors = secrets.clean(&tail(errors));
+    let errors = tail(errors, secrets);
     if !errors.is_empty() {
         let skipped = errors.chars().count().saturating_sub(1000);
         let last = escaped(errors.chars().skip(skipped));
@@ -413,7 +426,10 @@ impl<S: Send + Sync> Pool<S> {
         loop {
             let (number, mut server, served) = {
                 let mut running = self.lock();
-                let at = running.idle.iter().position(|&(_, kind, _)| kind == empty)?;
+                let at = running
+                    .idle
+                    .iter()
+                    .position(|&(_, kind, _)| kind == empty)?;
                 let (number, _, served) = running.idle.swap_remove(at);
                 (number, running.servers.remove(&number)?, served)
             };

@@ -200,6 +200,21 @@ fn call(params: &Value) -> Result<Value, Value> {
             }}),
         );
     }
+    // `mcpBareFailure`: the handler of `items.get` fails without an envelope, and prints on stderr the `SHOWN_…`
+    // variables it was started with, and the password of one that is a URL.
+    if seeded("mcpBareFailure") && operation == "items.get" {
+        for (name, value) in std::env::vars() {
+            if !name.starts_with("SHOWN_") {
+                continue;
+            }
+            eprintln!("{name} is {value}");
+            if let Some((user, _)) = value.split_once('@') {
+                let password = user.rsplit(':').next().unwrap_or_default();
+                eprintln!("its password is {password}");
+            }
+        }
+        return Err(atip::mcp::rpc_error(-32603, "the handler failed", None));
+    }
     match operate(&operation, &arguments) {
         Reply::One(envelope) => {
             let mut value = outgoing(&envelope);

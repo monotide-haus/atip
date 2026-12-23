@@ -426,7 +426,7 @@ impl Server {
             if inbox.closed {
                 exchange.error = Some(format!(
                     "the server's stdout ended before the response: {}",
-                    self.secrets.clean(&tail(&self.errors))
+                    tail(&self.errors, &self.secrets)
                 ));
                 break inbox.lines.len();
             }
@@ -795,8 +795,8 @@ impl McpDriver {
         let mut runner = Runner::new(bin, &setting)?.with_jobs(jobs);
         let effects = BTreeMap::new();
         let pool = Pool::new(false);
-        let env = fixture.env.iter().map(|entry| (&entry.0, &entry.1));
-        let secrets = Arc::new(Secrets::of([], env.chain(&serve.env)));
+        let env = fixture.env.iter().map(|entry| &entry.1);
+        let secrets = Arc::new(Secrets::of([], env.chain(serve.env.values())));
         if !fixture.setup.is_empty() {
             let template = runner.template_root().to_path_buf();
             let context = Context {

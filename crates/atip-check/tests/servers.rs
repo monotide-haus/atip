@@ -6,12 +6,50 @@
 mod support;
 
 use std::net::TcpListener;
+use std::path::Path;
 
 use serde_json::{json, Value};
-use support::{atip_in, check_deep_on, fixture, scratch, seeded_fake};
+use support::{atip_in, check_deep_on, fixture, scratch, seeded_fake, Output};
 
 /// How long the fake's server takes to start with `slowStart`.
 const START_MS: u64 = 100;
+
+/// [`check_deep_on`] with the fake tool's fixture as `change` leaves it.
+fn check_given(
+    dir: &Path,
+    bin: &Path,
+    level: &str,
+    binding: &str,
+    change: impl FnOnce(&mut Value),
+) -> Output {
+    let text = std::fs::read_to_string(fixture()).expect("the fixture");
+    let mut given: Value = serde_json::from_str(&text).expect("JSON");
+    change(&mut given);
+    let path = dir.join("fixture.json");
+    std::fs::write(&path, given.to_string()).expect("write the fixture");
+    let tmp = dir.join("tmp");
+    std::fs::create_dir_all(&tmp).expect("tmp");
+    atip_in(
+        dir,
+        &tmp,
+        &[
+            "check",
+            "--bin",
+            bin.to_str().expect("a UTF-8 path"),
+            "--fixture",
+            path.to_str().expect("a UTF-8 path"),
+            "--level",
+            level,
+            "--binding",
+            binding,
+            "--deep",
+            "--jobs",
+            "2",
+            "--json",
+        ],
+        None,
+    )
+}
 
 #[test]
 fn a_slow_starting_server_is_started_far_less_often_than_it_is_asked() {
@@ -112,38 +150,39 @@ fn servers_of_one_address_run_one_at_a_time() {
         .and_then(|listener| listener.local_addr())
         .expect("a free port")
         .port();
-    let text = std::fs::read_to_string(fixture()).expect("the fixture");
-    let mut given: Value = serde_json::from_str(&text).expect("JSON");
-    given["serve"]["http"]["env"]["FAKE_LISTEN"] = json!(format!("127.0.0.1:{port}"));
-    given["serve"]["http"]["url"] = json!(format!("http://127.0.0.1:{port}/fake"));
-    let path = dir.path().join("fixture.json");
-    std::fs::write(&path, given.to_string()).expect("write the fixture");
-    let tmp = dir.path().join("tmp");
-    std::fs::create_dir_all(&tmp).expect("tmp");
-    let output = atip_in(
-        dir.path(),
-        &tmp,
-        &[
-            "check",
-            "--bin",
-            bin.to_str().expect("a UTF-8 path"),
-            "--fixture",
-            path.to_str().expect("a UTF-8 path"),
-            // At L0 no check keeps a server for a later request: a kept one holds the address until the run ends.
-            "--level",
-            "L0",
-            "--binding",
-            "http",
-            "--deep",
-            "--jobs",
-            "2",
-            "--json",
-        ],
-        None,
-    );
+    // At L0 no check keeps a server for a later request: a kept one holds the address until the run ends.
+    let output = check_given(dir.path(), &bin, "L0", "http", |fixture| {
+        let http = &mut fixture["serve"]["http"];
+        http["env"]["FAKE_LISTEN"] = json!(format!("127.0.0.1:{port}"));
+        http["url"] = json!(format!("http://127.0.0.1:{port}/fake"));
+    });
     // A server started while another listened on the address logs that it could not.
     let log = std::fs::read_to_string(format!("{}.served", bin.display())).expect("the log");
     let starts = log.lines().filter(|line| *line == "start").count();
     assert!(starts > 1, "{}", output.stdout);
     assert!(!log.lines().any(|line| line == "refused"), "{log}");
+}
+
+#[test]
+fn no_finding_shows_a_value_of_the_fixture_env() {
+    let dir = scratch();
+    let bin = seeded_fake(dir.path(), &["mcpBareFailure"]);
+    // Neither name says the value is a secret, the password is shorter than 8 characters, and one value spans lines.
+    let output = check_given(dir.path(), &bin, "L1", "mcp", |fixture| {
+        let env = &mut fixture["serve"]["mcp"]["env"];
+        env["SHOWN_DSN"] = json!("postgres://fake:hunter7@db.invalid/fake");
+        env["SHOWN_PEM"] = json!("first-of-two\nsecond-of-two");
+    });
+    let check = output.check("L0.envelope");
+    let message = check["findings"][0]["message"].as_str().unwrap_or_default();
+    for part in [
+        "SHOWN_DSN is [redacted]",
+        "its password is [redacted]",
+        "SHOWN_PEM is [redacted]",
+    ] {
+        assert!(message.contains(part), "{check}");
+    }
+    for secret in ["hunter7", "first-of-two", "second-of-two"] {
+        assert!(!output.stdout.contains(secret), "{}", output.stdout);
+    }
 }
