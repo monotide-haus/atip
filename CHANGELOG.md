@@ -3,6 +3,13 @@
 What each version of the contract, the Rust crates and the TypeScript package changed, newest first. Unreleased
 versions are at the top.
 
+## TypeScript 0.14.0 (unreleased)
+
+- **`mcpHandler` takes the tool's own lines for the server's `instructions` (issue #254).** The new option
+  `instructions` is put after the library's first line, which still points at `schema`. A tool that rewrote the answer to
+  `server/discover` can drop that code. The crate needs no option: `discover_result` returns the value, and a tool adds
+  its lines to `instructions` there.
+
 ## Checker atip-check 0.16.1 (unreleased)
 
 - **Six command line checks no longer stop at the first request they can judge (issue #247).** `L0.no-prompt`,
