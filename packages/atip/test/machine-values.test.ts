@@ -239,6 +239,63 @@ describe("a key the MCP server gives", () => {
   });
 });
 
+test("an MCP party that is shown no planDigest previews and commits without one", async () => {
+  const { tool, world } = purger(join(work, "hidden"));
+  const connect = (options: Parameters<typeof mcpHandler>[1]) => {
+    const mcp = mcpHandler(tool, options);
+    return async (name: "read" | "destructive", operation: string, args: object) => {
+      const response = await mcp.handle(
+        {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name,
+            arguments: { operation, arguments: args },
+            _meta: {
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+              "io.modelcontextprotocol/clientCapabilities": {},
+            },
+          },
+        },
+        () => {},
+      );
+      // the shape of a tools/call result (ATIP-0013 1)
+      const answered = response as unknown as {
+        readonly result: { readonly structuredContent: Answered };
+      };
+      return answered.result.structuredContent;
+    };
+  };
+  const call = connect({ session: "a", hidePlanDigest: true });
+
+  const unshown = await call("destructive", "purge", { commit: true });
+  expect([unshown.error?.code, unshown.error?.field]).toEqual(["INPUT_INVALID", "/commit"]);
+  expect(JSON.stringify(unshown)).not.toContain("planDigest");
+  const preview = await call("destructive", "purge", {});
+  expect(JSON.stringify(preview)).not.toContain("planDigest");
+  // a digest sent all the same still counts
+  const given = await call("destructive", "purge", { commit: true, planDigest: "stale" });
+  expect([given.error?.code, given.error?.field]).toEqual(["PLAN_STALE", "/planDigest"]);
+  world.state += 1;
+  const stale = await call("destructive", "purge", { commit: true });
+  expect([stale.error?.code, stale.error?.field]).toEqual(["PLAN_STALE", "/commit"]);
+  expect(JSON.stringify(stale)).not.toContain("planDigest");
+  await call("destructive", "purge", {});
+  expect((await call("destructive", "purge", { commit: true })).ok).toBeTrue();
+
+  const schema = await call("read", "schema", { operation: "purge" });
+  expect(schema.ok).toBeTrue();
+  expect(JSON.stringify(schema)).not.toContain("planDigest");
+
+  // no party, so the digest is the only way to commit: it stays
+  const partyless = connect({ hidePlanDigest: true });
+  expect((await partyless("destructive", "purge", {})).data?.["planDigest"]).toBeString();
+  expect(JSON.stringify(await partyless("read", "schema", { operation: "purge" }))).toContain(
+    "planDigest",
+  );
+});
+
 test("digits and the whole identifier are one plan and one key", async () => {
   const id = "ord_01a29dde-3b1c-7c44-9f0e-5d2b8a7c1e90";
   const cancelled: Array<string> = [];

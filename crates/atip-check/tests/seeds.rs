@@ -410,6 +410,14 @@ fn a_fake_tool_that_remembers_plans_passes_and_each_flaw_of_its_memory_is_found(
             "{binding}"
         );
     }
+    // an MCP server that knows the party may show it no digest (ATIP-0041 1.7)
+    for binding in ["mcp", "cli,mcp"] {
+        assert_eq!(
+            failed(&["remembers", "digestHidden"], binding),
+            Vec::<String>::new(),
+            "{binding}"
+        );
+    }
     for (flaw, checks) in [
         // another party commits the plan it was never shown, and so changes what the first one's note is compared with
         (

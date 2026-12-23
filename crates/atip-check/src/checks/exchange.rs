@@ -490,8 +490,15 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
                 continue;
             }
             let data = preview.data().cloned().unwrap_or_default();
+            // an MCP server that knows the party may show no digest (ATIP-0041 1.7)
+            let unnamed = ctx.binding == atip::Binding::Mcp
+                && remembers
+                && data.get("planDigest").is_none()
+                && preview
+                    .next(0)
+                    .is_some_and(|step| !step.arguments.contains_key("planDigest"));
             if data["committed"] != false
-                || !data["planDigest"].is_string()
+                || (!unnamed && !data["planDigest"].is_string())
                 || !data["effects"].is_array()
             {
                 ctx.fail_at(
@@ -524,7 +531,8 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
                 );
                 continue;
             };
-            let digest = data["planDigest"].as_str().unwrap_or_default();
+            // where none is shown, the probes of a given digest make one up: a given digest still wins
+            let digest = data["planDigest"].as_str().unwrap_or("sha256:0");
             let stale = stale_digest(digest);
             let refused = ctx.send(
                 &Request::step(&commit)
@@ -591,9 +599,13 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
                     &preview,
                     &Request::new(op.clone(), preview.arguments.clone()),
                 )?;
-                let replanned = again
-                    .data()
-                    .is_some_and(|after| after["planDigest"] != data["planDigest"]);
+                let replanned = again.data().is_some_and(|after| {
+                    if unnamed {
+                        *after != data
+                    } else {
+                        after["planDigest"] != data["planDigest"]
+                    }
+                });
                 if !replanned {
                     ctx.fail_at(
                         IDS[3],
@@ -845,12 +857,15 @@ fn plan_digest(preview: &Answer) -> &str {
         .unwrap_or_default()
 }
 
-/// The commit step of the preview `request` for the plan of `digest`.
+/// The commit step of the preview `request` for the plan of `digest`, which is empty where the preview showed none: the
+/// party's note then names the plan (ATIP-0041 1.7).
 fn commit_of(request: &Request, digest: &str) -> Request {
-    request
-        .clone()
-        .with("commit", json!(true))
-        .with("planDigest", json!(digest))
+    let commit = request.clone().with("commit", json!(true));
+    if digest.is_empty() {
+        commit
+    } else {
+        commit.with("planDigest", json!(digest))
+    }
 }
 
 /// After the preview `previewed`, the commit of `keyed` commits, its repeat answers the first answer, a commit of another

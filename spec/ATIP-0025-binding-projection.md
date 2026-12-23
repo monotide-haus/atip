@@ -15,6 +15,7 @@ revisions:
   - {rev: "1.1", date: "2026-12-22", class: minor, author: atip-COL, reviewer: PendingReview, summary: "exempt built-in `schema` operation `examples` from cross-binding catalog parity because each binding's examples name operations and collections reachable on that binding (issue #200)"}
   - {rev: "1.2", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
   - {rev: "1.3", date: "2026-12-24", class: minor, author: atip-COL, reviewer: SpecTextReview, summary: "2.1: `planMemory.directory` is CLI-only, an MCP server that gives idempotency keys omits the `idempotencyKey` argument, and two bindings may differ in a commit step and in the answer to a commit without `planDigest` (1.1, issue #262)"}
+  - {rev: "1.4", date: "2026-12-24", class: minor, author: atip-COL, reviewer: SpecTextReview, summary: "2.1: an MCP server may leave `planDigest` out of what it shows a party whose plan it remembers, in its catalog and in a preview's data (1.1, 2.1, ATIP-0041 1.7, issue #267)"}
 ---
 
 # ATIP-0025: Binding projection
@@ -32,8 +33,8 @@ server gives keys), apart from the `examples` of the built-in `schema` operation
 operations and collections reachable on that binding). The same request (`{operation, arguments}`) in the same state MUST
 answer the same envelope on both bindings, apart from the values that differ between two runs of that request on one
 binding (an id or a time the tool makes), the `planDigest` of a commit step, which is left out where the plan was
-remembered for the party, and the answer to a commit without `planDigest` where one binding knows the party and the other
-does not (ATIP-0041 1.6). A binding's own framing of the answer (an exit status, an HTTP status and the
+remembered for the party, `data.planDigest` where an MCP server does not show it to that party (ATIP-0041 1.7), and the
+answer to a commit without `planDigest` where one binding knows the party and the other does not (ATIP-0041 1.6). A binding's own framing of the answer (an exit status, an HTTP status and the
 four top-level RFC 9457 problem members of ATIP-0015 1.1, an MCP task wrapper, a stream frame) is not
 part of the envelope.
 
@@ -55,6 +56,8 @@ binding, and the `binding` of its `tree` (ATIP-0022 3.1) is the binding that ser
   and omitted on HTTP and MCP.
 - An MCP server that gives idempotency keys itself (ATIP-0043 1 step 9) omits the `idempotencyKey` argument from every
   operation of its catalog, from its `Input` schema and from its examples.
+- An MCP server that knows the party of a connection MAY leave `planDigest` out of the catalog that connection is shown,
+  for the operations that declare `planMemory` (ATIP-0041 1.7). A catalog shown to no one party keeps it.
 
 Nothing else filters a catalog.
 

@@ -1811,15 +1811,22 @@ fn notes() -> &'static str {
     }
 }
 
+/// Seeded `digestHidden` (with `remembers`), which breaks no rule: the MCP server takes its connection for a party and
+/// shows it no `planDigest` (ATIP-0041 1.7).
+fn hides_digest() -> bool {
+    seeded("digestHidden") && matches!(SERVING.get(), Some(Serving::Mcp))
+}
+
 /// The note of the plan of `below` shown to the party `FAKE_SESSION` names; `None` where nothing is remembered. No server
-/// of the fake tool is told a party.
+/// of the fake tool is told a party but the MCP server of `digestHidden`.
 fn note_of(below: u64) -> Option<PathBuf> {
     if !seeded("remembers") {
         return None;
     }
     let party = std::env::var("FAKE_SESSION")
         .ok()
-        .filter(|party| !party.is_empty())?;
+        .filter(|party| !party.is_empty())
+        .or_else(|| hides_digest().then(|| "connection".to_string()))?;
     // seeded: every named party reads and writes one note
     let party = if seeded("noteShared") {
         "any".to_string()
@@ -1869,14 +1876,20 @@ fn purge(request: &atip::input::Request) -> Reply {
             .and_then(|note| std::fs::read_to_string(note).ok())
         else {
             let preview = atip::plan::preview_step(OPERATION, &carried);
-            return Reply::One(Envelope::failure(
-                Error::core(
-                    "INPUT_INVALID",
+            // a party that is shown no digest is told of none (ATIP-0041 1.7)
+            let (message, field) = if hides_digest() {
+                ("commit needs a preview that was shown to you", "/commit")
+            } else {
+                (
                     "commit without planDigest needs a preview that was shown to you",
+                    "/planDigest",
                 )
-                .reason("CONSTRAINT")
-                .field("/planDigest")
-                .hint(atip::Hint::from(preview.clone())),
+            };
+            return Reply::One(Envelope::failure(
+                Error::core("INPUT_INVALID", message)
+                    .reason("CONSTRAINT")
+                    .field(field)
+                    .hint(atip::Hint::from(preview.clone())),
                 meta(Some(OPERATION)).next(preview),
             ));
         };
@@ -1913,7 +1926,7 @@ fn purge(request: &atip::input::Request) -> Reply {
             return Reply::One(Envelope::failure(error, meta));
         }
     };
-    let data = serde_json::to_value(if commit { preview.committed() } else { preview })
+    let mut data = serde_json::to_value(if commit { preview.committed() } else { preview })
         .unwrap_or_default();
     if commit {
         // the note is taken as the work begins
@@ -1940,6 +1953,9 @@ fn purge(request: &atip::input::Request) -> Reply {
                 .is_ok();
         if written && !seeded("digestInStep") {
             step.arguments.remove("planDigest");
+            if hides_digest() && let Some(data) = data.as_object_mut() {
+                data.remove("planDigest");
+            }
         }
     }
     Reply::One(Envelope::success(data, meta(Some(OPERATION)).next(step)))

@@ -12,6 +12,7 @@ import {
   expectedAt,
   impliedCodes,
   search,
+  withoutPlanDigest,
 } from "./catalog.ts";
 import {
   conditionOf,
@@ -32,7 +33,15 @@ import {
 } from "./fields.ts";
 import { fingerprintOf, planPayload, samePayload } from "./idempotency.ts";
 import { propertySchema, valueSchema } from "./input.ts";
-import { isJson, isJsonObject, type Json, type JsonObject, pointer, sortedJson } from "./json.ts";
+import {
+  isJson,
+  isJsonObject,
+  type Json,
+  type JsonObject,
+  omitKeys,
+  pointer,
+  sortedJson,
+} from "./json.ts";
 import {
   Answer,
   type AnswerExtras,
@@ -101,6 +110,11 @@ export interface RequestContext {
 export interface HostContext extends RequestContext {
   /** The request's `x-request-id` as `requestMeta` gave it, for an `UndeclaredFailure`. */
   readonly requestId?: string;
+  /**
+   * The connection's party is known and its server does not show it `planDigest`, for the operations that remember plans
+   * (ATIP-0041 1.7).
+   */
+  readonly planDigestHidden?: boolean;
 }
 
 /** The envelope (ATIP-0001 1). */
@@ -1253,9 +1267,9 @@ const noteOf = (
 };
 
 /**
- * The answer of a successful preview once its plan is the party's note: its commit step leaves `planDigest` out. A
- * request with `cursor` changes no note, so its step does that only when the note holds this plan already. A store that
- * cannot leaves the step whole.
+ * The answer of a successful preview once its plan is the party's note: its commit step leaves `planDigest` out, and
+ * where the party is not shown it (`hidden`) so does its data. A request with `cursor` changes no note, so it does that
+ * only when the note holds this plan already. A store that cannot leaves the answer whole.
  */
 const remembered = async (
   note: Note,
@@ -1263,6 +1277,7 @@ const remembered = async (
   cursor: unknown,
   envelope: Envelope,
   context: OperationContext<unknown>,
+  hidden: boolean,
 ): Promise<Envelope> => {
   try {
     if (cursor === undefined) await note.store.write(note.key, digest);
@@ -1276,7 +1291,11 @@ const remembered = async (
   const [step, ...rest] = meta["next"] as [JsonObject, ...Array<JsonObject>];
   const carried = step["arguments"] as JsonObject;
   const { planDigest: _digest, ...args } = carried;
-  return { ...envelope, meta: { ...meta, next: [{ ...step, arguments: args }, ...rest] } };
+  return {
+    ...envelope,
+    ...(hidden ? { data: omitKeys(envelope["data"] as JsonObject, ["planDigest"]) } : {}),
+    meta: { ...meta, next: [{ ...step, arguments: args }, ...rest] },
+  };
 };
 
 /** What an `INTERNAL` answer says when the store of notes failed before this request ran anything. */
@@ -1310,13 +1329,19 @@ const execute = async (
   const preview = withoutCommit(validated.echo);
   // the first page of a new plan: the cursor of the plan that is gone resumes nothing (ATIP-0041 1.3)
   const first = Object.fromEntries(Object.entries(preview).filter(([name]) => name !== "cursor"));
+  const commit = values["commit"] === true;
+  const given = values["planDigest"] as string | undefined;
+  // the party is not shown a digest, unless it sent one all the same (ATIP-0041 1.7)
+  const hidden =
+    hosts.get(context)?.planDigestHidden === true && operation.document["planMemory"] !== undefined;
+  const unnamed = hidden && given === undefined;
   /** A refusal of the commit that leads to a new preview. */
   const again = (
     code: "PLAN_STALE" | "INPUT_INVALID",
     message: string,
-    field = "/planDigest",
+    field = unnamed ? "/commit" : "/planDigest",
   ): Ran => {
-    const text = "preview again for a new digest";
+    const text = unnamed ? "preview again" : "preview again for a new digest";
     const failure = failureOf(code, {
       message,
       ...(code === "INPUT_INVALID" ? { reason: "CONSTRAINT" } : {}),
@@ -1331,9 +1356,12 @@ const execute = async (
     };
   };
   const nothingShown = (): Ran =>
-    again("INPUT_INVALID", "commit without planDigest needs a preview that was shown to you");
-  const commit = values["commit"] === true;
-  const given = values["planDigest"] as string | undefined;
+    again(
+      "INPUT_INVALID",
+      unnamed
+        ? "commit needs a preview that was shown to you"
+        : "commit without planDigest needs a preview that was shown to you",
+    );
   const note = noteOf(core, catalog, id, validated, context);
   let shown = given;
   // only an operation that remembers plans passes its constraints with a commit and no digest
@@ -1379,7 +1407,14 @@ const execute = async (
     if (note === undefined || previewed.envelope["ok"] !== true) return previewed;
     return {
       ...previewed,
-      envelope: await remembered(note, digest, values["cursor"], previewed.envelope, context),
+      envelope: await remembered(
+        note,
+        digest,
+        values["cursor"],
+        previewed.envelope,
+        context,
+        hidden,
+      ),
     };
   }
   if (shown !== digest)
@@ -1715,6 +1750,20 @@ const schemaAnswer = (core: Core, catalog: Catalog, args: JsonObject): Answer_ =
   return answer(catalog.tree);
 };
 
+/** `refused` without `planDigest` among the argument names it lists (ATIP-0041 1.7). */
+const unlisted = (refused: Envelope): Envelope => {
+  const error = refused["error"] as JsonObject;
+  const names = ["expected", "suggestions"].flatMap((member) => {
+    const list = error[member];
+    return Array.isArray(list)
+      ? [[member, list.filter((name: Json) => name !== "planDigest")] as const]
+      : [];
+  });
+  return names.length === 0
+    ? refused
+    : { ...refused, error: { ...error, ...Object.fromEntries(names) } };
+};
+
 /** The cursor of `skills.list` at `offset`: base64url of `skill:<offset>`, without padding. */
 const skillCursor = (offset: number): string =>
   Buffer.from(`skill:${offset}`).toString("base64url");
@@ -1894,8 +1943,14 @@ export const handle = async (
   );
   if (large !== undefined) return single(large);
   const checked = validate(catalog, operation, document, context.filled);
-  if (checked instanceof ToolFailure)
-    return single(failureEnvelope(core, id, schemaVersionOf(operation), checked));
+  if (checked instanceof ToolFailure) {
+    const refused = failureEnvelope(core, id, schemaVersionOf(operation), checked);
+    return single(
+      context.planDigestHidden === true && operation.document["planMemory"] !== undefined
+        ? unlisted(refused)
+        : refused,
+    );
+  }
   const asking = {
     operation: id,
     binding: catalog.binding,
@@ -1918,7 +1973,12 @@ export const handle = async (
     );
     if (refused !== undefined) return single(operationFailure(core, operation, validated, refused));
   }
-  if (id === "schema") return schemaAnswer(core, catalog, validated.echo);
+  if (id === "schema")
+    return schemaAnswer(
+      core,
+      context.planDigestHidden === true ? withoutPlanDigest(catalog) : catalog,
+      validated.echo,
+    );
   if (id === "skills.list") return single(skillsListAnswer(core, catalog, operation, validated));
   if (id === "skills.get") return single(skillsGetAnswer(core, catalog, operation, validated));
   if (validated.echo["cursor"] === "") {

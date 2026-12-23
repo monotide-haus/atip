@@ -309,8 +309,8 @@ of ATIP-0025 2.1 are made (apart from the `examples` of the built-in `schema` op
 collections reachable on that binding), and the same envelope to the same request apart from what differs between two runs.
 
 - `L1.parity-catalog` compares the operation documents both catalogs hold, each read with the removals of ATIP-0025 2.1
-  made (no argument's `cli`, no `input.batch` or `input.maxItems`, no batch or artifact output) and with `examples` omitted
-  on `schema` alone. An operation one catalog leaves out (such as one with a `path` argument over a remote transport or
+  made (no argument's `cli`, no `input.batch` or `input.maxItems`, no batch or artifact output; no `idempotencyKey` or
+  `planDigest` where the MCP server leaves it out) and with `examples` omitted on `schema` alone. An operation one catalog leaves out (such as one with a `path` argument over a remote transport or
   outside a binding's allowlist) is not compared; the report notes it.
 - `L1.parity-answers` sends each request the fixture lists to succeed (`ok`, `paged`, `preview`, the `async` start) of
   an operation both hold, once on each binding, each in a copy no request has changed. Two envelopes that differ are
@@ -528,7 +528,7 @@ only".
 | Id | | Mode | Group | Pass when | Rules |
 |---|---|---|---|---|---|
 | L2.help-guide | M | I | CLI only | the first line of `--help` also names `<tool> skills list` and `<tool> skills get <ID>` | ATIP-0035 1.3 |
-| L2.destructive-preview | M | D | Destructive | a preview answers its plan and changes nothing; with `planMemory` it writes under its `directory` alone, its commit step may leave `planDigest` out, and on the CLI the step of a preview for a named party does | ATIP-0041 1.1 |
+| L2.destructive-preview | M | D | Destructive | a preview answers its plan and changes nothing; with `planMemory` it writes under its `directory` alone, its commit step may leave `planDigest` out, and on the CLI the step of a preview for a named party does; over MCP such a preview may answer no `data.planDigest` either (ATIP-0041 1.7) | ATIP-0041 1.1 |
 | L2.destructive-stale | M | D | Destructive | the commit step with a digest changed by one character is `PLAN_STALE`, leading with the preview; with `planMemory`, on the CLI, a commit without the digest of a plan another party has since changed is `PLAN_STALE` at `/commit` | ATIP-0041 1.3 |
 | L2.destructive-half | M | D | Destructive | half a commit (`commit` without `planDigest`, or the reverse) is refused; with `planMemory`, on the CLI, a commit without the digest is refused before any preview, after another party's, with no party named, and a second time on one preview | ATIP-0041 1.3 |
 | L2.destructive-commit | M | D | Destructive | the commit step commits and its effects happen: files change, or the same preview after it answers another plan; with `planMemory`, on the CLI, the party of a preview commits without the digest | ATIP-0041 1.3 |

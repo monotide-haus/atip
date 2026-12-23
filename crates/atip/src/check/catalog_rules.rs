@@ -1809,13 +1809,17 @@ pub fn catalog_problems(catalog: &Catalog) -> Vec<String> {
                 ));
             }
         }
-        if effect == "destructive" && !(has_name("commit") && has_name("planDigest")) {
+        // an MCP server that knows the party may leave the digest out where plans are remembered (ATIP-0041 1.7)
+        let unnamed = catalog.binding() == "mcp"
+            && operation["planMemory"].is_object()
+            && !has_name("planDigest");
+        if effect == "destructive" && !(has_name("commit") && (has_name("planDigest") || unnamed)) {
             out.push(bad(
                 COMMIT,
                 format!("{at}: a destructive operation takes commit and planDigest (ATIP-0041 1)"),
             ));
         }
-        if has_name("commit") != has_name("planDigest") {
+        if has_name("commit") != has_name("planDigest") && !unnamed {
             out.push(bad(
                 COMMIT,
                 format!("{at}: commit and planDigest come together"),
