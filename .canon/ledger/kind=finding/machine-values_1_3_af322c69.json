@@ -1,0 +1,34 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "DecoderReview",
+    "role": "reviewer"
+  },
+  "at": "2026-12-23T15:52:38.953157696Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "machine-values",
+  "code_tree": "7ac15bbdc53549b8b307b2acb1feb9f2e4dff4a3",
+  "digest": "sha256:c3448af13439e9f28014c99620a57f872d39fb4c7d68a68adb5978c5cc44676b",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "The caller is the authenticated caller. On the CLI it is the session identity the tool documents. An HTTP or MCP deployment with no authenticated caller remembers nothing, except an MCP server over stdio, which has one caller.",
+    "prefix": "ares one, ATIP-0043 1 step 7).\n\n",
+    "suffix": "\n\n`commit: true` without `planDi"
+  },
+  "file_ref": ".canon/changes/machine-values/brief.md:60",
+  "introduced_by": "8562b85c193c77a7539ad8d97cc148a14816373e",
+  "kind": "finding",
+  "resolution_code_tree": "3b587f3c50110a10d33d4cd51c34361d68243d0a",
+  "resolution_sha": "481551b72b4b979449f18934186c28f5a749ceb0",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAHSC7GSE7R9CWXZ8J5T4TJF",
+  "reviewed_sha": "8562b85c193c77a7539ad8d97cc148a14816373e",
+  "reviewer": "DecoderReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "P2: the CLI session identity is not defined enough to check: no rule when the host gives none, so a tool may fall back to a constant, the user or the directory and every process is one caller; the foreign-session probe sets the variable and never unsets it. Fix: it comes from the host, never from an argument or a default; absent means remember nothing and keep planDigest in meta.next; probe the unset case.",
+  "worktree_dirty": true
+}

@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "DecoderReview",
+    "role": "reviewer"
+  },
+  "at": "2026-12-23T15:53:14.049650272Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "machine-values",
+  "code_tree": "c667a2fc71ac14b37f07fcbf66125ae23ce31213",
+  "digest": "sha256:8b72005aeb3a7e2ec0b391224730e390e31428e4f8cb738e564a5a9ed09a96bd",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "An argument that names a stored thing by such a value may accept eight or more digits; the whole value still works and always wins. The tool resolves digits before anything else reads the argument. Digits that fit two things the caller may see are refused before any effect, `INPUT_INVALID`, reason `INVALID_VALUE`, with longer digits for each in `expected`. A short form proves nothing: `planDigest`, signatures, pins and credentials are compared whole.",
+    "prefix": "s. JSON keeps the whole value.\n\n",
+    "suffix": "\n\nThe libraries, TypeScript and "
+  },
+  "file_ref": ".canon/changes/machine-values/brief.md:98",
+  "introduced_by": "b976bdbbed866094e0bce69aaab41c284829ac2d",
+  "kind": "finding",
+  "review_id": "01MAHSPJR2C5R3KAWMMV7AJQHP",
+  "reviewed_sha": "b976bdbbed866094e0bce69aaab41c284829ac2d",
+  "reviewer": "DecoderReview",
+  "round": 2,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "P2: resolving digits before anything else reads the argument breaks the replay: a repeat of a keyed delete or commit given with digits, after the thing is gone, resolves to nothing and answers unknown instead of the first answer (ATIP-0043 1 step 3, F3). Fix: say a repeat needs the whole value, or how digits are replayed.",
+  "worktree_dirty": true
+}
