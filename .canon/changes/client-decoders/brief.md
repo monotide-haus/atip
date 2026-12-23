@@ -160,8 +160,8 @@ An event is checked before it is yielded. At the first that fails, the client ca
 
 In answer types, a union selected by a member gets one more arm: that member alone, typed `Unlisted`.
 
-- `Unlisted` is exported by `@monotide/atip/client`: a `string` with a required brand on a `unique symbol`. No value the client knows is one.
-- A `switch` on the member narrows the known arms as today. Its `default` holds the new arm, so an exhaustiveness check does not compile until the caller handles it.
+- `Unlisted` is exported by `@monotide/atip/client`: a string literal type of its own that equals none of the known values, so both `switch` and `===` narrow.
+- The known arms narrow as today. The `default` of a `switch` holds the new arm, so an exhaustiveness check does not compile until the caller handles it.
 - The arm is there with and without `decode`, since such a value arrives either way. It replaces the choice of the change `typescript-client` to type the union without the document's `Unknown` arm.
 - Input types print the closed union. A named type that both an input and an answer use keeps its name for the answer. Where the two differ, the input is a closed `<Name>Input`.
 - Enums stay typed closed, as ATIP-0052 1.1 has them. An unknown value reaches the caller as it is.
@@ -188,7 +188,7 @@ Cost: a caller that assigns such a union to a closed type of its own no longer c
 | F3 | an extra member at every depth, an unknown enum value, an integer past 2^53 and an unknown union kind reach the caller deep-equal to what was sent; the kind also from an `anyOf` union that the document does not mark | a known kind without a required member is `malformed`, in `anyOf` as in `oneOf`, and passes neither as an unknown kind nor as another arm; so is a string where an object is declared, with members or without |
 | F4 | the failure holds the operation and the pointer of the member, also inside a nullable object and inside the arm a selector names, and reaches `onFailure` once | a secret string in a member of the wrong type appears in no field of the failure; a `decode` that throws answers a failure and rejects nothing |
 | F5 | good events and a good end pass | a wrong third event: two are yielded, the request is cancelled and `end()` names the member; wrong end data makes `end()` `malformed` |
-| F6 | a `switch` on the kind of a `oneOf` or `anyOf` union narrows each known arm to its members | an exhaustiveness check that leaves out the new arm fails the type check; an input union has no such arm, also where an answer uses the same named type |
+| F6 | a `switch` or `===` on the kind of a `oneOf` or `anyOf` union narrows each known arm to its members | an exhaustiveness check that leaves out the new arm fails the type check; an input union has no such arm, also where an answer uses the same named type |
 | F7 | the cases of F2 to F5 pass without `URL`, `TextDecoder` and the other globals the client does without, and with `eval` and `Function` disabled | a schema constructor inside a function body of the generated file, a `suspend` thunk that does more than return a constant, or code built at run time fails the test |
 
 ## Questions and assumptions
