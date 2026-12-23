@@ -9,7 +9,6 @@
     "title",
     "rows"
   ],
-  "additionalProperties": false,
   "properties": {
     "$schema": {
       "type": "string"
@@ -38,7 +37,6 @@
             "anchor",
             "form"
           ],
-          "additionalProperties": false,
           "properties": {
             "document": {
               "type": "string",
@@ -59,11 +57,11 @@
               "type": "string",
               "minLength": 1
             }
-          }
+          },
+          "additionalProperties": false
         },
         {
           "type": "array",
-          "minItems": 2,
           "items": {
             "type": "object",
             "required": [
@@ -71,7 +69,6 @@
               "anchor",
               "form"
             ],
-            "additionalProperties": false,
             "properties": {
               "document": {
                 "type": "string",
@@ -92,14 +89,15 @@
                 "type": "string",
                 "minLength": 1
               }
-            }
-          }
+            },
+            "additionalProperties": false
+          },
+          "minItems": 2
         }
       ]
     },
     "columns": {
       "type": "array",
-      "minItems": 1,
       "items": {
         "type": "object",
         "required": [
@@ -107,7 +105,6 @@
           "member",
           "format"
         ],
-        "additionalProperties": false,
         "properties": {
           "header": {
             "type": "string",
@@ -128,8 +125,10 @@
               "status-line"
             ]
           }
-        }
-      }
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1
     },
     "grouped": {
       "type": "boolean"
@@ -140,7 +139,6 @@
         "file",
         "export"
       ],
-      "additionalProperties": false,
       "properties": {
         "file": {
           "type": "string",
@@ -150,7 +148,8 @@
           "type": "string",
           "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
         }
-      }
+      },
+      "additionalProperties": false
     },
     "rows": {
       "type": "array",
@@ -159,22 +158,27 @@
       }
     }
   },
+  "additionalProperties": false,
   "allOf": [
     {
       "if": {
+        "type": "object",
+        "required": [
+          "registry"
+        ],
         "properties": {
           "registry": {
             "const": "reserved-arguments"
           }
-        },
-        "required": [
-          "registry"
-        ]
+        }
       },
       "then": {
+        "type": "object",
         "properties": {
           "rows": {
+            "type": "array",
             "items": {
+              "type": "object",
               "required": [
                 "data"
               ],
@@ -190,19 +194,23 @@
     },
     {
       "if": {
+        "type": "object",
+        "required": [
+          "registry"
+        ],
         "properties": {
           "registry": {
             "const": "meta-members"
           }
-        },
-        "required": [
-          "registry"
-        ]
+        }
       },
       "then": {
+        "type": "object",
         "properties": {
           "rows": {
+            "type": "array",
             "items": {
+              "type": "object",
               "required": [
                 "data"
               ],
@@ -218,19 +226,23 @@
     },
     {
       "if": {
+        "type": "object",
+        "required": [
+          "registry"
+        ],
         "properties": {
           "registry": {
             "const": "conditions"
           }
-        },
-        "required": [
-          "registry"
-        ]
+        }
       },
       "then": {
+        "type": "object",
         "properties": {
           "rows": {
+            "type": "array",
             "items": {
+              "type": "object",
               "required": [
                 "data"
               ],
@@ -246,19 +258,23 @@
     },
     {
       "if": {
+        "type": "object",
+        "required": [
+          "registry"
+        ],
         "properties": {
           "registry": {
             "const": "core-codes"
           }
-        },
-        "required": [
-          "registry"
-        ]
+        }
       },
       "then": {
+        "type": "object",
         "properties": {
           "rows": {
+            "type": "array",
             "items": {
+              "type": "object",
               "required": [
                 "data"
               ],
@@ -274,19 +290,23 @@
     },
     {
       "if": {
+        "type": "object",
+        "required": [
+          "registry"
+        ],
         "properties": {
           "registry": {
             "const": "reasons"
           }
-        },
-        "required": [
-          "registry"
-        ]
+        }
       },
       "then": {
+        "type": "object",
         "properties": {
           "rows": {
+            "type": "array",
             "items": {
+              "type": "object",
               "required": [
                 "data"
               ],
@@ -302,19 +322,23 @@
     },
     {
       "if": {
+        "type": "object",
+        "required": [
+          "registry"
+        ],
         "properties": {
           "registry": {
             "const": "unknown-values"
           }
-        },
-        "required": [
-          "registry"
-        ]
+        }
       },
       "then": {
+        "type": "object",
         "properties": {
           "rows": {
+            "type": "array",
             "items": {
+              "type": "object",
               "required": [
                 "data"
               ],
@@ -330,19 +354,23 @@
     },
     {
       "if": {
+        "type": "object",
+        "required": [
+          "registry"
+        ],
         "properties": {
           "registry": {
             "const": "cli-flags"
           }
-        },
-        "required": [
-          "registry"
-        ]
+        }
       },
       "then": {
+        "type": "object",
         "properties": {
           "rows": {
+            "type": "array",
             "items": {
+              "type": "object",
               "required": [
                 "data"
               ],
@@ -358,19 +386,23 @@
     },
     {
       "if": {
+        "type": "object",
+        "required": [
+          "registry"
+        ],
         "properties": {
           "registry": {
             "const": "http-status"
           }
-        },
-        "required": [
-          "registry"
-        ]
+        }
       },
       "then": {
+        "type": "object",
         "properties": {
           "rows": {
+            "type": "array",
             "items": {
+              "type": "object",
               "required": [
                 "data"
               ],
@@ -386,19 +418,23 @@
     },
     {
       "if": {
+        "type": "object",
+        "required": [
+          "registry"
+        ],
         "properties": {
           "registry": {
             "const": "catalog-rules"
           }
-        },
-        "required": [
-          "registry"
-        ]
+        }
       },
       "then": {
+        "type": "object",
         "properties": {
           "rows": {
+            "type": "array",
             "items": {
+              "type": "object",
               "required": [
                 "data"
               ],
@@ -423,7 +459,6 @@
         "stability",
         "levels"
       ],
-      "additionalProperties": false,
       "properties": {
         "key": {
           "type": "string",
@@ -455,12 +490,12 @@
         },
         "levels": {
           "type": "object",
-          "additionalProperties": false,
           "patternProperties": {
             "^(alpha|beta|stable|deprecated|removed)$": {
               "$ref": "#/$defs/level"
             }
-          }
+          },
+          "additionalProperties": false
         },
         "replaced-by": {
           "type": "string",
@@ -469,7 +504,8 @@
         "data": {
           "type": "object"
         }
-      }
+      },
+      "additionalProperties": false
     },
     "level": {
       "type": "object",
@@ -477,7 +513,6 @@
         "date",
         "rev"
       ],
-      "additionalProperties": false,
       "properties": {
         "date": {
           "type": "string",
@@ -487,7 +522,8 @@
           "type": "string",
           "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
         }
-      }
+      },
+      "additionalProperties": false
     },
     "data-reserved-arguments": {
       "type": "object",
@@ -496,7 +532,6 @@
         "meaning",
         "control"
       ],
-      "additionalProperties": false,
       "properties": {
         "value": {
           "type": "string"
@@ -507,7 +542,8 @@
         "control": {
           "type": "boolean"
         }
-      }
+      },
+      "additionalProperties": false
     },
     "data-meta-members": {
       "type": "object",
@@ -515,7 +551,6 @@
         "present",
         "meaning"
       ],
-      "additionalProperties": false,
       "properties": {
         "present": {
           "type": "string"
@@ -523,7 +558,8 @@
         "meaning": {
           "type": "string"
         }
-      }
+      },
+      "additionalProperties": false
     },
     "data-conditions": {
       "type": "object",
@@ -533,7 +569,6 @@
         "operation",
         "caller"
       ],
-      "additionalProperties": false,
       "properties": {
         "refused": {
           "type": "boolean"
@@ -547,7 +582,8 @@
         "caller": {
           "type": "string"
         }
-      }
+      },
+      "additionalProperties": false
     },
     "data-core-codes": {
       "type": "object",
@@ -557,7 +593,6 @@
         "retryable",
         "when"
       ],
-      "additionalProperties": false,
       "properties": {
         "condition": {
           "type": [
@@ -575,7 +610,8 @@
         "when": {
           "type": "string"
         }
-      }
+      },
+      "additionalProperties": false
     },
     "data-reasons": {
       "type": "object",
@@ -584,7 +620,6 @@
         "qualifier",
         "text"
       ],
-      "additionalProperties": false,
       "properties": {
         "code": {
           "type": "string",
@@ -596,7 +631,8 @@
         "text": {
           "type": "string"
         }
-      }
+      },
+      "additionalProperties": false
     },
     "data-unknown-values": {
       "type": "object",
@@ -604,7 +640,6 @@
         "in",
         "caller"
       ],
-      "additionalProperties": false,
       "properties": {
         "in": {
           "type": "string"
@@ -612,7 +647,8 @@
         "caller": {
           "type": "string"
         }
-      }
+      },
+      "additionalProperties": false
     },
     "data-cli-flags": {
       "type": "object",
@@ -621,7 +657,6 @@
         "role",
         "input"
       ],
-      "additionalProperties": false,
       "properties": {
         "operand": {
           "type": "string"
@@ -632,7 +667,8 @@
         "input": {
           "type": "string"
         }
-      }
+      },
+      "additionalProperties": false
     },
     "data-http-status": {
       "type": "object",
@@ -643,7 +679,6 @@
         "phrase",
         "headers"
       ],
-      "additionalProperties": false,
       "properties": {
         "outcome": {
           "type": "string"
@@ -663,7 +698,8 @@
         "headers": {
           "type": "string"
         }
-      }
+      },
+      "additionalProperties": false
     },
     "data-catalog-rules": {
       "type": "object",
@@ -671,7 +707,6 @@
         "number",
         "title"
       ],
-      "additionalProperties": false,
       "properties": {
         "number": {
           "type": "integer"
@@ -679,7 +714,8 @@
         "title": {
           "type": "string"
         }
-      }
+      },
+      "additionalProperties": false
     }
   }
 }

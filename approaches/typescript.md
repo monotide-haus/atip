@@ -1,6 +1,6 @@
 # TypeScript, Effect 4, zod and Effect Schema: one core across CLI, HTTP and MCP
 
-Not normative. How `@monotide/atip` 0.10.1 (`packages/atip`) implements `atip/2` (contract version `2.0`) for
+Not normative. How `@monotide/atip` 0.11.0 (`packages/atip`) implements `atip/2` (contract version `2.0`) for
 TypeScript tools built on Effect 4, with operation schemas in zod 4 or Effect Schema. Normative rules live in
 `spec/core.md` (`core`), `spec/binding-cli.md` (`binding-cli`), `spec/binding-http.md` (`binding-http`),
 `spec/binding-mcp.md` (`binding-mcp`), and the numbered specifications of `spec/`, among them `spec/ATIP-0020-argument-domains.md`
@@ -14,10 +14,11 @@ description (`valueType`, `required`, `default`, `domain`, CLI flags) and once i
 side drifts, callers that trust `schema` construct requests the handler refuses, or the handler accepts values the
 published schema says are invalid.
 
-In `@monotide/atip` 0.10.1, each operation is declared once with `defineOperation(spec, handler)`. Its `input` is a zod
+In `@monotide/atip` 0.11.0, each operation is declared once with `defineOperation(spec, handler)`. Its `input` is a zod
 object (`z.object`) or an Effect Schema struct (`Schema.Struct`), one member per named argument (`ATIP-0019 1.1`); its
 outputs are zod schemas, Effect schemas or JSON Schemas as they stand ([D51](../decisions/D51-schema-libraries.md)). The
-wire shapes of the package itself (`Wire`) stay in zod ([D47](../decisions/D47-zod.md)). Effect 4 is used where
+wire shapes of the package itself (`Wire`) are declared in Effect Schema in `src/wire/`, and the files of `schema/` are
+generated from them ([D68](../decisions/D68-schemas-from-declarations.md)). Effect 4 is also used where
 execution needs typed error channels and effects: a handler returns
 `Effect.Effect<D | Answer<D>, FailureOf<E> | CoreFailure>`, so failing with an error code absent from `errors` (other
 than a core code in `CoreErrors`) is a compile-time type error (`test/define-types.test.ts`). The handler's arguments
@@ -509,10 +510,9 @@ its world and idempotency keys as files in the working directory) and `test/serv
    `schema-<kind>-acme*.json` file in `examples/core/` (`tree`, `collection`, `operation`, `schemas`, `errors`, `error`,
    `warnings`, `warning`) and asserts exact structural JSON equality. For the Effect acme, `EFFECT_OUTPUT_SCHEMAS`
    lists every place where its published output schemas word the recorded ones differently.
-3. **Wire parity (`test/wire-parity.test.ts`).** Bundles `schema/*.schema.json`, compiles them through
-   `z.fromJSONSchema`, runs `scripts/check.ts`, and verifies that the hand-written zod shapes in `src/wire.ts` (`Wire`)
-   and `@monotide/atip/validate` reach the exact same pass/fail verdict on every valid and invalid document across
-   `examples/{core,cli,http,mcp}` ([D47](../decisions/D47-zod.md)).
+3. **Decoder parity (`test/decoder-parity.test.ts`).** Holds the Effect decoder of each wire shape in `src/wire/` to the
+   verdict of its published file in `schema/`. It compares the two on every example, on one-step changes of the
+   examples, and for each definition by itself ([D68](../decisions/D68-schemas-from-declarations.md)).
 4. **Adapter edge cases (`test/adapters.test.ts`).** Covers CLI `--input` framing, control arguments inside `--input`,
    argv/`--input` conflicts, comma lists, constraints, NDJSON batches on stdin, `--input -` on a TTY, `--help` and
    `--version` in text and `--json` modes, HTTP body size limits, MCP framing errors and stdio transport, and package-computed

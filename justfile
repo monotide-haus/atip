@@ -47,7 +47,7 @@ fmt:
 fmt-check:
     cargo fmt --all --check
 
-# The examples against the schemas, the schema copy of the crate, the plan digest vectors and the Rust column of the pattern record.
+# The examples against the schemas, the schema files against their declarations, the plan digest vectors and the Rust column of the pattern record.
 validate:
     scripts/validate.sh
 

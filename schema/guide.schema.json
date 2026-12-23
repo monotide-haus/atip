@@ -4,13 +4,36 @@
   "title": "atip/2 `skills.get` data",
   "description": "The `data` of the guide operation `skills.get` (core: the guide), on every binding. `skills.list` answers `{items: [{id, description}]}` with `meta.page`.",
   "type": "object",
-  "required": ["id", "description", "text"],
+  "required": [
+    "id",
+    "description",
+    "text"
+  ],
   "properties": {
-    "id": { "description": "The guide's name.", "type": "string", "maxLength": 64, "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
-    "description": { "description": "What the guide covers and when to read it.", "type": "string", "minLength": 1, "maxLength": 1024 },
-    "text": { "description": "The guide as Markdown.", "type": "string", "minLength": 1 },
-    "full": { "description": "Whether the `full` material is included.", "type": "boolean" }
+    "id": {
+      "description": "The guide's name.",
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "description": {
+      "description": "What the guide covers and when to read it.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024
+    },
+    "text": {
+      "description": "The guide as Markdown.",
+      "type": "string",
+      "minLength": 1
+    },
+    "full": {
+      "description": "Whether the `full` material is included.",
+      "type": "boolean"
+    }
   },
-  "patternProperties": { "^x-[a-z][a-z0-9-]*$": true },
+  "patternProperties": {
+    "^x-[a-z][a-z0-9-]*$": {}
+  },
   "additionalProperties": false
 }

@@ -51,7 +51,7 @@ import { limitFailure, maxLimitFailure, queryFailure, relationSelectable } from 
 import { violation, type Violation } from "./schema-check.ts";
 import { decodeInput } from "./schemas.ts";
 import { suggest } from "./suggest.ts";
-import { isValidStreamEventId } from "./wire.ts";
+import { isValidStreamEventId } from "./wire/index.ts";
 
 export const CONTRACT = "atip/2";
 export const CONTRACT_VERSION = "2.0";

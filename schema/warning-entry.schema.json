@@ -4,10 +4,19 @@
   "title": "atip/2 warning registry entry",
   "description": "One row of a tool's warning registry (core: warnings), answered by the `schema` operation with `warnings` or `warning`. A warning has no `refused` and no retryability. Closed for tools of the current minor; callers read it open.",
   "type": "object",
-  "required": ["code", "meaning", "fix"],
+  "required": [
+    "code",
+    "meaning",
+    "fix"
+  ],
   "properties": {
-    "code": { "$ref": "https://atip.chorok.dev/2/error.schema.json#/$defs/code" },
-    "meaning": { "type": "string", "minLength": 1 },
+    "code": {
+      "$ref": "https://atip.chorok.dev/2/error.schema.json#/$defs/code"
+    },
+    "meaning": {
+      "type": "string",
+      "minLength": 1
+    },
     "fix": {
       "description": "What the caller does about the warning, in one or two sentences.",
       "type": "string",
@@ -15,7 +24,7 @@
     }
   },
   "patternProperties": {
-    "^x-[a-z][a-z0-9-]*$": true
+    "^x-[a-z][a-z0-9-]*$": {}
   },
   "additionalProperties": false
 }

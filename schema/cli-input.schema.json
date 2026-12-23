@@ -4,24 +4,45 @@
   "title": "atip/2 CLI `--input` framing",
   "description": "What every `--input` value parses to on the CLI (CLI binding: `--input`): one input document, or, where the operation declares `input.batch`, a non-empty array of documents. A document holds arguments by name, as every binding's input document does, except the six control arguments, which the CLI takes only as flags. This is the generic shape; an operation's derived `Input` schema is the exact one. Requirements are checked after the merge with argv, not here.",
   "oneOf": [
-    { "$ref": "#/$defs/document" },
-    { "$ref": "#/$defs/batch" }
+    {
+      "$ref": "#/$defs/document"
+    },
+    {
+      "$ref": "#/$defs/batch"
+    }
   ],
   "$defs": {
     "document": {
       "type": "object",
+      "additionalProperties": {
+        "$ref": "https://atip.chorok.dev/2/step.schema.json#/$defs/argumentValue"
+      },
       "propertyNames": {
         "description": "camelCase argument names. The six control arguments (`commit`, `planDigest`, `limit`, `cursor`, `all`, `fields`) are flags on the CLI and never keys of `--input`.",
         "allOf": [
-          { "$ref": "https://atip.chorok.dev/2/step.schema.json#/$defs/argumentName" },
-          { "not": { "enum": ["commit", "planDigest", "limit", "cursor", "all", "fields"] } }
+          {
+            "$ref": "https://atip.chorok.dev/2/step.schema.json#/$defs/argumentName"
+          },
+          {
+            "not": {
+              "enum": [
+                "commit",
+                "planDigest",
+                "limit",
+                "cursor",
+                "all",
+                "fields"
+              ]
+            }
+          }
         ]
-      },
-      "additionalProperties": { "$ref": "https://atip.chorok.dev/2/step.schema.json#/$defs/argumentValue" }
+      }
     },
     "batch": {
       "type": "array",
-      "items": { "$ref": "#/$defs/document" },
+      "items": {
+        "$ref": "#/$defs/document"
+      },
       "minItems": 1
     }
   }
