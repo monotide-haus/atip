@@ -1112,7 +1112,10 @@ fn openapi(ctx: &mut Ctx<'_>) -> Res<()> {
             ),
         );
     }
-    let derived = catalog.openapi();
+    let mut derived = catalog.openapi();
+    // the minor is the tool's to declare: one that uses nothing the catalog shows, such as keys an MCP server gives, may
+    // declare a later one
+    derived["info"]["x-atip"]["contractVersion"] = Value::from(ctx.minor());
     match serde_json::from_slice::<Value>(&response.body) {
         Ok(served) if served == derived => {}
         Ok(served) => {

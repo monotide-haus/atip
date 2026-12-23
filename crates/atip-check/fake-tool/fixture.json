@@ -21,6 +21,7 @@
   },
   "registry": "from-schema",
   "keyStore": ["keys/**"],
+  "sessionEnv": "FAKE_SESSION",
   "operations": {
     "items.list": {
       "paged": [{"operation": "items.list", "arguments": {"limit": 1}}],

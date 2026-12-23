@@ -653,6 +653,20 @@ impl<'a> Ctx<'a> {
         def.runs_in(self.on) && def.level <= self.level && (self.deep || def.interface)
     }
 
+    /// The contract minor the tool declares (ATIP-0004 2.4): the `meta.contractVersion` of its tree where that is a minor
+    /// of `atip/2`, else `2.0`.
+    pub fn minor(&self) -> &'static str {
+        self.schema_answers
+            .first()
+            .and_then(|(_, answer)| answer.meta()["contractVersion"].as_str())
+            .and_then(|declared| {
+                atip::schema::MINORS
+                    .into_iter()
+                    .find(|minor| *minor == declared)
+            })
+            .unwrap_or(atip::CONTRACT_VERSION)
+    }
+
     fn verdict(&mut self, id: &'static str) -> &mut Verdict {
         self.verdicts.entry(find(id).id).or_default()
     }

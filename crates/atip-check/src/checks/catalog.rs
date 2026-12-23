@@ -406,14 +406,14 @@ fn tree(ctx: &mut Ctx<'_>) {
     if envelope["meta"]["operation"] != "schema" {
         ctx.fail_at(ID, &answer, "meta.operation of a schema answer is schema");
     }
-    if envelope["meta"]["schemaVersion"] != atip::CONTRACT_VERSION {
+    let minor = ctx.minor();
+    if envelope["meta"]["schemaVersion"] != minor {
         ctx.fail_at(
             ID,
             &answer,
             format!(
-                "meta.schemaVersion of a schema answer is {}, not {}",
-                envelope["meta"]["schemaVersion"],
-                atip::CONTRACT_VERSION
+                "meta.schemaVersion of a schema answer is {}, not {minor}",
+                envelope["meta"]["schemaVersion"]
             ),
         );
     }
@@ -447,8 +447,18 @@ fn catalog(ctx: &mut Ctx<'_>) {
     let Some(catalog) = &ctx.catalog else {
         return;
     };
+    let later = catalog.contract_version() != atip::CONTRACT_VERSION;
     for problem in atip::check::catalog_problems(catalog) {
         ctx.fail(ID, Detail::new("catalog", problem));
+    }
+    if later && ctx.minor() == atip::CONTRACT_VERSION {
+        ctx.fail(
+            ID,
+            Detail::new(
+                "catalog",
+                "an operation declares planMemory, of the minor 2.1, and the tool declares 2.0 (ATIP-0004 2.4)",
+            ),
+        );
     }
 }
 

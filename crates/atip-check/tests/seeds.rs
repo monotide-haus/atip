@@ -383,6 +383,48 @@ fn schema_examples_may_differ_across_bindings_in_parity_catalog() {
     );
 }
 
+/// A tool that remembers the plan it showed (`planMemory`, ATIP-0041 1.6) and declares `2.1` passes on every binding, and
+/// each way it can get its memory wrong fails the check of that sentence.
+#[test]
+fn a_fake_tool_that_remembers_plans_passes_and_each_flaw_of_its_memory_is_found() {
+    let failed = |seeds: &[&str], binding: &str| {
+        let dir = scratch();
+        let bin = seeded_fake(dir.path(), seeds);
+        let output = check_deep_on(dir.path(), &bin, "L2", binding);
+        output
+            .results()
+            .into_iter()
+            .filter(|(_, strength, result)| {
+                strength == "MUST" && (result == "fail" || result == "unprovided")
+            })
+            .map(|(id, _, _)| id)
+            .collect::<Vec<_>>()
+    };
+    for binding in ["cli", "http", "mcp", "cli,http", "cli,mcp"] {
+        assert_eq!(
+            failed(&["remembers"], binding),
+            Vec::<String>::new(),
+            "{binding}"
+        );
+    }
+    for (flaw, checks) in [
+        // another party commits the plan it was never shown, and so changes what the first one's note is compared with
+        (
+            "noteShared",
+            &["L2.destructive-stale", "L2.destructive-half"][..],
+        ),
+        ("noteKept", &["L2.destructive-half"][..]),
+        ("noteUnchecked", &["L2.destructive-stale"][..]),
+        ("digestInStep", &["L2.destructive-preview"][..]),
+    ] {
+        let mut found = failed(&["remembers", flaw], "cli");
+        found.sort();
+        let mut wanted = checks.to_vec();
+        wanted.sort_unstable();
+        assert_eq!(found, wanted, "{flaw}");
+    }
+}
+
 /// A tool that answers no tree is an L0 tool: the L0 halves that need no catalog judge it (approaches/checker.md 6).
 #[test]
 fn a_tool_that_serves_no_tree_is_judged_at_l0_without_a_catalog() {
