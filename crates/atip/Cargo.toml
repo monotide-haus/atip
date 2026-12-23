@@ -1,6 +1,6 @@
 [package]
 name = "atip"
-version = "0.13.1"
+version = "0.14.0"
 edition.workspace = true
 # The library's own floor, below the workspace's toolchain (docs/rust-coding-rules.md): CI's `msrv` job builds and tests
 # it on this release.

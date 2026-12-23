@@ -21,6 +21,15 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
 
+## Crate atip 0.14.0 and checker atip-check 0.19.1 (2026-12-24)
+
+- **A tool that declares `2.1` for the keys its MCP server gives is no longer failed over HTTP** (atip-check). With no
+  operation that declares `planMemory`, a refused `schema` request was expected to answer `meta.schemaVersion` `2.0`.
+  The checker now takes the minor the tool declares (ATIP-0004 2.4).
+- **A Rust tool can declare that** (crate atip): `Catalog::mcp_fills_keys` makes `contract_version` answer `2.1`, so the
+  refusals, error entries and OpenAPI document of HTTP say so too. The crate neither gives a key nor leaves
+  `idempotencyKey` out. **Breaking** for a caller that builds a `Catalog` naming every field.
+
 ## TypeScript 0.17.0, crate atip 0.13.1 and checker atip-check 0.19.0 (2026-12-24)
 
 - **`mcpHandler` takes `hidePlanDigest`** (TypeScript). With `session`, the connection is shown no `planDigest` for the

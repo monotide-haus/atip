@@ -199,6 +199,8 @@ fn meta_problems(ctx: &Ctx<'_>, answer: &Answer) -> Vec<String> {
         (None, "1.0")
     } else {
         match answer.operation.as_deref() {
+            // the minor is what the tool declares (ATIP-0004 2.4), which its documents need not show
+            Some(id @ "schema") => (Some(id), ctx.minor()),
             Some(id) => (Some(id), catalog.schema_version(id)),
             None => return Vec::new(),
         }

@@ -437,6 +437,29 @@ fn a_fake_tool_that_remembers_plans_passes_and_each_flaw_of_its_memory_is_found(
     }
 }
 
+/// A tool may declare `2.1` with no operation that remembers a plan, for the keys its MCP server gives (ATIP-0043 1
+/// step 9). A refused `schema` request follows the minor it declares (ATIP-0004 2.4), and one that does not is caught.
+/// The HTTP checks refuse `schema` where the fixture names no probe.
+#[test]
+fn a_refused_schema_request_is_held_to_a_2_1_declared_without_plan_memory() {
+    const REFUSALS: [&str; 3] = ["L0.http-media-type", "L0.http-query", "L0.http-body"];
+    let judged = |seeds: &[&str]| {
+        let dir = scratch();
+        let bin = seeded_fake(dir.path(), seeds);
+        let text = std::fs::read_to_string(fixture()).expect("the fixture of the fake tool");
+        let mut made: Value = serde_json::from_str(&text).expect("a fixture is JSON");
+        made.as_object_mut()
+            .expect("a fixture is an object")
+            .remove("probe");
+        let path = dir.path().join("fixture.json");
+        std::fs::write(&path, made.to_string()).expect("write the fixture");
+        let output = check_deep_with(dir.path(), &bin, &path, "L2", "http");
+        REFUSALS.map(|id| output.check(id)["result"].clone())
+    };
+    assert_eq!(judged(&["fillsKeys"]), ["pass"; 3]);
+    assert_eq!(judged(&["fillsKeys", "schemaEarlierMinor"]), ["fail"; 3]);
+}
+
 /// Notes under `.git/` lie in a repository (ATIP-0041 1.6). Where the fixture makes none, nothing can be remembered and
 /// the probes of the memory are `unprovided`; where it makes one, the tool is held to what it remembers.
 #[test]
