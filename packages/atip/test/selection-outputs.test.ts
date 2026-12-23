@@ -192,7 +192,7 @@ describe("HTTP reads fields against the answered output", () => {
   test("a repeat of a key answers the first cut answer and runs nothing", async () => {
     const { tool, runs } = acme();
     const apply = () =>
-      send(tool, "POST", "/v1/apply?fields=note", {}, { "idempotency-key": "k1" });
+      send(tool, "POST", "/v1/apply?fields=note", {}, { "idempotency-key": '"k1"' });
     const first = await apply();
     const repeat = await apply();
     expect(first.body["data"]).toEqual({ id: "t1", note: "new" });
