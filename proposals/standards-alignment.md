@@ -68,7 +68,7 @@ Where a rule below departs from a SHOULD of a standard, the departure and its re
 four: the two-letter member `ok` in a problem object (4.6), a relative `type` (4.6), 409 where a draft suggests 422
 (4.7), and 200 for a `DELETE` that only previewed (4.5).
 
-**The current draft against P1 and P2.** These are the departures the rest of this proposal removes.
+The current draft departs from P1 and P2 in these ways, which the rest of this proposal removes.
 
 | Today | Fails | Because |
 |---|---|---|
@@ -143,7 +143,7 @@ the stable line is 1.17.3 (2026-12-01), documented at `v1.orpc.dev` (V S13).
 | **The global standards** | The methods are true. The statuses, the error body and the envelope are left open (their section 7), so nabom-log wrote a status table per code (L). A `DELETE` that only previews has no rule | Conformant: `QUERY` and `POST` are the two methods for "process this content" (V S1 §2; S2 §9.3.3). It gives up what HTTP offers a resource: a cacheable `GET`, `201` with `Location`, a `404` or `410` that is true of the URL | The methods of (a), and the gap filled: 4.5 to 4.11 |
 | **What atip has and proved** | The envelope, steps, effects and preview and commit have no place in it | Proved by two adapters and the HTTP product's pilot, as `POST` | The envelope, steps, effects, control arguments and the derived surfaces stay. The name's grammar and the HTTP fold change, and both adapters and the pilot prove them again (10) |
 
-**Recommended: (c).** (a) is an HTTP rule and leaves each surface to drift; (b) is uniform and ignores the form the
+The recommendation is (c). Option (a) is an HTTP rule and leaves each surface to drift; (b) is uniform and ignores the form the
 owner approved for URLs and what HTTP gives a resource. (c) keeps the one thing atip cannot give up, one name and
 one input document everywhere, and lets the HTTP rendering be the resource shape.
 
@@ -195,7 +195,7 @@ word       = lower *( lower / DIGIT ) *( "-" 1*( lower / DIGIT ) )
   the collection, `id` is not reserved: a tool that lets the caller choose a new item's id declares `id` as an
   ordinary argument of its `create`, with the same two conditions on its value.
 
-**The value of `id` and of `parent`.** Both become path segments, so both meet two separate conditions.
+The values of `id` and of `parent` both become path segments, so both meet two separate conditions.
 
 1. **The pattern.** The value matches `^[A-Za-z0-9._~-]+$`. It is not empty, and it holds only the characters
    RFC 3986 calls unreserved (V S19 §2.3), so it is a path segment as it stands, with nothing to encode. The
@@ -246,7 +246,7 @@ and an operation that is not implemented is not declared.
 
 ### 4.2. Route and method
 
-**Rule.** The route follows from the operation's name, and the method from its verb and its effect. Nothing is
+The rule: the route follows from the operation's name, and the method from its verb and its effect. Nothing is
 chosen per route (L, 05 §3.4).
 
 | Operation | Method and route |
@@ -262,14 +262,14 @@ chosen per route (L, 05 §3.4).
 | A collection with a parent | `/v1/{parent collection}/{parent}/c…`: `GET /v1/plans/{parent}/plan-items/{id}` |
 | A singleton | `/v1/s`, or `/v1/{parent collection}/{parent}/s` under a parent: `GET` or `QUERY` for `get`, `PATCH` for `update`, `/{verb}` for an action. No id segment |
 
-**`GET` or `QUERY`, by the request.** A read is a `GET` when, after the path and the URL parameters of 4.3 are
+The request decides between `GET` and `QUERY`. A read is a `GET` when, after the path and the URL parameters of 4.3 are
 taken out, no argument is left, and a `QUERY` with those arguments as its JSON body otherwise. This is the house
 rule for a list (1.5, 1.6: "the same list, asked with QUERY") and for a read action (1.8: "a `QUERY` when it takes a
 body and a `GET` when it takes none"), read per request. A read route therefore offers `GET` unless the operation
 has a required body argument, and `QUERY` unless it has no body argument at all; `HEAD` goes wherever `GET` does. A
 `QUERY` whose body is `{}` is answered as the `GET`.
 
-**The version segment.** `/v1` is the first segment (L, 05 §1.1). It is the version of the **tool's surface**, not
+`/v1`, the version segment, is the first segment (L, 05 §1.1). It is the version of the **tool's surface**, not
 of the contract: the catalog tree declares it (`surface: "v1"`), the contract version stays in `meta.contract` and
 `meta.contractVersion` on every answer, and `spec/binding-http.md` 2.1.1 ("the contract version MUST NOT appear as a
 URL segment") stands as written. A tool's surface rarely gets a second version: a change of meaning is a new
@@ -300,7 +300,7 @@ catalog states them, and a keyed call is 4.7.
 | `member_purge` | `members.purge` | `POST /v1/members/purge` (a preview), then `POST /v1/members/purge?commit=true&planDigest=sha256:…` | `acme members purge --before 2020-01-01` |
 | `deploy_start` | `deploys.create` | `POST /v1/deploys`, answered `202` with `Location: /v1/deploys/{id}` | `acme deploys create` |
 
-**Resolving a request.** The server reads the path's segments as they were sent: it removes no dot-segment, and it
+To resolve a request, the server reads the path's segments as they were sent: it removes no dot-segment, and it
 decodes each segment once. It then reads them from the left against the catalog. At three positions a segment could
 be one of two things, and one rule each keeps a single reading.
 
@@ -354,7 +354,7 @@ argument has one name on every surface; where it travels differs") and oRPC's co
 | The credential | `Authorization` | The tool's own login | The transport |
 | Everything else: `where`, `sort`, `include`, and the operation's own arguments | The JSON body | Options, or the `--input` document | `arguments` |
 
-**Control arguments are the URL parameters.** The house rules put `limit` and `cursor` in the URL and never in a
+Control arguments are the URL parameters. The house rules put `limit` and `cursor` in the URL and never in a
 body, because they "say which part of the answer is wanted, not what is asked", and they cite atip for it (L, 05
 §1.6). That is atip's own idea of a control argument: it selects a view or authorises a commit, a cursor is never
 bound to it, and on the CLI it is a flag and never a member of `--input` (`spec/core.md` 4.3.2). The house rules
@@ -415,7 +415,7 @@ for the names"). Their section 7 leaves the envelope open, and their table 3.7 a
 `meta.page.nextCursor` on the CLI. nabom-log, lacking a rule, answers `data: {items, nextCursor?}` over HTTP and MCP
 and `meta.page.nextCursor` on the CLI (L).
 
-**Rule.** On every binding a `list` answers the envelope with `data: {"items": […]}` and `meta.page:
+The rule: on every binding a `list` answers the envelope with `data: {"items": […]}` and `meta.page:
 {returned, nextCursor?, total?}`. The cursor is in `meta.page` and nowhere else; `meta.next` holds the next-page
 step. `nextCursor` is present exactly when more items follow, as the house rule says.
 
@@ -477,7 +477,7 @@ the house rules' section 7 lacks, so that no service writes its own.
 | `FAILED` (other), `INCOMPLETE`, `INTERNAL` | `false` | 500 | 500 | The work broke or stopped part-way: "an unexpected condition that prevented it from fulfilling the request" (V S2 §15.6.1). It must stay visible as a server error |
 | `TIMEOUT` | `false` | 504 | 504 | The letter of §15.6.5 speaks of a gateway. The server did wait on work elsewhere and got no timely answer, a repeat is right, and gRPC maps `DEADLINE_EXCEEDED` to 504 (V S16). 408 is about receiving the request and does not fit |
 
-**Why `verdict`.** `acme`'s own registry holds both kinds under one condition: `BUILD_FAILED` ("a build step failed
+The reason for `verdict` is that `acme`'s own registry holds both kinds under one condition: `BUILD_FAILED` ("a build step failed
 after the build started") and `LINT_FAILED` ("the lint ran and found problems") (L,
 `examples/core/schema-errors-acme.json`). The team's CLI tool has `BACKEND_FAILED` beside `CHECK_FAILED` (L). One status for the
 condition is wrong for one of each pair. The registry already fixes `refused` and `retryable` per code; `verdict` is
@@ -500,7 +500,7 @@ that sentence stays.
 
 The house rules leave error bodies open (L, 05 §7). The HTTP product's design chose RFC 9457 for them (L, design page B4).
 
-**Rule.** A failure (`ok: false`, a 4xx or 5xx status) is answered with `Content-Type: application/problem+json`.
+The rule: a failure (`ok: false`, a 4xx or 5xx status) is answered with `Content-Type: application/problem+json`.
 The body is the failure envelope with four members of RFC 9457 added at the top. A success is `application/json` and
 the success envelope, as today.
 
@@ -529,14 +529,14 @@ Cache-Control: no-store
 {"type":"/v1/schema/errors/MEMBER_NOT_FOUND","title":"No member has this number","status":404,"detail":"no member has number 41","ok":false,"error":{"code":"MEMBER_NOT_FOUND","reason":"NEVER_EXISTED","message":"no member has number 41","retryable":false,"refused":true,"field":"/id","hint":{"text":"list the members","operation":"members.list","arguments":{}}},"meta":{"operation":"members.get","contract":"atip/2","contractVersion":"2.0","schemaVersion":"1.0","tool":"acme","toolVersion":"1.0.0"}}
 ```
 
-**One error vocabulary.** The `error` object is the same object on the CLI, on HTTP and in MCP's `structuredContent`.
+There is one error vocabulary. The `error` object is the same object on the CLI, on HTTP and in MCP's `structuredContent`.
 An atip caller reads `ok`, `error.code`, `error.refused` and `meta.next` on every binding and never reads `type` or
 `title`. A client that knows only RFC 9457 reads `type`, `title`, `status` and `detail` and ignores the rest. Parity
 (`spec/core.md` 3.5) stays an equality of envelopes: the four added members are framing, as the status is.
 `error.field` is a pointer into the input document, so it reads `"/id"` whether the id came in a path, as an operand
 or in `arguments`.
 
-**Several problems.** RFC 9457 recommends that the most relevant problem be the one represented, and shows an
+Several problems can occur at once. RFC 9457 recommends that the most relevant problem be the one represented, and shows an
 extension array for several occurrences of one type (V S4 §3). atip already has that shape: `error` is the first
 problem and `error.details` lists them all, each with its `field` pointer.
 
@@ -556,12 +556,12 @@ absolute path, because a server behind a proxy does not know its public origin. 
 
 ### 4.7. Idempotency: the `Idempotency-Key` header
 
-**Rule.** On HTTP the reserved argument `idempotencyKey` travels as the request header `Idempotency-Key`, a
+The rule: on HTTP the reserved argument `idempotencyKey` travels as the request header `Idempotency-Key`, a
 Structured Field String (`Idempotency-Key: "8e03978e-40d5-43e8-bc93-6894a57f9324"`), on a `POST`, a `PATCH` or a
 `DELETE`. Its semantics are the core's (`spec/core.md` 7.4), unchanged. `error.field` stays `"/idempotencyKey"`. A
 read takes no key: `GET` and `QUERY` are idempotent already.
 
-**Status of the source.** draft-ietf-httpapi-idempotency-key-header-09: an active working-group draft of the IETF
+The source is draft-ietf-httpapi-idempotency-key-header-09: an active working-group draft of the IETF
 httpapi group, last updated 2026-11-21, intended for the standards track, expiring 2027-05-25; not an RFC (V S10).
 It is house practice already: nabom-log requires the header on every write and names this draft, and the HTTP product's design
 chose it (L).
@@ -574,7 +574,7 @@ chose it (L).
 | A retry after completion SHOULD get "a response consistent with the request being completed" (§2.6) | The first answer, replayed |
 | A key reused with another payload SHOULD be answered 422; a retry while the first is outstanding, 409; a missing required key, 400 (§2.7) | `IDEMPOTENCY_KEY_CONFLICT` stays 409, the status of its condition. This departs from a SHOULD of a draft. The core requires no key; a tool that does refuses with a `REQUIRED` code, 400 |
 
-**Why a header (P3).** The key's semantics in the draft are the core's. The core already treats the key as outside
+A header is what P3 asks for, because the key's semantics in the draft are the core's. The core already treats the key as outside
 the payload: the fingerprint is "the normalised input document without `idempotencyKey`" (`spec/core.md` 7.4). It is
 request metadata, as the credential is, and the credential already travels in `Authorization`.
 
@@ -588,7 +588,7 @@ fingerprint are the core's and do not move.
 
 ### 4.8. Accepted work: 202 and `Location`; `Prefer` is not read
 
-**Rule.** An `async` operation answers `202 Accepted` with the accepted envelope, as today. When the monitor step of
+The rule: an `async` operation answers `202 Accepted` with the accepted envelope, as today. When the monitor step of
 `meta.next[0]`, taken without `wait` and `timeout`, renders to a `GET`, the answer also carries `Location` with that
 URL. With house routes that is the usual case: the work is an item, and its monitor is the item's `get`
 (`deploys.create` is monitored by `deploys.get`; `Location: /v1/deploys/dep_7`). `Prefer` is not read.
@@ -599,13 +599,13 @@ URL. With house routes that is the usual case: the work is an item, and its moni
 | `Prefer: respond-async` | A preference the client states and a server may ignore (V S9 §2, §4.1). In atip an operation is `async` by its catalog entry, for every caller | Not read. There is nothing for the preference to select |
 | `Prefer: wait=N` | The same kind of hint | Not read. The monitor's `wait` and `timeout` are commands: they change the answer (`…_TIMEOUT`). A preference that may be ignored cannot carry them (P3) |
 
-**The monitor.** With `wait: true`, a work that failed answers the tool's `…_FAILED` code: 422 when the registry
+At the monitor with `wait: true`, a work that failed answers the tool's `…_FAILED` code: 422 when the registry
 marks that code `verdict: true`, 500 otherwise. A cancelled work answers `…_INCOMPLETE`: 500. A wait that ran out:
 504. `wait` and `timeout` are members of a body, so a wait is a `QUERY` on the item.
 
 ### 4.9. Preview and commit: control arguments, not `If-Match`
 
-**Rule.** A `destructive` operation asked without `commit` previews: it answers `200` with the plan, its digest and
+The rule: a `destructive` operation asked without `commit` previews: it answers `200` with the plan, its digest and
 `data.committed: false` (4.5). Asked with `?commit=true&planDigest=<digest>` it commits and answers `200` with
 `data.committed: true`, or refuses with `PLAN_STALE`, 409. This holds for a `DELETE`, a `PATCH` and a `POST` action
 alike:
@@ -858,7 +858,7 @@ because `format` asserts nothing (`spec/annex-domains.md` V1).
 Annex Q states 5.2 to 5.4 as rules and fixes six points that those sections leave open. Each is written so that a
 tool and a checker compute the same answer.
 
-**Q1. Operators by value type.** A field's `operators` is a subset of its row, and a catalog that declares more is
+Q1 is about operators by value type. A field's `operators` is a subset of its row, and a catalog that declares more is
 refused when it is defined. A request that uses an operator outside the field's `operators` is refused with reason
 `OPERATOR_NOT_ALLOWED`.
 
@@ -897,7 +897,7 @@ Strings compare by code point and case-sensitively. The third tool's note leaves
 | A bare value | A scalar only. An object there is read as a condition object, and an array is refused: `$in` or `$contains` says which is meant |
 | A key that starts with `$` | At the level of fields, one of `$and`, `$or`, `$not`; inside a condition object, a comparison operator. Anything else is refused, reason `OPERATOR_NOT_ALLOWED`. A field path never starts with `$` |
 
-**Q3. Counting against `limits`.** A request over a limit is refused with `INPUT_TOO_LARGE`, reason `TOO_COMPLEX`,
+Q3 is about counting against `limits`. A request over a limit is refused with `INPUT_TOO_LARGE`, reason `TOO_COMPLEX`,
 `field` the `where` or the list that is over, and `expected` the limit. Nothing is cut or clamped: a dropped
 condition widens the result.
 
@@ -919,7 +919,7 @@ condition widens the result.
 | An item without the field | Sorts after every value in ascending order and before every value in descending order |
 | On the CLI | One option that holds a comma list, as `--fields` does: `--sort=-joinedAt,name`. It is written joined with `=` because its first value starts with `-` (`spec/binding-cli.md` 2.1). A comma inside a bracketed key does not separate (Annex F1) |
 
-**Q5. `include` and Annex F.** The item's schema declares each relation as a member that is not required: an array
+Q5 is about `include` and Annex F. The item's schema declares each relation as a member that is not required: an array
 of the target collection's item when `many: true`, and that item or `null` otherwise.
 
 | Rule | Detail |
@@ -966,7 +966,7 @@ path. A kept path keeps its node whole (F4 rule 2), so the schema at `owners[]` 
 with `required: ["id", "name", "email"]`, and `/items/0/owners/0` fails it for the missing `email`. The checker
 refuses this answer. So does a caller that validates `data` against the projected schema.
 
-**Q6. The `Where` schema, in layers.** Unrolling `$and`, `$or` and `$not` in place copies the whole schema three
+Q6 builds the `Where` schema in layers. Unrolling `$and`, `$or` and `$not` in place copies the whole schema three
 times per level, so its size grows as 3 to the power of `limits.depth`. The `schemas` answer instead carries each
 field's condition once and one small object per level, each as a schema of its own in the `schemas` map. They refer
 to one another by `#/schemas/<Name>`, the one form of reference `spec/core.md` 12.6 defines for that map. A
@@ -1046,7 +1046,7 @@ schema is marked stable (V S15). A client declares it in the capabilities of eac
 it MAY answer a `tools/call` with a `CreateTaskResult` (`resultType: "task"`); the client polls `tasks/get` (V S15).
 D54 makes tasks part of 2.0.
 
-**Rule.** An L2 server with an `async` operation advertises the extension in `server/discover`.
+The rule: an L2 server with an `async` operation advertises the extension in `server/discover`.
 
 | The request's capabilities | The start call answers | The caller follows the work by |
 |---|---|---|
@@ -1057,7 +1057,7 @@ The second row is not a fallback of atip's making: the extension forbids a task 
 "regardless of prior declarations" (V S15). Both rows render one core exchange, `spec/core.md` 9. Because the second
 row always exists, a server never answers a `tools/call` with `-32021`: no operation needs a task to be served.
 
-**Which calls answer a task.** The client declared the extension in each row.
+The table shows which calls answer a task. The client declared the extension in each row.
 
 | The call | Answer |
 |---|---|
@@ -1089,7 +1089,7 @@ row always exists, a server never answers a `tools/call` with `-32021`: no opera
 | A crash for which no envelope exists | `"failed"`, with `error` `-32603` | The one use of `failed` |
 | — | `"input_required"` | Never (6.3) |
 
-**The result inside a completed task.** `result` is the `CallToolResult` that the monitor operation answers with
+Inside a completed task, `result` is the `CallToolResult` that the monitor operation answers with
 `wait: true` at that moment, with the three members every atip tool result has: the envelope as one text block, the
 envelope as `structuredContent`, and `isError`, which is `true` exactly when `ok` is `false`. The envelope's
 `meta.operation` names the monitor, because it is the monitor's answer.
@@ -1120,7 +1120,7 @@ methods only. The core declares no cancel operation; an optional `async.cancel` 
 stay for streams and for a monitor wait through `read`. On Streamable HTTP the client sets the header `Mcp-Name` to
 the `taskId` of each task request, so that a deployment with several instances routes by it (V S15).
 
-**Client support (V S14, the extension support matrix, read 2026-12-01).** Tasks: Claude (web), Claude Code, MCPJam
+Client support is from V S14, the extension support matrix, read 2026-12-01. Tasks: Claude (web), Claude Code, MCPJam
 and Glean, 4 of 18 clients listed. Of the four harnesses the platform must support (omp, pi, Claude Code, Codex; L,
 a team memory work), the matrix lists Claude Code only; omp, pi and Codex are not in it and were not tested. The
 owner expects all four to support tasks (D54). The monitor path stays in any case, because the extension forbids a
@@ -1135,7 +1135,7 @@ task toward a client that did not declare it.
 
 ### 6.3. Input-required results: for nothing
 
-**Rule.** A server never answers `resultType: "input_required"`. `spec/binding-mcp.md` 2.2.4 stands.
+The rule: a server never answers `resultType: "input_required"`. `spec/binding-mcp.md` 2.2.4 stands.
 
 An `InputRequiredResult` carries `inputRequests` (an elicitation, a sampling request, a roots request) or an opaque
 `requestState`; the client retries the same call with `inputResponses` (V S14 mrtr). A server MUST NOT send a
@@ -1236,13 +1236,13 @@ completed task is a tool result, and conforms to it.
 
 Not settled. It is put to the owner when the spec is written (11.3).
 
-**The measurement.** The owner of the team's CLI tool measured its per-domain umbrella tools on real transcripts: 8 days, 37
+The owner of the team's CLI tool measured its per-domain umbrella tools on real transcripts: 8 days, 37
 sessions, 775 round trips (the survey's result is kept in the team's internal storage).
 Wrong calls seen were 36 of 725, a lower bound. Five were a wrong operation name and 18 a wrong or missing argument name. Operation names
 were rarely wrong because the host checks the tool's `enum`. The owner's criterion for the grouping, given the same
 day, is the number of round trips and wrong calls, not tokens.
 
-**The proposal.** Each of the three tools lists the operations it serves as an `enum` of `operation`, in place of
+The proposal: each of the three tools lists the operations it serves as an `enum` of `operation`, in place of
 the pattern. A host that checks the schema then refuses a wrong name or a wrong tool before the call.
 
 **What it changes, and must change with it.**
@@ -1258,7 +1258,7 @@ the pattern. A host that checks the schema then refuses a wrong name or a wrong 
   stands whole: `OPERATION_NOT_FOUND`, `WRONG_TOOL` and the structured refusals for arguments are still answered
   by the server, and the checker still tests them.
 
-**Two rules follow from the same measurement whatever is decided about the enum.** A refusal for an unknown or a
+Two rules follow from the same measurement whatever is decided about the enum. A refusal for an unknown or a
 missing argument lists every argument name of the operation in `expected`, so that the next call needs no lookup.
 A failure is the same JSON document as a success on every surface.
 
@@ -1368,7 +1368,7 @@ make this larger than a binding change: every operation id in the repository cha
 Nothing has shipped on `atip/2`, so there is no compatibility to keep: the old forms go in the same change as the
 new ones arrive (D46).
 
-**Not verified.** That every proxy between a caller and a deployment forwards `QUERY`: the owner's check and the
+These points are not verified. That every proxy between a caller and a deployment forwards `QUERY`: the owner's check and the
 house rules' section 5 stand and were not repeated. That omp, pi and Codex handle a task result: they are not in the
 matrix; D54 records that the owner expects them to. The exact `itemSchema` of a stream in OpenAPI 3.2. oRPC version
 1 was read at four pages only. How the CLI tool's three-word commands and lute's flat ones fold into collections was not

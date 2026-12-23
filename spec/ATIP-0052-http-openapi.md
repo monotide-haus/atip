@@ -87,12 +87,12 @@ contract's schemas it carries, item 5) of the schemas of the contract version th
        ATIP-0022 5.3).
    - **Error responses**: one response entry for each HTTP status code that the operation's
      declared `errors` plus its implied core codes (ATIP-0022 5.2, excluding the CLI-only `INPUT_CONFLICT` and
-     `BATCH_INCOMPLETE`) map to under ATIP-0014 Table T3 (ATIP-0014 3)—including `400` (framing and `OPERATION_REQUIRED`), `401`
+     `BATCH_INCOMPLETE`) map to under ATIP-0014 Table T3 (ATIP-0014 3), including `400` (framing and `OPERATION_REQUIRED`), `401`
      (`AUTHENTICATION_REQUIRED`), `404` (`OPERATION_NOT_FOUND`), `410` (when the operation has an `EXPIRED` code and item
      `id`), `413` (`INPUT_TOO_LARGE`), `415` (on `query`, `post` and `patch` methods), `422` (`INPUT_INVALID`, and any
      `FAILED` code with `verdict: true` or `UNVERIFIABLE`), `429` (when the operation has a `LIMITED` code), `500`
      (`INTERNAL`, `CORRUPT`, non-verdict `FAILED`, `INCOMPLETE`), `501` (`UNSUPPORTED`), `503` (`UNAVAILABLE`), and `504`
-     (`TIMEOUT`)—each with the fixed `description` of Table T12 and
+     (`TIMEOUT`); each has the fixed `description` of Table T12 and
      `"content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/FailureProblem"}}}`.
 4. **Status descriptions (Table T12).** The `description` of every response is fixed by its status:
 

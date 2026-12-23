@@ -76,8 +76,8 @@ five rules (section 2):
 - **R1.** No root operation id equals the name of any collection in the catalog.
 - **R2.** On any collection, the verb of an action with `on: "collection"` wins over an item `id` in the same path
   position (`/{surface}/{collection}/{verb}`). A tool MUST NOT issue an item `id` equal to the verb of an action on
-  that collection, and MUST refuse any request on any binding where `id` equals such a verb on its collection—or where
-  `parent` equals the verb of an `on: "collection"` action on the parent collection—with `INPUT_INVALID`, reason
+  that collection, and MUST refuse any request on any binding where `id` equals such a verb on its collection, or where
+  `parent` equals the verb of an `on: "collection"` action on the parent collection, with `INPUT_INVALID`, reason
   `INVALID_VALUE`, `field` `"/id"` or `"/parent"`. A tool SHOULD format its item identifiers so that no `id` can match a
   lowercase verb word (for example, starting with a digit or containing `_`, `.`, `~` or uppercase letters, such as
   `"41"` or `"dep_7f3a9c"`).

@@ -1,4 +1,4 @@
-# ATIP 2: Agent Transport-Independent Protocol (`atip/2`) — Core
+# ATIP 2: Agent Transport-Independent Protocol (`atip/2`), Core
 
 Status: divided into the numbered specifications (`spec/INDEX.md`), each of which states its own status. The table of levels is `spec/LEVELS.md`, generated from the numbered specifications (3.2).
 

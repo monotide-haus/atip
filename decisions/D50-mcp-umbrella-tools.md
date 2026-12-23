@@ -20,8 +20,8 @@ The MCP binding therefore serves **umbrella tools** in the **canonical** form:
 - The tool set is fixed and small. Its descriptions are a line or two.
 - Discovery goes through the `schema` operation, never through `tools/list`.
 
-**The atip owner agent's choice under the owner's delegation, which the owner may change.** The atip owner agent
-added one detail: the umbrella is split by effect into exactly three tools, `read`, `write` and `destructive`. Each
+The atip owner agent added one detail, its own choice under the owner's delegation, which the owner may change: the
+umbrella is split by effect into exactly three tools, `read`, `write` and `destructive`. Each
 tool serves only the operations of its effect and carries that effect's annotations:
 
 - `read` sets `readOnlyHint`.

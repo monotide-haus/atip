@@ -122,7 +122,7 @@ lists each such difference between the zod and the Effect Schema `acme`.
 In `atip/2`, an operation's `Input` JSON Schema in `schema` (`schemas: true`) and in HTTP `openapi.json` is a
 mechanical function of its full argument set (`ATIP-0019 3.1`). `deriveInput(args, query)` (`src/input.ts`)
 builds that exact draft 2020-12 object schema (`type: "object"`, `additionalProperties: false`, `properties`,
-`required`) from the catalog argument objects—including shared arguments, reserved arguments, the `fields` argument
+`required`) from the catalog argument objects, including shared arguments, reserved arguments, the `fields` argument
 implied when an output declares field selection, `$ref`s to `#/schemas/Where` and `#/schemas/Include` (ATIP-0031 6 and ATIP-0032 3), and
 `limit.maximum` from the collection's `query.limits.maxLimit`.
 
@@ -236,7 +236,7 @@ Each adapter translates between its wire transport and `tool.handle(binding, { o
 
 ### 2.3 Authorization, request members, observation and the bound of a body
 
-**`authorize`.** A deployment that asks an authorization service about every request (the caller, the operation, the
+A deployment that asks an authorization service about every request (the caller, the operation, the
 resource) needs that question asked in one place that no binding and no operation can skip. `defineTool({ authorize })` is
 that place. `handle` calls it after the input document passed validation (ATIP-0038 Table T10 step 11, ATIP-0024 1.1
 steps 2-3) and before any code of the operation: before the `context` resolver, before an idempotency key is reserved, before
@@ -263,19 +263,19 @@ core's `INTERNAL` is the net under it, never a way through. The discovery builti
 an `authorize`, so a host can refuse to start without one. `authorizeTimeout` and `authorizeDiscovery` without `authorize`
 are refused by `defineTool`.
 
-**No thrown text reaches the caller.** Every `INTERNAL` answer for a throw of a handler, a `context` resolver, `authorize` or
+No thrown text reaches the caller. Every `INTERNAL` answer for a throw of a handler, a `context` resolver, `authorize` or
 `authenticate` says only `an unexpected defect`, in `error.message` and in the problem's `detail`: what was thrown may hold a
 host name, a credential or a query (`connect ECONNREFUSED policy-db.internal:5432 password=...`). The thrown value goes to
 `RequestContext.defect` and so to `observe`'s `error`, where the host logs it.
 
-**Which codes an operation answers.** A failure of the handler, the `context` resolver, `plan`, `commit` or a reconciler
+A failure of the handler, the `context` resolver, `plan`, `commit` or a reconciler
 is judged by its code against the operation's CLI catalog: its `errors`, the validator, constraint and reconciliation
 codes, and the core codes ATIP-0022 5.2 implies for every operation or for a feature of this one. The CLI catalog is read
 on every binding, because the others drop `input.batch`. Any other code, and a returned `INTERNAL`, is answered as a
 throw is; the hook receives an `UndeclaredFailure` (`operation`, `code`, `cause`, `requestId`), and without a hook its
 message is one line on stderr. `authorize` and `authenticate` are tool-wide policy and are not judged.
 
-**`fetchHandler({ requestMeta, observe })`.** `requestMeta(request)` returns `x-` members that the handler adds to the
+`fetchHandler({ requestMeta, observe })` takes two hooks. `requestMeta(request)` returns `x-` members that the handler adds to the
 `meta` of every envelope and problem of that request, a stream's `end` result included (`meta` allows the extension
 members `^x-[a-z][a-z0-9-]*$`, ATIP-0001 1.5): `x-request-id` from a header, say. A function's keys cannot be checked when
 the handler is defined, so a key outside the pattern, or a throw, answers that request `500` `INTERNAL` without the members and
@@ -287,14 +287,14 @@ cannot change the response. A throw of `observe` is not swallowed silently and n
 response the caller is owed): it is written to `console.error` and the response goes out. A throw of `authenticate` is
 answered `500` `INTERNAL` (ATIP-0038 1.2) and observed, not left to the host.
 
-**The bound of a body.** ATIP-0019 6.1 bounds every request body at L0; once a tool serves operation documents the bound
+ATIP-0019 6.1 bounds every request body at L0; once a tool serves operation documents the bound
 is the operation's `input.maxBytes` (ATIP-0022 5.1 requires it in every operation document). An operation that declares no
 `maxBytes` has `65536`, applied by `buildCatalog`, and the discovery builtins `4096`; so no operation is unbounded and
 the package has no separate tool-wide bound. `fetchHandler` refuses a declared `Content-Length` over it before reading, and
 reads a body without one to at most the chunk that passes it (`413`, `INPUT_TOO_LARGE`, reason `TOO_MANY_BYTES`); the CLI
 checks the `--input` source and `handle` the document's own size against the same value.
 
-**The time of a body.** A body that never ends holds a request, a reader and a slot open as surely as one that is too large,
+A body that never ends holds a request, a reader and a slot open as surely as one that is too large,
 and a bound on bytes does not stop it. ATIP-0038 2.1 lets a server bound the time from the start of a request to the end of
 its body, and `fetchHandler` does: `bodyTimeout` (ms, default `30000`, a positive finite number, refused at creation
 otherwise) is counted from when the handler receives the request, so time spent in `authenticate` is spent (size it for the
@@ -307,7 +307,7 @@ stalled body behind a wrong `Content-Type` is `415`; `observe` sees status `408`
 lowering it for one operation is not part of this option. A body already read in full when the deadline passes is not refused
 afterwards.
 
-**A credential that cannot be judged.** Not every failure to authenticate is the caller's: when the keys of the issuer or the
+Not every failure to authenticate is the caller's: when the keys of the issuer or the
 directory are down, answering `401` tells a caller with a good credential to fetch a new one, and treating the request as
 one without a caller serves it as anonymous on an open route. ATIP-0038 1.4 gives that case its own answer at step 1: the
 failure of a registered code whose condition is `UNAVAILABLE`, with that code's status (`503`, `Retry-After`), no
@@ -361,7 +361,7 @@ A destructive operation (`effect: "destructive"`) takes a `DestructiveHandler<Ar
 - `commit(args, plan, context)` executes the previewed plan and returns the report data (without `committed` and
   `planDigest`).
 
-In `execute` (`src/core.ts`), the core always runs `plan(values, context)` first—both on a preview request and on a
+In `execute` (`src/core.ts`), the core always runs `plan(values, context)` first, both on a preview request and on a
 commit request:
 
 1. From the returned `Plan`, it takes `plan.digest` (when a remote backend computed one) or computes
@@ -417,8 +417,8 @@ An operation with a `stream` output receives `context.emit(event)` (`src/core.ts
 - If the handler finishes without calling `context.emit` and its envelope is a refusal (`error.refused: true`), `handle`
   returns `{ kind: "envelope", envelope }` so the binding reports a normal refusal (HTTP 4xx/5xx, CLI exit 2) without
   starting a stream (`ATIP-0045 1.3`).
-- Once `context.emit` is called—or the handler completes with a success or a non-refusal failure (`error.refused:
-  false`) without emitting events—the queue pushes the `start` line (`type: "start"`, contract and tool metadata), each
+- Once `context.emit` is called, or the handler completes with a success or a non-refusal failure (`error.refused:
+  false`) without emitting events, the queue pushes the `start` line (`type: "start"`, contract and tool metadata), each
   `{ type: "event", data }` line, and finally `{ type: "end", result: envelope }`.
 
 ### 3.5 CLI batches
