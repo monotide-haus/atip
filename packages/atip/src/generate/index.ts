@@ -475,7 +475,9 @@ export const clientSource = (catalog: SavedCatalog): string => {
     }
     if (committed) {
       const digest = print(planDigest as Json, "its planDigest", inputs).text;
-      const union = `{ readonly commit?: false; readonly planDigest?: never } | { readonly commit: true; readonly planDigest: ${digest} }`;
+      // an operation that remembers the plan it showed takes a commit without the digest (ATIP-0041 1.6)
+      const optional = document["planMemory"] === undefined ? "" : "?";
+      const union = `{ readonly commit?: false; readonly planDigest?: never } | { readonly commit: true; readonly planDigest${optional}: ${digest} }`;
       inputType = inputType === "" ? union : `${inputType} & (${union})`;
     }
     declareNamed(inputs);

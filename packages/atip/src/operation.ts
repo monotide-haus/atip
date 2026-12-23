@@ -475,6 +475,18 @@ export interface OperationSpec<
     request: ContextRequest,
   ) => Effect.Effect<JsonObject, FailureOf<E> | CoreFailure>;
   /**
+   * Gives an argument that takes an identifier's digits (ATIP-0056) its whole value, with `matchShort` over what the
+   * caller may see. It runs at step 4 of ATIP-0024 1.1, after validation, `authorize` and `context`, and before a key is
+   * reserved, a plan computed or a cursor read: the fingerprint, the digest, every step and the handler see what it
+   * answers. Digits that fit several things are its `INPUT_INVALID`, reason `INVALID_VALUE`, with `expected`; digits
+   * that fit none stay, and the handler answers as for an unknown identifier. Where it changed an argument, `authorize`
+   * and `context` run once more on the whole values.
+   */
+  readonly resolve?: (
+    args: ArgumentsOf<I>,
+    request: ContextRequest & Pick<OperationContext, "context">,
+  ) => Effect.Effect<ArgumentsOf<I>, FailureOf<E> | CoreFailure>;
+  /**
    * A repeat of a key whose first request ended with an unknown outcome (ATIP-0043 1 step 5). Required of an operation
    * that takes `idempotencyKey` unless it is `replay-safe` (or `read`): such an operation needs no reconciler, because
    * running it again is safe, and a repeat after an unknown outcome runs it again.

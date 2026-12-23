@@ -11,6 +11,7 @@ import { z } from "zod";
 import {
   defineOperation,
   defineTool,
+  matchShort,
   mcpHandler,
   memoryIdempotencyStore,
   report,
@@ -201,4 +202,57 @@ describe("a key the MCP server gives", () => {
     expect((await call(9, {}, "delivery-1")).data).toEqual(first.data);
     expect(world.ran).toBe(3);
   });
+});
+
+test("digits and the whole identifier are one plan and one key", async () => {
+  const id = "ord_01a29dde-3b1c-7c44-9f0e-5d2b8a7c1e90";
+  const cancelled: Array<string> = [];
+  const tool = defineTool({
+    name: "orders",
+    version: "1.0.0",
+    level: "L1",
+    surface: "v1",
+    idempotency: memoryIdempotencyStore(),
+    operations: [
+      defineOperation(
+        {
+          operation: "cancel",
+          summary: "Cancel an order",
+          effect: "destructive",
+          idempotency: "replay-safe",
+          input: z.object({
+            id: z.string().describe("The order, or eight or more of its digits"),
+            commit: reserved.commit,
+            planDigest: reserved.planDigest,
+            idempotencyKey: reserved.idempotencyKey,
+          }),
+          outputs: [report("Cancelled", { type: "object" })],
+          examples: [{ id: "c6edb0b7" }],
+          resolve: (args) => {
+            const found = matchShort(args.id, [id]);
+            return Effect.succeed(found.kind === "one" ? { ...args, id: found.identifier } : args);
+          },
+        },
+        {
+          plan: (args) =>
+            Effect.sync(() => ({ data: {}, effects: [{ action: "delete", record: args.id }] })),
+          commit: (args) => Effect.sync(() => ({ n: cancelled.push(args.id) })),
+        },
+      ),
+    ],
+  });
+  const call = async (args: object) => {
+    const answer = await tool.handle("http", { operation: "cancel", arguments: args });
+    if (answer.kind !== "envelope") throw new Error("a stream");
+    return answer.envelope as unknown as Answered;
+  };
+  const preview = await call({ id: "c6edb0b7" });
+  const planDigest = preview.data?.["planDigest"];
+  expect((await call({ id })).data?.["planDigest"]).toBe(planDigest);
+  expect(preview.meta.next?.[0]?.arguments["id"]).toBe(id);
+  const first = await call({ id: "C6EDB0B7", commit: true, planDigest, idempotencyKey: "k" });
+  const repeated = await call({ id, commit: true, planDigest, idempotencyKey: "k" });
+  expect(first.ok).toBeTrue();
+  expect(repeated.data).toEqual(first.data);
+  expect(cancelled).toEqual([id]);
 });
