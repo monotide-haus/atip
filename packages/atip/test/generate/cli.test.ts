@@ -3,7 +3,7 @@
  * the command's rows of the brief's Acceptance (F1, F1 credential, F3).
  */
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
@@ -266,6 +266,19 @@ test("F1: a schema with no decoder is CATALOG_INVALID, names the operation and w
   const twice = await answered(cwd, same);
   expect([twice.exit, twice.code]).toEqual([2, "INPUT_INVALID"]);
   expect(await readdir(cwd)).toEqual(["shaped.json"]);
+}, 30_000);
+
+test("F1: a place that is a directory is refused, and neither file is written", async () => {
+  const cwd = await directory();
+  await writeFile(
+    join(cwd, "saved.json"),
+    quota(() => {}),
+  );
+  await mkdir(join(cwd, "decoders.ts"));
+  const refused = await answered(cwd, ["generate", "saved.json", ...BOTH]);
+  expect([refused.exit, refused.code]).toEqual([2, "INPUT_INVALID"]);
+  expect(refused.message).toBe("cannot write decoders.ts (EISDIR)");
+  expect((await readdir(cwd)).sort()).toEqual(["decoders.ts", "saved.json"]);
 }, 30_000);
 
 test("F1: a server that cannot be reached is SERVER_UNAVAILABLE and writes nothing", async () => {

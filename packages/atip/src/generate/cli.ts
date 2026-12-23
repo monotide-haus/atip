@@ -12,7 +12,7 @@
  * added or removed with its row, and changed when any of that differs, so a change of a shared type names every
  * operation that reaches it. A difference outside all operations (a hand edit) is named by its first line.
  */
-import { readFile, rename, rm, writeFile } from "node:fs/promises";
+import { readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { Effect } from "effect";
@@ -120,9 +120,15 @@ interface Output {
   readonly text: string;
 }
 
+const unwritable = ({ out, field }: Output, code: string | undefined) =>
+  CoreErrors.INPUT_INVALID.make({
+    message: `cannot write ${out} (${code ?? "unknown error"})`,
+    field,
+  });
+
 /**
  * Writes each text to a file beside its place, then renames them over: an old file or a new one, never a part, and no
- * file is replaced before every text is written.
+ * file is replaced before every text is written. A place that is a directory takes no file, and is refused first.
  */
 const save = async (outputs: ReadonlyArray<Output>, secret: string | undefined): Promise<void> => {
   // a server may echo what it was sent
@@ -132,6 +138,9 @@ const save = async (outputs: ReadonlyArray<Output>, secret: string | undefined):
         throw CatalogInvalid.make({
           message: `the catalog holds the value of the credential; ${out} is not written`,
         });
+  for (const output of outputs)
+    if ((await stat(output.out).catch(() => undefined))?.isDirectory())
+      throw unwritable(output, "EISDIR");
   const files = outputs.map((output) => ({
     ...output,
     temporary: `${output.out}.${process.pid}.tmp`,
@@ -143,10 +152,7 @@ const save = async (outputs: ReadonlyArray<Output>, secret: string | undefined):
   } catch (error) {
     // the write is what failed, and is what is reported
     await Promise.all(files.map((file) => rm(file.temporary, { force: true }).catch(() => {})));
-    throw CoreErrors.INPUT_INVALID.make({
-      message: `cannot write ${current.out} (${(error as NodeJS.ErrnoException).code ?? "unknown error"})`,
-      field: current.field,
-    });
+    throw unwritable(current, (error as NodeJS.ErrnoException).code);
   }
 };
 

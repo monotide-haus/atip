@@ -71,6 +71,8 @@ const BOARDS = catalogOf(
       owner: { anyOf: [object({ name: text }), { type: "null" }] },
       shape: { anyOf: [circle, square, { type: "null" }] },
       either: { anyOf: [object({ a: text }), object({ b: text })] },
+      // a tool's own arm of that name, in a union no member selects
+      titled: { anyOf: [object({ a: text }), { title: "Unknown", ...object({ why: text }) }] },
       open: { type: "object" },
       counts: { type: "object", additionalProperties: integer },
       tagged: {
@@ -78,6 +80,12 @@ const BOARDS = catalogOf(
         required: ["id"],
         properties: { id: text },
         additionalProperties: integer,
+      },
+      labels: {
+        type: "object",
+        properties: { "x-id": text },
+        patternProperties: { "^x-": integer },
+        additionalProperties: text,
       },
       pair: { type: "array", prefixItems: [text, integer], items: false, minItems: 2 },
       code: { type: "string", allOf: [{ pattern: "^a+" }, { pattern: "b$" }] },
@@ -100,6 +108,8 @@ const GOOD = {
   open: {},
   counts: { a: 1 },
   tagged: { id: "x", n: 2 },
+  titled: { why: "x" },
+  labels: { "x-id": "a", "x-n": 1, note: "b" },
   pair: ["a", 1],
   code: "ab",
   tree: { name: "root", children: [{ name: "leaf" }] },
@@ -161,6 +171,9 @@ const FAILS: ReadonlyArray<readonly [change: Change, member: string, message: st
   [{ open: "x" }, "/open", "expected object, found string"],
   [{ counts: { "a/b~": "1" } }, "/counts/a~1b~0", "expected integer, found string"],
   [{ tagged: { id: "x", n: "2" } }, "/tagged/n", "expected integer, found string"],
+  [{ labels: { "x-n": "1" } }, "/labels/x-n", "expected integer, found string"],
+  [{ labels: { "x-id": 1 } }, "/labels/x-id", "expected string, found number"],
+  [{ labels: { note: 1 } }, "/labels/note", "expected string, found number"],
   [{ pair: ["a"] }, "/pair/1", absent],
   [{ code: 1 }, "/code", "expected string, found number"],
   [

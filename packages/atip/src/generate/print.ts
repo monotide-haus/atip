@@ -368,16 +368,16 @@ export const walk = <T>(schema: Json, target: Target<T>): T => {
   for (const keyword of ["oneOf", "anyOf"]) {
     const arms = list(schema, keyword);
     if (arms === undefined) continue;
+    if (arms.length === 0) throw new Unprintable(`${keyword} with no arm`);
     // the arm a marked union reads an unknown value with would stop its selector from telling the others apart
     const known = arms.filter((arm) => !(isJsonObject(arm) && arm["title"] === "Unknown"));
-    if (known.length === 0) throw new Unprintable(`${keyword} with no arm`);
     // the generator's own rule, marked by the document or not; a `null` arm does not tell the others apart
     const objects = known.filter((arm) => !(isJsonObject(arm) && arm["type"] === "null"));
     const selector = selectorOf(objects, target.components);
     parts.push(
       target.union(
         selector === undefined
-          ? known.map((arm) => walk(arm, target))
+          ? arms.map((arm) => walk(arm, target))
           : [
               target.select(objects, selector),
               ...known.filter((arm) => !objects.includes(arm)).map((arm) => walk(arm, target)),
