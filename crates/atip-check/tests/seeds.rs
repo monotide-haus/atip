@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use support::{check_deep_on, scratch, seeded_fake};
 
 /// Each seed of the fake tool and the one check it fails.
-const SEEDS: [(&str, &str); 87] = [
+const SEEDS: [(&str, &str); 88] = [
     ("extraMember", "L0.envelope"),
     ("nullHint", "L0.no-null"),
     ("indented", "L0.compact"),
@@ -69,6 +69,7 @@ const SEEDS: [(&str, &str); 87] = [
     ("batchElementWhole", "L2.batch"),
     ("separateValueMisread", "L1.argv-grammar"),
     ("switchTwiceRefused", "L1.argv-grammar"),
+    ("emptyPieceDropped", "L1.argv-grammar"),
     ("switchValueAccepted", "L1.malformed-argv"),
     ("inputReadFirst", "L1.argv-order"),
     ("helpNoGuide", "L2.help-guide"),
@@ -186,9 +187,11 @@ const CORE_ON_HTTP: [(&str, &str); 8] = [
 /// argument the document lacks); a batch element that is not an object answered at `""` is the subject of `L2.batch` (the
 /// refusal is at the element) and of `L0.error-field` (the pointer names the document, not the element); a refused commit
 /// whose key stays reserved has left its reservation in `keys/`, which `L0.refusal-effects` watches. A store that reserves
-/// a key too late also runs a pair of `items.create` twice, which is `L2.idempotency-key`'s.
-const ALSO: [(&str, &str); 4] = [
+/// a key too late also runs a pair of `items.create` twice, which is `L2.idempotency-key`'s. A name the tool makes up is
+/// the subject of `L1.input-missing` and of `L0.no-prompt`: the request without it is not refused.
+const ALSO: [(&str, &str); 5] = [
     ("missingFieldWrong", "L1.input-missing"),
+    ("nameDefaulted", "L0.no-prompt"),
     ("batchElementWhole", "L0.error-field"),
     ("refusedKeyKept", "L0.refusal-effects"),
     ("pairRunsTwice", "L2.idempotency-key"),
@@ -222,8 +225,10 @@ fn conforming(binding: &str, seeds: &[(&str, &str)], owned: &[(&str, &str)]) {
 }
 
 /// Each of `seeds` on `binding`: the deep L2 run fails exactly the seed's check, every other MUST check passes or does
-/// not apply.
+/// not apply. Linux plants one seed to a run. The macOS runners of CI take far longer over the same runs, so there a run
+/// takes a group of seeds, and those of a group whose run fails other checks than theirs are planted again one by one.
 fn each_seed(binding: &str, seeds: &[(&str, &str)]) {
+    let groups = grouped(seeds, if cfg!(target_os = "macos") { 4 } else { 1 });
     let problems = Mutex::new(Vec::new());
     let next = Mutex::new(0usize);
     std::thread::scope(|scope| {
@@ -235,39 +240,76 @@ fn each_seed(binding: &str, seeds: &[(&str, &str)]) {
                     *next += 1;
                     at
                 };
-                let Some((seed, owner)) = seeds.get(at) else {
+                let Some(group) = groups.get(at) else {
                     break;
                 };
-                let dir = scratch();
-                let bin = seeded_fake(dir.path(), &[seed]);
-                let output = check_deep_on(dir.path(), &bin, "L2", binding);
-                let results = output.results();
-                let own = results
-                    .iter()
-                    .find(|(id, _, _)| id == owner)
-                    .map(|(_, _, result)| result.clone());
-                let others: Vec<String> = results
-                    .iter()
-                    .filter(|(id, strength, result)| {
-                        id != owner
-                            && !ALSO.contains(&(*seed, id.as_str()))
-                            && strength == "MUST"
-                            && (result == "fail" || result == "unprovided")
-                    })
-                    .map(|(id, _, result)| format!("{id} {result}: {}", output.check(id)["reason"]))
-                    .collect();
-                if own.as_deref() != Some("fail") || !others.is_empty() {
-                    problems.lock().expect("the problems").push(format!(
-                        "{seed} on {binding}: {owner} is {own:?}{}{}",
-                        if others.is_empty() { "" } else { "; also " },
-                        others.join("; ")
-                    ));
+                let mut found = planted(binding, group);
+                if group.len() > 1 && !found.is_empty() {
+                    found = group
+                        .iter()
+                        .flat_map(|seed| planted(binding, &[*seed]))
+                        .collect();
                 }
+                problems.lock().expect("the problems").append(&mut found);
             });
         }
     });
     let problems = problems.into_inner().expect("the problems");
     assert!(problems.is_empty(), "\n{}", problems.join("\n"));
+}
+
+/// `seeds` in groups of at most `size`, no seed of a group failing the check of another. Neighbours, which touch one part of the tool,
+/// go to different groups.
+fn grouped<'a>(seeds: &[(&'a str, &'a str)], size: usize) -> Vec<Vec<(&'a str, &'a str)>> {
+    let mut groups: Vec<Vec<(&str, &str)>> = vec![Vec::new(); seeds.len().div_ceil(size)];
+    for (at, seed) in seeds.iter().enumerate() {
+        let count = groups.len();
+        let free = (0..count).map(|step| (at + step) % count).find(|&group| {
+            let held = &groups[group];
+            held.len() < size
+                && held.iter().all(|other| {
+                    other.1 != seed.1
+                        && !ALSO.contains(&(other.0, seed.1))
+                        && !ALSO.contains(&(seed.0, other.1))
+                })
+        });
+        match free {
+            Some(group) => groups[group].push(*seed),
+            None => groups.push(vec![*seed]),
+        }
+    }
+    groups
+}
+
+/// What is wrong with a deep L2 run of the fake with `group` planted: a check of theirs that does not fail, or another
+/// MUST check that does.
+fn planted(binding: &str, group: &[(&str, &str)]) -> Vec<String> {
+    let names: Vec<&str> = group.iter().map(|(seed, _)| *seed).collect();
+    let dir = scratch();
+    let bin = seeded_fake(dir.path(), &names);
+    let output = check_deep_on(dir.path(), &bin, "L2", binding);
+    let results = output.results();
+    let mut problems = Vec::new();
+    for (seed, owner) in group {
+        let own = results.iter().find(|(id, _, _)| id == owner);
+        let own = own.map(|(_, _, result)| result.as_str());
+        if own != Some("fail") {
+            problems.push(format!("{seed} on {binding}: {owner} is {own:?}"));
+        }
+    }
+    for (id, strength, result) in &results {
+        let expected = group
+            .iter()
+            .any(|(seed, owner)| id == owner || ALSO.contains(&(*seed, id.as_str())));
+        if !expected && strength == "MUST" && (result == "fail" || result == "unprovided") {
+            problems.push(format!(
+                "{} on {binding}: also {id} {result}: {}",
+                names.join(", "),
+                output.check(id)["reason"]
+            ));
+        }
+    }
+    problems
 }
 
 #[test]

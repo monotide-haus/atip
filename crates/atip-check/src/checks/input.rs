@@ -171,7 +171,7 @@ fn missing(ctx: &mut Ctx<'_>, covered: &[(String, Map<String, Value>)]) -> Res<(
     let mut probes = Vec::new();
     for (id, base) in covered {
         for argument in ctx.arguments(id) {
-            if !atip::catalog::is_required(&argument) {
+            if !atip::catalog::is_required(&argument) || ctx.fills(&argument) {
                 continue;
             }
             let name = atip::catalog::name_of(&argument).to_string();
