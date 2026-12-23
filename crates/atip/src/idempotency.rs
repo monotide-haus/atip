@@ -31,7 +31,7 @@ use std::sync::{Condvar, Mutex, PoisonError};
 use serde_json::{Map, Value};
 
 use crate::catalog::list;
-use crate::condition::{condition_of, core_code, Condition};
+use crate::condition::{Condition, condition_of, core_code};
 use crate::error::Error;
 use crate::jcs;
 
@@ -259,7 +259,7 @@ pub fn run<S: Store + ?Sized>(
                 "IDEMPOTENCY_KEY_CONFLICT",
                 "the idempotency key was used for another request",
             )
-            .field("/idempotencyKey"))
+            .field("/idempotencyKey"));
         }
     };
     let mut hold = Hold {

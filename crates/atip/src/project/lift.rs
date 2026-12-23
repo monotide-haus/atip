@@ -7,11 +7,11 @@ use serde_json::{Map, Value};
 fn rewrite_refs(value: &mut Value, names: &BTreeMap<String, String>) {
     match value {
         Value::Object(map) => {
-            if let Some(Value::String(target)) = map.get_mut("$ref") {
-                if let Some(def) = target.strip_prefix("#/$defs/") {
-                    let name = names.get(def).map_or(def, String::as_str);
-                    *target = format!("#/schemas/{name}");
-                }
+            if let Some(Value::String(target)) = map.get_mut("$ref")
+                && let Some(def) = target.strip_prefix("#/$defs/")
+            {
+                let name = names.get(def).map_or(def, String::as_str);
+                *target = format!("#/schemas/{name}");
             }
             for (key, child) in map.iter_mut() {
                 if key != "$ref" {
@@ -127,7 +127,11 @@ pub fn add_schema(
         let target = names[&def].clone();
         match schemas.get(&target) {
             Some(existing) if *existing == renamed => {}
-            Some(_) => return Err(format!("the definition `{def}` of `{name}` clashes with a schema of the same name in the document")),
+            Some(_) => {
+                return Err(format!(
+                    "the definition `{def}` of `{name}` clashes with a schema of the same name in the document"
+                ));
+            }
             None => {
                 schemas.insert(target, renamed);
             }

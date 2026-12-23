@@ -6,7 +6,7 @@
 # npm as `@monotide/atip-check` (.github/workflows/publish-check.yml). Only those two crates are published (`publish = true`);
 # the workspace default is `publish = false`. `atip::CONTRACT_VERSION` states the spec minor a crate supports.
 [workspace]
-resolver = "2"
+resolver = "3"
 members = [
     "crates/atip",
     "crates/atip-check",
@@ -15,7 +15,7 @@ members = [
 ]
 
 [workspace.package]
-edition = "2021"
+edition = "2024"
 # The release rust-toolchain.toml pins: one toolchain for local builds, CI and the releases. The published library `atip`
 # declares its own, lower floor (crates/atip/Cargo.toml; docs/rust-coding-rules.md).
 rust-version = "1.100.1"
@@ -25,13 +25,13 @@ publish = false
 
 [workspace.dependencies]
 # Internal crates. `atip` is the atip/2 crate of this checkout; `atip-probe` and the checker `atip-check` build against it.
-atip = { path = "crates/atip", version = "0.12.0" }
+atip = { path = "crates/atip", version = "0.13.0" }
 
 # CLI
 clap = { version = "4.5", features = ["derive", "env"] }
 
 # Content hashing (cursor binding, plan digest)
-sha2 = "0.10"
+sha2 = "0.11"
 
 # Regex
 regex = "1"

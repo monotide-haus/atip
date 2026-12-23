@@ -36,9 +36,8 @@ ignore = true
 # A second version of a crate fails the check unless it is listed here with the reason it cannot be one version yet.
 multiple-versions = "deny"
 skip = [
-  # jsonschema 0.47 (ahash, referencing) is on getrandom 0.3, tempfile 3.27 on 0.4; one version when jsonschema moves.
-  { crate = "getrandom@0.3.4", reason = "jsonschema 0.47 pulls getrandom 0.3 through ahash; tempfile needs 0.4" },
-  { crate = "r-efi@5.3.0", reason = "the UEFI dependency of getrandom 0.3 (above); getrandom 0.4 takes r-efi 7" },
+  # jsonschema 0.67 takes strum 0.28, whose derive (strum_macros) is on syn 2; the derives of serde, clap and schemars are on syn 3.
+  { crate = "syn@2.0.119", reason = "strum_macros 0.28, through jsonschema, takes syn 2; serde_derive, clap_derive and schemars_derive take syn 3" },
   # anstyle-query and anstyle-wincon (clap) are on windows-sys 0.101; errno, rustix, tempfile and parking_lot_core are not yet.
   { crate = "windows-sys@0.61.2", reason = "errno, rustix and tempfile take windows-sys 0.61; anstyle-query and anstyle-wincon take 0.101" },
   { crate = "windows-link@0.2.1", reason = "parking_lot_core and windows-sys 0.61 take windows-link 0.2; windows-sys 0.101 takes 0.101" },

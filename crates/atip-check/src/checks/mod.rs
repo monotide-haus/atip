@@ -22,11 +22,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::rc::Rc;
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use atip::{Catalog, Error};
 
-use crate::app::{run_failure, Stage};
+use crate::app::{Stage, run_failure};
 use crate::driver::{Answer, CliDriver, Driver, HttpDriver, McpDriver, Request, State};
 use crate::exec::RunError;
 use crate::fixture::Fixture;
@@ -738,10 +738,10 @@ impl<'a> Ctx<'a> {
     }
 
     fn record(&mut self, answer: &Rc<Answer>) {
-        if self.tool.is_empty() {
-            if let Some(tool) = answer.meta()["tool"].as_str() {
-                self.tool = tool.to_string();
-            }
+        if self.tool.is_empty()
+            && let Some(tool) = answer.meta()["tool"].as_str()
+        {
+            self.tool = tool.to_string();
         }
         self.answers.push(Rc::clone(answer));
         if let Some(later) = &answer.later {
@@ -1463,7 +1463,7 @@ pub fn plain(ctx: &Ctx<'_>, request: Request) -> Request {
 
 #[cfg(test)]
 mod tests {
-    use super::{find, kind_of, CHECKS};
+    use super::{CHECKS, find, kind_of};
 
     #[test]
     fn every_check_has_one_id_a_kind_and_rules() {

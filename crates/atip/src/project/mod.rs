@@ -39,7 +39,7 @@ use crate::doc::{
 use crate::error::{CodeInfo, WarningInfo};
 
 pub use builtin::{
-    help_line, point_help_at_schema, schema_command, skills_command, SKILL_NOT_FOUND,
+    SKILL_NOT_FOUND, help_line, point_help_at_schema, schema_command, skills_command,
 };
 pub use lift::add_schema;
 pub use walk::subcommands;
@@ -77,11 +77,36 @@ pub enum Problem {
 impl fmt::Display for Problem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Problem::UnknownParser { operation, argument, parser } => write!(f, "`{operation}`: `--{argument}` has the value parser {parser}, which the projection cannot read: give its value type in the table (`ArgRow::value_type`)"),
-            Problem::BadDefault { operation, argument, default, reason } => write!(f, "`{operation}`: the default `{default}` of `{argument}` {reason}"),
-            Problem::MissingText { operation, what } => write!(f, "`{operation}`: {what} has no text"),
-            Problem::Unsupported { operation, argument: Some(argument), shape } => write!(f, "`{operation}`: `{argument}`: {shape}"),
-            Problem::Unsupported { operation, argument: None, shape } => write!(f, "`{operation}`: {shape}"),
+            Problem::UnknownParser {
+                operation,
+                argument,
+                parser,
+            } => write!(
+                f,
+                "`{operation}`: `--{argument}` has the value parser {parser}, which the projection cannot read: give its value type in the table (`ArgRow::value_type`)"
+            ),
+            Problem::BadDefault {
+                operation,
+                argument,
+                default,
+                reason,
+            } => write!(
+                f,
+                "`{operation}`: the default `{default}` of `{argument}` {reason}"
+            ),
+            Problem::MissingText { operation, what } => {
+                write!(f, "`{operation}`: {what} has no text")
+            }
+            Problem::Unsupported {
+                operation,
+                argument: Some(argument),
+                shape,
+            } => write!(f, "`{operation}`: `{argument}`: {shape}"),
+            Problem::Unsupported {
+                operation,
+                argument: None,
+                shape,
+            } => write!(f, "`{operation}`: {shape}"),
             Problem::Table { operation, message } if operation.is_empty() => write!(f, "{message}"),
             Problem::Table { operation, message } => write!(f, "`{operation}`: {message}"),
         }

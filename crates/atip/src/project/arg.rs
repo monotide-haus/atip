@@ -14,9 +14,9 @@ use std::path::PathBuf;
 
 use clap::builder::ValueParser;
 use clap::{Arg, ArgAction};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
-use crate::catalog::{reserved_argument, SAFE_INTEGER};
+use crate::catalog::{SAFE_INTEGER, reserved_argument};
 use crate::doc::{Argument, Cli, ValueType};
 use crate::id;
 
@@ -246,7 +246,7 @@ fn merge(domain: &mut Option<Value>, part: Value) -> Result<(), String> {
                     _ => {
                         return Err(format!(
                             "the domains give `{keyword}` two values: {existing} and {value}"
-                        ))
+                        ));
                     }
                 };
                 if take_new {
@@ -372,7 +372,9 @@ pub fn project(
     };
     let positional = arg.is_positional();
     if !id::is_argument_name(&name) {
-        return Err(unsupported(format!("`{name}` is not an argument name (lower camelCase, ATIP-0018 1.4): give a lower kebab-case long option, or a snake_case id")));
+        return Err(unsupported(format!(
+            "`{name}` is not an argument name (lower camelCase, ATIP-0018 1.4): give a lower kebab-case long option, or a snake_case id"
+        )));
     }
     if matches!(name.as_str(), "json" | "input" | "help" | "version") {
         return Err(unsupported(format!(
@@ -440,12 +442,13 @@ pub fn project(
         }
         Kind::Switch | Kind::Count => false,
     };
-    if let Some((_, last)) = position {
-        if repeatable && !last {
-            return Err(unsupported(
-                "only the last operand takes several words (ATIP-0033 5.2 rule 1)".to_string(),
-            ));
-        }
+    if let Some((_, last)) = position
+        && repeatable
+        && !last
+    {
+        return Err(unsupported(
+            "only the last operand takes several words (ATIP-0033 5.2 rule 1)".to_string(),
+        ));
     }
     let comma_list = match arg.get_value_delimiter() {
         None => false,
@@ -474,21 +477,21 @@ pub fn project(
                 "the table says `{}`, and clap reads `{}`",
                 told.as_str(),
                 read.as_str()
-            )))
+            )));
         }
         (Read::Text, None) => ValueType::String,
         (Read::Text, Some(told @ (ValueType::String | ValueType::Json | ValueType::Path))) => told,
         (Read::Text, Some(told)) => {
             return Err(table(format!(
-            "the table says `{}` and clap reads text: only `string`, `json` and `path` are text",
-            told.as_str()
-        )))
+                "the table says `{}` and clap reads text: only `string`, `json` and `path` are text",
+                told.as_str()
+            )));
         }
         (Read::Unknown, Some(told @ (ValueType::Boolean | ValueType::Enum))) => {
             return Err(table(format!(
                 "a `{}` is told by the action or the possible values, not by the table",
                 told.as_str()
-            )))
+            )));
         }
         (Read::Unknown, Some(told)) => told,
         (Read::Unknown, None) => {
@@ -498,7 +501,7 @@ pub fn project(
                     .get_long()
                     .map_or_else(|| arg.get_id().to_string(), str::to_string),
                 parser: format!("{:?}", arg.get_value_parser()),
-            })
+            });
         }
     };
     let reserved = reserved_argument(&name);
@@ -574,12 +577,14 @@ pub fn project(
     let value_name = if kind == Kind::Valued {
         match arg.get_value_names() {
             Some([_, _, ..]) => {
-                return Err(unsupported("an argument has one value name".to_string()))
+                return Err(unsupported("an argument has one value name".to_string()));
             }
             Some([shown]) => {
                 let shown = shown.as_str();
                 if !is_value_name(shown) {
-                    return Err(unsupported(format!("the value name `{shown}` is not upper case (`^[A-Z0-9_|:=@.-]*[A-Z][A-Z0-9_|:=@.-]*$`, ATIP-0033 3.1)")));
+                    return Err(unsupported(format!(
+                        "the value name `{shown}` is not upper case (`^[A-Z0-9_|:=@.-]*[A-Z][A-Z0-9_|:=@.-]*$`, ATIP-0033 3.1)"
+                    )));
                 }
                 (shown != upper_snake(&name)).then(|| shown.to_string())
             }
@@ -599,14 +604,14 @@ pub fn project(
         Some(_) if positional => {
             return Err(unsupported(
                 "an operand reads no environment variable (ATIP-0033 5.2 rule 1)".to_string(),
-            ))
+            ));
         }
         Some(variable) => match variable.to_str() {
             Some(variable) if is_env_name(variable) => Some(variable.to_string()),
             _ => {
                 return Err(unsupported(format!(
-                "the environment variable {variable:?} is not `^[A-Z][A-Z0-9_]*$` (ATIP-0033 3.1)"
-            )))
+                    "the environment variable {variable:?} is not `^[A-Z][A-Z0-9_]*$` (ATIP-0033 3.1)"
+                )));
             }
         },
     };
@@ -645,7 +650,7 @@ pub fn project(
 
 #[cfg(test)]
 mod tests {
-    use clap::{value_parser, Command};
+    use clap::{Command, value_parser};
 
     use super::*;
 

@@ -11,10 +11,10 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::LazyLock;
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
-use crate::catalog::{walk_schemas_mut, LIST_KEYWORDS, MAP_KEYWORDS, SCHEMA_KEYWORDS};
-use crate::schema::{Shape, ID_BASE};
+use crate::catalog::{LIST_KEYWORDS, MAP_KEYWORDS, SCHEMA_KEYWORDS, walk_schemas_mut};
+use crate::schema::{ID_BASE, Shape};
 
 /// Where the components of a derived document are referred to from.
 const COMPONENTS: &str = "#/components/schemas/";
@@ -123,11 +123,11 @@ impl ContractRef {
 /// schemas it named added to `wanted`.
 pub(crate) fn rewrite(schema: &mut Value, wanted: &mut BTreeSet<ContractRef>) {
     walk_schemas_mut(schema, &mut |node| {
-        if let Some(Value::String(reference)) = node.get_mut("$ref") {
-            if let Some(found) = ContractRef::published(reference) {
-                *reference = found.pointer();
-                wanted.insert(found);
-            }
+        if let Some(Value::String(reference)) = node.get_mut("$ref")
+            && let Some(found) = ContractRef::published(reference)
+        {
+            *reference = found.pointer();
+            wanted.insert(found);
         }
     });
 }
@@ -172,11 +172,11 @@ fn typed(node: &mut Value, home: Shape, found: &mut BTreeSet<ContractRef>) {
     if object.remove("patternProperties").is_some() || closed {
         object.insert("additionalProperties".into(), Value::Bool(true));
     }
-    if let Some(Value::String(reference)) = object.get_mut("$ref") {
-        if let Some(target) = ContractRef::within(reference, home) {
-            *reference = target.pointer();
-            found.insert(target);
-        }
+    if let Some(Value::String(reference)) = object.get_mut("$ref")
+        && let Some(target) = ContractRef::within(reference, home)
+    {
+        *reference = target.pointer();
+        found.insert(target);
     }
     for key in SCHEMA_KEYWORDS {
         if let Some(child) = object.get_mut(key) {
@@ -207,11 +207,9 @@ fn typed(node: &mut Value, home: Shape, found: &mut BTreeSet<ContractRef>) {
                 .count()
                 > 1
         });
-    if several {
-        if let Some(Value::Array(types)) = object.remove("type") {
-            let branches = types.into_iter().map(|kind| json!({ "type": kind }));
-            object.insert("oneOf".into(), Value::Array(branches.collect()));
-        }
+    if several && let Some(Value::Array(types)) = object.remove("type") {
+        let branches = types.into_iter().map(|kind| json!({ "type": kind }));
+        object.insert("oneOf".into(), Value::Array(branches.collect()));
     }
     if let Some(Value::Array(branches)) = object.get_mut("allOf") {
         branches.retain(|branch| {

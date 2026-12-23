@@ -346,7 +346,7 @@ fn resolve_binary(bin: &str) -> Result<PathBuf, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{run_failure, Stage};
+    use super::{Stage, run_failure};
     use crate::exec::RunError;
 
     #[test]

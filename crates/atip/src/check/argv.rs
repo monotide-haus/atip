@@ -5,7 +5,7 @@ use serde_json::{Map, Value};
 
 use super::json::{list, same, text};
 use crate::argv::argv_refusal;
-use crate::catalog::{is_repeatable, value_type_of, Catalog};
+use crate::catalog::{Catalog, is_repeatable, value_type_of};
 use crate::error::Error;
 use crate::help::Resolved;
 use crate::id;
@@ -173,13 +173,12 @@ pub fn parse_argv(catalog: &Catalog, argv: &[String]) -> ParsedArgv {
         return result;
     }
     if let Some((Resolved::Operation(_), refusal)) = argv_refusal(catalog, argv) {
-        if refusal.reason_name() == Some("UNKNOWN_ARGUMENT") {
-            if let Some(name) = refusal
+        if refusal.reason_name() == Some("UNKNOWN_ARGUMENT")
+            && let Some(name) = refusal
                 .field_pointer()
                 .and_then(|field| field.strip_prefix('/'))
-            {
-                result.arguments.insert(name.to_string(), Value::Bool(true));
-            }
+        {
+            result.arguments.insert(name.to_string(), Value::Bool(true));
         }
         result
             .problems

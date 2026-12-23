@@ -1,6 +1,6 @@
 [package]
 name = "atip-check"
-version = "0.17.0"
+version = "0.18.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -60,7 +60,7 @@ atip-check = { path = ".", features = ["test-support"] }
 # Restores the default SIGPIPE action (a closed stdout ends the process by signal, as ATIP-0011 1.2 asks).
 libc = "0.2"
 # A pseudo-terminal for the checks that need stdout on a terminal, and the kill of a timed-out process group.
-nix = { version = "0.31", default-features = false, features = ["term", "signal", "poll"] }
+nix = { version = "0.32", default-features = false, features = ["term", "signal", "poll"] }
 
 [lints]
 workspace = true

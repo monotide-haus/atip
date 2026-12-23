@@ -12,15 +12,15 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use clap::error::{ContextKind, ContextValue, ErrorKind};
-use clap::{value_parser, Arg, ArgAction, Command};
+use clap::{Arg, ArgAction, Command, value_parser};
 use serde_json::{Map, Value};
 
+use atip::Error;
 use atip::help::{self, Resolved};
 use atip::input::{Process, Received};
-use atip::Error;
 
 use crate::output::TOOL;
-use crate::spec::{described, LEVEL, MAX_JOBS};
+use crate::spec::{LEVEL, MAX_JOBS, described};
 
 /// The clap tree of `atip`, with the first line of every `--help` pointing at `atip schema --json` and the guides
 /// (ATIP-0035 1.3).
@@ -249,7 +249,7 @@ pub fn parse(args: &[OsString]) -> Result<Parsed, Refusal> {
         {
             return Ok(Parsed::Text(
                 error.render().to_string().trim_end().to_string(),
-            ))
+            ));
         }
         Err(error) => return Err(refusal_of(&error, &args)),
     };
@@ -286,7 +286,7 @@ mod tests {
 
     use serde_json::json;
 
-    use super::{parse, Parsed};
+    use super::{Parsed, parse};
 
     fn args(words: &[&str]) -> Vec<OsString> {
         words.iter().map(OsString::from).collect()

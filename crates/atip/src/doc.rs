@@ -967,9 +967,9 @@ mod tests {
 
     use super::*;
     #[cfg(feature = "validate")]
-    use crate::schema::drift::{chooses, holds, lists, validates, variants};
-    #[cfg(feature = "validate")]
     use crate::schema::Shape;
+    #[cfg(feature = "validate")]
+    use crate::schema::drift::{chooses, holds, lists, validates, variants};
 
     #[test]
     fn an_argument_leaves_out_every_member_at_its_default() {

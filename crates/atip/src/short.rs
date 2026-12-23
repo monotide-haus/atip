@@ -116,7 +116,7 @@ pub fn match_short<'a, S: AsRef<str>>(value: &str, candidates: &'a [S]) -> Short
 
 #[cfg(test)]
 mod tests {
-    use super::{match_short, short_form, short_forms, ShortMatch};
+    use super::{ShortMatch, match_short, short_form, short_forms};
 
     const COMMIT: &str = "9aa983dacc19048d72431aefe9e3b965a2970fb8";
     const DIGEST: &str = "sha256:be4de02cd338c8db350f57add0c605f8fe90627c35ffc74c379c8b24e83b79ff";

@@ -6,7 +6,7 @@ mod support;
 
 use std::path::Path;
 
-use support::{atip_in, scratch, ATIP};
+use support::{ATIP, atip_in, scratch};
 
 #[test]
 fn atip_meets_its_own_claim() {

@@ -2,12 +2,12 @@
 //! catalog against the rules of `atip::check`, the `schema` answers, statelessness, collections, examples, and the
 //! `notRun` operations.
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
-use atip::schema::Shape;
 use atip::Catalog;
+use atip::schema::Shape;
 
-use super::{plain, rank, Ctx, Res};
+use super::{Ctx, Res, plain, rank};
 use crate::driver::{Request, State};
 use crate::fixture::Registry;
 use crate::report::{CheckResult, Detail};
@@ -508,18 +508,18 @@ fn schema_answers(ctx: &mut Ctx<'_>) -> Res<()> {
     let mut all: Vec<(Map<String, Value>, std::rc::Rc<crate::driver::Answer>)> =
         ctx.schema_answers.clone();
     for ((args, field), answer) in asked.into_iter().zip(answers) {
-        if let Some(field) = field {
-            if !answer.refused() || answer.field() != Some(field) {
-                ctx.fail_at(
-                    ID,
-                    &answer,
-                    format!(
-                        "schema {} answered {}, not a refusal at {field}",
-                        Value::Object(args.clone()),
-                        answer.outcome_words()
-                    ),
-                );
-            }
+        if let Some(field) = field
+            && (!answer.refused() || answer.field() != Some(field))
+        {
+            ctx.fail_at(
+                ID,
+                &answer,
+                format!(
+                    "schema {} answered {}, not a refusal at {field}",
+                    Value::Object(args.clone()),
+                    answer.outcome_words()
+                ),
+            );
         }
         all.push((args, answer));
     }

@@ -114,8 +114,8 @@ mod tests {
     }
 
     #[test]
-    fn a_keyword_a_generator_cannot_type_is_named_by_its_pointer_and_a_property_with_its_name_is_not(
-    ) {
+    fn a_keyword_a_generator_cannot_type_is_named_by_its_pointer_and_a_property_with_its_name_is_not()
+     {
         let found = advisories(&json!({
             "Thing": {"type": "object", "properties": {
                 "not": {"type": "string"},
@@ -150,7 +150,9 @@ mod tests {
         }));
         assert_eq!(
             found,
-            ["oas.generator-keyword: things.get /Map/oneOf/0/propertyNames: propertyNames in a union"]
+            [
+                "oas.generator-keyword: things.get /Map/oneOf/0/propertyNames: propertyNames in a union"
+            ]
         );
     }
 }

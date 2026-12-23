@@ -257,7 +257,7 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::time::{Duration, SystemTime};
 
-    use super::{changed, changed_at, copy_or_clone, take, Snapshot, Source, Template, Time};
+    use super::{Snapshot, Source, Template, Time, changed, changed_at, copy_or_clone, take};
 
     fn plain(root: &Path) -> Snapshot {
         let mut snapshot = Snapshot::new();

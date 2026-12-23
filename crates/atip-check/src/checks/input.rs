@@ -6,9 +6,9 @@
 //! arguments, so that it breaks exactly the rule it probes. `write` and `destructive` operations are probed only when
 //! the fixture lists a request of theirs.
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
-use super::{valid_value, Ctx, Res};
+use super::{Ctx, Res, valid_value};
 use crate::driver::{Answer, Request, State};
 use crate::report::{CheckResult, Detail};
 

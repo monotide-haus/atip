@@ -426,9 +426,9 @@ mod tests {
 
     use super::*;
     #[cfg(feature = "validate")]
-    use crate::schema::drift::{chooses, holds, lists, variants};
-    #[cfg(feature = "validate")]
     use crate::schema::Shape;
+    #[cfg(feature = "validate")]
+    use crate::schema::drift::{chooses, holds, lists, variants};
 
     fn meta() -> Meta {
         Meta::new("acme", "1.0.0", "1.0").operation("deploys.create")

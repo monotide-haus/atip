@@ -3,18 +3,18 @@
 
 use std::collections::BTreeSet;
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use super::envelope_rules::{contract_problem, envelope_problems};
-use super::exchange::{js_text, request_answer_problems, schema_answer_problems, Reference};
+use super::exchange::{Reference, js_text, request_answer_problems, schema_answer_problems};
 use super::json::{is_compact, list, omit, same, text};
-use super::{bad, Request};
+use super::{Request, bad};
 use crate::catalog::Catalog;
-use crate::condition::{condition_of, Condition};
+use crate::condition::{Condition, condition_of};
 use crate::jcs::sha256_hex;
 use crate::mcp::{
-    tool_name, tools_list, CAPABILITIES_KEY, REVISION, SERVER_INFO_KEY, SKILLS, TASKS, TOOLS,
-    VERSION_KEY,
+    CAPABILITIES_KEY, REVISION, SERVER_INFO_KEY, SKILLS, TASKS, TOOLS, VERSION_KEY, tool_name,
+    tools_list,
 };
 use crate::schema::Shape;
 
@@ -428,7 +428,12 @@ pub(crate) fn mcp_exchange(
         }
         if method == "tasks/update" || method == "tasks/cancel" {
             if !same(result, &json!({"resultType": "complete"})) {
-                out.push(bad(TASK_SHAPE, format!("{method} answers the empty acknowledgement {{\"resultType\":\"complete\"}}")));
+                out.push(bad(
+                    TASK_SHAPE,
+                    format!(
+                        "{method} answers the empty acknowledgement {{\"resultType\":\"complete\"}}"
+                    ),
+                ));
             }
             return out;
         }

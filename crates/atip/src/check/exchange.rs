@@ -4,28 +4,28 @@
 
 use std::collections::BTreeMap;
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use super::argv::{parse_argv, render_cli_forms};
 use super::catalog_rules::catalog_problems;
 use super::envelope_rules::{
-    contract_problem, envelope_problems, rest_of, stream_problems, FRAMING_REASONS,
+    FRAMING_REASONS, contract_problem, envelope_problems, rest_of, stream_problems,
 };
 use super::input::{
-    input_problems, ID_DOT, ID_PATTERN_RULE, ID_VERB, PARENT_DOT, PARENT_PATTERN, PARENT_VERB,
-    Q_BARE_ARRAY, Q_CONDITIONS, Q_DEPTH, Q_EMPTY, Q_INCLUDE_FIELDS, Q_LIST_ITEMS, Q_MAX_LIMIT,
-    Q_NULL, Q_OPERAND, Q_OPERATOR, Q_OPTION, Q_RELATION, Q_SORT, Q_SORT_TWICE, Q_UNKNOWN_FIELD,
+    ID_DOT, ID_PATTERN_RULE, ID_VERB, PARENT_DOT, PARENT_PATTERN, PARENT_VERB, Q_BARE_ARRAY,
+    Q_CONDITIONS, Q_DEPTH, Q_EMPTY, Q_INCLUDE_FIELDS, Q_LIST_ITEMS, Q_MAX_LIMIT, Q_NULL, Q_OPERAND,
+    Q_OPERATOR, Q_OPTION, Q_RELATION, Q_SORT, Q_SORT_TWICE, Q_UNKNOWN_FIELD, input_problems,
 };
 use super::json::{list, omit, same, text};
-use super::{bad, http_exchange, mcp_exchange, rule_of, Request};
+use super::{Request, bad, http_exchange, mcp_exchange, rule_of};
 use crate::catalog::{Catalog, RouteSegment};
 use crate::condition::is_finer_input_code;
 use crate::doc::Binding;
 use crate::error::Error;
-use crate::http::{resolve, Target};
+use crate::http::{Target, resolve};
 use crate::id;
 use crate::schema::Shape;
-use crate::step::{encode_component, encode_segment, sf_string, CONTROL_ARGUMENTS};
+use crate::step::{CONTROL_ARGUMENTS, encode_component, encode_segment, sf_string};
 
 const BINDING: &str = "exchange.binding";
 pub(crate) const SHAPE: &str = "exchange.shape";
@@ -235,7 +235,7 @@ pub fn exchange_problems(file: &Value, reference: &Reference) -> Vec<String> {
             return vec![bad(
                 BINDING,
                 format!("binding {binding} is none of cli, http, mcp"),
-            )]
+            )];
         }
     };
     let Some(exchanges) = file["exchanges"].as_array() else {
@@ -344,26 +344,24 @@ pub fn exchange_problems(file: &Value, reference: &Reference) -> Vec<String> {
             }
         }
         if let Some((operation, request)) = requested_operation(&binding, exchange, &catalog, base)
+            && FIXED_BY_ARGUMENTS.contains(&operation.as_str())
+            && !refused_before_the_operation(recorded_envelope(&binding, exchange).as_ref())
         {
-            if FIXED_BY_ARGUMENTS.contains(&operation.as_str())
-                && !refused_before_the_operation(recorded_envelope(&binding, exchange).as_ref())
-            {
-                let key = json!([operation, request]).to_string();
-                let answer = response
-                    .get("result")
-                    .or_else(|| response.get("body"))
-                    .unwrap_or(response)
-                    .clone();
-                match fixed_answers.get(&key) {
-                    None => {
-                        fixed_answers.insert(key, (answer, index));
-                    }
-                    Some((first, first_at)) if !same(first, &answer) => out.push(bad(
-                        SAME_ARGUMENTS,
-                        format!("{at}: the request of exchange {first_at}, answered otherwise: {operation} answers the same arguments the same way"),
-                    )),
-                    Some(_) => {}
+            let key = json!([operation, request]).to_string();
+            let answer = response
+                .get("result")
+                .or_else(|| response.get("body"))
+                .unwrap_or(response)
+                .clone();
+            match fixed_answers.get(&key) {
+                None => {
+                    fixed_answers.insert(key, (answer, index));
                 }
+                Some((first, first_at)) if !same(first, &answer) => out.push(bad(
+                    SAME_ARGUMENTS,
+                    format!("{at}: the request of exchange {first_at}, answered otherwise: {operation} answers the same arguments the same way"),
+                )),
+                Some(_) => {}
             }
         }
     }
@@ -372,20 +370,20 @@ pub fn exchange_problems(file: &Value, reference: &Reference) -> Vec<String> {
 
 /// Two requests are the same; a CLI `--input=<json>` word is compared as parsed JSON.
 fn same_request(a: &Value, b: &Value) -> bool {
-    if let (Some(a), Some(b)) = (a.as_array(), b.as_array()) {
-        if a.iter().chain(b).all(Value::is_string) {
-            let word = |word: &Value| -> Value {
-                let raw = text(word);
-                match raw
-                    .strip_prefix("--input=")
-                    .and_then(|json| serde_json::from_str::<Value>(json).ok())
-                {
-                    Some(parsed) => json!({ "input": parsed }),
-                    None => Value::from(raw.as_ref()),
-                }
-            };
-            return a.len() == b.len() && a.iter().zip(b).all(|(x, y)| same(&word(x), &word(y)));
-        }
+    if let (Some(a), Some(b)) = (a.as_array(), b.as_array())
+        && a.iter().chain(b).all(Value::is_string)
+    {
+        let word = |word: &Value| -> Value {
+            let raw = text(word);
+            match raw
+                .strip_prefix("--input=")
+                .and_then(|json| serde_json::from_str::<Value>(json).ok())
+            {
+                Some(parsed) => json!({ "input": parsed }),
+                None => Value::from(raw.as_ref()),
+            }
+        };
+        return a.len() == b.len() && a.iter().zip(b).all(|(x, y)| same(&word(x), &word(y)));
     }
     same(a, b)
 }
@@ -450,11 +448,7 @@ pub(crate) fn render_http(catalog: &Catalog, base: &str, step: &Value) -> Value 
         .collect();
     let verb = id::split(&text(&operation["operation"])).1.to_string();
     let method = if operation["effect"] == "read" {
-        if body.is_empty() {
-            "GET"
-        } else {
-            "QUERY"
-        }
+        if body.is_empty() { "GET" } else { "QUERY" }
     } else {
         match verb.as_str() {
             "update" => "PATCH",
@@ -703,7 +697,13 @@ pub fn schema_answer_problems(
         return if code == "INPUT_INVALID" || declared {
             Vec::new()
         } else {
-            vec![bad(SCHEMA_REFUSAL, format!("the schema operation refuses input that breaks its rules with {}, expected INPUT_INVALID", text(code)))]
+            vec![bad(
+                SCHEMA_REFUSAL,
+                format!(
+                    "the schema operation refuses input that breaks its rules with {}, expected INPUT_INVALID",
+                    text(code)
+                ),
+            )]
         };
     }
     let (wanted_code, wanted_field) = match &expected {
@@ -721,18 +721,18 @@ pub fn schema_answer_problems(
         )];
     }
     let error = &envelope["error"];
-    if let Some(field) = wanted_field {
-        if error["field"] != field {
-            return vec![bad(
-                SCHEMA_REFUSAL,
-                format!(
-                    "the schema refusal names field {}, expected {field}",
-                    error
-                        .get("field")
-                        .map_or_else(|| "undefined".to_string(), Value::to_string)
-                ),
-            )];
-        }
+    if let Some(field) = wanted_field
+        && error["field"] != field
+    {
+        return vec![bad(
+            SCHEMA_REFUSAL,
+            format!(
+                "the schema refusal names field {}, expected {field}",
+                error
+                    .get("field")
+                    .map_or_else(|| "undefined".to_string(), Value::to_string)
+            ),
+        )];
     }
     let bare = error.get("expected").is_some()
         && arguments.contains_key("warning")
@@ -971,7 +971,9 @@ pub(crate) fn request_answer_problems(
                 REQ_FIELD,
                 format!(
                     "the request is refused at {pointer}, the first check that fails; the answer names {} (ATIP-0024 1.1 step 2)",
-                    error.get("field").map_or_else(|| "undefined".to_string(), Value::to_string)
+                    error
+                        .get("field")
+                        .map_or_else(|| "undefined".to_string(), Value::to_string)
                 ),
             )]
         } else {
@@ -1095,20 +1097,19 @@ pub fn substitute(base: &Catalog, data: &Value) -> Catalog {
                     }
                 }
             }
-            if let Some(owner) = id::split(&id).0 {
-                if let Some(operations) = next
+            if let Some(owner) = id::split(&id).0
+                && let Some(operations) = next
                     .collections
                     .get_mut(owner)
                     .and_then(|collection| collection.get_mut("operations"))
                     .and_then(Value::as_array_mut)
+            {
+                match operations
+                    .iter_mut()
+                    .find(|held| held["operation"] == id.as_str())
                 {
-                    match operations
-                        .iter_mut()
-                        .find(|held| held["operation"] == id.as_str())
-                    {
-                        Some(held) => *held = entry,
-                        None => operations.push(entry),
-                    }
+                    Some(held) => *held = entry,
+                    None => operations.push(entry),
                 }
             }
             rederive(&mut next, &[id]);

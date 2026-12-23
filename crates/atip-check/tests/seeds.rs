@@ -231,24 +231,26 @@ fn each_seed(binding: &str, seeds: &[(&str, &str)]) {
     let next = Mutex::new(0usize);
     std::thread::scope(|scope| {
         for _ in 0..4 {
-            scope.spawn(|| loop {
-                let at = {
-                    let mut next = next.lock().expect("the counter");
-                    let at = *next;
-                    *next += 1;
-                    at
-                };
-                let Some(group) = groups.get(at) else {
-                    break;
-                };
-                let mut found = planted(binding, group);
-                if group.len() > 1 && !found.is_empty() {
-                    found = group
-                        .iter()
-                        .flat_map(|seed| planted(binding, &[*seed]))
-                        .collect();
+            scope.spawn(|| {
+                loop {
+                    let at = {
+                        let mut next = next.lock().expect("the counter");
+                        let at = *next;
+                        *next += 1;
+                        at
+                    };
+                    let Some(group) = groups.get(at) else {
+                        break;
+                    };
+                    let mut found = planted(binding, group);
+                    if group.len() > 1 && !found.is_empty() {
+                        found = group
+                            .iter()
+                            .flat_map(|seed| planted(binding, &[*seed]))
+                            .collect();
+                    }
+                    problems.lock().expect("the problems").append(&mut found);
                 }
-                problems.lock().expect("the problems").append(&mut found);
             });
         }
     });

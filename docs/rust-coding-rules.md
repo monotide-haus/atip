@@ -75,8 +75,8 @@ the lints. A count from the command line goes through `usize::try_from` (`--jobs
 
 `deny.toml` holds the floor: RustSec advisories fail (none ignored), licenses from an allow list (`Apache-2.0`, `MIT`,
 `Unicode-3.0`) plus one exception per crate (`borrow-or-share`: `MIT-0`; `foldhash`: `Zlib`; both reached through
-`jsonschema`), a second version of a crate denied except the two listed with their reason (`getrandom` 0.3 and its
-`r-efi` 5, which `jsonschema` 0.47 pulls in beside `tempfile`'s getrandom 0.4), wildcard versions denied (workspace path
+`jsonschema`), a second version of a crate denied except those listed with their reason (`syn` 2, which `jsonschema`
+reaches through `strum` beside the `syn` 3 of the other derives, and the two Windows crates), wildcard versions denied (workspace path
 dependencies allowed), and only the crates.io registry and no git sources. CI's `deny` job runs `cargo deny --locked
 check` with a pinned, checksum-verified cargo-deny. `Cargo.lock` is committed, and every cargo call in CI, the release
 workflows, `justfile` and `scripts/` passes `--locked`.

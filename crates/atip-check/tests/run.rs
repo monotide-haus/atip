@@ -37,9 +37,11 @@ fn the_interface_mode_judges_its_checks_and_names_the_deep_ones() {
     assert_eq!(data["mode"], "interface");
     assert_eq!(data["level"], "L2", "the level comes from the tool's tree");
     assert_eq!(data["binding"], "cli");
-    assert!(data["deepChecks"]
-        .as_array()
-        .is_some_and(|checks| checks.contains(&json!("L1.catalog"))));
+    assert!(
+        data["deepChecks"]
+            .as_array()
+            .is_some_and(|checks| checks.contains(&json!("L1.catalog")))
+    );
     assert_eq!(envelope["meta"]["operation"], "check");
     let text = check(
         dir.path(),

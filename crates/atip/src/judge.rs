@@ -152,7 +152,7 @@ impl Node {
             other => {
                 return Err(Refused::Invalid(format!(
                     "a schema is an object or a boolean, not {other}"
-                )))
+                )));
             }
         };
         let mut rules = Vec::new();
@@ -466,11 +466,7 @@ fn decimal(x: f64) -> (u64, i32) {
 }
 
 fn gcd(a: u64, b: u64) -> u64 {
-    if b == 0 {
-        a.max(1)
-    } else {
-        gcd(b, a % b)
-    }
+    if b == 0 { a.max(1) } else { gcd(b, a % b) }
 }
 
 /// `n` (above zero) as `prime^count * rest`: `(count, rest)`.

@@ -31,14 +31,14 @@
 use std::collections::BTreeSet;
 use std::io::{IsTerminal, Read as _};
 
-use clap::{parser::ValueSource, ArgAction, ArgMatches, Command};
+use clap::{ArgAction, ArgMatches, Command, parser::ValueSource};
 use serde_json::{Map, Number, Value};
 
 use crate::catalog::{self, Catalog, SAFE_INTEGER};
 use crate::condition::core_code;
 use crate::doc::{Argument, ArgumentItem, Cli, Constraint, InputDoc, Output, Rule, ValueType};
 use crate::domain;
-use crate::error::{find_code, pointer, CodeInfo, Error, Hint};
+use crate::error::{CodeInfo, Error, Hint, find_code, pointer};
 use crate::fields;
 use crate::help::nearest;
 use crate::id;
@@ -747,7 +747,7 @@ fn element(argument: &Argument, value: &Value) -> Result<Value, (String, Vec<Str
         (ValueType::Integer, Value::Number(number)) => match as_integer(number) {
             Some(integer) => Value::from(integer),
             None => {
-                return wrong("an integer within ±(2^53−1) is a JSON number without a fraction")
+                return wrong("an integer within ±(2^53−1) is a JSON number without a fraction");
             }
         },
         (ValueType::Enum, Value::String(text)) => {
@@ -777,7 +777,7 @@ fn element(argument: &Argument, value: &Value) -> Result<Value, (String, Vec<Str
                 return Err((
                     format!("the catalog's domain is unusable: {problem}"),
                     Vec::new(),
-                ))
+                ));
             }
         }
     }
@@ -1686,8 +1686,8 @@ mod tests {
     }
 
     #[test]
-    fn an_idempotency_key_outside_its_domain_is_refused_and_an_empty_plan_digest_is_left_to_plan_stale(
-    ) {
+    fn an_idempotency_key_outside_its_domain_is_refused_and_an_empty_plan_digest_is_left_to_plan_stale()
+     {
         let set: Vec<Argument> = ["idempotencyKey", "planDigest", "commit"]
             .into_iter()
             .filter_map(reserved)

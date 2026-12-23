@@ -3,16 +3,16 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use clap::{Arg, Command};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::catalog::{
-    implied_codes, is_required, name_of, name_of_ref, reserved_argument, schema_refs, Catalog,
+    Catalog, implied_codes, is_required, name_of, name_of_ref, reserved_argument, schema_refs,
 };
 use crate::constraint::clap_constraints;
 use crate::doc::{
-    errors_doc, schema_ref, warnings_doc, Argument, ArgumentItem, Binding, CollectionDoc,
-    Constraint, Effect, InputDoc, Level, On, OperationDoc, Output, SchemasDoc, TreeDoc, TreeEntry,
-    Validator,
+    Argument, ArgumentItem, Binding, CollectionDoc, Constraint, Effect, InputDoc, Level, On,
+    OperationDoc, Output, SchemasDoc, TreeDoc, TreeEntry, Validator, errors_doc, schema_ref,
+    warnings_doc,
 };
 use crate::error::find_code;
 use crate::id;
@@ -506,7 +506,9 @@ fn operation(
     let mut todo = roots;
     while let Some(name) = todo.pop() {
         if name == "Input" || derived.contains_key(&name) {
-            return Err(problem(format!("`{name}` is a schema the catalog derives: no output or schema refers to it by name, and the table holds none of that name (ATIP-0022 7 rule 2)")));
+            return Err(problem(format!(
+                "`{name}` is a schema the catalog derives: no output or schema refers to it by name, and the table holds none of that name (ATIP-0022 7 rule 2)"
+            )));
         }
         let Some(schema) = lookup(&name) else {
             return Err(problem(format!(
@@ -585,7 +587,10 @@ fn declared_collections(table: &Table) -> Result<Vec<(&str, &Collection)>, Probl
                 ));
             }
             if *collection != SKILLS {
-                return Err(table_problem(name, "the crate supplies the collection `skills`: the table only places it, with `Collection::new()` (ATIP-0018 1.3 R5)"));
+                return Err(table_problem(
+                    name,
+                    "the crate supplies the collection `skills`: the table only places it, with `Collection::new()` (ATIP-0018 1.3 R5)",
+                ));
             }
             order.push((name, &SKILLS));
             continue;
@@ -599,17 +604,26 @@ fn declared_collections(table: &Table) -> Result<Vec<(&str, &Collection)>, Probl
                 ));
             };
             if parent.parent.is_some() || parent.singleton || parent_name == "skills" {
-                return Err(table_problem(name, format!("its parent `{parent_name}` has no parent, is no singleton and is not `skills` (ATIP-0018 1.2)")));
+                return Err(table_problem(
+                    name,
+                    format!(
+                        "its parent `{parent_name}` has no parent, is no singleton and is not `skills` (ATIP-0018 1.2)"
+                    ),
+                ));
             }
         }
-        if let Some(item) = &collection.item {
-            if !table.schemas.contains_key(item)
-                && !table.operations.iter().any(|(id, row)| {
-                    id::split(id).0 == Some(name.as_str()) && row.schemas.contains_key(item)
-                })
-            {
-                return Err(table_problem(name, format!("the item schema `{item}` is in no schema of the table or of the collection's operations (ATIP-0022 4.1)")));
-            }
+        if let Some(item) = &collection.item
+            && !table.schemas.contains_key(item)
+            && !table.operations.iter().any(|(id, row)| {
+                id::split(id).0 == Some(name.as_str()) && row.schemas.contains_key(item)
+            })
+        {
+            return Err(table_problem(
+                name,
+                format!(
+                    "the item schema `{item}` is in no schema of the table or of the collection's operations (ATIP-0022 4.1)"
+                ),
+            ));
         }
         order.push((name, collection));
     }
@@ -619,7 +633,13 @@ fn declared_collections(table: &Table) -> Result<Vec<(&str, &Collection)>, Probl
     for (name, collection) in &order {
         for relation in collection.query.iter().flat_map(|query| &query.relations) {
             if !order.iter().any(|(held, _)| *held == relation.collection) {
-                return Err(table_problem(name, format!("the relation `{}` names `{}`, which is no collection of the tool (ATIP-0032 2)", relation.name, relation.collection)));
+                return Err(table_problem(
+                    name,
+                    format!(
+                        "the relation `{}` names `{}`, which is no collection of the tool (ATIP-0032 2)",
+                        relation.name, relation.collection
+                    ),
+                ));
             }
         }
     }
@@ -724,7 +744,10 @@ fn project(table: &Table, root: &Command) -> Result<Projection, Problem> {
             ));
         }
         Level::L2 if skills_ops != ["skills.get", "skills.list"] => {
-            return Err(table_problem("skills", "an L2 tree has the collection `skills` with `get` and `list` and nothing else: add `project::skills_command()` (ATIP-0018 1.3 R5, ATIP-0046 1)"));
+            return Err(table_problem(
+                "skills",
+                "an L2 tree has the collection `skills` with `get` and `list` and nothing else: add `project::skills_command()` (ATIP-0018 1.3 R5, ATIP-0046 1)",
+            ));
         }
         _ => {}
     }
@@ -808,7 +831,10 @@ fn project(table: &Table, root: &Command) -> Result<Projection, Problem> {
     let schema_op = schema_row(example, example_collection);
     let skills_ops = if table.level == Level::L2 {
         let Some(first) = table.guides.first() else {
-            return Err(table_problem("skills.get", "`Table::guides` names the tool's guides, for the examples of `skills.get` (ATIP-0046 1)"));
+            return Err(table_problem(
+                "skills.get",
+                "`Table::guides` names the tool's guides, for the examples of `skills.get` (ATIP-0046 1)",
+            ));
         };
         if let Some(bad) = table
             .guides
@@ -914,9 +940,9 @@ fn project(table: &Table, root: &Command) -> Result<Projection, Problem> {
                 return Err(table_problem(
                     "",
                     format!(
-                    "the shared argument `{name}` is named by no operation (ATIP-0022 7 rule 15)"
-                ),
-                ))
+                        "the shared argument `{name}` is named by no operation (ATIP-0022 7 rule 15)"
+                    ),
+                ));
             }
         }
     }
@@ -992,10 +1018,15 @@ fn project(table: &Table, root: &Command) -> Result<Projection, Problem> {
         schemas.push(answer);
     }
     for doc in &operations {
-        if let Some(monitor) = &doc.monitor {
-            if rows.get(monitor.as_str()).map(|row| row.effect) != Some(Effect::Read) {
-                return Err(table_problem(&doc.operation, format!("`async.monitor` names `{monitor}`, which is no `read` operation of the tool (ATIP-0008 4 rule 6)")));
-            }
+        if let Some(monitor) = &doc.monitor
+            && rows.get(monitor.as_str()).map(|row| row.effect) != Some(Effect::Read)
+        {
+            return Err(table_problem(
+                &doc.operation,
+                format!(
+                    "`async.monitor` names `{monitor}`, which is no `read` operation of the tool (ATIP-0008 4 rule 6)"
+                ),
+            ));
         }
     }
     catalog.insert(errors_doc(&table.errors));

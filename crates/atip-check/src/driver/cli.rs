@@ -339,9 +339,9 @@ impl Driver for CliDriver {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::{json, Map, Value};
+    use serde_json::{Map, Value, json};
 
-    use super::{documents, render, CliDriver};
+    use super::{CliDriver, documents, render};
     use crate::driver::Driver;
     use crate::exec::{Call, Exit, Runner, Setting};
 

@@ -11,11 +11,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use atip::check::{
-    catalog_problems, core_file_problems, exchange_file_problems, is_foreign, rule_of, Reference,
+    Reference, catalog_problems, core_file_problems, exchange_file_problems, is_foreign, rule_of,
 };
-use atip::schema::{problems, Shape, ID_BASE};
+use atip::schema::{ID_BASE, Shape, problems};
 use atip::{Binding, Catalog};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 fn examples() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples")
@@ -211,7 +211,13 @@ fn every_example_gets_the_verdict_its_directory_says() {
         verdicts.wrong.len(),
         verdicts.count,
         verdicts.other_rule.len(),
-        verdicts.wrong.iter().chain(&verdicts.other_rule).cloned().collect::<Vec<_>>().join("\n")
+        verdicts
+            .wrong
+            .iter()
+            .chain(&verdicts.other_rule)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("\n")
     );
 }
 

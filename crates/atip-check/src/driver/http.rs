@@ -23,7 +23,7 @@ use serde_json::{Map, Value};
 
 use atip::Catalog;
 
-use super::pool::{note_evidence, tail, Host, Left, Lent, Pool, Secrets};
+use super::pool::{Host, Left, Lent, Pool, Secrets, note_evidence, tail};
 use super::{Answer, Driver, Request, State, Transport};
 use crate::exec::{Call, RunError, Runner, Setting};
 use crate::fixture::{Fixture, HttpServe};
@@ -92,12 +92,12 @@ pub fn documents(response: &Response) -> Vec<Value> {
         return Vec::new();
     };
     // a failure's body is problem details whatever its Content-Type says, which `L0.http-content-type` judges
-    if response.status >= 400 || response.media_type().as_deref() == Some(atip::http::PROBLEM_JSON)
+    if (response.status >= 400
+        || response.media_type().as_deref() == Some(atip::http::PROBLEM_JSON))
+        && let Some(members) = body.as_object_mut()
     {
-        if let Some(members) = body.as_object_mut() {
-            for name in PROBLEM_MEMBERS.into_iter().chain([PROBLEM_INSTANCE]) {
-                members.remove(name);
-            }
+        for name in PROBLEM_MEMBERS.into_iter().chain([PROBLEM_INSTANCE]) {
+            members.remove(name);
         }
     }
     vec![body]
@@ -513,13 +513,13 @@ impl Context<'_> {
             .and_then(|body| body.as_object().cloned())
             .unwrap_or_default();
         let mut answer = Self::answer(raw.operation.clone(), arguments, exchange, number);
-        if let Some(before) = before {
-            if answer.refused() || lent {
-                let changes = changed(&before, &self.runner.snapshot(number)?);
-                left.unchanged = changes.is_empty();
-                if answer.refused() {
-                    answer.changes = changes;
-                }
+        if let Some(before) = before
+            && (answer.refused() || lent)
+        {
+            let changes = changed(&before, &self.runner.snapshot(number)?);
+            left.unchanged = changes.is_empty();
+            if answer.refused() {
+                answer.changes = changes;
             }
         }
         note_evidence(&mut answer, left, &server.errors, self.secrets);
@@ -706,19 +706,18 @@ impl Host for Context<'_> {
                     answer.changes = changes;
                 }
             }
-            if answer.refused() {
-                if let Some(probe) = self.probe {
-                    let probed = self.send_request(server, probe, Until::End);
-                    answer.remote_after = probed
-                        .response
-                        .as_ref()
-                        .and_then(|response| serde_json::from_slice::<Value>(&response.body).ok())
-                        .and_then(|probe| probe.get("data").cloned());
-                    // What the probe wrote is in the copy the next request would find.
-                    if lent && left.unchanged {
-                        left.unchanged =
-                            changed(&before, &self.runner.snapshot(number)?).is_empty();
-                    }
+            if answer.refused()
+                && let Some(probe) = self.probe
+            {
+                let probed = self.send_request(server, probe, Until::End);
+                answer.remote_after = probed
+                    .response
+                    .as_ref()
+                    .and_then(|response| serde_json::from_slice::<Value>(&response.body).ok())
+                    .and_then(|probe| probe.get("data").cloned());
+                // What the probe wrote is in the copy the next request would find.
+                if lent && left.unchanged {
+                    left.unchanged = changed(&before, &self.runner.snapshot(number)?).is_empty();
                 }
             }
         }

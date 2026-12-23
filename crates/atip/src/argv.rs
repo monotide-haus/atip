@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde_json::Value;
 
-use crate::catalog::{is_repeatable, list, name_of, value_type_of, Catalog};
+use crate::catalog::{Catalog, is_repeatable, list, name_of, value_type_of};
 use crate::error::Error;
 use crate::help::{self, Resolved};
 use crate::id;
@@ -98,7 +98,7 @@ fn spelled(element: &str) -> Option<(Spelled<'_>, Option<&str>)> {
 fn declared<'a>(arguments: &'a [Value], option: &Spelled<'_>) -> Option<(&'a str, Takes)> {
     let named = match option {
         Spelled::Long("help" | "version") | Spelled::Short('h' | 'V') => {
-            return Some(("help", Takes::Text))
+            return Some(("help", Takes::Text));
         }
         Spelled::Long("json") => return Some(("json", Takes::Nothing)),
         Spelled::Long("input") => return Some(("input", Takes::One)),

@@ -17,9 +17,9 @@
 
 use serde_json::{Map, Value};
 
-use crate::catalog::{list, name_of, value_type_of, Catalog, SAFE_INTEGER};
+use crate::catalog::{Catalog, SAFE_INTEGER, list, name_of, value_type_of};
 use crate::domain;
-use crate::error::{pointer, Error};
+use crate::error::{Error, pointer};
 use crate::help::nearest;
 use crate::id;
 use crate::step::{is_identifier, matches_id_pattern};
@@ -172,18 +172,17 @@ fn where_limits(filter: &Value, limits: &Value, root: String, out: &mut Vec<Erro
                     for (operator, operand) in operators {
                         conditions += 1;
                         if let ("$in" | "$nin", Value::Array(items)) = (operator.as_str(), operand)
+                            && exceeds(items.len(), list_items)
                         {
-                            if exceeds(items.len(), list_items) {
-                                let at = trail.push(here, Token::Key(operator));
-                                out.push(too_complex(
-                                    format!(
-                                        "{operator} has {} items; listItems is {list_items}",
-                                        items.len()
-                                    ),
-                                    trail.pointer(at),
-                                    &limits["listItems"],
-                                ));
-                            }
+                            let at = trail.push(here, Token::Key(operator));
+                            out.push(too_complex(
+                                format!(
+                                    "{operator} has {} items; listItems is {list_items}",
+                                    items.len()
+                                ),
+                                trail.pointer(at),
+                                &limits["listItems"],
+                            ));
                         }
                     }
                 }
@@ -635,7 +634,9 @@ fn include_errors(
             None => out.push(
                 invalid(
                     "INVALID_VALUE",
-                    format!("{name} takes where only when it relates many items of a queried collection"),
+                    format!(
+                        "{name} takes where only when it relates many items of a queried collection"
+                    ),
                 )
                 .field(at(&["where"]))
                 .expected(["fields"]),

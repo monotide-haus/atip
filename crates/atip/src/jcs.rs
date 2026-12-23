@@ -33,7 +33,10 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::NumberNotSafe(number) => write!(f, "the number {number} is not a whole number within ±(2^53-1), which is all a digest holds (spec 9.7.5)"),
+            Error::NumberNotSafe(number) => write!(
+                f,
+                "the number {number} is not a whole number within ±(2^53-1), which is all a digest holds (spec 9.7.5)"
+            ),
         }
     }
 }
@@ -251,8 +254,8 @@ mod tests {
     }
 
     #[test]
-    fn atip_cratecursor_12_a_control_character_is_escaped_short_where_the_rfc_has_a_short_form_and_by_u00xx_otherwise(
-    ) {
+    fn atip_cratecursor_12_a_control_character_is_escaped_short_where_the_rfc_has_a_short_form_and_by_u00xx_otherwise()
+     {
         assert_eq!(
             to_string(&json!("\u{8}\t\n\u{c}\r\u{1}\u{1f}\u{7f}")).expect("canonical"),
             "\"\\b\\t\\n\\f\\r\\u0001\\u001f\u{7f}\""
@@ -277,8 +280,8 @@ mod tests {
     }
 
     #[test]
-    fn atip_cratecursor_12_integers_within_the_safe_range_are_written_and_a_whole_float_is_the_integer(
-    ) {
+    fn atip_cratecursor_12_integers_within_the_safe_range_are_written_and_a_whole_float_is_the_integer()
+     {
         assert_eq!(
             canonical("[0,-0,1,1.0,-1.0,9007199254740991,-9007199254740991,1e2,12345678901234]"),
             "[0,0,1,1,-1,9007199254740991,-9007199254740991,100,12345678901234]"
@@ -287,8 +290,8 @@ mod tests {
     }
 
     #[test]
-    fn atip_cratecursor_12_an_integer_beyond_the_safe_range_is_an_error_and_every_other_number_is_the_ecmascript_form_of_its_double(
-    ) {
+    fn atip_cratecursor_12_an_integer_beyond_the_safe_range_is_an_error_and_every_other_number_is_the_ecmascript_form_of_its_double()
+     {
         // 64-bit integers outside ±(2^53-1) are refused, whatever their sign, alone or inside a document.
         for text in [
             "9007199254740992",
@@ -304,12 +307,19 @@ mod tests {
             );
             assert!(to_string(&json!({ "a": [value] })).is_err(), "{text}");
         }
-        assert!(to_string(&json!({ "a": 9_007_199_254_740_993_u64 }))
-            .expect_err("refused")
-            .to_string()
-            .contains("9007199254740993"));
+        assert!(
+            to_string(&json!({ "a": 9_007_199_254_740_993_u64 }))
+                .expect_err("refused")
+                .to_string()
+                .contains("9007199254740993")
+        );
         // A number written with a fraction or an exponent is a double, as it is to every other implementation.
-        assert_eq!(canonical("[1.5,0.1,-2.5,1e300,9007199254740993.0,4.50,2e-3,1E-27,5e-324,1e21,1e20,0.000001,1e-7]"), "[1.5,0.1,-2.5,1e+300,9007199254740992,4.5,0.002,1e-27,5e-324,1e+21,100000000000000000000,0.000001,1e-7]");
+        assert_eq!(
+            canonical(
+                "[1.5,0.1,-2.5,1e300,9007199254740993.0,4.50,2e-3,1E-27,5e-324,1e21,1e20,0.000001,1e-7]"
+            ),
+            "[1.5,0.1,-2.5,1e+300,9007199254740992,4.5,0.002,1e-27,5e-324,1e+21,100000000000000000000,0.000001,1e-7]"
+        );
     }
 
     /// RFC 8785 Appendix B: IEEE 754 bit patterns and their canonical text.

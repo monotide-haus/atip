@@ -8,7 +8,7 @@
 
 use std::sync::LazyLock;
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use atip::doc::{Argument, Constraint, InputDoc, Level, OperationDoc};
 use atip::project::add_schema;
@@ -171,7 +171,7 @@ pub fn answer(arguments: &Map<String, Value>) -> Result<Value, Error> {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::{json, Map, Value};
+    use serde_json::{Map, Value, json};
 
     use super::{answer, described};
 
