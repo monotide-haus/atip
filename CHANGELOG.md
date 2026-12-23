@@ -3,7 +3,7 @@
 What each version of the contract, the Rust crates and the TypeScript package changed, newest first. Unreleased
 versions are at the top.
 
-## The minor 2.1 of the contract (unreleased)
+## The minor 2.1 of the contract (open)
 
 A tool that uses nothing below answers byte for byte as before and declares `contractVersion` `"2.0"`; one that
 declares `planMemory` or has its MCP server give idempotency keys declares `"2.1"` on every binding.
@@ -18,7 +18,7 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
 
-## TypeScript 0.16.0 (unreleased)
+## TypeScript 0.16.0 (2026-12-24)
 
 - **`planMemory` of `defineOperation`, the stores `memoryPlanStore` and `filePlanStore`, and the party of each
   binding:** `sessionEnv` of `defineTool` on the CLI, the `session` option of `fetchHandler` and `mcpHandler`.
@@ -28,7 +28,7 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
   digits its whole value before anything reads it: the fingerprint, the plan digest, every step and the handler.
 - **The generated client** lets an operation with `planMemory` commit without `planDigest`.
 
-## Crate atip 0.13.0 (unreleased)
+## Crate atip 0.13.0 (2026-12-24)
 
 - **`planMemory` in the catalog:** `Op::remembers`, `doc::PlanMemory`, `Catalog::contract_version`, and the rules of the
   checks: a commit may leave `planDigest` out. The crate keeps no plans; a tool that declares it keeps its notes.
@@ -37,22 +37,7 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **Edition 2024, `sha2` 0.11 and `jsonschema` 0.67.** `rust-version` stays 1.99. **Breaking** for a caller that uses
   `jsonschema`'s own types: `compile`, `problems_of` and `contract_registry` give and take those of 0.67.
 
-## TypeScript 0.15.0 (unreleased)
-
-- **The generated client checks every answer when the app asks for it (D71).** `atip-client generate` takes
-  `--decoders <file>` and writes a second file, of Effect schemas. `createClient({ baseUrl, decode })` checks the data of
-  each success, stream event and stream end with it, and `--check` compares both files. A missing required member or a
-  value of another JSON type fails; what a newer server adds passes and is kept. `@monotide/atip/generate` gains
-  `decoderSource`. `@monotide/atip/client` still imports neither `effect` nor `zod`.
-- **A call may fail with a new code, `malformed`,** which names the operation and the member. A caller whose `switch`
-  covers every code of `ClientError` adds one case.
-- **In answer types, a union selected by a member has one more arm: that member alone, typed `Unlisted`,** which
-  `@monotide/atip/client` exports. It holds with and without decoders, for unions of `anyOf` as of `oneOf`. An
-  exhaustive `switch`, a member read without narrowing the kind, a `Record` keyed by it, or an assignment to a closed type
-  of the caller's own no longer compiles until it handles the arm. Input types stay closed; where an input differs from the answer type of the
-  same name, it is `<Name>Input`.
-
-## Checker atip-check 0.18.0 (unreleased)
+## Checker atip-check 0.18.0 (2026-12-24)
 
 - **It checks the minor 2.1.** A tool declares one minor on every answer; an operation with `planMemory` may commit
   without `planDigest`, its preview writes under its `directory` alone, and on the CLI the checker commits as the party
@@ -77,6 +62,21 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
   answer and the last lines of that server's stderr, control characters escaped. The fixture's credentials and every
   `env` value of 8 characters or more, and the password of one that is a URL, are taken out, of startup errors too.
 - **It is built on Rust edition 2024 with `sha2` 0.11, `jsonschema` 0.67 and `nix` 0.32.** It judges as before.
+
+## TypeScript 0.15.0 (2026-12-23)
+
+- **The generated client checks every answer when the app asks for it (D71).** `atip-client generate` takes
+  `--decoders <file>` and writes a second file, of Effect schemas. `createClient({ baseUrl, decode })` checks the data of
+  each success, stream event and stream end with it, and `--check` compares both files. A missing required member or a
+  value of another JSON type fails; what a newer server adds passes and is kept. `@monotide/atip/generate` gains
+  `decoderSource`. `@monotide/atip/client` still imports neither `effect` nor `zod`.
+- **A call may fail with a new code, `malformed`,** which names the operation and the member. A caller whose `switch`
+  covers every code of `ClientError` adds one case.
+- **In answer types, a union selected by a member has one more arm: that member alone, typed `Unlisted`,** which
+  `@monotide/atip/client` exports. It holds with and without decoders, for unions of `anyOf` as of `oneOf`. An
+  exhaustive `switch`, a member read without narrowing the kind, a `Record` keyed by it, or an assignment to a closed type
+  of the caller's own no longer compiles until it handles the arm. Input types stay closed; where an input differs from the answer type of the
+  same name, it is `<Name>Input`.
 
 ## The minor 2.0 of the contract (2026-12-23)
 
