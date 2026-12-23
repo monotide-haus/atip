@@ -5,9 +5,9 @@
 //! before an effect, is lent a server that answers others too, one at a time, so that a run has at most one such server
 //! per job. The copy it runs in is measured before and after each: a server whose copy a request changed gets no other,
 //! so that every request lent a server finds the copy as the server's start left it. What a server holds in memory is not
-//! seen there, so an answer that could be its doing ([`Lent::Doubted`]) is not taken from a server that answered before:
-//! the request is sent again to a new one. Any other request has a server and a copy of its own, and so does a request a
-//! later one continues, from the moment it is kept.
+//! seen there, so an answer that could be its doing ([`Lent::Doubted`]) of a server that answered before is asked again
+//! of a new one, and where the two differ, that is said ([`Pool::compare`]). Any other request has a server and a copy
+//! of its own, and so does a request a later one continues, from the moment it is kept.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -17,7 +17,9 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use super::{Answer, Request, State};
+use serde_json::Value;
+
+use super::{Answer, Request, State, Transport};
 use crate::exec::{RunError, Runner};
 use crate::report::Servers;
 
@@ -46,7 +48,7 @@ impl Lent {
     /// and was not refused may have changed what no copy shows; a change the answer reports is one a check judges; a
     /// limit on how much a server takes is one a new server does not have yet.
     pub(crate) fn after(answer: &Answer, left: Left, harmless: bool) -> Lent {
-        let limited = answer.code().and_then(atip::condition_of) == Some(atip::Condition::Limited);
+        let limited = answer.limited();
         if !left.answered
             || limited
             || !answer.changes.is_empty()
@@ -61,6 +63,47 @@ impl Lent {
     }
 }
 
+/// The fixture's secrets, which no finding shows.
+#[derive(Debug, Default)]
+pub(crate) struct Secrets(Vec<String>);
+
+impl Secrets {
+    /// The `credentials`, the token after a credential's scheme (`Bearer`) as well, and the values of the variables of
+    /// `env` that are named or shaped for a secret.
+    pub(crate) fn of<'a>(
+        credentials: impl IntoIterator<Item = &'a String>,
+        env: impl IntoIterator<Item = (&'a String, &'a String)>,
+    ) -> Secrets {
+        let mut secrets: Vec<String> = Vec::new();
+        for credential in credentials {
+            secrets.push(credential.clone());
+            if let Some((_, token)) = credential.split_once(' ') {
+                secrets.push(token.trim().to_string());
+            }
+        }
+        for (name, value) in env {
+            if atip::holds_secret(name, &Value::String(value.clone())) {
+                secrets.push(value.clone());
+            }
+        }
+        secrets.retain(|secret| !secret.is_empty());
+        // The longest first: a secret that holds another goes whole.
+        secrets.sort_by_key(|secret| std::cmp::Reverse(secret.len()));
+        Secrets(secrets)
+    }
+
+    /// `text` with every secret taken out.
+    pub(crate) fn clean(&self, text: &str) -> String {
+        self.0.iter().fold(text.to_string(), |text, secret| {
+            if text.contains(secret.as_str()) {
+                text.replace(secret.as_str(), "[redacted]")
+            } else {
+                text
+            }
+        })
+    }
+}
+
 /// The last lines of what a process printed, for an error or a finding.
 pub(crate) fn tail(bytes: &Mutex<Vec<u8>>) -> String {
     let bytes = bytes.lock().unwrap_or_else(PoisonError::into_inner);
@@ -69,15 +112,65 @@ pub(crate) fn tail(bytes: &Mutex<Vec<u8>>) -> String {
     lines.into_iter().rev().collect::<Vec<_>>().join(" | ")
 }
 
-/// Gives an answer that is no envelope the last lines of its server's stderr, for a finding about it. A server that did
-/// not answer as one should (`left`) is given a moment first, for the lines that say why.
-pub(crate) fn note_errors(answer: &mut Answer, left: Left, errors: &Mutex<Vec<u8>>) {
-    if answer.envelope().is_none() {
-        if !left.answered {
-            thread::sleep(Duration::from_millis(100));
-        }
-        answer.server_errors = tail(errors);
+/// Gives an answer of a server that is no envelope what tells why, for a finding about it: the start of what the server
+/// sent and the last lines of its stderr, the `secrets` taken out before either is cut and control characters escaped.
+/// A server that did not answer as one should (`left`) is given a moment first, for the lines that say why.
+pub(crate) fn note_evidence(
+    answer: &mut Answer,
+    left: Left,
+    errors: &Mutex<Vec<u8>>,
+    secrets: &Secrets,
+) {
+    // The OpenAPI document is JSON and no envelope by design.
+    let openapi = |document: &Value| document.get("openapi").is_some();
+    if answer.envelope().is_some() || answer.documents.first().is_some_and(openapi) {
+        return;
     }
+    let sent = match &answer.transport {
+        Transport::Cli(_) => return,
+        Transport::Http(exchange) => {
+            // `HEAD`, `OPTIONS`, `204` and `304` have no body to be an envelope.
+            let bodiless = matches!(exchange.request.method.as_str(), "HEAD" | "OPTIONS")
+                || matches!(exchange.status(), Some(204 | 304));
+            if bodiless && exchange.status().is_some_and(|status| status < 400) {
+                return;
+            }
+            String::from_utf8_lossy(answer.raw()).into_owned()
+        }
+        Transport::Mcp(exchange) => match &exchange.response {
+            Some(response) => response.to_string(),
+            None => exchange.stray.join("\n"),
+        },
+    };
+    if !left.answered {
+        thread::sleep(Duration::from_millis(100));
+    }
+    let sent = secrets.clean(&sent);
+    if !sent.is_empty() {
+        let start = escaped(sent.chars().take(500));
+        answer.evidence = format!("; the answer starts \"{start}\"");
+    }
+    let errors = secrets.clean(&tail(errors));
+    if !errors.is_empty() {
+        let skipped = errors.chars().count().saturating_sub(1000);
+        let last = escaped(errors.chars().skip(skipped));
+        answer
+            .evidence
+            .push_str(&format!("; the server's stderr ends \"{last}\""));
+    }
+}
+
+/// `text` with its control characters escaped.
+fn escaped(text: impl Iterator<Item = char>) -> String {
+    let mut out = String::new();
+    for c in text {
+        if c.is_control() {
+            out.extend(c.escape_default());
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }
 
 /// What a driver gives the pool: how its servers start and how they are asked.
@@ -137,8 +230,9 @@ fn empty_copy(state: State) -> bool {
 struct Running<S> {
     /// Every server running, by its sequence; one a request has to itself is out of the map meanwhile.
     servers: BTreeMap<usize, S>,
-    /// The sequences of the free servers that answer any request that may share one, each with whether its copy is empty.
-    idle: Vec<(usize, bool)>,
+    /// The free servers that answer any request that may share one: the sequence of each, whether its copy is empty,
+    /// and how many requests it has answered.
+    idle: Vec<(usize, bool, usize)>,
     /// The sequences a later request continues: their servers stay until the run ends.
     kept: BTreeSet<usize>,
     /// The sequence of the one server of the interface mode.
@@ -150,6 +244,9 @@ pub(crate) struct Pool<S> {
     running: Mutex<Running<S>>,
     started: AtomicU64,
     ready_micros: AtomicU64,
+    differences: Mutex<Vec<String>>,
+    /// Every server listens on one address (a `serve.url` without `{port}`): the free ones stop before another starts.
+    lone: bool,
 }
 
 impl<S> std::fmt::Debug for Pool<S> {
@@ -161,7 +258,7 @@ impl<S> std::fmt::Debug for Pool<S> {
 }
 
 impl<S: Send + Sync> Pool<S> {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(lone: bool) -> Self {
         Self {
             running: Mutex::new(Running {
                 servers: BTreeMap::new(),
@@ -171,7 +268,19 @@ impl<S: Send + Sync> Pool<S> {
             }),
             started: AtomicU64::new(0),
             ready_micros: AtomicU64::new(0),
+            differences: Mutex::new(Vec::new()),
+            lone,
         }
+    }
+
+    /// See [`super::Driver::take_differences`].
+    pub(crate) fn take_differences(&self) -> Vec<String> {
+        std::mem::take(
+            &mut self
+                .differences
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner),
+        )
     }
 
     fn lock(&self) -> MutexGuard<'_, Running<S>> {
@@ -194,6 +303,9 @@ impl<S: Send + Sync> Pool<S> {
         env: &[(String, String)],
         empty: bool,
     ) -> Result<S, RunError> {
+        if self.lone {
+            self.restart(host.runner());
+        }
         let began = Instant::now();
         let server = host.start(root, env, empty)?;
         self.started.fetch_add(1, Ordering::Relaxed);
@@ -216,7 +328,7 @@ impl<S: Send + Sync> Pool<S> {
         servers.retain(|number, _| {
             kept.contains(number)
                 || *shared == Some(*number)
-                || idle.iter().any(|(free, _)| free == number)
+                || idle.iter().any(|(free, ..)| free == number)
         });
     }
 
@@ -231,7 +343,7 @@ impl<S: Send + Sync> Pool<S> {
     pub(crate) fn restart(&self, runner: &Runner) {
         let free = std::mem::take(&mut self.lock().idle);
         self.settle();
-        for (number, _) in free {
+        for (number, ..) in free {
             runner.release_now(number);
         }
     }
@@ -240,10 +352,11 @@ impl<S: Send + Sync> Pool<S> {
     /// the sequence.
     pub(crate) fn keep(&self, number: usize) {
         let mut running = self.lock();
-        running.idle.retain(|&(free, _)| free != number);
+        running.idle.retain(|&(free, ..)| free != number);
         running.kept.insert(number);
     }
 
+    /// Whether the server of sequence `number` stays until the run ends.
     pub(crate) fn kept(&self, number: usize) -> bool {
         self.lock().kept.contains(&number)
     }
@@ -295,17 +408,17 @@ impl<S: Send + Sync> Pool<S> {
         Ok(())
     }
 
-    /// A free server whose copy is as `empty` asks, taken to one request.
-    fn free<H: Host<Server = S>>(&self, host: &H, empty: bool) -> Option<(usize, S)> {
+    /// A free server whose copy is as `empty` asks, taken to one request, with how many requests it has answered.
+    fn free<H: Host<Server = S>>(&self, host: &H, empty: bool) -> Option<(usize, S, usize)> {
         loop {
-            let (number, mut server) = {
+            let (number, mut server, served) = {
                 let mut running = self.lock();
-                let at = running.idle.iter().position(|&(_, kind)| kind == empty)?;
-                let (number, _) = running.idle.swap_remove(at);
-                (number, running.servers.remove(&number)?)
+                let at = running.idle.iter().position(|&(_, kind, _)| kind == empty)?;
+                let (number, _, served) = running.idle.swap_remove(at);
+                (number, running.servers.remove(&number)?, served)
             };
             if H::running(&mut server) {
-                return Some((number, server));
+                return Some((number, server, served));
             }
             drop(server);
             host.runner().release_now(number);
@@ -314,34 +427,39 @@ impl<S: Send + Sync> Pool<S> {
 
     /// Asks a free server, or a new one, for one request that may share it; `ask` says what becomes of the server.
     /// One of a `batch` is never continued, so a server that gets no other request is stopped at once.
-    pub(crate) fn lend<H: Host<Server = S>, T>(
+    pub(crate) fn lend<H: Host<Server = S>>(
         &self,
         host: &H,
         empty: bool,
         batch: bool,
-        ask: impl Fn(&S, usize) -> Result<(T, Lent), RunError>,
-    ) -> Result<T, RunError> {
+        ask: impl Fn(&S, usize) -> Result<(Answer, Lent), RunError>,
+    ) -> Result<Answer, RunError> {
         let mut free = self.free(host, empty);
+        // The answer of a server that had answered others, asked again of a new one.
+        let mut doubted = None;
         loop {
-            let used = free.is_some();
-            let (number, server) = match free.take() {
+            let (number, server, served) = match free.take() {
                 Some(found) => found,
                 None => {
                     let number = host.runner().reserve_many(1);
                     let root = host.runner().make(number, empty)?;
-                    (number, self.start(host, &root, &[], false)?)
+                    (number, self.start(host, &root, &[], false)?, 0)
                 }
             };
-            let (out, lent) = ask(&server, number)?;
-            if used && lent == Lent::Doubted {
+            let (mut answer, lent) = ask(&server, number)?;
+            if served > 0 && lent == Lent::Doubted {
                 drop(server);
                 host.runner().release_now(number);
+                doubted = Some((answer, served));
                 continue;
+            }
+            if let Some((first, served)) = doubted {
+                answer = self.compare(first, served, answer);
             }
             let mut running = self.lock();
             if lent == Lent::Free {
                 running.servers.insert(number, server);
-                running.idle.push((number, empty));
+                running.idle.push((number, empty, served + 1));
             } else if batch {
                 drop(running);
                 drop(server);
@@ -352,8 +470,36 @@ impl<S: Send + Sync> Pool<S> {
                 drop(running);
                 host.runner().finish(number);
             }
-            return Ok(out);
+            return Ok(answer);
         }
+    }
+
+    /// What `first`, the answer of a server that had answered `served` requests, and `second`, a new server's to the
+    /// same request, give the check. Where they differ that is said ([`super::Driver::take_differences`]), and the
+    /// check gets `first` to judge, continued on the new server, so that what a server does only after others still
+    /// fails; but a limit on requests is the checker's own doing, and the check gets `second`.
+    fn compare(&self, mut first: Answer, served: usize, second: Answer) -> Answer {
+        let (one, two) = (first.told(), second.told());
+        if one == two {
+            return second;
+        }
+        let plural = if served == 1 { "" } else { "s" };
+        let said = format!(
+            "{} answered {one} on a server that had answered {served} request{plural} and {two} on a new one",
+            second.describe()
+        );
+        self.differences
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(said.clone());
+        if first.limited() {
+            return second;
+        }
+        first.sequence = second.sequence;
+        first.evidence.push_str("; ");
+        first.evidence.push_str(&said);
+        first.later = Some(Box::new(second));
+        first
     }
 
     /// [`Pool::lend`] for a request of the core.

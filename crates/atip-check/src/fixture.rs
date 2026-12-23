@@ -160,7 +160,8 @@ pub struct HttpServe {
     #[serde(default)]
     pub env: BTreeMap<String, String>,
     /// The server's base URL, `http://host:port/base`, `{port}` standing for a free port the checker picks (also in
-    /// `argv` and `env`). Without it, the first `http://` URL the server prints on stdout is the base URL.
+    /// `argv` and `env`). Without it, the first `http://` URL the server prints on stdout is the base URL. Without
+    /// `{port}` it is one address for every server, and a run has one job.
     #[serde(default)]
     pub url: Option<String>,
     /// The path under the base whose `GET` answers with a status below `500` once the server is ready; by default the

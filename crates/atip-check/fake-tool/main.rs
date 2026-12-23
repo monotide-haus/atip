@@ -95,8 +95,8 @@ fn run_count() -> u64 {
     count
 }
 
-/// With `slowStart`, which breaks no rule: appends `line` to `<executable>.served`, `start` for each server started and
-/// `request` for each request one answers.
+/// With `slowStart`, which breaks no rule: appends `line` to `<executable>.served`, `start` for each server started,
+/// `request` for each request one answers and `refused` for a server that cannot listen.
 fn served(line: &str) {
     if !seeded("slowStart") {
         return;
@@ -2151,6 +2151,7 @@ fn serve() -> Reply {
     let listener = match std::net::TcpListener::bind(&address) {
         Ok(listener) => listener,
         Err(error) => {
+            served("refused");
             return failure(
                 Some("serve"),
                 Error::core("INTERNAL", format!("cannot listen on {address}: {error}")),

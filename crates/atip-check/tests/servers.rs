@@ -5,7 +5,10 @@
 #[expect(dead_code, reason = "this test uses a part of the shared helpers")]
 mod support;
 
-use support::{check_deep_on, scratch, seeded_fake};
+use std::net::TcpListener;
+
+use serde_json::{json, Value};
+use support::{atip_in, check_deep_on, fixture, scratch, seeded_fake};
 
 /// How long the fake's server takes to start with `slowStart`.
 const START_MS: u64 = 100;
@@ -64,7 +67,7 @@ fn a_read_or_a_refusal_that_writes_is_caught_on_a_shared_server() {
 fn a_server_is_not_ready_while_it_answers_5xx() {
     let dir = scratch();
     let bin = seeded_fake(dir.path(), &["httpWarmingUp"]);
-    let output = check_deep_on(dir.path(), &bin, "L0", "http");
+    let output = check_deep_on(dir.path(), &bin, "L1", "http");
     assert_eq!(output.code, Some(0), "{}", output.stdout);
 }
 
@@ -76,9 +79,71 @@ fn a_finding_about_a_bare_failure_carries_the_body_and_the_server_stderr() {
     let check = output.check("L0.envelope");
     let message = check["findings"][0]["message"].as_str().unwrap_or_default();
     for part in [
-        r#"the answer starts "boom\u{1b}""#,
-        "the handler panicked on a body",
+        r#"the answer starts "boom\u{1b} for [redacted]""#,
+        "the handler panicked on a body sent with [redacted]",
     ] {
         assert!(message.contains(part), "{check}");
     }
+    // The fixture's token, which the server printed, is in no part of the report.
+    assert!(!output.stdout.contains("fake-token"), "{}", output.stdout);
+}
+
+#[test]
+fn an_answer_only_a_server_that_answered_others_gives_fails_the_run() {
+    let dir = scratch();
+    let bin = seeded_fake(dir.path(), &["httpFailsThirdSchema"]);
+    let output = check_deep_on(dir.path(), &bin, "L1", "http");
+    let check = output.check("L0.envelope");
+    assert_eq!(check["result"], "fail", "{check}");
+    let message = check["findings"][0]["message"].as_str().unwrap_or_default();
+    for part in [
+        r#"the answer starts "worn out""#,
+        "on a server that had answered 2 requests and ok, status 200 on a new one",
+    ] {
+        assert!(message.contains(part), "{check}");
+    }
+}
+
+#[test]
+fn servers_of_one_address_run_one_at_a_time() {
+    let dir = scratch();
+    let bin = seeded_fake(dir.path(), &["slowStart"]);
+    let port = TcpListener::bind("127.0.0.1:0")
+        .and_then(|listener| listener.local_addr())
+        .expect("a free port")
+        .port();
+    let text = std::fs::read_to_string(fixture()).expect("the fixture");
+    let mut given: Value = serde_json::from_str(&text).expect("JSON");
+    given["serve"]["http"]["env"]["FAKE_LISTEN"] = json!(format!("127.0.0.1:{port}"));
+    given["serve"]["http"]["url"] = json!(format!("http://127.0.0.1:{port}/fake"));
+    let path = dir.path().join("fixture.json");
+    std::fs::write(&path, given.to_string()).expect("write the fixture");
+    let tmp = dir.path().join("tmp");
+    std::fs::create_dir_all(&tmp).expect("tmp");
+    let output = atip_in(
+        dir.path(),
+        &tmp,
+        &[
+            "check",
+            "--bin",
+            bin.to_str().expect("a UTF-8 path"),
+            "--fixture",
+            path.to_str().expect("a UTF-8 path"),
+            // At L0 no check keeps a server for a later request: a kept one holds the address until the run ends.
+            "--level",
+            "L0",
+            "--binding",
+            "http",
+            "--deep",
+            "--jobs",
+            "2",
+            "--json",
+        ],
+        None,
+    );
+    // A server started while another listened on the address logs that it could not.
+    let log = std::fs::read_to_string(format!("{}.served", bin.display())).expect("the log");
+    let starts = log.lines().filter(|line| *line == "start").count();
+    assert!(starts > 1, "{}", output.stdout);
+    assert!(!log.lines().any(|line| line == "refused"), "{log}");
 }

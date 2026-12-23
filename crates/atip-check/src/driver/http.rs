@@ -23,7 +23,7 @@ use serde_json::{Map, Value};
 
 use atip::Catalog;
 
-use super::pool::{note_errors, tail, Host, Left, Lent, Pool};
+use super::pool::{note_evidence, tail, Host, Left, Lent, Pool, Secrets};
 use super::{Answer, Driver, Request, State, Transport};
 use crate::exec::{Call, RunError, Runner, Setting};
 use crate::fixture::{Fixture, HttpServe};
@@ -351,6 +351,7 @@ struct Context<'a> {
     serve: &'a HttpServe,
     routes: &'a Routes,
     probe: Option<&'a Request>,
+    secrets: &'a Secrets,
 }
 
 impl Context<'_> {
@@ -465,7 +466,8 @@ impl Context<'_> {
             transport: Transport::Http(Box::new(exchange)),
             changes: Vec::new(),
             remote_after: None,
-            server_errors: String::new(),
+            evidence: String::new(),
+            later: None,
             sequence,
             context: None,
         }
@@ -520,7 +522,7 @@ impl Context<'_> {
                 }
             }
         }
-        note_errors(&mut answer, left, &server.errors);
+        note_evidence(&mut answer, left, &server.errors, self.secrets);
         Ok((answer, left))
     }
 }
@@ -632,7 +634,7 @@ impl Host for Context<'_> {
             if let Ok(Some(status)) = server.child.try_wait() {
                 return Err(RunError::Spawn(format!(
                     "the server ended ({status}) before it was ready: {}",
-                    tail(&errors)
+                    self.secrets.clean(&tail(&errors))
                 )));
             }
             if started.elapsed() >= limit {
@@ -648,7 +650,7 @@ impl Host for Context<'_> {
                 return Err(RunError::Spawn(format!(
                     "the server was not ready within {} s: {waited}: {}",
                     limit.as_secs(),
-                    tail(&errors)
+                    self.secrets.clean(&tail(&errors))
                 )));
             }
             thread::sleep(Duration::from_millis(25));
@@ -720,7 +722,7 @@ impl Host for Context<'_> {
                 }
             }
         }
-        note_errors(&mut answer, left, &server.errors);
+        note_evidence(&mut answer, left, &server.errors, self.secrets);
         Ok((answer, left))
     }
 }
@@ -731,6 +733,7 @@ pub struct HttpDriver {
     serve: HttpServe,
     routes: Routes,
     probe: Option<Request>,
+    secrets: Secrets,
     pool: Pool<Server>,
 }
 
@@ -770,12 +773,20 @@ impl HttpDriver {
             setup: Vec::new(),
             probe: None,
         };
+        // A URL with no `{port}` is one address for every server: one runs at a time.
+        let lone = serve
+            .url
+            .as_deref()
+            .is_some_and(|url| !url.contains("{port}"));
+        let jobs = if lone { 1 } else { jobs };
         let mut runner = Runner::new(bin, &setting)?.with_jobs(jobs);
         let mut routes = Routes {
             surface: serve.surface.clone(),
             catalog: None,
         };
-        let pool = Pool::new();
+        let pool = Pool::new(lone);
+        let env = fixture.env.iter().map(|entry| (&entry.0, &entry.1));
+        let secrets = Secrets::of(serve.credentials.values(), env.chain(&serve.env));
         if !fixture.setup.is_empty() {
             let template = runner.template_root().to_path_buf();
             let mut context = Context {
@@ -783,6 +794,7 @@ impl HttpDriver {
                 serve: &serve,
                 routes: &routes,
                 probe: None,
+                secrets: &secrets,
             };
             let server = pool.start(&context, &template, &[], false)?;
             // The routes of the setup requests fold from the tree the server answers (ATIP-0037 4).
@@ -826,6 +838,7 @@ impl HttpDriver {
                 .probe
                 .as_ref()
                 .map(|probe| Request::step(&probe.step())),
+            secrets,
             pool,
         })
     }
@@ -836,6 +849,7 @@ impl HttpDriver {
             serve: &self.serve,
             routes: &self.routes,
             probe: self.probe.as_ref(),
+            secrets: &self.secrets,
         }
     }
 
@@ -968,6 +982,10 @@ impl Driver for HttpDriver {
 
     fn servers(&self) -> Option<Servers> {
         Some(self.pool.tally())
+    }
+
+    fn take_differences(&mut self) -> Vec<String> {
+        self.pool.take_differences()
     }
 
     fn state_of(&self, answer: &Answer) -> Result<String, RunError> {

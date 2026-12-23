@@ -7,6 +7,7 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
@@ -29,6 +30,9 @@ const MAX_AGE: u64 = 300;
 /// The catalog the HTTP binding serves (ATIP-0025 2.1).
 pub static CATALOG: LazyLock<Catalog> =
     LazyLock::new(|| DESCRIBED.catalog.project(Binding::Http, false));
+
+/// The `schema` requests this process has got (`httpFailsThirdSchema`).
+static SCHEMAS: AtomicU32 = AtomicU32::new(0);
 
 /// When the server started serving (`httpWarmingUp`).
 static STARTED: LazyLock<Instant> = LazyLock::new(Instant::now);
@@ -308,12 +312,23 @@ fn process(received: &Received, reader: &mut BufReader<TcpStream>) -> Response {
             .headers
             .retain(|(name, _)| !name.eq_ignore_ascii_case("www-authenticate"));
     }
-    // `httpBareFailure`: the handler of a body that is not JSON fails, and says so on stderr alone.
+    // `httpBareFailure`: the handler of a body that is not JSON fails, and prints the credential it was asked with in
+    // the body and on stderr, as a debug page and a request log do.
     if seeded("httpBareFailure") && response.body.contains("NOT_JSON") {
-        eprintln!("the handler panicked on a body");
+        let credential = received.header("authorization").unwrap_or_default();
+        eprintln!("the handler panicked on a body sent with {credential}");
         response.status = 500;
         response.headers = vec![("Content-Type", "text/plain".to_string())];
-        response.body = "boom\u{1b}".to_string();
+        response.body = format!("boom\u{1b} for {credential}");
+    }
+    // `httpFailsThirdSchema`: a process fails the third `schema` request it gets, and no other.
+    if seeded("httpFailsThirdSchema")
+        && received.target.contains("/schema")
+        && SCHEMAS.fetch_add(1, Ordering::Relaxed) == 2
+    {
+        response.status = 500;
+        response.headers = vec![("Content-Type", "text/plain".to_string())];
+        response.body = "worn out".to_string();
     }
     response
 }

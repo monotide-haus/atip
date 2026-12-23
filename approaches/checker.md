@@ -210,16 +210,24 @@ checker starts the binary under test with `serve.http.argv`:
   state and one that sends a `Content-Length` with no body do not share.
 - **What a shared server has to show.** The copy it runs in is measured before and after every request, so a `read`
   that writes and a refusal that writes are seen in the request that does it. A server whose copy changed gets no other
-  request, so each one finds the copy as the server's start left it. What a server keeps in memory is not measured. So an
-  answer from a server that answered before is not taken, and the request is sent again to a new one, when the server did
-  not answer whole, answered `5xx` or `429` or `RATE_LIMITED`, changed the copy in a way a check judges, or ran a request
-  that had to be refused or that was sent by a method that may write. Where two answers must come from two processes (the
-  bytes of `schema` twice, a `next` step of an earlier answer), the shared servers are stopped in between.
+  request, so each one finds the copy as the server's start left it. What a server keeps in memory is not measured. So a
+  request is sent again to a new server when one that answered before did not answer it whole, answered `5xx`, `-32603`,
+  `429` or `RATE_LIMITED`, changed the copy in a way a check judges, or ran a request that had to be refused or that was
+  sent by a method that may write. Where the two answers differ, that is a finding, never dropped: the check is given the
+  first, and fails as it would for any such answer, the finding saying what each server answered; the document rules judge
+  the second as well. A limit on requests (`429`, `RATE_LIMITED`) is the checker's own doing: the check is given the
+  second answer, and the difference is a note. Where two answers must come from two processes (the bytes of `schema`
+  twice, a `next` step of an earlier answer), the shared servers are stopped in between.
+- **What a deep run no longer sees** is a fault that only the first request of a process shows, in a request that shares
+  a server: of the `schema` documents of the operations, say, only the one a server gets first comes from a new process.
+  A request that may write still comes to a server of its own, and so do the requests of `L1.deterministic`, `L1.steps`
+  and the raw requests that do not share.
 - **What the report says.** `data.servers` is `{started, readyMs}`: how many servers the run started, and the time from
   starting each until it was ready, summed; the text report has the same in a line.
 - **Where it listens.** `serve.url` is the base URL, `{port}` standing for a free port the checker picks (also replaced
   in `argv` and `env`); without it the base URL is the first `http://` URL the server prints on stdout, which it must
-  write at once rather than leave in a buffer. `serve.surface` is the tool's surface version segment under the base
+  write at once rather than leave in a buffer. A `url` without `{port}` is one address for every server: the run then
+  has one job, and stops the servers that answer any request before it starts another. `serve.surface` is the tool's surface version segment under the base
   (default `v1`). The server is ready once a `GET` of `serve.ready` (default `/{surface}/openapi.json`) under the base
   answers with a status below `500` (a `4xx` counts), within the fixture's time limit; a server still answering `5xx`
   then stops the run, which says so.

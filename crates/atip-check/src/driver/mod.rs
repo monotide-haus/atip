@@ -20,7 +20,6 @@ pub mod http;
 pub mod mcp;
 mod pool;
 
-use std::borrow::Cow;
 use std::rc::Rc;
 
 use serde_json::{json, Map, Value};
@@ -183,9 +182,13 @@ pub struct Answer {
     pub remote_after: Option<Value>,
     /// The copy of the fixture state the request ran in.
     pub sequence: usize,
-    /// The last lines the server had written to its stderr when it gave an answer that is no envelope; empty otherwise,
-    /// and on the CLI.
-    pub server_errors: String,
+    /// What a finding about the answer says besides: for an answer of a server that is no envelope, the start of what
+    /// the server sent and the last lines of its stderr; for one a new server did not give, what that one gave. Empty
+    /// otherwise, and on the CLI.
+    pub evidence: String,
+    /// The answer a new server gave to the same request, where this one is that of a server that had answered others
+    /// and the two differ: the check is given this one, and the document rules judge both.
+    pub later: Option<Box<Answer>>,
     /// The request the document rules judge the answer against, when the driver decides it: a raw MCP call is judged as
     /// far as it resolved, and with no request at all (`Some(None)`) when it named no operation. Else
     /// [`Answer::request`] makes it of the answer's operation and arguments.
@@ -412,7 +415,7 @@ impl Answer {
     /// How the answer reads in a finding: the request, and what the transport sent.
     pub fn detail(&self, kind: &'static str, message: impl Into<String>) -> Detail {
         let mut message = message.into();
-        self.explain(&mut message);
+        message.push_str(&self.evidence);
         let mut detail = Detail::new(kind, message);
         detail = match &self.transport {
             Transport::Cli(outcome) => detail.with_argv(&outcome.call.argv),
@@ -426,39 +429,43 @@ impl Answer {
         detail
     }
 
-    /// Adds to `message`, for an answer of a server that is no envelope, what tells why: the start of what the server
-    /// sent and the last lines of its stderr, control characters escaped.
-    fn explain(&self, message: &mut String) {
-        // The OpenAPI document is JSON and no envelope by design.
-        let openapi = |document: &Value| document.get("openapi").is_some();
-        if self.envelope().is_some() || self.documents.first().is_some_and(openapi) {
-            return;
-        }
-        let sent: Cow<'_, str> = match &self.transport {
-            Transport::Cli(_) => return,
+    /// What the catalog and the registries are read from: the new server's answer where the two differ.
+    pub(crate) fn newest(&self) -> &Answer {
+        self.later.as_deref().unwrap_or(self)
+    }
+
+    /// Whether the server said it has been asked too much.
+    pub(crate) fn limited(&self) -> bool {
+        self.code().and_then(atip::condition_of) == Some(atip::Condition::Limited)
+            || self.http().and_then(http::Exchange::status) == Some(429)
+    }
+
+    /// What the answer said, to compare with what another server answers the same request: the outcome, how the
+    /// transport ended it, and whether it changed the copy.
+    pub(crate) fn told(&self) -> String {
+        let mut words = self.outcome_words();
+        match &self.transport {
             Transport::Http(exchange) => {
-                // `HEAD`, `OPTIONS`, `204` and `304` have no body to be an envelope.
-                let bodiless = matches!(exchange.request.method.as_str(), "HEAD" | "OPTIONS")
-                    || matches!(exchange.status(), Some(204 | 304));
-                if bodiless && exchange.status().is_some_and(|status| status < 400) {
-                    return;
+                if let Some(response) = &exchange.response {
+                    if self.envelope().is_some() {
+                        words.push_str(&format!(", status {}", response.status));
+                    }
+                    if !response.complete {
+                        words.push_str(", cut off");
+                    }
                 }
-                String::from_utf8_lossy(self.raw())
             }
-            Transport::Mcp(exchange) => match &exchange.response {
-                Some(response) => response.to_string().into(),
-                None => exchange.stray.join("\n").into(),
-            },
-        };
-        if !sent.is_empty() {
-            let start = escaped(sent.chars().take(500));
-            message.push_str(&format!("; the answer starts \"{start}\""));
+            Transport::Mcp(exchange) => {
+                if let Some(error) = exchange.rpc_error().filter(|_| self.envelope().is_some()) {
+                    words.push_str(&format!(", JSON-RPC error {}", error["code"]));
+                }
+            }
+            Transport::Cli(_) => {}
         }
-        if !self.server_errors.is_empty() {
-            let skipped = self.server_errors.chars().count().saturating_sub(1000);
-            let last = escaped(self.server_errors.chars().skip(skipped));
-            message.push_str(&format!("; the server's stderr ends \"{last}\""));
+        if !self.changes.is_empty() {
+            words.push_str(", changing the copy");
         }
+        words
     }
 
     /// The request in a few words, for a finding's message: the operation and its arguments, or the argv.
@@ -511,19 +518,6 @@ impl Answer {
             },
         }
     }
-}
-
-/// `text` with its control characters escaped.
-fn escaped(text: impl Iterator<Item = char>) -> String {
-    let mut out = String::new();
-    for c in text {
-        if c.is_control() {
-            out.extend(c.escape_default());
-        } else {
-            out.push(c);
-        }
-    }
-    out
 }
 
 /// A driver: the one way the checks reach the tool on a binding.
@@ -592,6 +586,10 @@ pub trait Driver {
     /// Why the binding cannot carry it.
     fn carries(&self, _request: &Request) -> Result<(), String> {
         Ok(())
+    }
+    /// What a server that had answered others and a new one answered differently since the last call, a sentence each.
+    fn take_differences(&mut self) -> Vec<String> {
+        Vec::new()
     }
 
     /// The CLI driver, for the checks of the CLI binding alone.

@@ -23,7 +23,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Map, Value};
 
-use super::pool::{note_errors, tail, Host, Left, Lent, Pool};
+use super::pool::{note_evidence, tail, Host, Left, Lent, Pool, Secrets};
 use super::{Answer, Driver, Request, State, Transport};
 use crate::exec::{Call, RunError, Runner, Setting};
 use crate::fixture::{Fixture, McpServe};
@@ -254,6 +254,7 @@ struct Server {
     stdin: Arc<Mutex<Option<ChildStdin>>>,
     inbox: Arc<(Mutex<Inbox>, Condvar)>,
     errors: Arc<Mutex<Vec<u8>>>,
+    secrets: Arc<Secrets>,
     readers: Vec<JoinHandle<()>>,
     ids: AtomicU64,
 }
@@ -425,7 +426,7 @@ impl Server {
             if inbox.closed {
                 exchange.error = Some(format!(
                     "the server's stdout ended before the response: {}",
-                    tail(&self.errors)
+                    self.secrets.clean(&tail(&self.errors))
                 ));
                 break inbox.lines.len();
             }
@@ -484,6 +485,7 @@ struct Context<'a> {
     probe: Option<&'a Request>,
     effects: &'a BTreeMap<String, String>,
     catalog: Option<&'a atip::Catalog>,
+    secrets: &'a Arc<Secrets>,
 }
 
 impl Context<'_> {
@@ -524,7 +526,8 @@ impl Context<'_> {
             transport: Transport::Mcp(Box::new(exchange)),
             changes: Vec::new(),
             remote_after: None,
-            server_errors: String::new(),
+            evidence: String::new(),
+            later: None,
             sequence,
             context: None,
         }
@@ -568,7 +571,7 @@ impl Context<'_> {
                 }
             }
         }
-        note_errors(&mut answer, left, &server.errors);
+        note_evidence(&mut answer, left, &server.errors, self.secrets);
         Ok((answer, left))
     }
 }
@@ -617,6 +620,7 @@ impl Host for Context<'_> {
             stdin,
             inbox,
             errors,
+            secrets: Arc::clone(self.secrets),
             readers,
             ids: AtomicU64::new(0),
         };
@@ -695,7 +699,7 @@ impl Host for Context<'_> {
                 }
             }
         }
-        note_errors(&mut answer, left, &server.errors);
+        note_evidence(&mut answer, left, &server.errors, self.secrets);
         Ok((answer, left))
     }
 }
@@ -748,6 +752,7 @@ pub struct McpDriver {
     /// The effect of each operation of the catalog: the tool a request goes through.
     effects: BTreeMap<String, String>,
     catalog: Option<atip::Catalog>,
+    secrets: Arc<Secrets>,
     pool: Pool<Server>,
 }
 
@@ -789,7 +794,9 @@ impl McpDriver {
         };
         let mut runner = Runner::new(bin, &setting)?.with_jobs(jobs);
         let effects = BTreeMap::new();
-        let pool = Pool::new();
+        let pool = Pool::new(false);
+        let env = fixture.env.iter().map(|entry| (&entry.0, &entry.1));
+        let secrets = Arc::new(Secrets::of([], env.chain(&serve.env)));
         if !fixture.setup.is_empty() {
             let template = runner.template_root().to_path_buf();
             let context = Context {
@@ -798,6 +805,7 @@ impl McpDriver {
                 probe: None,
                 effects: &effects,
                 catalog: None,
+                secrets: &secrets,
             };
             let server = pool.start(&context, &template, &[], false)?;
             // Before discovery the effects are unknown: each setup request goes through the tool its answer names.
@@ -841,6 +849,7 @@ impl McpDriver {
                 .map(|probe| Request::step(&probe.step())),
             effects,
             catalog: None,
+            secrets,
             pool,
         })
     }
@@ -852,6 +861,7 @@ impl McpDriver {
             probe: self.probe.as_ref(),
             effects: &self.effects,
             catalog: self.catalog.as_ref(),
+            secrets: &self.secrets,
         }
     }
 
@@ -992,6 +1002,10 @@ impl Driver for McpDriver {
 
     fn servers(&self) -> Option<Servers> {
         Some(self.pool.tally())
+    }
+
+    fn take_differences(&mut self) -> Vec<String> {
+        self.pool.take_differences()
     }
 
     fn state_of(&self, answer: &Answer) -> Result<String, RunError> {

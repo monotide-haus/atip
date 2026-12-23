@@ -730,6 +730,9 @@ impl<'a> Ctx<'a> {
             }
         }
         self.answers.push(Rc::clone(answer));
+        if let Some(later) = &answer.later {
+            self.answers.push(Rc::new(later.as_ref().clone()));
+        }
     }
 
     /// Sends `request` through the driver.
@@ -1280,6 +1283,9 @@ pub fn run_parity(
         _ => one.as_str(),
     };
     let other = second.driver.servers();
+    for said in second.driver.take_differences() {
+        first.note("L1.parity-answers", said);
+    }
     let mut report = report(first, mode, label);
     report.servers = [report.servers, other]
         .into_iter()
@@ -1343,7 +1349,16 @@ fn validate_fixture(ctx: &Ctx<'_>) -> Result<(), String> {
     Ok(())
 }
 
-fn report(ctx: Ctx<'_>, mode: Mode, binding: &'static str) -> Report {
+fn report(mut ctx: Ctx<'_>, mode: Mode, binding: &'static str) -> Report {
+    // Said whatever the check given the first of the two answers made of it.
+    let at = if ctx.on == On::Two {
+        "L1.parity-answers"
+    } else {
+        "L0.envelope"
+    };
+    for said in ctx.driver.take_differences() {
+        ctx.note(at, said);
+    }
     let mut verdicts = ctx.verdicts;
     let level = ctx.level;
     let mut checks = Vec::new();
