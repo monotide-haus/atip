@@ -22,7 +22,7 @@ atip keeps 15 hand-written JSON Schema files, 100,033 bytes. Ten describe the wi
 ## Desired outcome
 
 - ==**The published JSON Schemas stay normative, and code declarations are the only place to edit them.**==
-- One command writes every schema file, the crate's copies and the package's schema module. The repository check fails when a committed file differs.
+- One command writes every schema file and the package's schema module. The repository check fails when a committed file differs. The crate reads the published files through a link, and the package's module is not committed.
 - Every document gets the same verdict from a generated schema as from the hand-written one, before any hand-written file is deleted.
 - The `$id`, the path and the `$defs` names of every published schema stay, and the derived OpenAPI documents do not change.
 - No hand-written schema, hand-written zod wire shape or copy comparison remains.
@@ -31,7 +31,7 @@ atip keeps 15 hand-written JSON Schema files, 100,033 bytes. Ten describe the wi
 ## User flow
 
 1. F1 A schema consumer reads a published schema → sees the same `$id`, the same definition names and the same verdict on every document → changes nothing.
-2. F2 A maintainer changes a wire shape in its declaration and runs the generator → sees the schema file, its crate copy and the package module rewritten → commits them with the declaration.
+2. F2 A maintainer changes a wire shape in its declaration and runs the generator → sees the schema file and the package module rewritten → commits the schema file with the declaration.
 3. F3 A maintainer edits a generated file by hand and pushes → sees ==**the repository check fail with the name of the file**== → edits the declaration instead.
 4. F4 The owner runs the parity check before step 2 → sees, per schema, the documents compared and every difference → lets step 2 start.
 5. F5 A tool author takes the release after step 2 → raises the library, the checker and the package together and records the OpenAPI document again → sees the same documents rejected.
@@ -82,7 +82,13 @@ The declarations follow these rules:
 
 ### F2 Generation
 
-`scripts/schemas.ts` writes every file in one run: the schema files, the crate copies and the package's committed schema module. `--check` compares without writing. The package reads that module and never emits a schema at run time.
+`scripts/schemas.ts` writes every file in one run: the schema files and the package's schema module. `--check` compares without writing. The package reads that module and never emits a schema at run time.
+
+A generated file is committed only where someone reads it from the repository:
+
+- **The published schema files stay committed.** They are the normative text, and consumers read them by path.
+- **The package's schema module is no longer committed.** `bun install` writes it for a checkout, and the build writes it before a publish. The published package holds it as before.
+- **The crate's copies are gone.** `crates/atip/schema` is a link to `../../schema`. `cargo package` follows it: the packed crate held the ten files and compiled. The checker runs on Unix only, and every known user takes the crate from crates.io, so a checkout without links is not a case today.
 
 The generator emits everything before it writes anything. A declaration it cannot name or emit ends the run with that declaration's name, and no file changes.
 
@@ -91,7 +97,7 @@ The generator emits everything before it writes anything. A declaration it canno
 `scripts/validate.sh`, run by CI, calls `--check` from step 1 on. It names each generated file that differs, is missing or has no declaration.
 
 - In step 1, `--check` covers `schema-generated/`. The comparison of `schema/` with the crate's copy stays, because nothing else compares those two. The parity check runs too, so a hand edit merged from another branch is reported.
-- In the step 2 commit, `--check` covers the published files, the crate copies and the package module, and replaces that comparison.
+- In the step 2 commit, `--check` covers the published files. The comparison goes with the crate's copy. A test of the package fails when its module is older than the published files.
 
 The generator has a self-test that stays after step 2. It runs in the same script and edits one byte of each kind of generated file in a copy.
 
@@ -138,7 +144,7 @@ A document typed today still fits its new type. Only code that changes one in pl
 
 By its brief, issue #205 edits the package's `core.ts`, `http.ts`, index and README, and step 2 edits them after it. Issue #199, merged as 0.6.0, changed neither the zod wire module nor a published schema.
 
-`atip`, `atip-check` and `@monotide/atip` are released together, after issue #205. The crates move 0.8.1 to 0.8.2 and 0.10.3 to 0.10.4. `@monotide/atip` moves to the next minor after issue #205, because the changed types break its interface. The changelog has a row for each break, with its fix, and the package's README describes `Wire` as Effect Schemas. The status files hold the three versions and the checker's last run, so the release regenerates them.
+`atip`, `atip-check` and `@monotide/atip` are released together, after issue #205. The two crates move to their next patch, 0.11.1 and 0.15.1. `@monotide/atip` moves to its next minor, 0.11.0, because the changed types break its interface. The changelog has a row for each break, with its fix, and the package's README describes `Wire` as Effect Schemas.
 
 A tool author raises all three, records `openapi.json` again and regenerates clients if it changed. The package measurement predicts no change.
 
@@ -167,15 +173,14 @@ Not covered: types of those files that are never a JSON document, and `Plan`, th
 ## Acceptance
 
 - ==**F1: each of the 15 published files is generated from a declaration and keeps its `$id` and `$defs` names.**== A missing name, another `$id` or another `$schema` fails the parity check.
-- F2: a second run of the generator changes nothing. After a declaration change, the schema file, its crate copy and the package module are rewritten together.
+- F2: a second run of the generator changes nothing. After a declaration change, the schema file and the package module are rewritten together.
 - F2: a declaration the generator cannot name or emit makes the run exit non-zero with its name, and no file changes.
-- F3: after a one-byte edit of a generated file, the check exits non-zero and names the file. The generator's self-test makes that edit: in step 1 in a candidate, after step 2 in a schema file, a crate copy and the package module.
-- F3: in step 1, an edit of the crate's copy alone fails the validation script.
+- F3: after a one-byte edit of a generated file, the check exits non-zero and names the file. The generator's self-test makes that edit: in step 1 in a candidate, after step 2 in a schema file.
+- F3: in step 1, an edit of the crate's copy alone fails the validation script. After step 2, git tracks no copy of a schema and no package module. A fresh checkout passes the package's tests after `bun install` alone. The packed crate and the packed package hold all ten schemas.
 - F4: the parity check reports no differing verdict, name or component for any of the 15 before step 2 starts. Removing one required member from a declaration makes it report the documents now accepted. Without the document file, the crate's part fails.
 - F4: after step 2, the validation script, the Rust workspace tests and the package tests pass, and no recorded OpenAPI document has changed.
 - F5: on every example and its one-step mutations, the validate entry accepts exactly what the published file accepts. An unknown member is rejected.
 - F5: the package root exports the same 37 names as before. Removing one of the 33 types fails the package's type check.
-- F5: with the versions raised and the status files not regenerated, the validation script fails.
 - F6: an optional property added to a schema alone fails the test with its name. A required member that serialization drops when empty fails it. The default features still link no validator.
 
 ## Questions and assumptions
@@ -202,4 +207,4 @@ Not covered: types of those files that are never a JSON document, and `Plan`, th
 - Moving any consumer to another path or URL.
 - A deprecation window, or both sets of files published side by side.
 
-Approved: journey 2026-12-22T13:31:28Z (approval) — "clean plan review: round 3 approve, no open blocker (review 01MAEYQS5QS7SP59NPN7YQGDCQ)" (delegated to orchestrator abyss under policy sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263 after review 01MAEYQS5QS7SP59NPN7YQGDCQ) (code tree 06df499ed9151e94d9c9dcc63e449dcc5f839889) (brief sha256:8cf91162ba14de8dc7184347a95886ec9e8f64730d3c89b15e214353c91af240)
+Approved: journey 2026-12-23T02:16:07Z (approval) — "clean plan review: round 4 approve, no open blocker (review 01MAG6VWYVWRRHB0HW4G6FBK6D)" (delegated to orchestrator secretariat under policy sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263 after review 01MAG6VWYVWRRHB0HW4G6FBK6D) (code tree a8e567c842f42203d53667801cd8f8cf65395e87) (brief sha256:82354a3cf631ee2cc608db0e7592d2479ea17a1f6d52c9b2877b67da93f4b12f)

@@ -1,7 +1,7 @@
 /** Tool extension members of an error object (ATIP-0004 3.1): what `extensions` of a failure puts in the answer. */
 import { describe, expect, test } from "bun:test";
 import { defineError, defineOperation, defineTool, report } from "../src/index.ts";
-import { Wire, wireProblems } from "../src/wire.ts";
+import { Wire, wireProblems } from "../src/wire/index.ts";
 import { z } from "zod";
 
 const Blocked = defineError({

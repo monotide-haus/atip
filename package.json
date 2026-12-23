@@ -3,6 +3,9 @@
   "private": true,
   "packageManager": "bun@1.4.5",
   "workspaces": ["packages/*", "site"],
+  "scripts": {
+    "prepare": "bun scripts/schemas.ts --module"
+  },
   "devDependencies": {
     "@effect/tsgo": "^0.78.0",
     "@types/bun": "^1.4.5",

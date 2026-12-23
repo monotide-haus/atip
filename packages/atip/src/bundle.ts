@@ -10,6 +10,7 @@
  * not touched, and a tool's own schemas are copied as they are. The Rust crate does the same (`crates/atip/src/bundle.rs`);
  * the two derive one document.
  */
+// git ignores ./contract-schemas.ts: `bun run generate` in this directory writes it from the wire declarations
 import { CONTRACT_SCHEMAS } from "./contract-schemas.ts";
 import { walkRefs } from "./fields.ts";
 import { isJsonObject, type Json } from "./json.ts";

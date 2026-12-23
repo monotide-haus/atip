@@ -64,7 +64,7 @@ test("schema/ is what the module of the contract's schemas holds", () => {
   );
   expect(
     Object.keys(CONTRACT_SCHEMAS).toSorted(),
-    "regenerate with `bun run scripts/contract-schemas.ts`",
+    "regenerate with `bun run scripts/schemas.ts`",
   ).toEqual(files.map((name) => name.slice(0, -".schema.json".length)).toSorted());
   for (const name of files)
     expect(CONTRACT_SCHEMAS[name.slice(0, -".schema.json".length)], name).toEqual(
