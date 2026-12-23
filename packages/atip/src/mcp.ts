@@ -55,6 +55,12 @@ export interface McpHandlerOptions {
   /** The authenticated caller of the connection, when the transport has one. */
   readonly caller?: string;
   /**
+   * The tool's own text for the server's `instructions`, put on the lines after the library's first one, which points at
+   * `schema` (ATIP-0040 3.1). It is the tool's words, such as its most used operations, never text of a request or of
+   * stored data (ATIP-0006).
+   */
+  readonly instructions?: string;
+  /**
    * The deployment's settings of the tasks it reports (ATIP-0055 2.2): `ttlMs`, how long a task is kept from its
    * creation (`null`, the default: not stated), and `pollIntervalMs`, how often a client should poll (omitted unless set).
    *
@@ -110,11 +116,13 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
     throw new Error(`tasks.pollIntervalMs ${pollIntervalMs} is a positive integer`);
   const catalog = tool.catalog("mcp", stdio);
   const level = catalog.level;
-  const instructions = `${tool.name}: call the tool \`read\` with {"operation":"schema"} to learn every operation, argument and error${
+  const pointer = `${tool.name}: call the tool \`read\` with {"operation":"schema"} to learn every operation, argument and error${
     level === "L2"
       ? `; the guides are \`read\` with {"operation":"skills.list"} and {"operation":"skills.get"}`
       : ""
   }. Every answer is one envelope in structuredContent.`;
+  const instructions =
+    options.instructions === undefined ? pointer : `${pointer}\n${options.instructions}`;
   /** The monitors of the catalog's `async` operations, in declared order: a task is the work one of them reports (ATIP-0055 2). */
   const monitors = [
     ...new Set(

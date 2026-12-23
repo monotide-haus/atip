@@ -291,6 +291,24 @@ describe("MCP", () => {
   const call = (id: number, toolArguments: unknown, name = "read") =>
     request(id, "tools/call", { name, arguments: toolArguments });
 
+  test("the tool's own lines follow the first line of the server's instructions", async () => {
+    const instructionsOf = async (own?: string) => {
+      const handler = mcpHandler(acme(), own === undefined ? {} : { instructions: own });
+      const reply = await handler.handle({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "server/discover",
+        params: { _meta: META },
+      });
+      return (reply?.["result"] as { instructions: string }).instructions;
+    };
+    const pointer = await instructionsOf();
+    expect(pointer).not.toContain("\n");
+    expect(await instructionsOf("Used most:\n- members.list")).toBe(
+      `${pointer}\nUsed most:\n- members.list`,
+    );
+  });
+
   test("MCP 2026-07-28 alone: server/discover, the protocol fields on every request, -32602 without them, -32022 for another version", async () => {
     const discovered = await request(1, "server/discover");
     expect(discovered).toMatchObject({

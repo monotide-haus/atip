@@ -29,6 +29,14 @@ versions are at the top.
   command line fills an argument from the environment (ATIP-0034 3.2), so 0.16.1 passed over a fault there.
 
 ## Checker atip-check 0.16.1 (2026-12-23)
+## TypeScript 0.14.0 (2026-12-23)
+
+- **`mcpHandler` takes the tool's own lines for the server's `instructions` (issue #254).** The new option
+  `instructions` is put after the library's first line, which still points at `schema`. A tool that rewrote the answer to
+  `server/discover` can drop that code. The crate needs no option: `discover_result` returns the value, and a tool adds
+  its lines to `instructions` there.
+
+## Checker atip-check 0.16.1 (2026-12-23)
 
 - **Six command line checks no longer stop at the first request they can judge (issue #247).** `L0.no-prompt`,
   `L1.input-conflict`, `L1.input-framing`, the comma lists of `L1.argv-grammar`, `L1.malformed-argv` and `L1.argv-order`
