@@ -14,7 +14,7 @@ revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: what may differ between two bindings of one tool, moved from the core, the HTTP and MCP bindings and Annex S without a change of rule"}
   - {rev: "1.1", date: "2026-12-22", class: minor, author: atip-COL, reviewer: PendingReview, summary: "exempt built-in `schema` operation `examples` from cross-binding catalog parity because each binding's examples name operations and collections reachable on that binding (issue #200)"}
   - {rev: "1.2", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
-  - {rev: "1.3", date: "2026-12-24", class: minor, author: atip-COL, reviewer: SpecTextReview, summary: "2.1: `planMemory.directory` is CLI-only, an MCP server that gives idempotency keys omits the `idempotencyKey` argument, and a commit step may leave `planDigest` out on one binding and keep it on another (1.1, issue #262)"}
+  - {rev: "1.3", date: "2026-12-24", class: minor, author: atip-COL, reviewer: SpecTextReview, summary: "2.1: `planMemory.directory` is CLI-only, an MCP server that gives idempotency keys omits the `idempotencyKey` argument, and two bindings may differ in a commit step and in the answer to a commit without `planDigest` (1.1, issue #262)"}
 ---
 
 # ATIP-0025: Binding projection
@@ -31,8 +31,9 @@ same operation document on both once the removals of 2.1 are made (an argument's
 server gives keys), apart from the `examples` of the built-in `schema` operation (which name
 operations and collections reachable on that binding). The same request (`{operation, arguments}`) in the same state MUST
 answer the same envelope on both bindings, apart from the values that differ between two runs of that request on one
-binding (an id or a time the tool makes) and the `planDigest` of a commit step, which is left out where the plan was
-remembered for the party (ATIP-0041 1.6). A binding's own framing of the answer (an exit status, an HTTP status and the
+binding (an id or a time the tool makes), the `planDigest` of a commit step, which is left out where the plan was
+remembered for the party, and the answer to a commit without `planDigest` where one binding knows the party and the other
+does not (ATIP-0041 1.6). A binding's own framing of the answer (an exit status, an HTTP status and the
 four top-level RFC 9457 problem members of ATIP-0015 1.1, an MCP task wrapper, a stream frame) is not
 part of the envelope.
 
