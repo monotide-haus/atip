@@ -290,32 +290,32 @@ pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
         return Ok(());
     };
     let mut singles = Singles::default();
-    if ctx.runs("L0.http-method") || ctx.runs("L1.http-method") {
+    if ctx.begins("L0.http-method") || ctx.begins("L1.http-method") {
         singles.method = method(ctx, &probe)?;
     }
-    if ctx.runs("L0.http-media-type") {
+    if ctx.begins("L0.http-media-type") {
         singles.media = media_type(ctx, &probe)?;
     }
-    if ctx.runs("L0.http-query") {
+    if ctx.begins("L0.http-query") {
         singles.query = query(ctx, &probe)?;
     }
-    if ctx.runs("L0.http-body") {
+    if ctx.begins("L0.http-body") {
         singles.not_json = body(ctx, &probe)?;
     }
-    if ctx.runs("L0.http-authentication") || ctx.runs("L1.http-authentication") {
+    if ctx.begins("L0.http-authentication") || ctx.begins("L1.http-authentication") {
         (singles.credential, singles.caller) = authentication(ctx, &probe)?;
     }
     let max = ctx
         .op(&probe.body_operation)
         .and_then(|op| op["input"]["maxBytes"].as_u64())
         .or_else(|| ctx.http().max_bytes());
-    if ctx.runs("L0.http-too-large") {
+    if ctx.begins("L0.http-too-large") {
         singles.size = too_large(ctx, &probe, max)?;
     }
-    if ctx.runs("L0.http-order") {
+    if ctx.begins("L0.http-order") {
         order(ctx, &probe, max, &singles)?;
     }
-    if ctx.runs("L1.http-request") {
+    if ctx.begins("L1.http-request") {
         request(ctx)?;
     }
     Ok(())
@@ -323,16 +323,16 @@ pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
 
 /// The checks that need the whole catalog, run after the core checks.
 pub fn run_after(ctx: &mut Ctx<'_>) -> Res<()> {
-    if ctx.runs("L1.http-method") {
+    if ctx.begins("L1.http-method") {
         query_links(ctx)?;
     }
-    if ctx.runs("L1.http-openapi") {
+    if ctx.begins("L1.http-openapi") {
         openapi(ctx)?;
     }
-    if ctx.runs("L1.generator-schemas") {
+    if ctx.begins("L1.generator-schemas") {
         generator_schemas(ctx);
     }
-    if ctx.runs("L2.http-accepted")
+    if ctx.begins("L2.http-accepted")
         && !ctx
             .operation_ids()
             .iter()
@@ -340,7 +340,7 @@ pub fn run_after(ctx: &mut Ctx<'_>) -> Res<()> {
     {
         ctx.set("L2.http-accepted", CheckResult::Unsupported);
     }
-    if ctx.runs("L2.http-sse") {
+    if ctx.begins("L2.http-sse") {
         let streams = ctx.operation_ids().iter().any(|id| {
             ctx.op(id).is_some_and(|op| {
                 op["outputs"]

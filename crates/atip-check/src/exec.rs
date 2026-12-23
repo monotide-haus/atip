@@ -24,6 +24,7 @@ use std::time::{Duration, Instant, SystemTime};
 use tempfile::TempDir;
 
 use crate::platform;
+use crate::progress;
 use crate::snapshot::{Snapshot, Source, Template, Time, changed, changed_at, copy_or_clone, take};
 
 /// What the runner takes from the fixture, already rendered to argv by the driver: the environment, the time limit, the
@@ -884,6 +885,7 @@ impl Runner {
     }
 
     fn execute(&self, call: &Call, root: &Path) -> std::io::Result<Outcome> {
+        let _wait = progress::command(call);
         let started = Instant::now();
         let mut command = self.command(call, root);
         // A terminal on stdout: the slave end goes to the child and a copy stays here until the output has been read. The
@@ -950,6 +952,7 @@ impl Runner {
     /// The run of a `notRun` command: until the end of its first JSON document, then SIGTERM, and SIGKILL when the process outlives [`SERVED_GRACE`].
     /// A process that ends on its own before or after the document is `ended_alone`; one that prints no document within the time limit is killed and is `TimedOut`.
     fn execute_served(&self, call: &Call, root: &Path) -> std::io::Result<Outcome> {
+        let _wait = progress::command(call);
         let started = Instant::now();
         let mut command = self.command(call, root);
         command.stdout(Stdio::piped());
@@ -1069,6 +1072,7 @@ impl Runner {
         root: &Path,
         deadline: Duration,
     ) -> std::io::Result<Outcome> {
+        let _wait = progress::command(call);
         let started = Instant::now();
         let mut command = self.command(call, root);
         let (pty, end_of_file) = platform::canonical_terminal()?;

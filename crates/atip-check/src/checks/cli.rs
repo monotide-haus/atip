@@ -11,6 +11,7 @@ use super::{Ctx, Res, plain, valid_value};
 use crate::driver::cli::render;
 use crate::driver::{Answer, Request};
 use crate::exec::{Call, Exit};
+use crate::progress;
 use crate::report::{CheckResult, Detail};
 
 /// The argv of `request` without its closing `--json`.
@@ -45,17 +46,21 @@ fn stdout(answer: &Answer) -> String {
 
 /// The checks that read what the tool prints for a few fixed calls, run before the core checks.
 pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
+    progress::check("L1.version");
     version(ctx)?;
+    progress::check("L0.text-refusal");
     text_refusal(ctx)?;
+    progress::check("L0.json-mode");
     probe_variants(ctx)?;
-    if ctx.runs("L0.help-schema") || ctx.runs("L1.help-line") || ctx.runs("L2.help-guide") {
+    if ctx.begins("L0.help-schema") || ctx.begins("L1.help-line") || ctx.begins("L2.help-guide") {
         help_line(ctx)?;
     }
-    if ctx.runs("L1.help-json") {
+    if ctx.begins("L1.help-json") {
         help_json(ctx)?;
     }
+    progress::check("L0.no-prompt");
     no_prompt(ctx)?;
-    if ctx.runs("L0.no-env-switch") {
+    if ctx.begins("L0.no-env-switch") {
         no_env_switch(ctx)?;
     }
     Ok(())
@@ -66,34 +71,34 @@ pub fn run_after(ctx: &mut Ctx<'_>) -> Res<()> {
     if !ctx.deep || ctx.catalog.is_none() {
         return Ok(());
     }
-    if ctx.runs("L1.flag-form") {
+    if ctx.begins("L1.flag-form") {
         flag_form_run(ctx)?;
     }
-    if ctx.runs("L1.input-conflict") {
+    if ctx.begins("L1.input-conflict") {
         input_conflict(ctx)?;
     }
-    if ctx.runs("L1.control-in-document") {
+    if ctx.begins("L1.control-in-document") {
         control_in_document(ctx)?;
     }
-    if ctx.runs("L1.input-framing") {
+    if ctx.begins("L1.input-framing") {
         input_framing(ctx)?;
     }
-    if ctx.runs("L1.argv-grammar") {
+    if ctx.begins("L1.argv-grammar") {
         argv_grammar(ctx)?;
     }
-    if ctx.runs("L1.malformed-argv") {
+    if ctx.begins("L1.malformed-argv") {
         malformed_argv(ctx)?;
     }
-    if ctx.runs("L1.argv-order") {
+    if ctx.begins("L1.argv-order") {
         argv_order(ctx)?;
     }
-    if ctx.runs("L2.batch") {
+    if ctx.begins("L2.batch") {
         batch(ctx)?;
     }
-    if ctx.runs("L2.idempotency-key") {
+    if ctx.begins("L2.idempotency-key") {
         keyed_batches(ctx)?;
     }
-    if ctx.runs("L0.effects") {
+    if ctx.begins("L0.effects") {
         text_effects(ctx)?;
     }
     Ok(())

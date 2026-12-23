@@ -42,7 +42,9 @@ each in a copy of the state no other running request uses (default: half the pro
 at a time); the requests that continue another one's state, the timed and terminal runs and the `notRun` operations
 still run alone, and the report is the same whatever N is, but for the servers it counts. Over HTTP and MCP a request
 that may write has a server of its own and the requests that change nothing share servers; the report says how many
-servers were started and how long they took to be ready. A run that does not meet the level exits 1 with
+servers were started and how long they took to be ready. A run that waits longer than 10 seconds for an answer says on
+stderr which check waits for which operation, and every 60 seconds how far the current check is; `--quiet` writes none
+of it. A run that does not meet the level exits 1 with
 `LEVEL_FAILED`. The checks,
 their strengths and the fixture format are in
 [`approaches/checker.md`](https://github.com/journeyWorker/atip/blob/main/approaches/checker.md).

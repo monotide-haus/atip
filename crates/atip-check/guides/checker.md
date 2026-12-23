@@ -45,6 +45,9 @@ atip check --bin <BINARY> --fixture <FILE> --level <LEVEL> --binding cli,mcp --d
   is met. `--jobs` is how many of its requests run at once. Over HTTP and MCP a request that may write has a server of
   its own, and the requests that change nothing (a `read` operation, a request that must be refused) share servers;
   `data.servers` says how many were started and how long, summed, they took to be ready (`readyMs`).
+- A run that waits says so on stderr: after 10 seconds without an answer, a line names the check, the operation, the
+  binding and the wait, again each time the wait has doubled; every 60 seconds one says how many operations of the
+  current check are done. `--quiet` writes none.
 
 ## Read the answer
 

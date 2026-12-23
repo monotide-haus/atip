@@ -114,6 +114,11 @@
             "help": "How many requests of a deep run may run at once, each in its own copy of the state",
             "name": "jobs",
             "valueType": "integer"
+          },
+          {
+            "help": "Write no progress lines on stderr",
+            "name": "quiet",
+            "valueType": "boolean"
           }
         ],
         "constraints": [
@@ -364,6 +369,10 @@
                   "L2"
                 ],
                 "type": "string"
+              },
+              "quiet": {
+                "description": "Write no progress lines on stderr",
+                "type": "boolean"
               },
               "spec": {
                 "description": "Read the tool's checked-in schema spec (<tool>.cli.json) instead of spawning the binary (requires --static)",

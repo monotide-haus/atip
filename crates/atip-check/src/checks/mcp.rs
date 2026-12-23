@@ -51,19 +51,19 @@ fn base_of(ctx: &Ctx<'_>, id: &str) -> Map<String, Value> {
 
 /// Runs the checks of the MCP binding that send calls of their own, before the core's input checks.
 pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
-    if ctx.runs("L1.mcp-tools-list") {
+    if ctx.begins("L1.mcp-tools-list") {
         tools_list(ctx)?;
     }
-    if ctx.runs("L1.mcp-unknown-tool") {
+    if ctx.begins("L1.mcp-unknown-tool") {
         unknown_tool(ctx)?;
     }
-    if ctx.runs("L0.mcp-revision") {
+    if ctx.begins("L0.mcp-revision") {
         revision(ctx)?;
     }
-    if ctx.runs("L0.mcp-discover") || ctx.runs("L1.mcp-discover") {
+    if ctx.begins("L0.mcp-discover") || ctx.begins("L1.mcp-discover") {
         discover(ctx)?;
     }
-    if ctx.runs("L1.mcp-resolution") {
+    if ctx.begins("L1.mcp-resolution") {
         resolution(ctx)?;
     }
     Ok(())
@@ -71,16 +71,16 @@ pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
 
 /// Runs the checks of the MCP binding that judge what the core checks left, after them.
 pub fn run_after(ctx: &mut Ctx<'_>) -> Res<()> {
-    if ctx.runs("L2.mcp-progress") {
+    if ctx.begins("L2.mcp-progress") {
         progress(ctx)?;
     }
-    if ctx.runs("L2.mcp-tasks") {
+    if ctx.begins("L2.mcp-tasks") {
         tasks(ctx)?;
     }
-    if ctx.runs("L2.mcp-skills") {
+    if ctx.begins("L2.mcp-skills") {
         skills(ctx)?;
     }
-    if ctx.runs("L0.mcp-no-prompt") {
+    if ctx.begins("L0.mcp-no-prompt") {
         ctx.judged("L0.mcp-no-prompt");
     }
     Ok(())

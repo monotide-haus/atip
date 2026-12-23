@@ -18,55 +18,55 @@ pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
         return Ok(());
     }
     // its requests are the fixture's, so it needs no catalog
-    if ctx.runs("L0.unverifiable") {
+    if ctx.begins("L0.unverifiable") {
         unverifiable(ctx)?;
     }
     if ctx.catalog.is_none() {
         return Ok(());
     }
-    if ctx.runs("L1.steps") {
+    if ctx.begins("L1.steps") {
         steps(ctx)?;
     }
-    if ctx.runs("L1.paging") {
+    if ctx.begins("L1.paging") {
         paging(ctx)?;
     }
-    if ctx.runs("L1.fields") {
+    if ctx.begins("L1.fields") {
         fields(ctx)?;
     }
-    if ctx.runs("L2.destructive-preview") {
+    if ctx.begins("L2.destructive-preview") {
         destructive(ctx)?;
     }
-    if ctx.runs(DESTRUCTIVE_KEY) {
+    if ctx.begins(DESTRUCTIVE_KEY) {
         destructive_key(ctx)?;
     }
-    if ctx.runs("L2.dry-run") {
+    if ctx.begins("L2.dry-run") {
         dry_run(ctx)?;
     }
-    if ctx.runs("L2.dry-run-key") {
+    if ctx.begins("L2.dry-run-key") {
         dry_run_key(ctx)?;
     }
-    if ctx.runs("L1.idempotency") {
+    if ctx.begins("L1.idempotency") {
         idempotency(ctx)?;
     }
-    if ctx.runs("L2.idempotency-key") {
+    if ctx.begins("L2.idempotency-key") {
         idempotency_key(ctx)?;
     }
-    if ctx.runs("L2.work") {
+    if ctx.begins("L2.work") {
         work(ctx)?;
     }
-    if ctx.runs("L2.stream") {
+    if ctx.begins("L2.stream") {
         stream(ctx)?;
     }
-    if ctx.runs("L2.stream-resume") {
+    if ctx.begins("L2.stream-resume") {
         stream_resume(ctx)?;
     }
-    if ctx.runs("L2.skills") {
+    if ctx.begins("L2.skills") {
         skills(ctx)?;
     }
-    if ctx.runs("L1.search") {
+    if ctx.begins("L1.search") {
         search(ctx)?;
     }
-    if ctx.runs("L0.effects") {
+    if ctx.begins("L0.effects") {
         effects(ctx)?;
     }
     Ok(())

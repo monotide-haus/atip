@@ -95,6 +95,17 @@ fn run_count() -> u64 {
     count
 }
 
+/// Whether no run of this executable made the file `<executable>.<mark>` before, which this one then does.
+fn first_of_this_copy(mark: &str) -> bool {
+    std::env::current_exe().is_ok_and(|exe| {
+        std::fs::OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .open(format!("{}.{mark}", exe.display()))
+            .is_ok()
+    })
+}
+
 /// With `slowStart`, which breaks no rule: appends `line` to `<executable>.served`, `start` for each server started,
 /// `request` for each request one answers and `refused` for a server that cannot listen.
 fn served(line: &str) {
@@ -1229,6 +1240,10 @@ fn work_id() -> String {
 
 fn run(operation: &str, request: &atip::input::Request, flags_only: bool) -> Reply {
     let args = &request.arguments;
+    // `slowOnce`, which breaks no rule: the first `items.get` of this executable answers 600 ms late.
+    if operation == "items.get" && seeded("slowOnce") && first_of_this_copy("slept") {
+        std::thread::sleep(std::time::Duration::from_millis(600));
+    }
     let result = match operation {
         "schema" if seeded("noTree") => {
             return failure(

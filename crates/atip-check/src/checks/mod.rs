@@ -30,6 +30,7 @@ use crate::app::{Stage, run_failure};
 use crate::driver::{Answer, CliDriver, Driver, HttpDriver, McpDriver, Request, State};
 use crate::exec::RunError;
 use crate::fixture::Fixture;
+use crate::progress;
 use crate::report::{Check, CheckResult, Detail, Mode, Report, Servers, Strength};
 
 /// The bindings a check runs on: every one (the core checks, through the driver), one alone, every one but one (a core
@@ -667,6 +668,15 @@ impl<'a> Ctx<'a> {
             .unwrap_or(atip::CONTRACT_VERSION)
     }
 
+    /// [`Ctx::runs`], and when it holds, the progress lines name `id` from here on.
+    pub(crate) fn begins(&self, id: &'static str) -> bool {
+        let runs = self.runs(id);
+        if runs {
+            progress::check(id);
+        }
+        runs
+    }
+
     fn verdict(&mut self, id: &'static str) -> &mut Verdict {
         self.verdicts.entry(find(id).id).or_default()
     }
@@ -751,6 +761,7 @@ impl<'a> Ctx<'a> {
 
     /// Sends `request` through the driver.
     pub fn send(&mut self, request: &Request) -> Res<Rc<Answer>> {
+        progress::queued(std::slice::from_ref(request));
         let answer = self.driver.send(request)?;
         self.record(&answer);
         Ok(answer)
@@ -758,6 +769,7 @@ impl<'a> Ctx<'a> {
 
     /// Sends each of `requests` as [`Ctx::send`] does, as many at once as the run allows.
     pub fn send_many(&mut self, requests: &[Request]) -> Res<Vec<Rc<Answer>>> {
+        progress::queued(requests);
         let answers = self.driver.send_many(requests)?;
         for answer in &answers {
             self.record(answer);
@@ -767,6 +779,7 @@ impl<'a> Ctx<'a> {
 
     /// Sends `request` in the copy `earlier` ran in (kept).
     pub fn send_after(&mut self, earlier: &Answer, request: &Request) -> Res<Rc<Answer>> {
+        progress::queued(std::slice::from_ref(request));
         let answer = self.driver.send_after(earlier, request)?;
         self.record(&answer);
         Ok(answer)
@@ -778,6 +791,7 @@ impl<'a> Ctx<'a> {
         after: Option<&Answer>,
         requests: &[Request],
     ) -> Res<Vec<Rc<Answer>>> {
+        progress::queued(requests);
         let answers = self.driver.send_together(after, requests)?;
         for answer in &answers {
             self.record(answer);
@@ -835,6 +849,13 @@ impl<'a> Ctx<'a> {
 
     /// Gives the driver the catalog discovery read.
     pub fn set_catalog(&mut self, catalog: &Catalog) {
+        progress::catalog(|| {
+            catalog
+                .operation_ids()
+                .into_iter()
+                .map(str::to_string)
+                .collect()
+        });
         self.driver.set_catalog(catalog);
     }
 
@@ -1205,6 +1226,7 @@ pub fn run(
     mode: Mode,
     jobs: usize,
 ) -> Result<Report, Error> {
+    progress::check("setup");
     let driver = driver(bin, fixture, binding, mode, jobs)?;
     let mut ctx = context(
         driver,
@@ -1219,6 +1241,7 @@ pub fn run(
             mode
         },
     );
+    progress::check("discovery");
     let checked = (|| -> Res<()> {
         if mode == Mode::Static {
             catalog::discover_static(&mut ctx, level.is_none())?;
@@ -1267,6 +1290,7 @@ pub fn run_parity(
     jobs: usize,
 ) -> Result<Report, Error> {
     let [one, two] = bindings;
+    progress::check("setup");
     let drivers = [
         driver(bin, fixture, one, mode, jobs)?,
         driver(bin, fixture, two, mode, jobs)?,
@@ -1275,6 +1299,7 @@ pub fn run_parity(
     // The catalogs are read whole in either mode: the documents are what the catalog check compares, and `schema` reads.
     let mut first = context(first, one, On::Two, bin, fixture, level, Mode::Deep);
     let mut second = context(second, two, On::Two, bin, fixture, level, Mode::Deep);
+    progress::check("discovery");
     let checked = (|| -> Res<()> {
         catalog::discover(&mut first, level.is_none())?;
         catalog::discover(&mut second, level.is_none())?;

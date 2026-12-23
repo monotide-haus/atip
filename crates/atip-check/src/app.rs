@@ -12,6 +12,7 @@ use crate::cli::{self, Parsed};
 use crate::exec::RunError;
 use crate::output::{self, Answer, TOOL};
 use crate::platform;
+use crate::progress::{self, Pace};
 use crate::report::{Mode, Report};
 
 /// Runs `atip` with `args` (the words after the program name) and returns its exit status: 0, 1 or 2.
@@ -186,7 +187,13 @@ pub fn default_jobs() -> usize {
 
 fn check(arguments: &Map<String, Value>) -> Answer {
     let args = CheckArgs::of(arguments);
-    match check_binary(&args) {
+    let quiet = arguments.get("quiet") == Some(&Value::Bool(true));
+    let out = std::io::stderr();
+    let reporter = (!quiet).then(|| progress::start(Pace::default(), out));
+    let checked = check_binary(&args);
+    // The last progress line is out before the report is.
+    drop(reporter);
+    match checked {
         Ok(report) => {
             let text = report.text();
             let data = serde_json::to_value(&report).expect("a report serializes");
