@@ -603,7 +603,11 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
                 }
             }
             if remembers && ctx.binding == atip::Binding::Cli {
-                match (ctx.fixture.session_env.clone(), &directory, notes.as_deref()) {
+                match (
+                    ctx.fixture.session_env.clone(),
+                    &directory,
+                    notes.as_deref(),
+                ) {
                     (None, ..) => missing(
                         ctx,
                         IDS[2],
