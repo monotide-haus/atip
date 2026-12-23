@@ -528,14 +528,18 @@ fn refusal_effects(ctx: &mut Ctx<'_>, answer: &Answer) {
     if !refused {
         return;
     }
+    let destructive = answer
+        .operation
+        .as_deref()
+        .is_some_and(|id| ctx.effect(id) == "destructive");
     let keyed = answer.code() != Some("IDEMPOTENCY_KEY_CONFLICT")
-        && (reserves_key(&answer.arguments)
+        && (reserves_key(&answer.arguments, destructive)
             || answer
                 .batch
                 .iter()
                 .flatten()
                 .filter_map(Value::as_object)
-                .any(reserves_key));
+                .any(|element| reserves_key(element, destructive)));
     let store = &ctx.fixture.key_store;
     let changes: Vec<&str> = answer
         .changes
@@ -556,9 +560,11 @@ fn refusal_effects(ctx: &mut Ctx<'_>, answer: &Answer) {
     }
 }
 
-/// Whether a request with `arguments` reserves an idempotency key: it gives one and is no dry run (ATIP-0043 1 step 7).
-fn reserves_key(arguments: &Map<String, Value>) -> bool {
-    arguments.contains_key("idempotencyKey") && arguments.get("dryRun") != Some(&Value::Bool(true))
+/// Whether a request with `arguments` reserves an idempotency key: it gives one and is neither a dry run nor the preview
+/// of a `destructive` operation (ATIP-0043 1 step 7).
+fn reserves_key(arguments: &Map<String, Value>, destructive: bool) -> bool {
+    let set = |name: &str| arguments.get(name) == Some(&Value::Bool(true));
+    arguments.contains_key("idempotencyKey") && !set("dryRun") && (!destructive || set("commit"))
 }
 
 /// `L1.constraints`, over every answer: a refusal that says a constraint is broken comes from an operation whose
@@ -715,14 +721,21 @@ mod tests {
     use super::{echoes, is_compact, reserves_key, route};
 
     #[test]
-    fn a_request_reserves_a_key_when_it_gives_one_and_is_no_dry_run() {
-        let reserves = |arguments: serde_json::Value| {
-            reserves_key(arguments.as_object().expect("an object"))
-        };
-        assert!(reserves(json!({"id": "a", "idempotencyKey": "k"})));
-        assert!(reserves(json!({"idempotencyKey": "k", "dryRun": false})));
-        assert!(!reserves(json!({"idempotencyKey": "k", "dryRun": true})));
-        assert!(!reserves(json!({"id": "a"})));
+    fn a_request_reserves_a_key_when_it_gives_one_and_is_no_dry_run_or_preview() {
+        let write = json!({"id": "a", "idempotencyKey": "k"});
+        let dry = json!({"idempotencyKey": "k", "dryRun": true});
+        let commit = json!({"idempotencyKey": "k", "commit": true});
+        let plain = json!({"id": "a"});
+        for (arguments, destructive, reserves) in [
+            (&write, false, true),
+            (&dry, false, false),
+            (&plain, false, false),
+            (&write, true, false),
+            (&commit, true, true),
+        ] {
+            let arguments = arguments.as_object().expect("an object");
+            assert_eq!(reserves_key(arguments, destructive), reserves);
+        }
     }
 
     #[test]
