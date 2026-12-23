@@ -3,6 +3,14 @@
 What each version of the contract, the Rust crates and the TypeScript package changed, newest first. Unreleased
 versions are at the top.
 
+## TypeScript 0.10.1 (2026-12-23)
+
+- **A store of idempotency keys that fails is answered, not thrown (issue #241).** `tool.handle` threw what `reserve`,
+  `claim`, `settle`, `release` or `markUnknown` threw, with the text of the store in it. The caller now gets `INTERNAL`
+  without that text, and the `defect` hook gets the error. The message says whether the request started nothing or
+  whether nobody knows. An answer that cannot be settled marks its key unknown, so a repeat reconciles. A tool that
+  wrapped its store against this can take the wrapper away.
+
 ## TypeScript 0.10.0, crate atip 0.11.0 and checker atip-check 0.15.0 (2026-12-23)
 
 Raise the library and the checker together. `L1.mcp-tools-list` compares each description with the one of the contract, so

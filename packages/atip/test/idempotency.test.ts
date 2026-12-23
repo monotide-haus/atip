@@ -120,6 +120,65 @@ describe("a replay-safe operation", () => {
     expect(entered.count).toBe(2);
   });
 
+  describe("a store that fails (issue #241)", () => {
+    const query = new Error("SELECT secret FROM keys");
+    /** One request on a store whose methods `broken` throw, with what the defect hook received and how often the work ran. */
+    const requested = async (
+      broken: ReadonlyArray<keyof IdempotencyStore>,
+      outcome: "refuse" | "throw" | "run",
+      store: IdempotencyStore = memoryIdempotencyStore(),
+    ) => {
+      const entered = { count: 0 };
+      const defects: Array<unknown> = [];
+      const failing = Object.fromEntries(broken.map((name) => [name, () => Promise.reject(query)]));
+      const jobs = tool("jobs", { ...store, ...failing }, () => outcome, undefined, entered);
+      const answer = await jobs.handle("http", start, { defect: (error) => defects.push(error) });
+      expect(JSON.stringify(answer)).not.toContain("SELECT");
+      return { answer, defects, runs: entered.count, store };
+    };
+
+    test("a key that cannot be reserved starts nothing, and the answer says so", async () => {
+      const { answer, defects, runs } = await requested(["reserve"], "run");
+      expect(error(answer)).toMatchObject({
+        code: "INTERNAL",
+        message: "the idempotency key could not be looked up; this request started nothing",
+      });
+      expect(defects).toEqual([query]);
+      expect(runs).toBe(0);
+    });
+
+    test("an unknown key that cannot be claimed starts nothing", async () => {
+      const { store } = await requested([], "throw");
+      const { answer, defects, runs } = await requested(["claim"], "run", store);
+      expect(error(answer)).toMatchObject({
+        message: "the idempotency key could not be looked up; this request started nothing",
+      });
+      expect(defects).toEqual([query]);
+      expect(runs).toBe(0);
+    });
+
+    test("an answer that cannot be settled is unknown, and so is its key: a repeat runs again", async () => {
+      const { answer, defects, runs, store } = await requested(["settle"], "run");
+      expect(error(answer)).toMatchObject({
+        code: "INTERNAL",
+        refused: false,
+        message:
+          "the outcome could not be recorded under the idempotency key; whether the work was applied is unknown",
+      });
+      expect(defects).toEqual([query]);
+      expect(runs).toBe(1);
+      const repeat = await requested([], "run", store);
+      expect(data(repeat.answer)).toEqual({ tool: "jobs" });
+      expect(repeat.runs).toBe(1);
+    });
+
+    test("a refusal whose key cannot be released is still the refusal", async () => {
+      const { answer, defects } = await requested(["release", "markUnknown"], "refuse");
+      expect(error(answer)).toMatchObject({ code: "QUEUE_UNAVAILABLE", refused: true });
+      expect(defects).toEqual([query, query]);
+    });
+  });
+
   test("after a handler that broke, the key stays bound to its payload: another payload is refused and nothing runs", async () => {
     const outcomes: Array<"throw" | "run"> = ["throw", "run"];
     const entered = { count: 0 };

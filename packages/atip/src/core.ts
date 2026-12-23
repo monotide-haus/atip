@@ -129,7 +129,8 @@ export type HeldOutcome =
  * key `claim`s it back to `in-flight` before it reconciles or runs the work again, so that one repeat does so at a time,
  * and the others wait on it as on any key in flight. A store shared by processes keeps the rows where all of them see them, reserves and claims
  * atomically (a unique row per `scope`), and lets a waiter learn the outcome by watching the row; it takes a row whose
- * process died in flight for `unknown`, since that request's work may have started.
+ * process died in flight for `unknown`, since that request's work may have started. What a method throws goes to the
+ * `defect` hook, and the caller gets `INTERNAL` without its text.
  */
 export interface IdempotencyStore {
   /**
@@ -1167,6 +1168,64 @@ const committedReport = (planned: unknown, value: unknown): Answer<unknown> => {
   );
 };
 
+/** What an `INTERNAL` answer says when the store failed before this request ran anything. */
+const KEY_NOT_READ = "the idempotency key could not be looked up; this request started nothing";
+/** What it says when the store failed after the work ended. */
+const KEY_NOT_WRITTEN =
+  "the outcome could not be recorded under the idempotency key; whether the work was applied is unknown";
+
+/** The answer when the store threw `error`, which may quote a query and goes to the `defect` hook alone. */
+const storeFailure = (
+  core: Core,
+  operation: CatalogOperation,
+  context: OperationContext<unknown>,
+  error: unknown,
+  message: string,
+): Envelope => {
+  reportDefect(hosts.get(context)?.defect, error);
+  const id = operation.document["operation"] as string;
+  const failure = failureOf("INTERNAL", { message });
+  return failureEnvelope(core, id, schemaVersionOf(operation), failure);
+};
+
+/** Marks the key of `scope` unknown. A store that cannot changes no answer: one that says so is true either way. */
+const markUnknown = async (
+  core: Core,
+  context: OperationContext<unknown>,
+  scope: string,
+): Promise<void> => {
+  try {
+    await core.idempotency?.markUnknown(scope);
+  } catch (error) {
+    reportDefect(hosts.get(context)?.defect, error);
+  }
+};
+
+/**
+ * Finishes the key of `scope` and gives the answer of the request. When the store cannot settle it, the answer is
+ * `INTERNAL`: a store may keep the row in the transaction of the work, so nobody knows whether that was applied. A
+ * refusal stays true and is given. The key is then marked unknown, so that no request waits on it forever.
+ */
+const finishKey = async (
+  core: Core,
+  operation: CatalogOperation,
+  context: OperationContext<unknown>,
+  scope: string,
+  finish: Finish,
+  envelope: Envelope,
+): Promise<Envelope> => {
+  try {
+    if (finish === "settle") await core.idempotency?.settle(scope, envelope);
+    else if (finish === "release") await core.idempotency?.release(scope);
+    else await markUnknown(core, context, scope);
+    return envelope;
+  } catch (error) {
+    const failure = storeFailure(core, operation, context, error, KEY_NOT_WRITTEN);
+    await markUnknown(core, context, scope);
+    return finish === "settle" ? failure : envelope;
+  }
+};
+
 /**
  * Runs a request whose key it holds `in-flight`, then finishes the key, whatever happens, so that no request waiting
  * on it waits forever. A refusal frees the key: nothing happened. An unknown outcome keeps the key reserved and bound
@@ -1184,7 +1243,6 @@ const executeHeld = async (
   scope: string,
   nothingDone: "release" | "unknown" = "release",
 ): Promise<Envelope> => {
-  const store = core.idempotency as IdempotencyStore;
   let ran: Ran;
   try {
     ran = await execute(core, catalog, operation, validated, context);
@@ -1202,10 +1260,7 @@ const executeHeld = async (
     };
   }
   const finish = ran.finish === "release" ? nothingDone : ran.finish;
-  if (finish === "settle") await store.settle(scope, ran.envelope);
-  else if (finish === "unknown") await store.markUnknown(scope);
-  else await store.release(scope);
-  return ran.envelope;
+  return finishKey(core, operation, context, scope, finish, ran.envelope);
 };
 
 /**
@@ -1235,7 +1290,12 @@ const executeOnce = async (
   ]);
   const declaration = core.catalog.operations.get(id) as CatalogOperation;
   const fingerprint = fingerprintOf(declaration, validated);
-  const hold = await store.reserve(scope, fingerprint);
+  let hold: Awaited<ReturnType<IdempotencyStore["reserve"]>>;
+  try {
+    hold = await store.reserve(scope, fingerprint);
+  } catch (error) {
+    return storeFailure(core, operation, context, error, KEY_NOT_READ);
+  }
   if (hold.kind === "reserved")
     return executeHeld(core, catalog, operation, validated, context, scope);
   if (!samePayload(declaration, hold.fingerprint, fingerprint))
@@ -1249,14 +1309,20 @@ const executeOnce = async (
         hint: { text: "use a new key" },
       }),
     );
-  const held = await hold.outcome;
+  let held: HeldOutcome;
+  let claimed: boolean;
+  try {
+    held = await hold.outcome;
+    claimed = held.state === "unknown" && (await store.claim(scope));
+  } catch (error) {
+    return storeFailure(core, operation, context, error, KEY_NOT_READ);
+  }
   if (held.state === "settled") return held.answer;
   // the key's request refused, so nothing happened: this request reserves the key anew and runs. An unknown key is
   // taken by the one repeat that claims it, and the others wait on that one as on any key in flight: it reconciles, or,
   // for a `replay-safe` operation without a reconciliation (`defineOperation` allows no other keyed operation without
   // one), runs the work again (ATIP-0043 1 step 5), and the key stays unknown if that run does nothing (step 8)
-  if (held.state === "released" || !(await store.claim(scope)))
-    return executeOnce(core, catalog, operation, validated, context);
+  if (!claimed) return executeOnce(core, catalog, operation, validated, context);
   if (operation.definition?.spec.reconciliation === undefined)
     return executeHeld(core, catalog, operation, validated, context, scope, "unknown");
   return reconcile(core, catalog, operation, validated, context, scope);
@@ -1276,7 +1342,6 @@ const reconcile = async (
   context: OperationContext<unknown>,
   scope: string,
 ): Promise<Envelope> => {
-  const store = core.idempotency as IdempotencyStore;
   const definition = operation.definition as AnyOperation;
   const reconciliation = definition.spec.reconciliation as Reconciliation<
     unknown,
@@ -1295,8 +1360,7 @@ const reconcile = async (
         ? committedReport({}, found.value.data)
         : found.value.data;
     const envelope = answerOf(core, catalog, operation, validated, { kind: "data", value: data });
-    await store.settle(scope, envelope);
-    return envelope;
+    return finishKey(core, operation, context, scope, "settle", envelope);
   }
   if (found?.kind === "data" && found.value.outcome === "not-started")
     return executeHeld(core, catalog, operation, validated, context, scope);
@@ -1304,11 +1368,10 @@ const reconcile = async (
     // a failure that ran is how the work ended; a refusal (the system that holds the effect is unavailable) answers
     // this repeat only
     const envelope = answerOf(core, catalog, operation, validated, found);
-    if (refusal(envelope)) await store.markUnknown(scope);
-    else await store.settle(scope, envelope);
-    return envelope;
+    const finish = refusal(envelope) ? "unknown" : "settle";
+    return finishKey(core, operation, context, scope, finish, envelope);
   }
-  await store.markUnknown(scope);
+  await markUnknown(core, context, scope);
   const id = definition.spec.operation as string;
   const step = reconciliation.inspect(values);
   const text = step.reason ?? "see whether the work of the first request with this key happened";
