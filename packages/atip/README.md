@@ -879,15 +879,15 @@ else
 - **Failures.** A call never rejects. `error.code` is a code of the operation or a core code, in capitals, or one of the
   client's own, in small letters:
 
-  | `code`      | When                                                                                    | `refused` |
-  | ----------- | --------------------------------------------------------------------------------------- | --------- |
-  | `unlisted`  | the server answered a code the operation does not list; `answered` holds it             | as sent   |
-  | `unsent`    | nothing was sent: an `id` that cannot travel in a path, a malformed key                 | `true`    |
-  | `network`   | `fetch` failed; the thrown value is in `cause`                                          | `false`   |
-  | `aborted`   | the caller's `signal` ended the call                                                    | `false`   |
-  | `foreign`   | the answer is no atip/2 envelope, such as a proxy's page; `status` has its status       | `false`   |
-  | `cut`       | a stream stopped before its `end`                                                       | `false`   |
-  | `malformed` | the data has another shape ([Checked answers](#checked-answers)); `member` says where   | `false`   |
+  | `code`      | When                                                                                  | `refused` |
+  | ----------- | ------------------------------------------------------------------------------------- | --------- |
+  | `unlisted`  | the server answered a code the operation does not list; `answered` holds it           | as sent   |
+  | `unsent`    | nothing was sent: an `id` that cannot travel in a path, a malformed key               | `true`    |
+  | `network`   | `fetch` failed; the thrown value is in `cause`                                        | `false`   |
+  | `aborted`   | the caller's `signal` ended the call                                                  | `false`   |
+  | `foreign`   | the answer is no atip/2 envelope, such as a proxy's page; `status` has its status     | `false`   |
+  | `cut`       | a stream stopped before its `end`                                                     | `false`   |
+  | `malformed` | the data has another shape ([Checked answers](#checked-answers)); `member` says where | `false`   |
 
   `refused: false` means the client cannot know whether something changed. `retryable` is `true` only where a repeat is
   safe: a read, a `replay-safe` operation, or a call with an `idempotencyKey`. The client sends each call once and never
@@ -962,7 +962,8 @@ import { decode } from "./acme.decoders.ts";
 const client = createClient({ baseUrl: "https://api.example.com/api", decode });
 
 const found = await client.members.get({ id: "7" });
-if (!found.ok && found.error.code === "malformed") log.error(found.error.operation, found.error.member);
+if (!found.ok && found.error.code === "malformed")
+  log.error(found.error.operation, found.error.member);
 ```
 
 - **What is checked.** The `data` of a success, of each stream event and of a stream's successful end, for every operation.
