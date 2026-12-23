@@ -3,7 +3,8 @@
  * sends each call once, and answers the envelope (ATIP-0001) or one failure. No promise of it rejects.
  *
  * It uses `fetch`, `encodeURIComponent`, `JSON`, promises and, where present, `TextDecoder`, and builds a URL as text:
- * not every runtime can parse one. It imports no schema library and nothing of the server's side.
+ * not every runtime can parse one. It imports no schema library and nothing of the server's side: an app that wants its
+ * answers checked passes the generated decoders (`ClientOptions.decode`).
  */
 import type { Json } from "../json.ts";
 import { camel } from "./camel.ts";
@@ -18,6 +19,30 @@ export type OperationError<Code extends string> = Code extends string
   ? WireError & { readonly code: Code }
   : never;
 
+/** What does not fit: a JSON Pointer from the checked value ("" is the value itself), and what was expected and found, by type. */
+export interface Mismatch {
+  readonly member: string;
+  readonly message: string;
+}
+
+/** `event` is the data of one stream event; `data` that of a success and of a stream's successful end. */
+export type Decode = (
+  operation: string,
+  part: "data" | "event",
+  value: unknown,
+) => Mismatch | undefined;
+
+/**
+ * The value of a union's selector that the client does not know. It is a string, and equals none of the known ones. It is
+ * no branded `string`: such a type compares with every literal, so `if (item.kind === "a")` would keep this arm beside
+ * that of `"a"`, whose members could then not be read. `===` and `switch` both leave out the literal type of a string
+ * enum. The enum is declared only, so nothing of it is emitted.
+ */
+declare enum Unlisted {
+  value = "\0unlisted",
+}
+export type { Unlisted };
+
 interface Said {
   readonly message: string;
   /** `true` says that nothing changed (ATIP-0002 1.2). */
@@ -29,7 +54,8 @@ interface Said {
 /**
  * A failure of the client's own, whose code is in small letters: `unsent` (nothing was sent), `network`, `aborted`,
  * `foreign` (no atip/2 envelope, `status` holds the HTTP status), `cut` (a stream without its `end`, ATIP-0045 1.2),
- * and `unlisted`: the server answered a code the operation does not list, which `answered` holds (ATIP-0005 1.1).
+ * `malformed` (the decoders refuse the data of a success or of a stream event) and `unlisted`: the server answered a
+ * code the operation does not list, which `answered` holds (ATIP-0005 1.1).
  */
 export type ClientError =
   | (Said & {
@@ -37,6 +63,12 @@ export type ClientError =
       readonly status?: number;
       /** What was thrown, where something was. */
       readonly cause?: unknown;
+    })
+  | (Said & {
+      readonly code: "malformed";
+      readonly operation: string;
+      /** A JSON Pointer to the first mismatch, from the envelope or the stream item: `/data/items/3/title`. */
+      readonly member: string;
     })
   | (WireError & { readonly code: "unlisted"; readonly answered: string });
 
@@ -90,6 +122,11 @@ export interface ClientOptions {
       signal?: AbortSignal;
     },
   ) => Promise<Reply>;
+  /**
+   * The decoders `atip-client generate --decoders` writes. With them the `data` of each success, stream event and stream
+   * end is checked, and one that does not fit is the failure `malformed`. A call answers the data as it was parsed.
+   */
+  readonly decode?: Decode;
   /** Told of each failed answer, once. It changes nothing, and what it throws or rejects goes nowhere. */
   readonly onFailure?: (operation: string, error: OperationError<string> | ClientError) => void;
 }
@@ -132,7 +169,7 @@ const parse = (text: string): unknown => {
   }
 };
 
-/** The answer an envelope gives. Its data is not checked against a schema. */
+/** The answer an envelope gives. Its data is not checked here. */
 const verdict = (
   envelope: unknown,
   status: number,
@@ -258,8 +295,38 @@ export const connect = <Client>(
             safe,
             { cause },
           );
-    const answerOf = (envelope: unknown, status: number) =>
-      verdict(envelope, status, codes, names, safe);
+    // what the decoders refuse in the data of a success or of an event; nothing where it fits or there are none
+    const misfit = (
+      part: "data" | "event",
+      value: unknown,
+      meta?: Meta,
+    ): Failure<never> | undefined => {
+      let found: Mismatch | undefined;
+      try {
+        found = options.decode?.(operation, part, value);
+      } catch {
+        // what was thrown may quote the value, which may be a secret
+        found = { member: "", message: "the decoder threw" };
+      }
+      return (
+        found && {
+          ok: false,
+          error: {
+            code: "malformed",
+            operation,
+            member: `/data${found.member}`,
+            message: found.message,
+            refused: false,
+            retryable: safe,
+          },
+          ...(meta && { meta }),
+        }
+      );
+    };
+    const answerOf = (envelope: unknown, status: number): Result => {
+      const answer = verdict(envelope, status, codes, names, safe);
+      return (answer.ok && misfit("data", answer.data, answer.meta)) || answer;
+    };
 
     try {
       // called without a receiver: the `fetch` of a browser refuses another one
@@ -294,8 +361,12 @@ export const connect = <Client>(
             // no JSON: not a stream of this contract
             if (!item) return void settle(answerOf(undefined, 200));
             if (item.type === "end") return void settle(answerOf(item.result, 200));
-            if (item.type === "event")
+            if (item.type === "event") {
+              const wrong = misfit("event", item.data);
+              // leaving the loop cancels the request
+              if (wrong) return void settle(wrong);
               yield item.id === undefined ? { data: item.data } : { id: item.id, data: item.data };
+            }
           }
           settle(lost("cut"));
         } catch (cause) {

@@ -3,7 +3,7 @@
  * the command's rows of the brief's Acceptance (F1, F1 credential, F3).
  */
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
@@ -17,6 +17,7 @@ import {
   report,
   type Tool,
 } from "../../src/index.ts";
+import { decoderSource, parseCatalog } from "../../src/generate/index.ts";
 import { reserved } from "../../src/zod.ts";
 import { acmeTool, newWorld } from "../acme-common.ts";
 import { acme, operations } from "../acme.ts";
@@ -176,6 +177,109 @@ test("F1: a source that is no atip/2 catalog, or has a $ref to nowhere, is CATAL
   expect(answer.exit).toBe(2);
   expect(await text(cwd, "client.ts")).toBe("kept\n");
 }, 60_000);
+
+// ---------------------------------------------------------------------------------------------------- F1, decoders
+
+interface QuotaSchema {
+  required: Array<string>;
+  properties: Record<string, unknown>;
+}
+
+/** The saved catalog with the schema of the data of `quota.get` changed. */
+const quota = (change: (schema: QuotaSchema) => void): string => {
+  const saved = JSON.parse(catalog) as {
+    openapi: { components: { schemas: { "quota.get.Quota": QuotaSchema } } };
+  };
+  change(saved.openapi.components.schemas["quota.get.Quota"]);
+  return JSON.stringify(saved);
+};
+
+const BOTH = ["--out", "client.ts", "--decoders", "decoders.ts"];
+
+test("F1: with --decoders, the server and its saved catalog give the same bytes of both files", async () => {
+  const cwd = await directory();
+  await writeFile(join(cwd, "catalog.json"), catalog);
+  expect((await run(cwd, ["generate", url, ...BOTH])).exit).toBe(0);
+  const saved = ["--out", "saved.ts", "--decoders", "saved-decoders.ts"];
+  expect((await run(cwd, ["generate", "catalog.json", ...saved])).exit).toBe(0);
+  expect(await text(cwd, "client.ts")).toBe(client);
+  const decoders = await text(cwd, "decoders.ts");
+  expect(await text(cwd, "saved-decoders.ts")).toBe(decoders);
+  expect(decoders).toBe(decoderSource(parseCatalog(JSON.parse(catalog))));
+  const check = await run(cwd, ["generate", url, ...BOTH, "--check"]);
+  expect([check.exit, check.stderr]).toEqual([0, ""]);
+  expect((await readdir(cwd)).toSorted()).toEqual([
+    "catalog.json",
+    "client.ts",
+    "decoders.ts",
+    "saved-decoders.ts",
+    "saved.ts",
+  ]);
+}, 60_000);
+
+test("F1: --check compares both files and names the operation that differs", async () => {
+  const cwd = await directory();
+  await run(cwd, ["generate", url, ...BOTH]);
+  const decoders = await text(cwd, "decoders.ts");
+  // an integer widened to a number: the types say the same, the decoders do not
+  await writeFile(
+    join(cwd, "wider.json"),
+    quota((schema) => {
+      schema.properties["limit"] = { type: "number" };
+    }),
+  );
+  await writeFile(
+    join(cwd, "more.json"),
+    quota((schema) => {
+      schema.properties["reset"] = { type: "string" };
+      schema.required.push("reset");
+    }),
+  );
+  const wider = await answered(cwd, ["generate", "wider.json", ...BOTH, "--check"]);
+  expect([wider.exit, wider.code]).toEqual([1, "CLIENT_FAILED"]);
+  expect(wider.message).toBe("decoders.ts is out of date: changed quota.get");
+  const more = await answered(cwd, ["generate", "more.json", ...BOTH, "--check"]);
+  expect(more.message).toBe(
+    "client.ts is out of date: changed quota.get; decoders.ts is out of date: changed quota.get",
+  );
+  expect(await text(cwd, "client.ts")).toBe(client);
+  expect(await text(cwd, "decoders.ts")).toBe(decoders);
+
+  await rm(join(cwd, "decoders.ts"));
+  const missing = await answered(cwd, ["generate", url, ...BOTH, "--check"]);
+  expect(missing.exit).toBe(1);
+  expect(missing.message).toStartWith("decoders.ts is missing: added build, ");
+}, 60_000);
+
+test("F1: a schema with no decoder is CATALOG_INVALID, names the operation and writes neither file", async () => {
+  const cwd = await directory();
+  await writeFile(
+    join(cwd, "shaped.json"),
+    quota((schema) => {
+      schema.properties["limit"] = { allOf: [{ type: "integer" }] };
+    }),
+  );
+  const refused = await answered(cwd, ["generate", "shaped.json", ...BOTH]);
+  expect([refused.exit, refused.code]).toEqual([2, "CATALOG_INVALID"]);
+  expect(refused.message).toContain("quota.get");
+  const same = ["generate", "shaped.json", "--out", "client.ts", "--decoders", "./client.ts"];
+  const twice = await answered(cwd, same);
+  expect([twice.exit, twice.code]).toEqual([2, "INPUT_INVALID"]);
+  expect(await readdir(cwd)).toEqual(["shaped.json"]);
+}, 30_000);
+
+test("F1: a place that is a directory is refused, and neither file is written", async () => {
+  const cwd = await directory();
+  await writeFile(
+    join(cwd, "saved.json"),
+    quota(() => {}),
+  );
+  await mkdir(join(cwd, "decoders.ts"));
+  const refused = await answered(cwd, ["generate", "saved.json", ...BOTH]);
+  expect([refused.exit, refused.code]).toEqual([2, "INPUT_INVALID"]);
+  expect(refused.message).toBe("cannot write decoders.ts (EISDIR)");
+  expect((await readdir(cwd)).sort()).toEqual(["decoders.ts", "saved.json"]);
+}, 30_000);
 
 test("F1: a server that cannot be reached is SERVER_UNAVAILABLE and writes nothing", async () => {
   const cwd = await directory();

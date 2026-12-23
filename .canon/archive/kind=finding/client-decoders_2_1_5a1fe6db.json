@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "DecoderReview",
+    "role": "reviewer"
+  },
+  "at": "2026-12-23T11:16:39.180751431Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "client-decoders",
+  "code_tree": "9bfe742bcedcf610e42ce3dda3b1eb5b5020103b",
+  "digest": "sha256:4bd0b1cba35e3cdd6e6534f856a96970bf205914234868e4c8e54e796f736d5b",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- **`allOf`** is refused as unprintable.",
+    "prefix": "* is printed through `suspend`.\n",
+    "suffix": "\n\n### F4 The failure\n\n`{ ok: fal"
+  },
+  "file_ref": ".canon/changes/client-decoders/brief.md:140",
+  "introduced_by": "da9e0c28c4394f320a9af0e8f7f5ee76b369bed5",
+  "kind": "finding",
+  "review_id": "01MAH9W5B4N7VAXZ7JARX4EYWF",
+  "reviewed_sha": "3bfb06c054ea61e9b97776fb912e9f9f0a3010be",
+  "reviewer": "DecoderReview",
+  "round": 2,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "P2: refusing every allOf blocks the whole decoder file for constraint-only branches, which zod and Effect emit (two regex() on one string, test/json-argument.test.ts:463) while F3 lets pattern pass. Fix: drop allOf branches that only constrain, as the typed profile does; refuse only branches that say a shape.",
+  "worktree_dirty": false
+}

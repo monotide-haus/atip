@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "DecoderReview",
+    "role": "reviewer"
+  },
+  "at": "2026-12-23T11:13:01.960796944Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "client-decoders",
+  "code_tree": "9fec3ca4f23ebb8864e2dfb96e3f31fa8756c647",
+  "digest": "sha256:0fdedc7cf00d7672a71b22ae48260f2f6013c6a9f230a448bcc28b4138a93ce5",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "In answer types, a union selected by a member gets one more arm: that member alone, typed `Unlisted`.",
+    "prefix": "F6 The type of an unknown kind\n\n",
+    "suffix": "\n\n- `Unlisted` is exported by `@"
+  },
+  "file_ref": ".canon/changes/client-decoders/brief.md:155",
+  "kind": "finding",
+  "review_id": "01MAH9NFPFC12ZY3P31ZAF1NYX",
+  "reviewed_sha": "97f451a7bec424b565a0a1b419f1f826c7f5f094",
+  "reviewer": "DecoderReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 6,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "P3: no rule for a named component that holds a selector union and is referenced by both input and answer types, which print.ts declares once. Fix: two declarations, or refuse.",
+  "worktree_dirty": true
+}

@@ -6,7 +6,7 @@ import { writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { type ContractRef, publishedRef } from "../packages/atip/src/bundle.ts"
 import { CONTRACT_SCHEMAS } from "../packages/atip/src/contract-schemas.ts"
-import { type Printed, printSchema, typeName } from "../packages/atip/src/generate/print.ts"
+import { type Printed, printSchema, type Scope, typeName } from "../packages/atip/src/generate/print.ts"
 import { isJsonObject, type Json } from "../packages/atip/src/json.ts"
 
 const TARGET = "packages/atip/src/client/contract-types.ts"
@@ -50,11 +50,14 @@ const nameOf = (ref: ContractRef): string => {
   }
   const entry = { from, text: "" }
   declarations.set(name, entry)
-  const printed = printSchema(schemaOf(ref), resolveIn(ref.stem))
+  const printed = printSchema(schemaOf(ref), scopeOf(ref.stem))
   const source = `${ref.stem}.schema.json${ref.def === undefined ? "" : ` \`$defs/${ref.def}\``}`
   entry.text = `/** ${source}. */\n${layout(name, printed)}`
   return name
 }
+
+/** The contract's own unions are closed: their unknown values are the client's to read (ATIP-0005 1.1). */
+const scopeOf = (home: string): Scope => ({ resolve: resolveIn(home), components: {}, answer: false, selected: () => {} })
 
 /** A `$ref` of the file `home`: `#/$defs/<name>`, or a published `$id`. A scalar stands where it is used. */
 function resolveIn(home: string): (reference: string) => string {
@@ -66,7 +69,7 @@ function resolveIn(home: string): (reference: string) => string {
     const scalar =
       isJsonObject(schema) &&
       (schema["const"] !== undefined || (typeof schema["type"] === "string" && SCALARS[schema["type"]] === true))
-    return scalar ? printSchema(schema, resolveIn(ref.stem)).text : nameOf(ref)
+    return scalar ? printSchema(schema, scopeOf(ref.stem)).text : nameOf(ref)
   }
 }
 

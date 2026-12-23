@@ -321,8 +321,8 @@ credential itself is `{ refused }` (`401`), and anything else is a defect (`500`
 ### 2.4 The client generator
 
 `@monotide/atip/generate` and the command `atip-client` make a typed client from what a server serves
-([D69](../decisions/D69-typescript-client.md)). Nothing in it reads a tool's declarations, so a server in Rust gives the
-same client.
+([D69](../decisions/D69-typescript-client.md), [D71](../decisions/D71-client-decoding.md)). Nothing in it reads a tool's
+declarations, so a server in Rust gives the same client.
 
 - **Reading (`src/generate/index.ts`).** `readCatalog` asks for `openapi.json`, then asks `schema` for the document of
   each operation it lists, four at a time. The document gives the error codes, which OpenAPI does not name (ATIP-0052);
@@ -333,6 +333,13 @@ same client.
 - **The runtime (`src/client/`).** The generated file holds types and one row per operation: method, path, whether a repeat
   is safe, whether it streams, and its codes. `connect` turns the rows into functions. A request equals the one
   `renderHttpStep` renders for the same step. The runtime imports no schema library and never parses a URL.
+- **Decoders (`src/generate/decoders.ts`).** `decoderSource` prints the answer schemas as Effect schemas, constants of the
+  module, and exports one function, `decode`. A schema holds only what a mismatch is made of: the JSON types, the required
+  members and, to pick an arm, the selector of a union. Enums and constants become their type, so what a newer server
+  adds passes. The printed types give each union with a selector one arm more, typed `Unlisted`.
+- **Checking.** `connect` asks `decode` about the data of a success, of each stream event and of a successful end, after
+  the envelope is judged, and takes only its verdict: the caller gets the parsed answer. So the runtime knows no schema
+  library.
 - **The contract's own types.** `src/client/contract-types.ts` holds `Meta`, the hint and the error object.
   `scripts/client-types.ts` prints it from `src/contract-schemas.ts` with the same printer. git ignores both files, and
   `bun run generate` writes them.

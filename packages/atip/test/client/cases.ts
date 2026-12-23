@@ -1,7 +1,8 @@
 /**
- * The passing and failing cases of brief F4 to F8 against the reference tool, with its generated client. They run in the
- * test process (cases.test.ts) and again in one without the globals brief F9 names (without-globals.ts), so they use
- * none of them and no test runner.
+ * The passing and failing cases of brief F4 to F8 against the reference tool, with its generated client, and those of
+ * checked answers (named `decode`) with stub decoders. They run in the test process (cases.test.ts) and again in one
+ * without the globals and the code building that brief F9 and F7 name (without-globals.ts), so they use none of them
+ * and no test runner.
  */
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -9,6 +10,7 @@ import { join } from "node:path";
 import { type ClientOptions, pages } from "../../src/client/index.ts";
 import {
   type CreateClient,
+  decoders,
   type Fetch,
   memberOf,
   type Outcome,
@@ -307,6 +309,100 @@ export const cases: ReadonlyArray<readonly [name: string, run: (env: Env) => Pro
       const started = await clientOf(env).build({ verbose: 2 });
       for await (const _event of started.events) break;
       assert.equal((await started.end()).error.code, "aborted");
+    },
+  ],
+  [
+    "decode: a success that fits arrives as without decoders, and a refusal as sent",
+    async (env) => {
+      const client = clientOf(env, {
+        decode: decoders({ "members.get data": ["name", "string"] }),
+      });
+      const checked = await client.members.get({ id: "7" });
+      assert.equal(checked.ok, true, JSON.stringify(checked));
+      assert.deepEqual(checked.data, (await clientOf(env).members.get({ id: "7" })).data);
+      assert.equal((await client.members.get({ id: "41" })).error.code, "MEMBER_NOT_FOUND");
+    },
+  ],
+  [
+    "decode: a member of another type and an unknown operation are malformed, told once",
+    async (env) => {
+      const seen: Array<[string, unknown]> = [];
+      const client = clientOf(env, {
+        decode: decoders({ "members.get data": ["name", "number"] }),
+        onFailure: (operation, error) => void seen.push([operation, error]),
+      });
+      const wrong = await client.members.get({ id: "7" });
+      assert.deepEqual(wrong.error, {
+        code: "malformed",
+        operation: "members.get",
+        member: "/data/name",
+        message: "expected number, found string",
+        refused: false,
+        retryable: true,
+      });
+      assert.equal(wrong.meta.operation, "members.get");
+      assert.deepEqual(seen, [["members.get", wrong.error]]);
+      const older = clientOf(env, { decode: decoders({}) });
+      const unknown = (await older.members.get({ id: "7" })).error;
+      assert.deepEqual([unknown.code, unknown.member], ["malformed", "/data"]);
+    },
+  ],
+  [
+    "decode: a decode that throws answers a failure and rejects nothing",
+    async (env) => {
+      const client = clientOf(env, {
+        decode: () => {
+          throw new Error("Ada Lovelace");
+        },
+      });
+      const answer = await client.members.get({ id: "7" });
+      assert.deepEqual([answer.ok, answer.error.code], [false, "malformed"]);
+      assert.ok(!`${answer.error.message} ${JSON.stringify(answer)}`.includes("Ada"));
+    },
+  ],
+  [
+    "decode: good events and a good end pass",
+    async (env) => {
+      const decode = decoders({
+        "build event": ["step", "string"],
+        "build data": ["artifacts", "number"],
+      });
+      const started = await clientOf(env, { decode }).build({ verbose: 2 });
+      assert.equal((await events(started)).length, 3);
+      assert.deepEqual((await started.end()).data, { artifacts: 2 });
+    },
+  ],
+  [
+    "decode: at a third event that does not fit, two are yielded and end() names the member",
+    async (env) => {
+      const started = await clientOf(env, {
+        decode: (_operation, _part, value) =>
+          Object(value).step === "link"
+            ? { member: "/step", message: "expected compile" }
+            : undefined,
+      }).build({ verbose: 2 });
+      assert.equal((await events(started)).length, 2);
+      const end = await started.end();
+      assert.deepEqual(
+        [end.ok, end.error.code, end.error.member],
+        [false, "malformed", "/data/step"],
+      );
+    },
+  ],
+  [
+    "decode: end data that does not fit makes end() malformed",
+    async (env) => {
+      const decode = decoders({
+        "build event": ["step", "string"],
+        "build data": ["artifacts", "string"],
+      });
+      const started = await clientOf(env, { decode }).build({ verbose: 2 });
+      assert.equal((await events(started)).length, 3);
+      const end = await started.end();
+      assert.deepEqual(
+        [end.ok, end.error.code, end.error.member],
+        [false, "malformed", "/data/artifacts"],
+      );
     },
   ],
 ];

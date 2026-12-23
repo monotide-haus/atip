@@ -1,13 +1,14 @@
 /**
- * The types of a generated client (brief F1, F4, F5, F6): it is written to a temporary folder and the package's type
- * checker runs on it there, with the code of a caller, under `lib: ES2024` alone. Each `@ts-expect-error` line of that
- * code must be an error, or the check fails.
+ * The types of a generated client and its decoders (brief F1, F4, F5, F6): they are written to a temporary folder and
+ * the package's type checker runs on them there, with the code of a caller, under `lib: ES2024` alone. Each
+ * `@ts-expect-error` line of that code must be an error, or the check fails.
  */
 import { expect, test } from "bun:test";
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { clientSource } from "../../src/generate/index.ts";
+import { clientSource, decoderSource } from "../../src/generate/index.ts";
+import type { JsonObject } from "../../src/json.ts";
 import { catalogOf, readAcme } from "./support.ts";
 
 const PACKAGE = join(import.meta.dir, "../..");
@@ -42,6 +43,8 @@ const typeCheck = (files: Readonly<Record<string, string>>, options: object = ST
       typeRoots: [relative(folder, join(MODULES, "@types"))],
       paths: {
         "@monotide/atip/client": [relative(folder, join(PACKAGE, "src/client/index.ts"))],
+        // what the decoders import
+        effect: [relative(folder, join(MODULES, "effect/dist/index.d.ts"))],
       },
     };
     writeFileSync(
@@ -73,6 +76,7 @@ const CODES = [
   "aborted",
   "cut",
   "foreign",
+  "malformed",
   "network",
   "unlisted",
   "unsent",
@@ -275,8 +279,9 @@ import { createClient, type ShapesReadShapes } from "./client.ts";
 
 export const read = (shapes: ShapesReadShapes) => {
   shapes.origin satisfies { readonly kind: "gold" } | { readonly kind: "silver"; readonly since: 2024 };
-  // the arm named Unknown is left out, so kind tells the others apart
-  (shapes.shape.kind === "circle" ? shapes.shape.radius : shapes.shape.side) satisfies number;
+  // the arm named Unknown is left out, so kind tells the others apart, and a kind the client does not know from both
+  if (shapes.shape.kind === "circle") shapes.shape.radius satisfies number;
+  else if (shapes.shape.kind === "square") shapes.shape.side satisfies number;
   const [name, count] = shapes.pair;
   name satisfies string;
   count satisfies number;
@@ -323,6 +328,182 @@ test("each shape of the served schemas has its type", () => {
 test("a generated client compiles in an app that has only `strict` on", async () => {
   const files = { "acme.ts": clientSource(await readAcme()), "shapes.ts": clientSource(SHAPES) };
   const checked = typeCheck(files, {});
+  expect(checked.errors).toEqual([]);
+  expect(checked.exit).toBe(0);
+}, 60_000);
+
+const CHECKED = `
+import { createClient } from "./client.ts";
+import { decode } from "./decoders.ts";
+
+export const client = createClient({ baseUrl: "https://acme.test/api", decode });
+`;
+
+test("the client and the decoders of the reference tool pass the type check together", async () => {
+  const catalog = await readAcme();
+  const files = {
+    "client.ts": clientSource(catalog),
+    "decoders.ts": decoderSource(catalog),
+    "caller.ts": CHECKED,
+  };
+  for (const options of [STRICTER, {}]) {
+    const checked = typeCheck(files, options);
+    expect(checked.errors).toEqual([]);
+    expect(checked.exit).toBe(0);
+  }
+}, 240_000);
+
+test("the decoders of each shape that has one pass the type check, a schema that refers to itself among them", () => {
+  const catalog = structuredClone(SHAPES);
+  const components = (catalog.openapi["components"] as { schemas: Record<string, JsonObject> })
+    .schemas;
+  const shapes = components["shapes.read.Shapes"] as unknown as {
+    required: Array<string>;
+    properties: Record<string, unknown>;
+  };
+  // two shapes under `allOf`, which has a type and no decoder
+  delete shapes.properties["both"];
+  shapes.required = shapes.required.filter((name) => name !== "both");
+  Object.assign(shapes.properties, {
+    some: { not: { type: "null" } },
+    open: { type: "object" },
+    keyed: { type: "object", patternProperties: { "^k-": { type: "string" } } },
+  });
+  const checked = typeCheck({ "decoders.ts": decoderSource(catalog) });
+  expect(checked.errors).toEqual([]);
+  expect(checked.exit).toBe(0);
+}, 120_000);
+
+const named = (name: string) => ({ $ref: `#/components/schemas/shapes.read.${name}` });
+const circle = {
+  type: "object",
+  required: ["kind", "radius"],
+  properties: { kind: { type: "string", const: "circle" }, radius: { type: "number" } },
+};
+const square = {
+  type: "object",
+  required: ["kind", "side"],
+  properties: { kind: { type: "string", const: "square" }, side: { type: "number" } },
+};
+
+const FIGURES = catalogOf(
+  {
+    "shapes.read": {
+      input: {
+        type: "object",
+        additionalProperties: false,
+        properties: { figure: named("Figure"), board: named("Board") },
+      },
+      data: {
+        type: "object",
+        required: ["board", "figure", "marked", "maybe"],
+        properties: {
+          board: named("Board"),
+          figure: named("Figure"),
+          marked: named("Marked"),
+          maybe: { anyOf: [circle, square, { type: "null" }] },
+        },
+      },
+    },
+  },
+  {
+    // as zod and Effect publish a union: `anyOf`, unmarked
+    "shapes.read.Figure": { anyOf: [circle, square] },
+    "shapes.read.Marked": {
+      oneOf: [
+        circle,
+        square,
+        {
+          title: "Unknown",
+          type: "object",
+          required: ["kind"],
+          properties: { kind: { type: "string" } },
+          additionalProperties: true,
+        },
+      ],
+      discriminator: { propertyName: "kind" },
+    },
+    // a type that only names the union, and that an input uses too
+    "shapes.read.Board": {
+      type: "object",
+      required: ["figure"],
+      properties: { figure: named("Figure") },
+    },
+  },
+);
+
+const SWITCHER = `
+import type { Unlisted } from "@monotide/atip/client";
+import {
+  createClient,
+  type ShapesReadBoard,
+  type ShapesReadBoardInput,
+  type ShapesReadFigure,
+  type ShapesReadFigureInput,
+  type ShapesReadMarked,
+} from "./client.ts";
+
+export const size = (figure: ShapesReadFigure): number => {
+  if (figure.kind === "circle") return figure.radius;
+  switch (figure.kind) {
+    case "square":
+      return figure.side;
+    default:
+      figure satisfies { readonly kind: Unlisted };
+      return figure.kind.length;
+  }
+};
+
+export const markedSize = (figure: ShapesReadMarked): number => {
+  switch (figure.kind) {
+    case "circle":
+      return figure.radius;
+    case "square":
+      return figure.side;
+    default:
+      return figure.kind.length;
+  }
+};
+
+export const leftOut = (figure: ShapesReadFigure) => {
+  switch (figure.kind) {
+    case "circle":
+      return figure.radius;
+    case "square":
+      return figure.side;
+    default: {
+      // @ts-expect-error the arm of an unknown kind is left
+      const left: never = figure;
+      return left;
+    }
+  }
+};
+
+declare const answered: ShapesReadFigure;
+declare const board: ShapesReadBoard;
+// @ts-expect-error the union of an input has no arm of an unknown kind
+export const closed: ShapesReadFigureInput = answered;
+// @ts-expect-error nor through a named type that holds it
+export const closedBoard: ShapesReadBoardInput = board;
+
+const client = createClient({ baseUrl: "https://written.test" });
+
+export const send = async () => {
+  await client.shapes.read({ figure: { kind: "circle", radius: 1 } });
+  await client.shapes.read({ board: { figure: { kind: "square", side: 1 } } });
+  // @ts-expect-error an input takes no unknown kind
+  await client.shapes.read({ figure: { kind: "hexagon" } });
+  const answer = await client.shapes.read();
+  if (!answer.ok) return;
+  const { maybe } = answer.data;
+  if (maybe !== null && maybe.kind === "circle") maybe.radius satisfies number;
+  // @ts-expect-error a nullable union has the arm of an unknown kind too
+  maybe satisfies { readonly kind: "circle" | "square" } | null;
+};
+`;
+
+test("F6: a switch or === narrows each known arm, the unknown one is asked for, and inputs stay closed", () => {
+  const checked = typeCheck({ "client.ts": clientSource(FIGURES), "switcher.ts": SWITCHER });
   expect(checked.errors).toEqual([]);
   expect(checked.exit).toBe(0);
 }, 60_000);

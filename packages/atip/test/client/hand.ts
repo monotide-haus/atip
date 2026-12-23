@@ -1,9 +1,16 @@
 /**
- * A hand-written route table and replies, for the tests of the runtime that need no server and no generated file. It
- * imports nothing but the client, so it also runs where `URL`, `TextEncoder` and `TextDecoder` are missing.
+ * A hand-written route table, replies and decoders, for the tests of the runtime that need no server and no generated
+ * file. It imports nothing but the client, so it also runs where `URL`, `TextEncoder` and `TextDecoder` are missing.
  */
 import { camel } from "../../src/client/camel.ts";
-import type { Answer, CallOptions, ClientOptions, Meta, Row } from "../../src/client/index.ts";
+import type {
+  Answer,
+  CallOptions,
+  ClientOptions,
+  Decode,
+  Meta,
+  Row,
+} from "../../src/client/index.ts";
 import type { Reply } from "../../src/client/sse.ts";
 
 export type { Reply };
@@ -17,8 +24,11 @@ export interface Outcome {
   readonly meta: Meta;
   readonly error: {
     readonly code: string;
+    readonly message: string;
     readonly refused: boolean;
     readonly retryable: boolean;
+    readonly operation?: string;
+    readonly member?: string;
     readonly status?: number;
     readonly answered?: string;
     readonly cause?: unknown;
@@ -26,6 +36,22 @@ export interface Outcome {
   readonly events: AsyncIterable<{ readonly id?: string; readonly data: unknown }>;
   end(): Promise<Outcome>;
 }
+
+/**
+ * A stand-in for generated decoders. Under `<operation> <part>` it knows one member of the value and that member's
+ * type; any other operation or part is unknown to it.
+ */
+export const decoders =
+  (shapes: Readonly<Record<string, readonly [member: string, type: string]>>): Decode =>
+  (operation, part, value) => {
+    const shape = shapes[`${operation} ${part}`];
+    if (shape === undefined) return { member: "", message: "unknown to the decoders" };
+    const [member, type] = shape;
+    const found = typeof Object(value)[member];
+    return found === type
+      ? undefined
+      : { member: `/${member}`, message: `expected ${type}, found ${found}` };
+  };
 
 export type Call = (args?: object | null, options?: CallOptions) => Promise<Outcome>;
 
@@ -99,4 +125,36 @@ export const recorder = (answer: () => Reply = () => reply(success(null))) => {
     return Promise.resolve(answer());
   };
   return { calls, fetch };
+};
+
+export const bytes = (text: string) => new Uint8Array(Buffer.from(text));
+export const event = (data: unknown, id?: string) => ({
+  type: "event",
+  ...(id === undefined ? {} : { id }),
+  data,
+});
+export const end = (result: unknown) => ({ type: "end", result });
+/** An item as the HTTP binding frames it (ATIP-0050 1.1). */
+export const frame = (item: { readonly type: string }) =>
+  `event: ${item.type}\ndata: ${JSON.stringify(item)}\n\n`;
+export const START = frame({ type: "start" });
+
+/** A stream reply of the given chunks; `open` leaves it unfinished until it is cancelled. */
+export const streamed = (chunks: ReadonlyArray<Uint8Array>, open = false) => {
+  const state = { cancelled: false };
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(chunk);
+      if (!open) controller.close();
+    },
+    cancel() {
+      state.cancelled = true;
+    },
+  });
+  const answer: Reply = {
+    status: 200,
+    text: () => Promise.resolve(Buffer.concat(chunks).toString()),
+    body,
+  };
+  return { answer, state };
 };

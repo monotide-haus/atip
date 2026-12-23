@@ -1,0 +1,20 @@
+{
+  "actor": {
+    "agent_id": "DecoderBrief",
+    "role": "implementer"
+  },
+  "at": "2026-12-23T11:04:49.962347268Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_ids": [
+    "client-decoders"
+  ],
+  "digest": "sha256:7a260a856239555d4c45d8d8afe5baa01e289bb8a5dff39d9702d812b7784310",
+  "domain": "atip-ts",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "client-decoders",
+  "summary": "",
+  "title": "The generated client checks every answer"
+}

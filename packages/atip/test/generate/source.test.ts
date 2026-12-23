@@ -1,13 +1,18 @@
 /**
- * `readCatalog`, `parseCatalog` and `clientSource` (brief F1 to F3): what a server serves, or a saved file, gives the one
- * client file, always the same bytes, and everything that is no such catalog is refused by name. The types of the file
- * are checked in types.test.ts.
+ * `readCatalog`, `parseCatalog`, `clientSource` and `decoderSource` (brief F1 to F3): what a server serves, or a saved
+ * file, gives the one client file and the one decoder file, always the same bytes, and everything that is no such catalog
+ * is refused by name. The types of the files are checked in types.test.ts, their verdicts in decoders.test.ts.
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { Effect } from "effect";
 import { z } from "zod";
-import { clientSource, parseCatalog, readCatalog } from "../../src/generate/index.ts";
+import {
+  clientSource,
+  decoderSource,
+  parseCatalog,
+  readCatalog,
+} from "../../src/generate/index.ts";
 import { defineOperation, defineTool, fetchHandler, report } from "../../src/index.ts";
 import type { JsonObject } from "../../src/json.ts";
 import { acme } from "../acme.ts";
@@ -34,6 +39,7 @@ describe("F1: one file for every operation", () => {
       const catalog = await readCatalog({ url: `${server.url.origin}/api/v1` });
       const saved = parseCatalog(JSON.parse(JSON.stringify(catalog)));
       expect(clientSource(saved)).toBe(clientSource(await readAcme()));
+      expect(decoderSource(saved)).toBe(decoderSource(await readAcme()));
     } finally {
       await server.stop(true);
     }
@@ -76,6 +82,30 @@ describe("F1: one file for every operation", () => {
       expect(error).toMatchObject({ code: "CATALOG_INVALID", operation: "files.get" });
     }
   });
+
+  test("a schema that has a type but no decoder is refused with the operation's name", async () => {
+    const object = { type: "object", properties: { a: { type: "string" } } };
+    for (const data of [
+      { allOf: [object, { type: "object", required: ["b"] }] },
+      { type: "object", allOf: [object] },
+      { $ref: "#/components/schemas/files.get.Named", properties: { b: { type: "string" } } },
+      { type: "object", patternProperties: { "(": {} } },
+    ]) {
+      const catalog = catalogOf({ "files.get": { data } }, { "files.get.Named": object });
+      expect(() => clientSource(catalog)).not.toThrow();
+      const error = await refusal(() => decoderSource(catalog));
+      expect(error).toMatchObject({ code: "CATALOG_INVALID", operation: "files.get" });
+    }
+    for (const data of [{ type: "file" }, { $ref: "#/components/schemas/files.get.Nowhere" }]) {
+      const error = await refusal(() => decoderSource(catalogOf({ "files.get": { data } })));
+      expect(error).toMatchObject({ code: "CATALOG_INVALID", operation: "files.get" });
+    }
+  });
+
+  test("a string with two patterns under allOf has a decoder", () => {
+    const data = { type: "string", allOf: [{ pattern: "^a" }, { pattern: "b$" }] };
+    expect(() => decoderSource(catalogOf({ "files.get": { data } }))).not.toThrow();
+  });
 });
 
 describe("F1: a server in Rust", () => {
@@ -90,6 +120,7 @@ describe("F1: a server in Rust", () => {
   test("the recorded documents give the client of the TypeScript reference tool", async () => {
     const catalog = await readCatalog({ url: "http://acme.test/api/v1", fetch: recorded });
     expect(clientSource(catalog)).toBe(clientSource(await readAcme()));
+    expect(decoderSource(catalog)).toBe(decoderSource(await readAcme()));
   });
 
   test("an operation without a document is refused by name", async () => {
@@ -240,18 +271,18 @@ const notes = (version: string, reversed: boolean) => {
 };
 
 describe("F3: the same catalog, the same bytes", () => {
-  const sourceOf = async (version: string, reversed: boolean) =>
-    clientSource(
-      await readCatalog({
-        url: "http://notes.test/v1",
-        fetch: fetchHandler(notes(version, reversed)),
-      }),
-    );
+  const sourceOf = async (version: string, reversed: boolean) => {
+    const catalog = await readCatalog({
+      url: "http://notes.test/v1",
+      fetch: fetchHandler(notes(version, reversed)),
+    });
+    return [clientSource(catalog), decoderSource(catalog)];
+  };
 
   test("another toolVersion or order of the declarations changes no byte", async () => {
-    const source = await sourceOf("1.0.0", false);
-    expect(await sourceOf("1.0.0", false)).toBe(source);
-    expect(await sourceOf("2.3.4", true)).toBe(source);
+    const sources = await sourceOf("1.0.0", false);
+    expect(await sourceOf("1.0.0", false)).toEqual(sources);
+    expect(await sourceOf("2.3.4", true)).toEqual(sources);
   });
 
   test("two ids that meet in one name are refused, never numbered", async () => {

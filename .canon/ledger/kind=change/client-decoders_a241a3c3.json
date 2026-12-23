@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon-plan-import-canon"
+  },
+  "at": "2026-12-23T11:04:49.962347268Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "client-decoders",
+  "digest": "sha256:3add7677cb7fbac6925c4f1d75789bf4eba277dbe09f95b533295d79a8009b12",
+  "kind": "change",
+  "schema": 3,
+  "status": "proposed",
+  "subject_ids": [
+    "client-decoders"
+  ],
+  "summary": "The generated TypeScript client checks every answer against generated Effect schemas",
+  "title": "client-decoders"
+}
