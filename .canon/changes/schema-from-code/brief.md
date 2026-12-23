@@ -207,4 +207,4 @@ Not covered: types of those files that are never a JSON document, and `Plan`, th
 - Moving any consumer to another path or URL.
 - A deprecation window, or both sets of files published side by side.
 
-Approved: journey 2026-12-22T13:31:28Z (approval) — "clean plan review: round 3 approve, no open blocker (review 01MAEYQS5QS7SP59NPN7YQGDCQ)" (delegated to orchestrator abyss under policy sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263 after review 01MAEYQS5QS7SP59NPN7YQGDCQ) (code tree 06df499ed9151e94d9c9dcc63e449dcc5f839889) (brief sha256:8cf91162ba14de8dc7184347a95886ec9e8f64730d3c89b15e214353c91af240)
+Approved: journey 2026-12-23T02:16:07Z (approval) — "clean plan review: round 4 approve, no open blocker (review 01MAG6VWYVWRRHB0HW4G6FBK6D)" (delegated to orchestrator secretariat under policy sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263 after review 01MAG6VWYVWRRHB0HW4G6FBK6D) (code tree a8e567c842f42203d53667801cd8f8cf65395e87) (brief sha256:82354a3cf631ee2cc608db0e7592d2479ea17a1f6d52c9b2877b67da93f4b12f)
