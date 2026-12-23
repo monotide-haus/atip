@@ -14,6 +14,7 @@ revisions:
   - {rev: "3.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Pr86Review, decision: decisions/D66-batch-element-field.md, summary: "a batch with an element that is not an object is refused with `NOT_OBJECT` and `field` `\"/<index>\"` of the first such element, no longer `\"\"`; an element of an NDJSON batch is any JSON value"}
   - {rev: "3.1", date: "2026-12-05", class: minor, author: atip-COL, reviewer: Pr86Review, summary: "the order of the two refusals of the framing of a batch is stated: the elements are read in order and the first fault, a NOT_OBJECT element or a control argument inside an object, is the one refused; both runtimes already did so"}
   - {rev: "4.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: BriefReview, summary: "the refusal of a batch an operation does not take moved to `ATIP-0034` 2.2; 2.4 states which output a batch selects, from `ATIP-0001` 1.7 and `ATIP-0030` 6"}
+  - {rev: "5.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: CoverageReview, summary: "2.5: a keyed element of a batch is replayed as a single request with that key is (issue #212)"}
 ---
 
 # ATIP-0047: CLI batches
@@ -60,6 +61,12 @@ without `batch: true` (ATIP-0001 1.7). A batch reads `fields` against its output
 report, and refuses it with `INPUT_INVALID` when that output declares none.
 
 The marker `batch: true` of an output is in `ATIP-0022` 5.3, which owns the document that holds it.
+
+2.5. **Keys.** An element that gives `idempotencyKey` MUST be handled as the single request with that key would be
+(ATIP-0043 1): a replayed element reports the `status` and `data` of its first run and makes no new effect, and an
+element whose key conflicts fails. The `data` of an element that ran or replayed under a key is what the single request
+answers, the default field selection of the output that answers it included (ATIP-0030), and the schema of the batch output
+admits that `data`.
 
 ## 3. Batches in the CLI catalog
 

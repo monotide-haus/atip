@@ -130,7 +130,7 @@ const M: Strength = Strength::Must;
 const S: Strength = Strength::Should;
 
 /// Every check, in the order the report lists them.
-pub const CHECKS: [Def; 101] = [
+pub const CHECKS: [Def; 105] = [
     def("L0.envelope", 0, M, true, &["ATIP-0001 1"]),
     def("L0.no-null", 0, M, true, &["ATIP-0001 1.4"]),
     def("L0.compact", 0, M, true, &["ATIP-0001 1"]),
@@ -183,6 +183,8 @@ pub const CHECKS: [Def; 101] = [
             "ATIP-0002 1.1",
         ],
     ),
+    def("L0.unverifiable", 0, M, false, &["ATIP-0002 3.3"]),
+    def("L0.step-secrets", 0, M, true, &["ATIP-0006 1.1"]),
     def(
         "L1.unknown-operation",
         1,
@@ -221,7 +223,13 @@ pub const CHECKS: [Def; 101] = [
         1,
         M,
         false,
-        &["ATIP-0022 7", "ATIP-0033 5.2", "ATIP-0036 2", "ATIP-0047 3"],
+        &[
+            "ATIP-0022 1.4",
+            "ATIP-0022 7",
+            "ATIP-0033 5.2",
+            "ATIP-0036 2",
+            "ATIP-0047 3",
+        ],
     ),
     def(
         "L1.schema-answers",
@@ -293,6 +301,7 @@ pub const CHECKS: [Def; 101] = [
     def("L1.steps", 1, M, false, &["ATIP-0021 1.1"]),
     def("L1.paging", 1, M, false, &["ATIP-0028 1"]),
     def("L1.fields", 1, M, false, &["ATIP-0030", "ATIP-0029 1"]),
+    def("L0.help-schema", 0, M, true, &["ATIP-0035 1.3"]).on(CLI),
     def("L1.help-line", 1, M, true, &["ATIP-0035 1.3"]).on(CLI),
     def("L1.help-json", 1, M, true, &["ATIP-0035 1.2"]).on(CLI),
     def(
@@ -345,7 +354,13 @@ pub const CHECKS: [Def; 101] = [
     def("L2.dry-run", 2, M, false, &["ATIP-0042 1"]),
     def("L2.dry-run-key", 2, M, false, &["ATIP-0043 1"]),
     def("L1.idempotency", 1, M, false, &["ATIP-0008 3.1"]),
-    def("L2.idempotency-key", 2, M, false, &["ATIP-0043 1"]),
+    def(
+        "L2.idempotency-key",
+        2,
+        M,
+        false,
+        &["ATIP-0043 1", "ATIP-0047 2.5"],
+    ),
     def("L2.work", 2, M, false, &["ATIP-0044 1"]),
     def(
         "L2.stream",
@@ -359,6 +374,7 @@ pub const CHECKS: [Def; 101] = [
             "ATIP-0054 1.1",
         ],
     ),
+    def("L2.stream-resume", 2, M, false, &["ATIP-0045 1.4"]),
     def("L2.batch", 2, M, false, &["ATIP-0047 1.2, 2"]).on(CLI),
     def("L2.skills", 2, M, false, &["ATIP-0046 1", "ATIP-0035 3"]),
     def(
@@ -1326,6 +1342,7 @@ fn report(ctx: Ctx<'_>, mode: Mode, binding: &'static str) -> Report {
             "L2.idempotency-key",
             "L2.work",
             "L2.stream",
+            "L2.stream-resume",
             "L2.batch",
         ];
         if (mode == Mode::Interface && !def.interface)

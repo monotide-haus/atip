@@ -35,7 +35,7 @@ const event = Schema.toType(
       text().check(Schema.isPattern(/^[^\r\n\u0000]+$/u)),
     ).annotateKey({
       description:
-        "Optional single-line event identifier for resumable streams (ATIP-0045 1.1, ATIP-0050 1.1).",
+        "Optional single-line event identifier for resumable streams (ATIP-0045 1.1, ATIP-0045 1.4).",
     }),
     data: json,
   }),

@@ -48,7 +48,7 @@ pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
     version(ctx)?;
     text_refusal(ctx)?;
     probe_variants(ctx)?;
-    if ctx.runs("L1.help-line") || ctx.runs("L2.help-guide") {
+    if ctx.runs("L0.help-schema") || ctx.runs("L1.help-line") || ctx.runs("L2.help-guide") {
         help_line(ctx)?;
     }
     if ctx.runs("L1.help-json") {
@@ -89,6 +89,9 @@ pub fn run_after(ctx: &mut Ctx<'_>) -> Res<()> {
     }
     if ctx.runs("L2.batch") {
         batch(ctx)?;
+    }
+    if ctx.runs("L2.idempotency-key") {
+        keyed_batches(ctx)?;
     }
     if ctx.runs("L0.effects") {
         text_effects(ctx)?;
@@ -466,46 +469,48 @@ fn argv_order(ctx: &mut Ctx<'_>) -> Res<()> {
     Ok(())
 }
 
-/// The switch half of `L1.argv-grammar`: a read operation answers the same with `--json` once and twice, and with a
-/// declared boolean once and twice (ATIP-0033 2.4). The words are the operation's alone, so that nothing runs long.
+/// The switch half of `L1.argv-grammar`: every read operation answers the same with `--json` once and twice, and with
+/// each of its declared booleans once and twice (ATIP-0033 2.4). The words are the operation's alone, so that nothing
+/// runs long.
 fn switch_again(ctx: &mut Ctx<'_>, tried: &mut bool) -> Res<()> {
     const ID: &str = "L1.argv-grammar";
-    let operations = read_operations(ctx);
-    let Some((first, _)) = operations.first() else {
-        return Ok(());
-    };
-    *tried = true;
-    let json = "--json".to_string();
-    let mut pairs = vec![(
-        first.as_str(),
-        vec![json.clone()],
-        vec![json.clone(), json.clone()],
-    )];
-    if let Some((id, flag)) = first_option(&operations, |argument| {
-        atip::catalog::value_type_of(argument) == "boolean"
-    }) {
-        let once = vec![flag.clone(), json.clone()];
-        let twice = vec![flag.clone(), flag, json];
-        pairs.push((id, once, twice));
+    let mut once = Vec::new();
+    let mut twice = Vec::new();
+    for (id, arguments) in read_operations(ctx) {
+        once.push(argv_of(&id, &["--json"]));
+        twice.push(argv_of(&id, &["--json", "--json"]));
+        for argument in arguments.iter().filter(|argument| {
+            !argument["cli"]["position"].is_number()
+                && atip::catalog::value_type_of(argument) == "boolean"
+        }) {
+            let flag = format!(
+                "--{}",
+                atip::id::flag_name(atip::catalog::name_of(argument))
+            );
+            once.push(argv_of(&id, &[flag.as_str(), "--json"]));
+            twice.push(argv_of(&id, &[flag.as_str(), flag.as_str(), "--json"]));
+        }
     }
-    for (id, once, twice) in pairs {
-        let answers = send_calls(ctx, &[argv_of(id, &once), argv_of(id, &twice)])?;
-        let last = send_calls(ctx, &[argv_of(id, &once)])?.remove(0);
+    *tried |= !once.is_empty();
+    let first = send_calls(ctx, &once)?;
+    let between = send_calls(ctx, &twice)?;
+    let last = send_calls(ctx, &once)?;
+    for ((first, twice), last) in first.iter().zip(&between).zip(&last) {
         let mut volatile = BTreeSet::new();
         differences(
-            answers[0].data().unwrap_or(&Value::Null),
+            first.data().unwrap_or(&Value::Null),
             last.data().unwrap_or(&Value::Null),
             "",
             &mut volatile,
         );
-        if !same_answer(&answers[0], &answers[1], &volatile) {
+        if !same_answer(first, twice, &volatile) {
             ctx.fail_at(
                 ID,
-                &answers[1],
+                twice,
                 format!(
                     "a switch given twice answered {}, once {}",
-                    answers[1].outcome_words(),
-                    answers[0].outcome_words()
+                    twice.outcome_words(),
+                    first.outcome_words()
                 ),
             );
         }
@@ -514,25 +519,40 @@ fn switch_again(ctx: &mut Ctx<'_>, tried: &mut bool) -> Res<()> {
 }
 
 /// `L1.help-line`, `L2.help-guide`: the first line of the root `--help` names `<tool> schema --json` and, at L2,
-/// `<tool> skills list` and `<tool> skills get <ID>` (ATIP-0035 1.3).
+/// `<tool> skills list` and `<tool> skills get <ID>`. `L0.help-schema`: a first line that names `<tool> schema --json`
+/// is followed once, and the call answers a success (ATIP-0035 1.3).
 fn help_line(ctx: &mut Ctx<'_>) -> Res<()> {
     let answer = send_call(ctx, &Call::new(["--help"]))?;
     let text = stdout(&answer);
     let first = text.lines().next().unwrap_or_default().to_string();
     let tool = ctx.tool_name().to_string();
-    if answer.cli().exit != Exit::Code(0) {
+    if ctx.runs("L1.help-line") && answer.cli().exit != Exit::Code(0) {
         ctx.fail_at(
             "L1.help-line",
             &answer,
             format!("--help exited {:?}", answer.cli().exit),
         );
     }
-    if !first.contains(&format!("{tool} schema --json")) {
+    let schema = first.contains(&format!("{tool} schema --json"));
+    if ctx.runs("L1.help-line") && !schema {
         ctx.fail_at(
             "L1.help-line",
             &answer,
             format!("the first line of --help, {first:?}, does not name `{tool} schema --json`"),
         );
+    }
+    if ctx.runs("L0.help-schema") && schema {
+        let described = send_call(ctx, &Call::new(["schema", "--json"]))?;
+        if !described.succeeded() {
+            ctx.fail_at(
+                "L0.help-schema",
+                &described,
+                format!(
+                    "the first line of --help names `{tool} schema --json`, which answered {}",
+                    described.outcome_words()
+                ),
+            );
+        }
     }
     if ctx.runs("L2.help-guide") {
         let unnamed: Vec<String> = [
@@ -1200,11 +1220,13 @@ fn input_framing(ctx: &mut Ctx<'_>) -> Res<()> {
 /// (ATIP-0033 2, 3.2).
 fn argv_grammar(ctx: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L1.argv-grammar";
-    let requests = compared(ctx);
-    let mut tried = false;
-    for (id, arguments) in &requests {
-        let full = ctx.arguments(id);
-        let Some(argv) = flag_form(id, arguments, &full) else {
+    // Of every listed request that has another form: its joined call, how many other forms it has, and those forms.
+    let mut joined = Vec::new();
+    let mut counts = Vec::new();
+    let mut others = Vec::new();
+    for (id, arguments) in compared(ctx) {
+        let full = ctx.arguments(&id);
+        let Some(argv) = flag_form(&id, &arguments, &full) else {
             continue;
         };
         let separate: Vec<String> = argv
@@ -1235,17 +1257,24 @@ fn argv_grammar(ctx: &mut Ctx<'_>) -> Res<()> {
                 words
             })
         };
-        if separate == argv && dashed.is_none() {
-            continue;
+        let before = others.len();
+        if separate != argv {
+            others.push(Call::new(separate));
         }
-        tried = true;
-        // The joined form runs first and again after the others, so a clock reading differs between its two answers
-        // whenever it differs between the first and a form in between.
-        let first = send_calls(ctx, &[Call::new(argv.clone())])?.remove(0);
-        let mut calls = vec![Call::new(separate)];
-        calls.extend(dashed.map(Call::new));
-        let between = send_calls(ctx, &calls)?;
-        let last = send_calls(ctx, &[Call::new(argv)])?.remove(0);
+        others.extend(dashed.map(Call::new));
+        if others.len() > before {
+            counts.push(others.len() - before);
+            joined.push(Call::new(argv));
+        }
+    }
+    let mut tried = !joined.is_empty();
+    // The joined forms run first and again after the others, so a clock reading differs between the two answers of one
+    // whenever it differs between the first and a form in between. Each call has a copy of the state of its own.
+    let first = send_calls(ctx, &joined)?;
+    let between = send_calls(ctx, &others)?;
+    let last = send_calls(ctx, &joined)?;
+    let mut between = between.iter();
+    for ((first, last), count) in first.iter().zip(&last).zip(counts) {
         let mut volatile = BTreeSet::new();
         differences(
             first.data().unwrap_or(&Value::Null),
@@ -1253,8 +1282,8 @@ fn argv_grammar(ctx: &mut Ctx<'_>) -> Res<()> {
             "",
             &mut volatile,
         );
-        for answer in &between {
-            if !same_answer(&first, answer, &volatile) {
+        for answer in between.by_ref().take(count) {
+            if !same_answer(first, answer, &volatile) {
                 ctx.fail_at(
                     ID,
                     answer,
@@ -1266,7 +1295,6 @@ fn argv_grammar(ctx: &mut Ctx<'_>) -> Res<()> {
                 );
             }
         }
-        break;
     }
     switch_again(ctx, &mut tried)?;
     for (id, base) in ctx.covered() {
@@ -1362,8 +1390,112 @@ fn item(arguments: &Map<String, Value>) -> Value {
     )
 }
 
-/// Static fixture-coverage check for CLI-only `L2.batch` (issue #180).
+/// The call of operation `id` with the batch `items`.
+fn batch_call(id: &str, items: &Value) -> Call {
+    let mut words: Vec<String> = atip::id::words(id).map(str::to_string).collect();
+    words.push(format!("--input={items}"));
+    words.push("--json".to_string());
+    Call::new(words)
+}
+
+/// The operations that take a batch whose elements carry an `idempotencyKey` of their own.
+fn keyed_batch_operations(ctx: &Ctx<'_>) -> Vec<String> {
+    ctx.operation_ids()
+        .into_iter()
+        .filter(|id| {
+            ctx.op(id).is_some_and(|op| op["input"]["batch"] == true)
+                && ctx
+                    .arguments(id)
+                    .iter()
+                    .any(|argument| atip::catalog::name_of(argument) == "idempotencyKey")
+        })
+        .collect()
+}
+
+fn no_keyed_batches(ctx: &mut Ctx<'_>, id: &str) {
+    ctx.unprovided(
+        "L2.idempotency-key",
+        Detail::new(
+            "missing-fixture-entry",
+            format!(
+                "{id} takes a batch and idempotencyKey and the fixture lists no keyedBatches of it"
+            ),
+        ),
+    );
+}
+
+/// The items of a batch report.
+fn report_items(answer: &Answer) -> &[Value] {
+    answer
+        .data()
+        .and_then(|data| data["items"].as_array())
+        .map_or(&[], Vec::as_slice)
+}
+
+/// `L2.idempotency-key`, its batches: each `keyedBatches` entry of the fixture is sent twice, and the second run reports
+/// every item with the `status` and `data` of the first and makes no new effect (ATIP-0047 2.5).
+fn keyed_batches(ctx: &mut Ctx<'_>) -> Res<()> {
+    const ID: &str = "L2.idempotency-key";
+    let fixture = ctx.fixture;
+    for id in keyed_batch_operations(ctx) {
+        if fixture.is_not_run(&id) {
+            ctx.skip(ID, format!("{id}: keyedBatches: notRun"));
+            continue;
+        }
+        let batches = &fixture.entries(&id).keyed_batches;
+        if batches.is_empty() {
+            no_keyed_batches(ctx, &id);
+        }
+        for batch in batches {
+            let call = batch_call(&id, &Value::Array(batch.clone()));
+            let first = ctx.cli().run(&call)?;
+            ctx.seen(&first);
+            if !ctx.listed_ok(ID, &first) {
+                continue;
+            }
+            ctx.keep(&first);
+            let again = ctx.cli().run_after(&first, &call.measured())?;
+            ctx.seen(&again);
+            let (reported, repeated) = (report_items(&first), report_items(&again));
+            if !again.succeeded()
+                || reported.len() != repeated.len()
+                || reported.iter().zip(repeated).any(|(one, other)| {
+                    one["status"] != other["status"] || one.get("data") != other.get("data")
+                })
+            {
+                ctx.fail_at(
+                    ID,
+                    &again,
+                    format!(
+                        "the keyed batch sent again answered {}, not the status and data of each item of its first run",
+                        again.outcome_words()
+                    ),
+                );
+            } else if !again.changes.is_empty() {
+                ctx.fail_at(
+                    ID,
+                    &again,
+                    format!(
+                        "the keyed batch sent again changed {}",
+                        again.changes.join(", ")
+                    ),
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Static fixture-coverage check of the CLI binding's batches: `L2.batch` (issue #180) and the `keyedBatches` of
+/// `L2.idempotency-key`.
 pub(crate) fn check_static(ctx: &mut Ctx<'_>) {
+    if ctx.runs("L2.idempotency-key") {
+        for id in keyed_batch_operations(ctx) {
+            if ctx.fixture.entries(&id).keyed_batches.is_empty() {
+                no_keyed_batches(ctx, &id);
+            }
+        }
+    }
     if !ctx.runs("L2.batch") {
         return;
     }
@@ -1431,12 +1563,7 @@ fn batch(ctx: &mut Ctx<'_>) -> Res<()> {
         let one = item(&invocation.arguments);
         let mut bad = one.clone();
         bad["bogusXyz"] = json!(1);
-        let call = |items: &Value| {
-            let mut words: Vec<String> = atip::id::words(&id).map(str::to_string).collect();
-            words.push(format!("--input={items}"));
-            words.push("--json".to_string());
-            Call::new(words)
-        };
+        let call = |items: &Value| batch_call(&id, items);
         let mut calls = vec![
             call(&json!([one.clone()])),
             call(&json!([one.clone(), bad])),

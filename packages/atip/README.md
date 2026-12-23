@@ -386,6 +386,10 @@ const bundleOutput = artifact(
   Every item is validated through steps 1–3 before item 0 runs; if item $k$ fails at runtime, the batch stops and
   answers `BATCH_INCOMPLETE` with items $0 \dots k-1$ (`written` or `unchanged`), item $k$ (`failed`), and items $k+1
   \dots$ (`skipped`).
+  An item with an `idempotencyKey` is the single request with that key (`ATIP-0047 2.5`): a repeated batch, or a single
+  call, gets the `status` and `data` of its first run without running it again (see Idempotency keys). Its `data` is what
+  the single call answers, field selection applied; the report keeps nothing else of that answer (accepted work,
+  warnings, a page, next steps).
 
 ## Errors and warnings
 
@@ -653,6 +657,9 @@ the operation's `context` resolver returned (see Answers, paging and next steps)
 key and the same document replays the settled envelope; reusing the key with another document is refused with
 `IDEMPOTENCY_KEY_CONFLICT`. A request that changes nothing, with `dryRun: true` or a destructive operation's preview, uses
 no key (`ATIP-0043 1` step 7): it always runs, and the same key then starts the write.
+A batch item and a single call with one key share it (`ATIP-0047 2.5`): an item whose key conflicts, or whose unknown
+outcome cannot be reconciled, fails that item and stops the batch with `BATCH_INCOMPLETE`. A store gets the envelope to
+`settle` with `unchanged: true` beside it when the answer was `unchanged`, and returns it as it was given.
 
 A key is bound to the input document as the caller sent it (`ATIP-0043 1` step 1), not to decoded values, so another
 date, set, `bigint` or `fields` is another request. `idempotencyKey` is left out, and an absent argument is filled with

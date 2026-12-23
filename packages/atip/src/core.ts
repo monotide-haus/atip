@@ -101,7 +101,9 @@ export type Answer_ =
 /**
  * The row a store keeps for one key (ATIP-0043 1). `scope` is the key in its scope (tool, operation, caller, key: step 1),
  * `fingerprint` the payload the key is bound to (the text of the document sent, not of its decoded values), `state` where
- * its first request is, and `answer` the envelope of a settled key. A released key has no row.
+ * its first request is, and `answer` the envelope of a settled key, kept whole: it holds `unchanged: true` beside the
+ * envelope when the operation found its work done already, which a batch reports and `handle` leaves out. A released
+ * key has no row.
  *
  * - `in-flight`: the first request runs; a repeat waits for it.
  * - `settled`: the request answered; a repeat gets `answer` (step 3).
@@ -978,6 +980,30 @@ const changesNothing = (operation: CatalogOperation, validated: Validated): bool
 };
 
 /**
+ * The idempotency key a request reserves (ATIP-0043 1): none for a request without one, of a tool without a store, or
+ * for a request that changes nothing (step 7).
+ */
+const keyOf = (
+  core: Core,
+  operation: CatalogOperation,
+  validated: Validated,
+): string | undefined => {
+  const key = validated.echo["idempotencyKey"];
+  return typeof key === "string" &&
+    core.idempotency !== undefined &&
+    !changesNothing(operation, validated)
+    ? key
+    : undefined;
+};
+
+/** `envelope` without the mark `successEnvelope` leaves for a batch report: what a single request is answered. */
+const published = (envelope: Envelope): Envelope => {
+  if (envelope["unchanged"] !== true) return envelope;
+  const { unchanged: _mark, ...sent } = envelope;
+  return sent;
+};
+
+/**
  * The projection of an answer that follows `output` (ATIP-0030 6): by that output's declaration and its default, so an
  * answer of an output that declares no `fields` is not cut. A requested path that only another output selects is known
  * only now. A request that made no effect is refused as for any unknown path. After an effect a refusal would be untrue,
@@ -1057,6 +1083,7 @@ const successEnvelope = (
   return {
     ok: true,
     data,
+    ...(extras.unchanged === true ? { unchanged: true } : {}),
     meta: {
       ...baseMeta(
         catalog,
@@ -1328,10 +1355,11 @@ const executeOnce = async (
   validated: Validated,
   context: OperationContext<unknown>,
 ): Promise<Envelope> => {
-  const key = validated.echo["idempotencyKey"];
-  const store = core.idempotency;
-  if (typeof key !== "string" || store === undefined || changesNothing(operation, validated))
+  const key = keyOf(core, operation, validated);
+  if (key === undefined)
     return (await execute(core, catalog, operation, validated, context)).envelope;
+  // a request with a key has a store to keep it
+  const store = core.idempotency as IdempotencyStore;
   const id = operation.document["operation"] as string;
   // the context joins the scope in its canonical form: one key in two contexts is two keys (ATIP-0043 1 step 1)
   const scope = JSON.stringify([
@@ -1760,7 +1788,7 @@ export const handle = async (
   };
   hosts.set(handlerContext, context);
   const running = executeOnce(core, catalog, operation, validated, handlerContext).then(
-    (envelope) => withContext(envelope, resolved),
+    (envelope) => withContext(published(envelope), resolved),
   );
   if (streamOutput === undefined) return single(await running);
   // a stream starts at its first event, or at the end of a run that did not refuse (ATIP-0045 1.3)
@@ -1796,8 +1824,45 @@ const underItem = (failure: ToolFailure, index: number): ToolFailure => {
 };
 
 /**
- * A CLI batch (ATIP-0047 2): every item through steps 1-3 first, then each item in order until one fails. The
- * answer is the batch report: every item written or unchanged, or a stop with `BATCH_INCOMPLETE`.
+ * One item of a batch as its report holds it, without the `index`. An item that reserves a key is the single request
+ * with that key (ATIP-0047 2.5): it runs, replays, conflicts or reconciles in `executeOnce`, and the report keeps the
+ * `data` or the `error` of that request's envelope. What else the envelope holds (accepted work, warnings, a page, next
+ * steps, a failure's `data`) has no place in a report, as for an item without a key, whose handler's value is reported
+ * as it answered it.
+ */
+const runItem = async (
+  core: Core,
+  catalog: Catalog,
+  operation: CatalogOperation,
+  validated: Validated,
+  context: OperationContext<unknown>,
+): Promise<JsonObject> => {
+  if (keyOf(core, operation, validated) !== undefined) {
+    const envelope = await executeOnce(core, catalog, operation, validated, context);
+    return envelope["ok"] === true
+      ? {
+          status: envelope["unchanged"] === true ? "unchanged" : "written",
+          data: envelope["data"] as Json,
+        }
+      : { status: "failed", error: envelope["error"] as Json };
+  }
+  const definition = operation.definition as AnyOperation;
+  const outcome = await run(core, context, () =>
+    (definition.handler as Handler<unknown, unknown, unknown, unknown>)(validated.values, context),
+  );
+  if (outcome.kind === "failure")
+    return { status: "failed", error: errorObject(core, outcome.failure) };
+  const result = outcome.value instanceof Answer ? outcome.value : new Answer(outcome.value, {});
+  return {
+    status: result.extras.unchanged === true ? "unchanged" : "written",
+    data: result.data as Json,
+  };
+};
+
+/**
+ * A CLI batch (ATIP-0047 2): every item through steps 1-3 first, then each item in order until one fails, an item with
+ * an `idempotencyKey` as the single request with that key (2.5). The answer is the batch report: every item written or
+ * unchanged, or a stop with `BATCH_INCOMPLETE`.
  */
 export const handleBatch = async (
   core: Core,
@@ -1874,42 +1939,29 @@ export const handleBatch = async (
     const request = requests[index] as ContextRequest;
     hosts.set(request, context);
     const resolved = await resolveContext(core, definition, item, request);
-    const handlerContext: OperationContext<unknown> = {
-      ...request,
-      ...(resolved instanceof ToolFailure || resolved === undefined ? {} : { context: resolved }),
-      progress: () => {},
-      emit: async () => {
-        throw new Error(`${id} has no stream output to emit an event on`);
-      },
-    };
-    hosts.set(handlerContext, context);
-    const outcome: Outcome<unknown> =
-      resolved instanceof ToolFailure
-        ? { kind: "failure", failure: resolved, defect: false }
-        : await run(core, handlerContext, () =>
-            (definition.handler as Handler<unknown, unknown, unknown, unknown>)(
-              item.values,
-              handlerContext,
-            ),
-          );
-    if (!(resolved instanceof ToolFailure)) contexts.push(resolved);
-    if (outcome.kind === "data") {
-      const result =
-        outcome.value instanceof Answer ? outcome.value : new Answer(outcome.value, {});
-      report.push({
-        index,
-        status: result.extras.unchanged === true ? "unchanged" : "written",
-        data: result.data as Json,
-      });
-      continue;
+    let result: JsonObject;
+    if (resolved instanceof ToolFailure)
+      result = { status: "failed", error: errorObject(core, resolved) };
+    else {
+      contexts.push(resolved);
+      const handlerContext: OperationContext<unknown> = {
+        ...request,
+        ...(resolved === undefined ? {} : { context: resolved }),
+        progress: () => {},
+        emit: async () => {
+          throw new Error(`${id} has no stream output to emit an event on`);
+        },
+      };
+      hosts.set(handlerContext, context);
+      result = await runItem(core, catalog, operation, item, handlerContext);
     }
-    const done = report.length;
-    report.push({ index, status: "failed", error: errorObject(core, outcome.failure) });
+    report.push({ index, ...result });
+    if (result["status"] !== "failed") continue;
     for (let rest = index + 1; rest < items.length; rest++)
       report.push({ index: rest, status: "skipped" });
     const skipped = items.length - index - 1;
     const incomplete = failureOf("BATCH_INCOMPLETE", {
-      message: `item ${index} of ${items.length} failed (${outcome.failure.code}): ${done} written, ${skipped} skipped`,
+      message: `item ${index} of ${items.length} failed (${(result["error"] as JsonObject)["code"] as string}): ${index} written, ${skipped} skipped`,
       field: `/${index}`,
       data: { items: report },
     });

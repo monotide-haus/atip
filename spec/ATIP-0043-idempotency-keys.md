@@ -13,6 +13,7 @@ revisions:
   - {rev: "2.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Pr86Review, summary: "the `message` of `IDEMPOTENCY_KEY_CONFLICT` names no key (ATIP-0006 1.1)"}
   - {rev: "3.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: DryRunKeyReview, summary: "1 step 7: a request that changes nothing, a dry run or a preview, neither reserves its key nor is compared with it (issue #223)"}
   - {rev: "4.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: RefusedKeyReview, summary: "1 step 8: a refused request leaves its key as it found it: a key it reserved is free again, and a key whose outcome is unknown stays reserved (issue #235)"}
+  - {rev: "5.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: CoverageReview, summary: "1 step 5: that no new key starts the same work while the outcome is unknown binds the caller; a tool cannot tell that two keys mean the same work"}
 ---
 
 # ATIP-0043: Idempotency keys
@@ -38,8 +39,8 @@ reserved argument `idempotencyKey` (ATIP-0019 4.1); when `idempotencyKey` is giv
 5. **Reconciliation.** If the outcome of the first request is unknown when a repeat arrives, the tool MUST attempt to
    reconcile with the system that holds the effect. If it still cannot determine the outcome, it refuses with a
    registered code of its own whose condition is `REQUIRED` (such as `RECONCILIATION_REQUIRED`, `refused: true`,
-   `retryable: false`), with `hint` or `meta.next` naming a durable inspection operation; the key remains reserved and
-   a new key MUST NOT start the same work meanwhile. An operation that declares `idempotencyKey` and whose
+   `retryable: false`), with `hint` or `meta.next` naming a durable inspection operation; the key remains reserved,
+   and a caller MUST NOT start the same work under a new key meanwhile. An operation that declares `idempotencyKey` and whose
    `idempotency` is not `"replay-safe"` therefore lists such a code in its `errors` (ATIP-0022 5.2). The one exception is an
    operation whose `idempotency` is `"replay-safe"`: because repeating it makes no further effect (ATIP-0008 3), it MAY run the
    work again on such a repeat instead of reconciling, and then needs no such code. The exception allows only the

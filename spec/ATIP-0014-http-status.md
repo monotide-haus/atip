@@ -12,6 +12,7 @@ revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: which status code and headers an HTTP answer has, by outcome and condition, moved from the HTTP binding without a change of rule"}
   - {rev: "1.1", date: "2026-12-05", class: minor, author: atip-COL, reviewer: Pr86Review, summary: "a framing failure row for a request body not complete in time, 408 Request Timeout with Connection: close (ATIP-0038 2.1); note 1 names the reason BODY_TIMEOUT as the 408 of INPUT_INVALID"}
   - {rev: "2.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: BriefReview, summary: "3.2: every `401 Unauthorized` is exempt from `Accept-Query`, whatever its reason, as `ATIP-0037` 2.2 says"}
+  - {rev: "2.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CoverageReview, summary: "2: how the `Location` of a `201` is read when `get` requires an argument besides `id` and `parent` (issue #243)"}
 ---
 
 # ATIP-0014: HTTP status
@@ -31,7 +32,8 @@ has `Content-Type: application/json` and a body consisting of one compact UTF-8 
 - **Creating an item (`create`, `POST /{surface}/c`)**: When a `create` operation creates its item (`ok: true`, and not a
   `dryRun`), it responds with HTTP `201 Created` and sets `Location: {base}/{surface}[/{parent_collection}/{parent}]/c/{data.id}`.
   When invoked with `"dryRun": true` in the body, it creates nothing and responds with HTTP `200 OK` and no `Location`
-  header.
+  header. The `Location` identifies the item. When the `get` of the collection requires an argument besides `id` and
+  `parent`, the item is read at that URL with `QUERY` and the values `meta.context` gave (ATIP-0037 2.2, 3).
 - **Preview and commit (Table T5, ATIP-0041 1)**: Invoking a `destructive` operation (`DELETE /{surface}/c/{id}`,
   `PATCH /{surface}/c/{id}`, or `POST /{surface}/c/.../{verb}`) without `commit=true` in the URL query string computes
   the preview plan, changes nothing, and responds with HTTP `200 OK` (`data.planDigest`, `data.effects`,

@@ -1,0 +1,20 @@
+{
+  "actor": {
+    "agent_id": "atip-owner",
+    "role": "implementer"
+  },
+  "at": "2026-12-23T03:24:34.021287875Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_ids": [
+    "specs-candidate"
+  ],
+  "digest": "sha256:f66f9346ed8373cb2e1b067a882775dcb88dd945d80a411ec2cda9e467e5556b",
+  "domain": "spec",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "specs-candidate",
+  "summary": "",
+  "title": "The atip/2 specifications become candidate"
+}

@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use support::{check_deep_on, scratch, seeded_fake};
 
 /// Each seed of the fake tool and the one check it fails.
-const SEEDS: [(&str, &str); 81] = [
+const SEEDS: [(&str, &str); 87] = [
     ("extraMember", "L0.envelope"),
     ("nullHint", "L0.no-null"),
     ("indented", "L0.compact"),
@@ -93,15 +93,27 @@ const SEEDS: [(&str, &str); 81] = [
     ("guideBadLine", "L2.guide-commands"),
     ("searchMisses", "L1.search"),
     ("readWrites", "L0.effects"),
+    ("emptyScopeOk", "L0.unverifiable"),
+    ("stepSecret", "L0.step-secrets"),
+    ("streamResumeRepeats", "L2.stream-resume"),
+    ("warningMeaningDiffers", "L1.catalog"),
+    ("undeclaredConstraint", "L1.constraints"),
+    ("batchKeyIgnored", "L2.idempotency-key"),
 ];
 
+/// A seed that only a tool without a tree shows, so it is judged at L0, beside `noTree`
+/// (`a_tool_that_serves_no_tree_is_judged_at_l0_without_a_catalog`): the first line of `--help` names the schema
+/// command of a tool that has none.
+const WITHOUT_TREE: [(&str, &str); 1] = [("helpNamesSchema", "L0.help-schema")];
+
 /// Each seed of the fake tool's HTTP binding and the one check it fails.
-const HTTP_SEEDS: [(&str, &str); 21] = [
+const HTTP_SEEDS: [(&str, &str); 22] = [
     ("httpRefusalOk", "L0.outcome"),
     ("httpStaleStatus400", "L0.http-status"),
     ("httpTextContentType", "L0.http-content-type"),
     ("httpNoAllow", "L0.http-method"),
     ("httpOptionsNoLink", "L1.http-method"),
+    ("httpQueryLinkNext", "L1.http-method"),
     ("httpMediaIgnored", "L0.http-media-type"),
     ("httpQueryIgnored", "L0.http-query"),
     ("httpNoChallenge", "L0.http-authentication"),
@@ -121,7 +133,7 @@ const HTTP_SEEDS: [(&str, &str); 21] = [
 ];
 
 /// Each seed of the fake tool's MCP binding and the one check it fails.
-const MCP_SEEDS: [(&str, &str); 14] = [
+const MCP_SEEDS: [(&str, &str); 15] = [
     ("mcpIsErrorFalse", "L0.outcome"),
     ("mcpToolsListOrder", "L1.mcp-tools-list"),
     ("mcpToolsListNoEnum", "L1.mcp-tools-list"),
@@ -135,6 +147,7 @@ const MCP_SEEDS: [(&str, &str); 14] = [
     ("mcpProgressWithoutToken", "L2.mcp-progress"),
     ("mcpTaskUnknownInternal", "L2.mcp-tasks"),
     ("mcpListenOld", "L2.mcp-tasks"),
+    ("workIdShared", "L2.mcp-tasks"),
     ("mcpSkillDigestStale", "L2.mcp-skills"),
 ];
 
@@ -172,11 +185,13 @@ const CORE_ON_HTTP: [(&str, &str); 8] = [
 /// subject of `L1.input-missing` (the refusal is at the argument) and of `L1.error-field` (the pointer names a declared
 /// argument the document lacks); a batch element that is not an object answered at `""` is the subject of `L2.batch` (the
 /// refusal is at the element) and of `L0.error-field` (the pointer names the document, not the element); a refused commit
-/// whose key stays reserved has left its reservation in `keys/`, which `L0.refusal-effects` watches.
-const ALSO: [(&str, &str); 3] = [
+/// whose key stays reserved has left its reservation in `keys/`, which `L0.refusal-effects` watches. A store that reserves
+/// a key too late also runs a pair of `items.create` twice, which is `L2.idempotency-key`'s.
+const ALSO: [(&str, &str); 4] = [
     ("missingFieldWrong", "L1.input-missing"),
     ("batchElementWhole", "L0.error-field"),
     ("refusedKeyKept", "L0.refusal-effects"),
+    ("pairRunsTwice", "L2.idempotency-key"),
 ];
 
 /// The conforming fake on `binding`: every check of L2 passes, every check has its seed among `seeds`, and every check
@@ -257,7 +272,8 @@ fn each_seed(binding: &str, seeds: &[(&str, &str)]) {
 
 #[test]
 fn the_conforming_fake_tool_passes_every_check_of_l2() {
-    conforming("cli", &SEEDS, &SEEDS);
+    let all: Vec<(&str, &str)> = SEEDS.iter().chain(&WITHOUT_TREE).copied().collect();
+    conforming("cli", &all, &SEEDS);
 }
 
 #[test]
@@ -347,4 +363,10 @@ fn a_tool_that_serves_no_tree_is_judged_at_l0_without_a_catalog() {
     let mut failing = judged(&["noTree", "statusNoOperation"]);
     failing.sort();
     assert_eq!(failing, ["L0.answers fail", unprovided[0], unprovided[1]]);
+    for (seed, owner) in WITHOUT_TREE {
+        let mut failing = judged(&["noTree", seed]);
+        failing.sort();
+        let owned = format!("{owner} fail");
+        assert_eq!(failing, [unprovided[0], &owned, unprovided[1]]);
+    }
 }

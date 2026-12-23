@@ -1,0 +1,1 @@
+X7 spec/coverage.json: ATIP-0002 1.1 "A name MUST be lower case.": names the check L0.none, which crates/atip-check/src/checks/mod.rs does not define

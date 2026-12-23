@@ -3,8 +3,17 @@
 What each version of the contract, the Rust crates and the TypeScript package changed, newest first. Unreleased
 versions are at the top.
 
-## TypeScript 0.13.1 (unreleased)
+## TypeScript 0.13.0, crate atip 0.12.0 and checker atip-check 0.16.0 (unreleased)
 
+Raise the library before the checker.
+
+- **A batch whose items carry `idempotencyKey` runs each item once (ATIP-0047 2.5, issue #212).** Until now the package
+  ignored the key of an item, so a repeated batch ran again. An item now replays, conflicts and settles as the single
+  request with that key does. Three things follow for a tool that takes both a batch and a key:
+  - The `data` of a keyed item is what a single request answers, with the default field selection applied.
+  - An item whose answer a single request would refuse to send, such as accepted work without a work id, fails.
+  - The answer given to `IdempotencyStore.settle` holds `unchanged: true` beside the envelope when the operation found its
+    work done. Fix, for a store of your own that checks or picks the members of an answer: keep that member.
 - **Field selection follows the output that answers (issue #208).** An operation with several report outputs cut every
   answer by the `fields` of the first output that declared some. Now each answer is cut by the `fields` and `default` of
   the output its `output` names, and an answer of an output without `fields` is not cut. A requested path that no output
@@ -17,8 +26,34 @@ versions are at the top.
 - **The `$defs` of a JSON Schema output are published as named schemas.** They were left in place while each `$ref` to
   them was rewritten to a schema that did not exist. `defineTool` now refuses a `$ref` that resolves to nothing, and a
   `$defs` name that another schema of the operation holds. Fix: name the schema in `spec.schemas`, or rename the entry.
+- **A stream is resumed with `cursor` on every binding (ATIP-0045 1.4).** The paragraph of ATIP-0050 on the
+  `Last-Event-ID` header is withdrawn. Neither library ever read the header. A caller sends the last event `id`, or over
+  MCP the `nextCursor` of the `end` envelope.
+- **The checker judges nine obligations that nothing checked before.** Each was already in the specifications.
 
-## TypeScript 0.12.0 (unreleased)
+  | Rule | Fails when | Fixture |
+  |---|---|---|
+  | `L0.unverifiable` (new) | A check operation answers `ok: true` over an empty scope | `emptyScope`; without it the rule does not apply |
+  | `L0.step-secrets` (new) | A `hint` or `meta.next` carries a credential in its arguments | None |
+  | `L0.help-schema` (new) | Help names `<tool> schema --json`, and the tool does not answer it | None |
+  | `L2.stream-resume` (new) | A stream operation with `cursor` opens a stream after an unknown position, or repeats or skips an event | An `ok` request of the operation |
+  | `L1.http-method` | A `QUERY` list answers a `Link` with `rel="next"` | `paged`, as before |
+  | `L1.catalog` | A code in both registries has two meanings | None |
+  | `L1.constraints` | An operation without `constraints` refuses with the reason `CONSTRAINT` | None |
+  | `L2.mcp-tasks` | Two monitors use one work id | None |
+  | `L2.idempotency-key` | A keyed batch sent twice runs again | `keyedBatches`, required of an operation with a batch and a key |
+
+- **Every MUST of the specifications names its check (`spec/coverage.json`).** A row holds the sentence, the checker rules
+  and tests that judge it, what they do not reach, or why no program can judge it. The specification check refuses a MUST
+  without a row.
+- **Sentences that contradicted their own specification are corrected.** ATIP-0005 1.1 excepts `meta.contract` from the
+  rule on unknown strings. ATIP-0022 5.2 lets an operation list a finer code registered in place of `INPUT_INVALID`.
+  ATIP-0035 1.3 forbids at L0 to name `<tool> schema --json` in help without serving it. ATIP-0043 1 step 5 binds the
+  caller, because a tool cannot tell that two keys mean the same work.
+- **How to read the `Location` of a `201` is stated (ATIP-0014 2, issue #243).** When `get` requires an argument besides
+  `id` and `parent`, read the item there with `QUERY` and the values of `meta.context`.
+
+## TypeScript 0.12.0 (2026-12-23)
 
 - **A typed TypeScript client for any atip/2 server (issue #195).** `atip-client generate <url> --out <file>` reads the
   OpenAPI document and the operation documents of a running server, or a file saved with `atip-client pull`, and writes one

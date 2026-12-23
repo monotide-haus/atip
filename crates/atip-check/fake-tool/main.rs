@@ -6,12 +6,13 @@
 //! file `<executable>.seeds` next to the binary (a test copies the binary and writes the file beside it), so that every
 //! run of a copy has them, also the runs in an empty environment.
 //!
-//! Operations: `status` (the probe), the collection `items` (`list`, paged with fields; `get`; `create`, content-keyed,
-//! a batch, a dry run, a validator, a constraint; `purge`, destructive: preview and commit), the collection `jobs`
-//! (`create`, accepted work with an idempotency key, followed by its monitor `get`), `tail` (a stream), `serve` (does
-//! not end: it serves the HTTP binding, [`http`], or with `FAKE_MCP` set the MCP binding over stdio, [`mcp`]),
-//! `schema` and the `skills` collection. The state is the working directory: `items/<id>.json`, `jobs/<id>.json`, and
-//! the reservations of idempotency keys, [`keys`].
+//! Operations: `status` (the probe), the collection `items` (`list`, paged with fields; `get`; `check`, which examines
+//! the items of a tag; `create`, content-keyed, a batch whose elements replay under their keys, a dry run, a validator, a
+//! constraint; `purge`, destructive: preview and commit), the collections `jobs` and `backups` (`create`, accepted work,
+//! the job's with an idempotency key, each followed by its monitor `get`), `tail` (a stream a caller can resume),
+//! `serve` (does not end: it serves the HTTP binding, [`http`], or with `FAKE_MCP` set the MCP binding over stdio,
+//! [`mcp`]), `schema` and the `skills` collection. The state is the working directory: `items/<id>.json`,
+//! `jobs/<id>.json`, `backups/<id>.json`, and the reservations of idempotency keys, [`keys`].
 
 mod http;
 mod keys;
@@ -167,7 +168,7 @@ const INPUT_INVALID_REASONS: [ReasonInfo; 13] = [
 /// The row of `SKILL_NOT_FOUND`, which `skills.get` refuses an unknown guide with.
 const SKILL_NOT_FOUND: CodeInfo = atip::project::SKILL_NOT_FOUND;
 
-static ERRORS: [CodeInfo; 20] = [
+static ERRORS: [CodeInfo; 21] = [
     CodeInfo::core(
         "AUTHENTICATION_REQUIRED",
         "the HTTP server takes a bearer token (FAKE_TOKEN) and the request has none or another",
@@ -318,6 +319,12 @@ static ERRORS: [CodeInfo; 20] = [
         "Nothing.",
         &[],
     ),
+    CodeInfo::core(
+        "UNVERIFIABLE",
+        "a check could examine nothing in its scope",
+        "Widen the scope.",
+        &[],
+    ),
 ];
 
 static WARNINGS: [WarningInfo; 1] = [WarningInfo {
@@ -407,7 +414,13 @@ fn command() -> Command {
                 )
                 .arg(string("note", "A note"))
                 .arg(switch("quiet", "Say nothing more"))
-                .arg(reserved("dry_run")),
+                .arg(reserved("dry_run"))
+                .arg(reserved("idempotency_key")),
+        )
+        .subcommand(
+            Command::new("check")
+                .about("Check that items carry their data")
+                .arg(string("tag", "Check only the items with this tag")),
         )
         .subcommand(
             Command::new("purge")
@@ -432,6 +445,20 @@ fn command() -> Command {
         .subcommand(
             Command::new("get")
                 .about("Show a job's state, or wait until it ends")
+                .arg(reserved("id"))
+                .arg(reserved("wait"))
+                .arg(string("timeout", "How long to wait (1s, 30s)")),
+        );
+    let backups = Command::new("backups")
+        .about("Backups: create, get")
+        .subcommand(
+            Command::new("create")
+                .about("Start a backup, which a worker runs")
+                .arg(string("name", "The backup's name")),
+        )
+        .subcommand(
+            Command::new("get")
+                .about("Show a backup's state, or wait until it ends")
                 .arg(reserved("id"))
                 .arg(reserved("wait"))
                 .arg(string("timeout", "How long to wait (1s, 30s)")),
@@ -465,6 +492,7 @@ fn command() -> Command {
         )
         .subcommand(items)
         .subcommand(jobs)
+        .subcommand(backups)
         .subcommand(
             Command::new("tail")
                 .about("Stream the last lines of the log")
@@ -472,7 +500,9 @@ fn command() -> Command {
                     string("count", "How many lines")
                         .value_parser(value_parser!(u64))
                         .default_value("2"),
-                ),
+                )
+                .arg(reserved("limit"))
+                .arg(reserved("cursor")),
         )
         .subcommand(Command::new("serve").about("Serve until signalled"))
         .subcommand(atip::project::schema_command())
@@ -482,6 +512,10 @@ fn command() -> Command {
         return root.before_help(
             "Agents: \"fake skills list\" lists the guides and \"fake skills get <ID>\" shows one.",
         );
+    }
+    // an L0 tool that describes no operation does not name the schema command (ATIP-0035 1.3)
+    if seeded("noTree") && !seeded("helpNamesSchema") {
+        return root.before_help("Agents: this tool describes no operation.");
     }
     if seeded("helpNoGuide") {
         return root.before_help("Agents: \"fake schema --json\" describes every operation.");
@@ -529,8 +563,12 @@ fn table() -> Table {
         .schema_example("items.list")
         .guides(["fake"])
         .collection("items", Collection::new().item("Item"))
+        .collection("backups", Collection::new().item("JobStatus"))
         .collection("jobs", Collection::new().item("JobStatus"))
         .schema("Item", item)
+        // shared by the jobs and the backups
+        .schema("JobAccepted", object(&["id", "name"], json!({"id": {"type": "string"}, "name": {"type": "string"}, "dryRun": {"type": "boolean"}})))
+        .schema("JobStatus", object(&["id", "state"], json!({"id": {"type": "string"}, "state": {"type": "string"}, "name": {"type": "string"}})))
         .op(
             "status",
             Op::read()
@@ -558,7 +596,7 @@ fn table() -> Table {
         .op(
             "items.create",
             Op::write(Idempotency::ContentKeyed)
-                .errors(["ITEM_EXISTS", "NAME_INVALID"])
+                .errors(["ITEM_EXISTS", "NAME_INVALID", "RECONCILIATION_REQUIRED"])
                 .report("CreateReport")
                 .schema("CreateReport", create)
                 .batch_report("CreateBatch", "--input holds a batch")
@@ -573,6 +611,15 @@ fn table() -> Table {
                 .argument("size", ArgRow::new().domain(json!({"minimum": 0, "maximum": 100})))
                 .argument("tag", ArgRow::new().domain(tag_domain))
                 .example(json!({"name": "gamma", "size": 3})),
+        )
+        .op(
+            "items.check",
+            Op::read()
+                .on(On::Collection)
+                .errors(["UNVERIFIABLE"])
+                .report("CheckReport")
+                .schema("CheckReport", object(&["checked"], json!({"checked": {"type": "integer"}})))
+                .example(json!({})),
         )
         .op(
             "items.purge",
@@ -592,8 +639,7 @@ fn table() -> Table {
                 .monitor("jobs.get")
                 .errors(["RECONCILIATION_REQUIRED"])
                 .report("JobAccepted")
-                .schema("JobAccepted", object(&["id", "name"], json!({"id": {"type": "string"}, "name": {"type": "string"}, "dryRun": {"type": "boolean"}})))
-                .argument("name", ArgRow::new().required(true).domain(name_domain))
+                .argument("name", ArgRow::new().required(true).domain(name_domain.clone()))
                 .example(json!({"name": "build"})),
         )
         .op(
@@ -602,7 +648,23 @@ fn table() -> Table {
                 .errors(["JOB_FAILED", "JOB_NOT_FOUND", "JOB_TIMEOUT"])
                 .report("JobStatus")
                 .argument("id", ArgRow::new().required(true))
-                .schema("JobStatus", object(&["id", "state"], json!({"id": {"type": "string"}, "state": {"type": "string"}, "name": {"type": "string"}})))
+                .example(json!({"id": "w-0"})),
+        )
+        .op(
+            "backups.create",
+            Op::write(Idempotency::Appends)
+                .note("records a backup job, which a worker runs")
+                .monitor("backups.get")
+                .report("JobAccepted")
+                .argument("name", ArgRow::new().required(true).domain(name_domain))
+                .example(json!({"name": "nightly"})),
+        )
+        .op(
+            "backups.get",
+            Op::read()
+                .errors(["JOB_FAILED", "JOB_NOT_FOUND", "JOB_TIMEOUT"])
+                .report("JobStatus")
+                .argument("id", ArgRow::new().required(true))
                 .example(json!({"id": "w-0"})),
         )
         .op(
@@ -699,9 +761,17 @@ static DESCRIBED: LazyLock<Described> = LazyLock::new(|| {
     let item_fields = fields_of("items.list");
     let skill_fields = fields_of("skills.list");
     root.build();
+    let mut catalog = projection.catalog;
+    // a warning that takes an error code's name for another meaning (ATIP-0022 1.4)
+    if seeded("warningMeaningDiffers") {
+        catalog.warnings.insert(
+            0,
+            json!({"code": "ITEM_NOT_FOUND", "meaning": "the item may be gone", "fix": "Ask again later."}),
+        );
+    }
     Described {
         root,
-        catalog: projection.catalog,
+        catalog,
         specs,
         item_fields,
         skill_fields,
@@ -1106,6 +1176,10 @@ fn now() -> String {
 
 /// A work id no caller can guess: the digest of the time, the process and a count (ATIP-0055 2.1).
 fn work_id() -> String {
+    // seeded: every piece of work has one id, so that a job's and a backup's meet
+    if seeded("workIdShared") {
+        return "w-shared".to_string();
+    }
     static COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -1138,11 +1212,14 @@ fn run(operation: &str, request: &atip::input::Request, flags_only: bool) -> Rep
         "status" => return status(),
         "items.list" => return items_list(request),
         "items.get" => items_get(args),
-        "items.create" => create_one(args, flags_only),
+        "items.create" => create(args, flags_only),
+        "items.check" => items_check(args),
         "items.purge" => return items_purge(request),
         "jobs.create" => return jobs_create(request),
-        "jobs.get" => return jobs_get(request),
-        "tail" => return tail(args),
+        "jobs.get" => return jobs_get("jobs.get", "jobs", request),
+        "backups.create" => return backups_create(args),
+        "backups.get" => return jobs_get("backups.get", "backups", request),
+        "tail" => return tail(request),
         _ => return serve(),
     };
     match result {
@@ -1267,6 +1344,13 @@ fn guides() -> Vec<atip::mcp::Guide> {
 
 fn skills_get(args: &Map<String, Value>) -> Result<Value, Error> {
     let id = args.get("id").and_then(Value::as_str).unwrap_or_default();
+    // seeded: a refusal that names a broken constraint of an operation that declares none (ATIP-0023 1.1)
+    if id != "fake" && seeded("undeclaredConstraint") {
+        return Err(Error::core("INPUT_INVALID", "no guide has this id")
+            .reason("CONSTRAINT")
+            .field("/id")
+            .expected(["fake"]));
+    }
     if id != "fake" && !seeded("skillsUnknownOk") {
         return Err(Error::new(&SKILL_NOT_FOUND, "no guide has this id")
             .field("/id")
@@ -1331,6 +1415,12 @@ fn status() -> Reply {
     });
     let next = if seeded("nextStepBroken") {
         Step::new("items.nosuch", Map::new())
+    } else if seeded("stepSecret") {
+        // a step that runs as it stands and carries a credential as its tag
+        Step::new(
+            "items.check",
+            Map::from_iter([("tag".to_string(), json!("sk-fake0000000000"))]),
+        )
     } else {
         Step::new("items.list", Map::new()).reason("list the items")
     };
@@ -1471,6 +1561,51 @@ fn items_get(args: &Map<String, Value>) -> Result<Value, Error> {
     Ok(found)
 }
 
+/// `items.check`: every item of its scope is read; a scope that holds none is `UNVERIFIABLE` (ATIP-0002 3.3).
+fn items_check(args: &Map<String, Value>) -> Result<Value, Error> {
+    let tag = args.get("tag").and_then(Value::as_str);
+    let checked = items()
+        .iter()
+        .filter(|item| {
+            tag.is_none_or(|tag| {
+                item["tags"]
+                    .as_array()
+                    .is_some_and(|tags| tags.iter().any(|have| have == tag))
+            })
+        })
+        .count();
+    if checked == 0 && !seeded("emptyScopeOk") {
+        return Err(Error::core("UNVERIFIABLE", "no item to check"));
+    }
+    Ok(json!({"checked": checked}))
+}
+
+/// `items.create`, under its key when it has one: ATIP-0043 1 is the crate's, and a dry run takes no key (step 7).
+fn create(args: &Map<String, Value>, flags_only: bool) -> Result<Value, Error> {
+    let given = args
+        .get("idempotencyKey")
+        .and_then(Value::as_str)
+        .filter(|_| args.get("dryRun") != Some(&Value::Bool(true)) && !seeded("keyIgnored"));
+    let Some(given) = given else {
+        return create_one(args, flags_only);
+    };
+    let Some((key, fingerprint)) = reservation("items.create", given, args) else {
+        return Err(Error::core("INTERNAL", "no digest"));
+    };
+    let mut first = None;
+    let replayed = idempotency::run(&keys::FileStore::default(), &key, &fingerprint, |_| {
+        let result = create_one(args, flags_only);
+        let answer = match &result {
+            Ok(data) => (data.clone(), Finish::Known),
+            Err(error) if error.refused() => (Value::Null, Finish::Refused),
+            Err(_) => (Value::Null, Finish::Unknown),
+        };
+        first = Some(result);
+        answer
+    });
+    first.unwrap_or(replayed)
+}
+
 fn create_one(args: &Map<String, Value>, flags_only: bool) -> Result<Value, Error> {
     let name = args
         .get("name")
@@ -1529,7 +1664,13 @@ fn batch(operation: &str, requests: &[atip::input::Request]) -> Reply {
             report.push(json!({"index": index, "status": "skipped"}));
             continue;
         }
-        match create_one(&request.arguments, false) {
+        // seeded: the key of a batch element is not looked up, so the batch sent again runs again
+        let created = if seeded("batchKeyIgnored") {
+            create_one(&request.arguments, false)
+        } else {
+            create(&request.arguments, false)
+        };
+        match created {
             Ok(data) => {
                 report.push(json!({"index": index, "status": data["status"], "data": data}));
             }
@@ -1680,16 +1821,16 @@ fn purge(request: &atip::input::Request) -> Reply {
     ))
 }
 
-fn job_path(job: &str) -> PathBuf {
-    Path::new("jobs").join(format!("{job}.json"))
+/// The record of the work `job` in `store`: `jobs` or `backups`.
+fn job_path(store: &str, job: &str) -> PathBuf {
+    Path::new(store).join(format!("{job}.json"))
 }
 
-/// Cancels the job `job` when it is still working (MCP `tasks/cancel`): its worker stops and the job reads `cancelled`.
+/// Cancels the work `job` when it is still working (MCP `tasks/cancel`): its worker stops and it reads `cancelled`.
 fn cancel(job: &str) {
-    let path = job_path(job);
-    let Some(mut stored) = std::fs::read_to_string(&path)
-        .ok()
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+    let Some((path, mut stored)) = ["jobs", "backups"]
+        .into_iter()
+        .find_map(|store| Some((job_path(store, job), stored(store, job)?)))
     else {
         return;
     };
@@ -1718,7 +1859,7 @@ fn jobs_create(request: &atip::input::Request) -> Reply {
         .and_then(Value::as_str)
         .unwrap_or_default()
         .to_string();
-    let outcome = std::env::var("FAKE_WORKER").unwrap_or_else(|_| "done".to_string());
+    let outcome = worker();
     let dry = args.get("dryRun") == Some(&Value::Bool(true));
     let tried = || {
         success(
@@ -1736,8 +1877,8 @@ fn jobs_create(request: &atip::input::Request) -> Reply {
         .filter(|_| !seeded("keyIgnored"))
     else {
         let job = work_id();
-        return match record(&job, &name, &outcome) {
-            Ok(stored) => accepted(&job, &name, &stored),
+        return match record("jobs", &job, &name, &outcome) {
+            Ok(stored) => accepted(OPERATION, "jobs.get", &job, &name, &stored),
             Err(error) => failure(Some(OPERATION), error),
         };
     };
@@ -1751,9 +1892,9 @@ fn jobs_create(request: &atip::input::Request) -> Reply {
             return (json!(true), Finish::Known);
         }
         let recorded = match attempt {
-            Attempt::First => record(&job, &name, &outcome).is_ok(),
+            Attempt::First => record("jobs", &job, &name, &outcome).is_ok(),
             // the job is the effect: the repeat reconciles by looking it up
-            Attempt::Repeat => stored(&job).is_some(),
+            Attempt::Repeat => stored("jobs", &job).is_some(),
         };
         if recorded {
             (json!(job), Finish::Known)
@@ -1764,8 +1905,8 @@ fn jobs_create(request: &atip::input::Request) -> Reply {
     match ran {
         Err(error) => failure(Some(OPERATION), error),
         Ok(Value::Bool(_)) => tried(),
-        Ok(Value::String(job)) => match stored(&job) {
-            Some(stored) => accepted(&job, &name, &stored),
+        Ok(Value::String(job)) => match stored("jobs", &job) {
+            Some(stored) => accepted(OPERATION, "jobs.get", &job, &name, &stored),
             None => failure(
                 Some(OPERATION),
                 Error::core("INTERNAL", format!("job {job} is gone")),
@@ -1785,26 +1926,43 @@ fn jobs_create(request: &atip::input::Request) -> Reply {
     }
 }
 
-/// Records the job `job`, written aside and renamed into place so that a reader sees the whole record or none.
-fn record(job: &str, name: &str, outcome: &str) -> Result<Value, Error> {
+/// How the worker of accepted work ends: `FAKE_WORKER`, else done.
+fn worker() -> String {
+    std::env::var("FAKE_WORKER").unwrap_or_else(|_| "done".to_string())
+}
+
+/// `backups.create`: accepted work with a monitor of its own, whose ids and the jobs' never meet (ATIP-0055 2.2).
+fn backups_create(args: &Map<String, Value>) -> Reply {
+    const OPERATION: &str = "backups.create";
+    let name = args.get("name").and_then(Value::as_str).unwrap_or_default();
+    let job = work_id();
+    match record("backups", &job, name, &worker()) {
+        Ok(stored) => accepted(OPERATION, "backups.get", &job, name, &stored),
+        Err(error) => failure(Some(OPERATION), error),
+    }
+}
+
+/// Records the work `job` of `store`, written aside and renamed into place so that a reader sees the whole record or
+/// none.
+fn record(store: &str, job: &str, name: &str, outcome: &str) -> Result<Value, Error> {
     let stored = json!({"name": name, "outcome": outcome, "createdAt": now()});
-    let aside = Path::new("jobs").join(format!(".{job}.{}", std::process::id()));
+    let aside = Path::new(store).join(format!(".{job}.{}", std::process::id()));
     write(&aside, &stored)?;
-    std::fs::rename(&aside, job_path(job))
+    std::fs::rename(&aside, job_path(store, job))
         .map_err(|error| Error::core("INTERNAL", error.to_string()))?;
     Ok(stored)
 }
 
-/// The record of the job `job`, when there is one.
-fn stored(job: &str) -> Option<Value> {
-    std::fs::read_to_string(job_path(job))
+/// The record of the work `job` of `store`, when there is one.
+fn stored(store: &str, job: &str) -> Option<Value> {
+    std::fs::read_to_string(job_path(store, job))
         .ok()
         .and_then(|text| serde_json::from_str::<Value>(&text).ok())
 }
 
-fn accepted(job: &str, name: &str, stored: &Value) -> Reply {
+fn accepted(create: &str, monitor: &str, job: &str, name: &str, stored: &Value) -> Reply {
     let step = Step::new(
-        "jobs.get",
+        monitor,
         json!({"id": job, "wait": true})
             .as_object()
             .cloned()
@@ -1813,28 +1971,28 @@ fn accepted(job: &str, name: &str, stored: &Value) -> Reply {
     .reason("wait for the job");
     Reply::One(Envelope::success(
         json!({"id": job, "name": name}),
-        meta(Some("jobs.create"))
+        meta(Some(create))
             .work(work_of(job, stored, WorkState::Working))
             .next(step),
     ))
 }
 
-fn jobs_get(request: &atip::input::Request) -> Reply {
-    const OPERATION: &str = "jobs.get";
+/// The monitor `operation` of the work recorded in `store`.
+fn jobs_get(operation: &str, store: &str, request: &atip::input::Request) -> Reply {
     let args = &request.arguments;
     let job = args
         .get("id")
         .and_then(Value::as_str)
         .unwrap_or_default()
         .to_string();
-    let Some(stored) = stored(&job) else {
+    let Some(stored) = stored(store, &job) else {
         let field = if seeded("jobFieldWrong") {
             "/idx"
         } else {
             "/id"
         };
         return failure(
-            Some(OPERATION),
+            Some(operation),
             own("JOB_NOT_FOUND", format!("no job {job}")).field(field),
         );
     };
@@ -1845,15 +2003,15 @@ fn jobs_get(request: &atip::input::Request) -> Reply {
         _ => (WorkState::Done, "done"),
     };
     let data = json!({"id": job, "state": word, "name": stored["name"]});
-    let meta = meta(Some(OPERATION)).work(work_of(&job, &stored, state));
+    let meta = meta(Some(operation)).work(work_of(&job, &stored, state));
     let wait = args.get("wait") == Some(&Value::Bool(true));
     let carried = request.carried();
-    let again = |reason: &str| Step::new(OPERATION, carried.clone()).reason(reason);
+    let again = |reason: &str| Step::new(operation, carried.clone()).reason(reason);
     if !wait {
         let meta = if word == "working" {
             let mut waiting = carried.clone();
             waiting.insert("wait".into(), json!(true));
-            meta.next(Step::new(OPERATION, waiting).reason("wait for the job"))
+            meta.next(Step::new(operation, waiting).reason("wait for the job"))
         } else {
             meta
         };
@@ -1876,22 +2034,63 @@ fn jobs_get(request: &atip::input::Request) -> Reply {
     }
 }
 
-fn tail(args: &Map<String, Value>) -> Reply {
+/// `tail`: the lines up to `count`, `limit` of them at most, each event's `id` the cursor of the line after it
+/// (ATIP-0045 1.4). The end's `count` is the lines streamed up to there.
+fn tail(request: &atip::input::Request) -> Reply {
+    const OPERATION: &str = "tail";
+    let args = &request.arguments;
     let count = args.get("count").and_then(Value::as_u64).unwrap_or(2);
-    let meta = meta(Some("tail"));
+    let context = Map::new();
+    let mut from = match args.get("cursor").and_then(Value::as_str) {
+        None => 0,
+        Some(cursor) => match atip::cursor::resume(cursor, OPERATION, args, &context, None) {
+            Ok(position) => position.parse::<u64>().unwrap_or(0),
+            Err(error) => return failure(Some(OPERATION), error),
+        },
+    };
+    let limit = args.get("limit").and_then(Value::as_u64);
+    // seeded: a resumed stream goes on from the event it was given, not the one after it
+    if seeded("streamResumeRepeats") && limit.is_none() {
+        from = from.saturating_sub(1);
+    }
+    let end = limit.map_or(count, |limit| count.min(from.saturating_add(limit)));
+    let issue =
+        |position: u64| atip::cursor::issue(OPERATION, args, &context, None, &position.to_string());
+    let mut meta = meta(Some(OPERATION));
     let mut lines: Vec<Value> =
         vec![
             serde_json::to_value(atip::StreamLine::<Value, Value>::start(&meta))
                 .unwrap_or_default(),
         ];
-    for n in 0..count {
-        lines.push(
+    for n in from..end {
+        let mut line =
             serde_json::to_value(atip::StreamLine::<Value, Value>::Event(json!({"n": n})))
-                .unwrap_or_default(),
-        );
+                .unwrap_or_default();
+        match issue(n + 1) {
+            Ok(cursor) => line["id"] = json!(cursor),
+            Err(error) => return failure(Some(OPERATION), error),
+        }
+        lines.push(line);
     }
-    if !seeded("streamNoEnd") {
-        let end = Envelope::success(json!({"count": count}), meta);
+    let next_cursor = match (end < count).then(|| issue(end)).transpose() {
+        Ok(cursor) => cursor,
+        Err(error) => return failure(Some(OPERATION), error),
+    };
+    if let Some(cursor) = &next_cursor {
+        meta = meta.next(atip::cursor::next_page(
+            OPERATION,
+            &request.carried(),
+            cursor,
+        ));
+    }
+    meta = meta.page(atip::Page {
+        returned: end.saturating_sub(from),
+        next_cursor,
+        total: Some(count),
+    });
+    // `L2.stream` owns the missing end line: the seed leaves a bounded stream whole
+    if !seeded("streamNoEnd") || limit.is_some() {
+        let end = Envelope::success(json!({"count": end}), meta);
         lines.push(
             serde_json::to_value(atip::StreamLine::<Value, Value>::End(Box::new(end)))
                 .unwrap_or_default(),

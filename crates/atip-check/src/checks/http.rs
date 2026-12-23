@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::time::Duration;
 
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
 use atip::http::Target;
 
@@ -323,6 +323,9 @@ pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
 
 /// The checks that need the whole catalog, run after the core checks.
 pub fn run_after(ctx: &mut Ctx<'_>) -> Res<()> {
+    if ctx.runs("L1.http-method") {
+        query_links(ctx)?;
+    }
     if ctx.runs("L1.http-openapi") {
         openapi(ctx)?;
     }
@@ -622,15 +625,86 @@ fn rendered_raw(ctx: &mut Ctx<'_>, id: &str) -> Option<Raw> {
     Some(if matches!(method.as_str(), "GET" | "DELETE") {
         raw
     } else {
-        let mut body = arguments;
-        body.retain(|name, _| {
-            !atip::step::is_control(name)
-                && name != "id"
-                && name != "parent"
-                && name != "idempotencyKey"
-        });
-        raw.json(Value::Object(body).to_string().into_bytes())
+        raw.json(body_of(arguments))
     })
+}
+
+/// The body of a request with `arguments`: what travels neither in the path, the query string nor a header
+/// (ATIP-0037 Table T9).
+fn body_of(mut arguments: Map<String, Value>) -> Vec<u8> {
+    arguments.retain(|name, _| {
+        !atip::step::is_control(name)
+            && name != "id"
+            && name != "parent"
+            && name != "idempotencyKey"
+    });
+    Value::Object(arguments).to_string().into_bytes()
+}
+
+/// Whether a `Link` header of `answer` has the relation `next` (RFC 8288).
+fn links_next(answer: &Answer) -> bool {
+    answer
+        .http()
+        .and_then(|exchange| exchange.response.as_ref())
+        .is_some_and(|response| {
+            response
+                .headers
+                .iter()
+                .filter(|(name, _)| name == "link")
+                .flat_map(|(_, value)| value.split([';', ',']))
+                .filter_map(|parameter| parameter.trim().strip_prefix("rel="))
+                .any(|relations| {
+                    relations
+                        .trim_matches('"')
+                        .split_whitespace()
+                        .any(|relation| relation == "next")
+                })
+        })
+}
+
+/// `L1.http-method`: the answer to a `QUERY` of a paged list carries no `Link` with `rel="next"`, which followed by
+/// `GET` would drop the body (ATIP-0014 2). Each `paged` request of the fixture whose route takes `QUERY` is sent by it.
+fn query_links(ctx: &mut Ctx<'_>) -> Res<()> {
+    const ID: &str = "L1.http-method";
+    let fixture = ctx.fixture;
+    for (id, entries) in &fixture.operations {
+        if fixture.is_not_run(id) {
+            continue;
+        }
+        for invocation in &entries.paged {
+            let request = Request::new(id.clone(), invocation.arguments.clone());
+            let Ok((_, target)) = ctx.http().route(&request) else {
+                continue;
+            };
+            if !route_methods(ctx, &target).is_some_and(|methods| methods.contains("QUERY")) {
+                continue;
+            }
+            let raw = Raw::new("QUERY", target, Some(id)).json(body_of(request.arguments.clone()));
+            let state = state(ctx);
+            let mut answer = Rc::unwrap_or_clone(ctx.http().send_raw(&raw, state)?);
+            // the document rules judge the answer against the request it stands for, controls included
+            answer.context = Some(Some(atip::check::Request {
+                operation: Some(id.clone()),
+                attempted: Some(id.clone()),
+                arguments: request.arguments.clone(),
+                batch: None,
+            }));
+            answer.arguments = request.arguments;
+            let answer = Rc::new(answer);
+            ctx.seen(&answer);
+            if answer.meta()["page"]["nextCursor"].is_string() && links_next(&answer) {
+                ctx.fail_at(
+                    ID,
+                    &answer,
+                    format!(
+                        "{} answered with Link rel=\"next\", which a GET would follow without the body",
+                        answer.rendering()
+                    ),
+                );
+            }
+        }
+    }
+    Ok(())
 }
 
 /// `L0.http-authentication`: with the fixture's credential made invalid, the probe is `401` with

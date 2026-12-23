@@ -69,7 +69,7 @@
           "const": "event"
         },
         "id": {
-          "description": "Optional single-line event identifier for resumable streams (ATIP-0045 1.1, ATIP-0050 1.1).",
+          "description": "Optional single-line event identifier for resumable streams (ATIP-0045 1.1, ATIP-0045 1.4).",
           "type": "string",
           "minLength": 1,
           "pattern": "^[^\\r\\n\\u0000]+$"

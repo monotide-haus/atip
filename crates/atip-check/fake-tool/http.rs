@@ -474,9 +474,16 @@ fn operation(server: &Server<'_>, call: &Call<'_>, head: &Head<'_>, bytes: &[u8]
         }
     };
     let answer = |envelope: &Envelope| {
-        server.framed(envelope, |envelope| {
+        let mut response = server.framed(envelope, |envelope| {
             atip::http::respond(catalog, &server.deployment, call, head, &document, envelope)
-        })
+        });
+        // seeded: a `QUERY` answer links a next page a `GET` would ask without the body (ATIP-0014 2)
+        if seeded("httpQueryLinkNext") && call.method == "QUERY" {
+            response
+                .headers
+                .push(("Link", "</v1/items?cursor=c>; rel=\"next\"".to_string()));
+        }
+        response
     };
     let Some(spec) = DESCRIBED.spec(id) else {
         return answer(&Envelope::failure(

@@ -106,6 +106,12 @@ pub struct Entries {
     pub batch_fails_at: Vec<BatchCase>,
     #[serde(rename = "async", default)]
     pub asynchronous: Option<Async>,
+    /// Requests of a check operation whose scope holds nothing (`L0.unverifiable`).
+    #[serde(default)]
+    pub empty_scope: Vec<Invocation>,
+    /// Batches whose every element gives an `idempotencyKey`, each sent twice (`L2.idempotency-key`).
+    #[serde(default)]
+    pub keyed_batches: Vec<Vec<Value>>,
 }
 
 /// A `schema` search the tool should answer with `expect` among the first five operations.
@@ -340,11 +346,12 @@ impl Fixture {
         ids(&file.setup, "setup")?;
         ids(file.probe.as_slice(), "probe")?;
         for (id, entries) in &file.operations {
-            let lists: [(&str, &[Invocation]); 4] = [
+            let lists: [(&str, &[Invocation]); 5] = [
                 ("ok", &entries.ok),
                 ("missingValue", &entries.missing_value),
                 ("paged", &entries.paged),
                 ("preview", &entries.preview),
+                ("emptyScope", &entries.empty_scope),
             ];
             for (name, invocations) in lists {
                 if let Some(other) = invocations.iter().find(|i| i.operation != *id) {
@@ -378,6 +385,16 @@ impl Fixture {
                         case.index
                     )));
                 }
+            }
+            if entries.keyed_batches.iter().any(|batch| {
+                batch.is_empty()
+                    || batch
+                        .iter()
+                        .any(|document| !document["idempotencyKey"].is_string())
+            }) {
+                return Err(shape(format!(
+                    "operations.{id}.keyedBatches: a batch is a list of documents, each with an idempotencyKey"
+                )));
             }
         }
         if let Some(serve) = &file.serve.http {
@@ -444,6 +461,8 @@ mod tests {
     fn a_request_under_another_operation_and_an_unknown_member_are_wrong_shapes() {
         for document in [
             json!({"operations": {"item_list": {"ok": [{"operation": "item_show"}]}}}),
+            json!({"operations": {"item_list": {"emptyScope": [{"operation": "item_show"}]}}}),
+            json!({"operations": {"item_create": {"keyedBatches": [[{"name": "a"}]]}}}),
             json!({"operations": {"item_list": {"oks": []}}}),
             json!({"registry": "from-schema", "warnings": []}),
             json!({"setup": [["item", "add"]]}),

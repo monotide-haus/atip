@@ -31,15 +31,27 @@
       "missingValue": [{"operation": "items.get", "arguments": {}}],
       "domainRejects": {"id": ["a b", "a/b"]}
     },
+    "items.check": {
+      "ok": [{"operation": "items.check", "arguments": {"tag": "red"}}],
+      "emptyScope": [{"operation": "items.check", "arguments": {"tag": "green"}}]
+    },
     "items.create": {
       "ok": [{"operation": "items.create", "arguments": {"name": "gamma", "size": 3, "tag": ["red"]}}],
-      "batchFailsAt": [{"input": [{"name": "delta", "size": 1}, {"name": "alpha", "size": 9}, {"name": "epsilon"}], "index": 1}]
+      "batchFailsAt": [{"input": [{"name": "delta", "size": 1}, {"name": "alpha", "size": 9}, {"name": "epsilon"}], "index": 1}],
+      "keyedBatches": [[{"name": "zeta", "size": 1, "idempotencyKey": "atip-check-batch-1"}, {"name": "eta", "size": 2, "idempotencyKey": "atip-check-batch-2"}]]
     },
     "items.purge": {
       "preview": [{"operation": "items.purge", "arguments": {"below": 10}}]
     },
     "jobs.create": {
       "async": {"start": {"operation": "jobs.create", "arguments": {"name": "build"}}, "worker": "FAKE_WORKER", "outcomes": ["done", "failed", "timeout"]}
+    },
+    "backups.create": {
+      "async": {"start": {"operation": "backups.create", "arguments": {"name": "nightly"}}, "worker": "FAKE_WORKER", "outcomes": ["done", "failed", "timeout"]}
+    },
+    "tail": {
+      "ok": [{"operation": "tail", "arguments": {"count": 4}}],
+      "paged": [{"operation": "tail", "arguments": {"limit": 1}}]
     }
   },
   "search": [{"query": "list the items", "expect": "items.list"}]

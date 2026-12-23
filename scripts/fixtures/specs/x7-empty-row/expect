@@ -1,0 +1,2 @@
+X7 spec/coverage.json: ATIP-0002 1.1 "A name MUST be lower case.": has no check, no test and no reason
+X7 spec/coverage.json: ATIP-0002 1.1 "A name MUST be short.": has a gap and no check or test

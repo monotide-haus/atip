@@ -11,6 +11,7 @@ x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how a caller selects the members of `data` it wants and how the tool projects them, moved from the core and Annexes F and S without a change of rule; the clauses on relations of F4 rules 1 and 5, which `ATIP-0032` 2 states in its rules 1, 3 and 6, are dropped, and the two of F5 are in `ATIP-0032` 4"}
   - {rev: "2.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: BriefReview, summary: "6: the rule on a batch input, which selects the batch output and reads `fields` against it, moved to `ATIP-0047` 2.4"}
+  - {rev: "2.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CoverageReview, summary: "6: what a requested path answers when only the answer shows which of several outputs the request selected"}
 ---
 
 # ATIP-0030: Field selection
@@ -96,7 +97,10 @@ Every other schema (a leaf, a member kept whole, a member outside every declared
 ## 6. Outputs of several shapes
 
 Selection is declared per output: an operation whose answer takes one of two shapes declares two report outputs, each
-with its own `fields`, and `fields` is read against the output the request selects. An output whose root or record
+with its own `fields`, and `fields` is read against the output the request selects. Where only the answer shows which
+output that is, a requested path that no output selects is refused before the operation runs. A path that only another
+output selects is refused once the answer is known, if the request made no effect; after an effect the answer is whole and
+carries no `meta.fields`. An answer of an output that declares no `fields` is whole, whatever the request named. An output whose root or record
 schema is a union other than the nullable form of section 5 declares no `fields`.
 
 ## 7. Field selection in the catalog

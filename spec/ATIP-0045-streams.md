@@ -10,6 +10,7 @@ x-level: L2
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how an operation answers with a sequence of items that ends in one envelope, moved from the core without a change of rule"}
   - {rev: "1.1", date: "2026-12-17", class: minor, author: atip-COL, reviewer: PendingReview, summary: "add optional single-line `id` on `event` items for resumable streams"}
+  - {rev: "1.2", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CoverageReview, summary: "1.4: an operation resumes a stream with `cursor`, on every binding"}
 ---
 
 # ATIP-0045: Streams
@@ -40,3 +41,10 @@ rollback nor automatic resumption.
 1.3. **Pre-stream refusal.** A refusal (`error.refused: true`) detected before the stream begins is returned as a
 single ordinary failure envelope with no `start` item; any failure after `start` is emitted inside the `end` item's
 `result`. Each binding specifies how the items are framed.
+
+1.4. **Resuming.** An operation with a `stream` output resumes when it declares `cursor`. The `id` of each of its events
+is then a cursor (ATIP-0028 1.2). A caller that lost the stream sends the last `id` it received as `cursor`, and the
+stream goes on with the event after it. A position that is unknown or has expired is refused as any cursor is, before the
+stream begins. `limit` bounds the events of one stream, and the `end` envelope carries `meta.page` (ATIP-0028 1.1),
+whose `returned` counts them; its `nextCursor` is the position to go on from. A binding whose framing of an event leaves the
+`id` out (ATIP-0054 1.2) is resumed from `nextCursor` alone.
