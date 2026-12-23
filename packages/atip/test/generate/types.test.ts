@@ -13,8 +13,16 @@ import { catalogOf, readAcme } from "./support.ts";
 const PACKAGE = join(import.meta.dir, "../..");
 const MODULES = join(PACKAGE, "../../node_modules");
 
+/** The options this package's own callers may have on beside `strict`. */
+const STRICTER = {
+  exactOptionalPropertyTypes: true,
+  noUncheckedIndexedAccess: true,
+  noUnusedLocals: true,
+  noUnusedParameters: true,
+};
+
 /** The diagnostics of the type check of `files`, and the files the program read. */
-const typeCheck = (files: Readonly<Record<string, string>>) => {
+const typeCheck = (files: Readonly<Record<string, string>>, options: object = STRICTER) => {
   const folder = realpathSync(mkdtempSync(join(tmpdir(), "atip-client-types-")));
   try {
     for (const [name, text] of Object.entries(files)) writeFileSync(join(folder, name), text);
@@ -27,10 +35,7 @@ const typeCheck = (files: Readonly<Record<string, string>>) => {
       noEmit: true,
       verbatimModuleSyntax: true,
       allowImportingTsExtensions: true,
-      exactOptionalPropertyTypes: true,
-      noUncheckedIndexedAccess: true,
-      noUnusedLocals: true,
-      noUnusedParameters: true,
+      ...options,
       skipLibCheck: true,
       // `fetch` and `AbortSignal` without the DOM library
       types: ["bun"],
@@ -184,6 +189,8 @@ const SHAPES = catalogOf(
         "row",
         "counts",
         "tagged",
+        "labelled",
+        "annotated",
         "never",
         "nothing",
         "anything",
@@ -234,6 +241,17 @@ const SHAPES = catalogOf(
           properties: { id: { type: "string" } },
           additionalProperties: { type: "integer" },
         },
+        labelled: {
+          type: "object",
+          properties: { note: { type: "string" } },
+          additionalProperties: { type: "string" },
+        },
+        annotated: {
+          type: "object",
+          properties: { note: { type: "string" }, "x-own": { type: "integer" } },
+          patternProperties: { "^x-": {} },
+          additionalProperties: false,
+        },
         never: { not: {} },
         nothing: false,
         anything: true,
@@ -268,6 +286,10 @@ export const read = (shapes: ShapesReadShapes) => {
   shapes.row[1] satisfies boolean | undefined;
   shapes.counts["any"] satisfies number | undefined;
   shapes.tagged.id satisfies string;
+  shapes.labelled.note satisfies string | undefined;
+  shapes.labelled["any"] satisfies string | undefined;
+  shapes.annotated["x-own"] satisfies number | undefined;
+  shapes.annotated["x-any"] satisfies Json | undefined;
   shapes.never satisfies never;
   shapes.nothing satisfies never;
   shapes.anything satisfies Json;
@@ -294,6 +316,13 @@ export const optionalMember = async () => {
 
 test("each shape of the served schemas has its type", () => {
   const checked = typeCheck({ "client.ts": clientSource(SHAPES), "reader.ts": READER });
+  expect(checked.errors).toEqual([]);
+  expect(checked.exit).toBe(0);
+}, 60_000);
+
+test("a generated client compiles in an app that has only `strict` on", async () => {
+  const files = { "acme.ts": clientSource(await readAcme()), "shapes.ts": clientSource(SHAPES) };
+  const checked = typeCheck(files, {});
   expect(checked.errors).toEqual([]);
   expect(checked.exit).toBe(0);
 }, 60_000);

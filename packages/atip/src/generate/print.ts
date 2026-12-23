@@ -199,14 +199,17 @@ const objectType = (schema: JsonObject, resolve: Resolve): Printed => {
   if (matched.length > 0 || isJsonObject(extra) || (extra !== false && fields.length === 0)) {
     const extensions = extra === false && matched.every((entry) => entry.pattern.startsWith("^x-"));
     // every member an index signature covers has to fit it, the named ones included
+    const covered = fields.filter((field) => !extensions || field.name.startsWith("x-"));
     const values = union([
       ...matched.map((entry) => entry.type),
       additional,
-      ...fields
-        .filter((field) => !extensions || field.name.startsWith("x-"))
-        .map((field) => field.type),
+      ...covered.map((field) => field.type),
     ]);
-    members.push(`readonly [key: ${extensions ? "`x-${string}`" : "string"}]: ${values.text}`);
+    // without `exactOptionalPropertyTypes`, which `strict` does not turn on, an optional member may hold `undefined`
+    const absent = covered.some((field) => !required.has(field.name)) ? " | undefined" : "";
+    members.push(
+      `readonly [key: ${extensions ? "`x-${string}`" : "string"}]: ${values.text}${absent}`,
+    );
     json ||= values.json;
   }
   return object(members, json);
