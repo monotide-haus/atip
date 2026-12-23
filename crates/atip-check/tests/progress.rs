@@ -5,11 +5,12 @@
 mod support;
 
 use std::io::Write;
+use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use atip_check::app::{CheckArgs, check_binary};
-use atip_check::progress::{self, Pace};
+use atip_check::app::check_reporting;
+use atip_check::progress::Pace;
 use serde_json::json;
 use support::{fixture, scratch, seeded_fake};
 
@@ -31,24 +32,29 @@ impl Write for Sink {
     }
 }
 
-#[test]
-fn a_slow_answer_is_named_with_its_check_while_the_run_waits() {
-    let dir = scratch();
-    // The first `items.get` answers after 600 ms.
-    let bin = seeded_fake(dir.path(), &["slowOnce"]);
-    let arguments = json!({"bin": bin, "fixture": fixture(), "level": "L0", "deep": true});
-    let args = CheckArgs::of(arguments.as_object().expect("an object"));
+/// What one deep run of `check` against `bin` writes, at a pace a test can wait for.
+fn written(bin: &Path, quiet: bool) -> String {
+    // At L2: below it an operation has no document and counts as a `read`, and the fake's writes would fail the run.
+    let arguments =
+        json!({"bin": bin, "fixture": fixture(), "level": "L2", "deep": true, "quiet": quiet});
     let sink = Sink::default();
     let pace = Pace {
         wait: Duration::from_millis(100),
         count: Duration::from_millis(200),
     };
-    let reporter = progress::start(pace, sink.clone());
-    let report = check_binary(&args);
-    drop(reporter);
-    assert!(report.is_ok_and(|report| report.passed));
+    let arguments = arguments.as_object().expect("an object");
+    let report = check_reporting(arguments, pace, sink.clone()).expect("a run");
+    assert!(report.passed, "{}", report.text());
     let written = sink.0.lock().unwrap_or_else(PoisonError::into_inner);
-    let text = String::from_utf8_lossy(&written);
+    String::from_utf8_lossy(&written).into_owned()
+}
+
+#[test]
+fn a_slow_answer_is_named_with_its_check_while_the_run_waits() {
+    let dir = scratch();
+    // The first `items.get` answers after 600 ms.
+    let bin = seeded_fake(dir.path(), &["slowOnce"]);
+    let text = written(&bin, false);
     assert!(
         text.lines().all(|line| line.starts_with("atip: ")),
         "{text}"
@@ -60,11 +66,14 @@ fn a_slow_answer_is_named_with_its_check_while_the_run_waits() {
         .collect();
     assert!(waits.len() >= 2, "{text}");
     assert!(
-        waits.iter().all(|line| line.contains("s L0.")),
+        waits.iter().all(|line| line.contains("s L")),
         "a check id: {text}"
     );
     assert!(
         text.lines().any(|line| line.ends_with("operations done")),
         "{text}"
     );
+    // The same slow answer again, with `quiet`.
+    std::fs::remove_file(format!("{}.slept", bin.display())).expect("the mark of the first run");
+    assert_eq!(written(&bin, true), "");
 }

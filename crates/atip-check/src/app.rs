@@ -1,6 +1,7 @@
 //! One run of `atip`: read the request, run its operation, print, exit (ATIP-0010 2, ATIP-0011 1).
 
 use std::ffi::OsString;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -185,15 +186,23 @@ pub fn default_jobs() -> usize {
     std::thread::available_parallelism().map_or(1, |count| (count.get() / 2).clamp(1, 4))
 }
 
-fn check(arguments: &Map<String, Value>) -> Answer {
-    let args = CheckArgs::of(arguments);
+/// Runs the checks the input document `arguments` of `check` asks for, writing the progress lines to `out` at `pace`,
+/// none with `quiet`; the last line is out when this returns.
+///
+/// # Errors
+/// As [`check_binary`].
+pub fn check_reporting(
+    arguments: &Map<String, Value>,
+    pace: Pace,
+    out: impl Write + Send + 'static,
+) -> Result<Report, Error> {
     let quiet = arguments.get("quiet") == Some(&Value::Bool(true));
-    let out = std::io::stderr();
-    let reporter = (!quiet).then(|| progress::start(Pace::default(), out));
-    let checked = check_binary(&args);
-    // The last progress line is out before the report is.
-    drop(reporter);
-    match checked {
+    let _reporter = (!quiet).then(|| progress::start(pace, out));
+    check_binary(&CheckArgs::of(arguments))
+}
+
+fn check(arguments: &Map<String, Value>) -> Answer {
+    match check_reporting(arguments, Pace::default(), std::io::stderr()) {
         Ok(report) => {
             let text = report.text();
             let data = serde_json::to_value(&report).expect("a report serializes");
