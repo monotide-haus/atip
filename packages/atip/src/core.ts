@@ -30,7 +30,7 @@ import {
   selectable,
   selectionPlan,
 } from "./fields.ts";
-import { fingerprintOf, samePayload } from "./idempotency.ts";
+import { fingerprintOf, planPayload, samePayload } from "./idempotency.ts";
 import { propertySchema, valueSchema } from "./input.ts";
 import { isJsonObject, type Json, type JsonObject, pointer, sortedJson } from "./json.ts";
 import {
@@ -46,7 +46,8 @@ import {
   type Reconciliation,
   splitId,
 } from "./operation.ts";
-import { planDigest } from "./plan.ts";
+import { planDigest, sha256Hex } from "./plan.ts";
+import type { PlanStore } from "./plan-memory.ts";
 import { limitFailure, maxLimitFailure, queryFailure, relationSelectable } from "./query.ts";
 import { violation, type Violation } from "./schema-check.ts";
 import { decodeInput } from "./schemas.ts";
@@ -66,6 +67,18 @@ export interface Request {
 export interface RequestContext {
   /** The authenticated caller: idempotency keys are scoped to it (ATIP-0007 2.1). */
   readonly caller?: string;
+  /**
+   * The party that reads the answers, as the embedder names it (ATIP-0041 1.6): finer than `caller`, and never taken
+   * from the request, its `_meta` included, or from a credential. Without it no plan is remembered.
+   */
+  readonly session?: string;
+  /** Where this request's plans are noted, when not in the tool's store: `runCli` gives the files of `planMemory.directory`. */
+  readonly plans?: PlanStore;
+  /**
+   * An identity of this call that the embedder knows is never used again, for an MCP server that gives idempotency keys
+   * (ATIP-0043 1 step 9): a call delivered twice then runs once. Without it every request gets a fresh key.
+   */
+  readonly callIdentity?: string;
   /** The byte length of the raw input document, checked against `input.maxBytes` (ATIP-0019 6.1). */
   readonly bytes?: number;
   /** Arguments a binding filled from its own sources (a CLI `cli.env`): given, though the caller did not write them. */
@@ -241,6 +254,8 @@ export interface Core {
   readonly registry: ReadonlyMap<string, RegistryEntry>;
   readonly idempotency?: IdempotencyStore;
   readonly authorization?: Authorization;
+  /** Where plans are noted (ATIP-0041 1.6), of a tool with an operation that declares `planMemory`. */
+  readonly plans?: PlanStore;
 }
 
 // ---------------------------------------------------------------------------------------------------- envelopes
@@ -252,7 +267,7 @@ const baseMeta = (
 ): JsonObject => ({
   ...(operation === undefined ? {} : { operation }),
   contract: CONTRACT,
-  contractVersion: CONTRACT_VERSION,
+  contractVersion: catalog.contractVersion,
   schemaVersion,
   tool: catalog.tool,
   toolVersion: catalog.toolVersion,
@@ -423,6 +438,8 @@ export interface Validated {
   readonly values: unknown;
   /** The arguments as given (no defaults): what a step that repeats the request carries. */
   readonly echo: JsonObject;
+  /** The idempotency key an MCP server gave this request (ATIP-0043 1 step 9): no argument of it, so no step repeats it. */
+  readonly key?: string;
 }
 
 const outputsOf = (operation: CatalogOperation): ReadonlyArray<JsonObject> =>
@@ -430,7 +447,7 @@ const outputsOf = (operation: CatalogOperation): ReadonlyArray<JsonObject> =>
 
 /** The version of the output a request answers with (ATIP-0001 1.7): the batch output's, else the first other one's. */
 export const schemaVersionOf = (operation: CatalogOperation, batch = false): string => {
-  if (operation.document["operation"] === "schema") return CONTRACT_VERSION;
+  if (operation.version !== undefined) return operation.version;
   const output = outputsOf(operation).find((candidate) => (candidate["batch"] === true) === batch);
   return typeof output?.["schemaVersion"] === "string" ? output["schemaVersion"] : "1.0";
 };
@@ -460,10 +477,13 @@ const constraintFailure = (
           : [[argument.name, argument.default]],
     ),
   );
+  // `commit` requires `planDigest` unless the operation remembers the plan it showed (ATIP-0041 1.3)
   const implied: Array<JsonObject> =
     names.has("commit") && names.has("planDigest")
       ? [
-          { rule: "requires", if: { name: "commit" }, require: ["planDigest"] },
+          ...(operation.document["planMemory"] === undefined
+            ? [{ rule: "requires", if: { name: "commit" }, require: ["planDigest"] }]
+            : []),
           { rule: "requires", if: { name: "planDigest" }, require: ["commit"] },
         ]
       : [];
@@ -988,7 +1008,7 @@ const keyOf = (
   operation: CatalogOperation,
   validated: Validated,
 ): string | undefined => {
-  const key = validated.echo["idempotencyKey"];
+  const key = validated.key ?? validated.echo["idempotencyKey"];
   return typeof key === "string" &&
     core.idempotency !== undefined &&
     !changesNothing(operation, validated)
@@ -1164,6 +1184,69 @@ const refusal = (envelope: Envelope): boolean => {
   return isJsonObject(error) && error["refused"] === true;
 };
 
+/** The note of the plan shown to the party of a request: where it is kept and under which key. */
+interface Note {
+  readonly store: PlanStore;
+  readonly key: string;
+}
+
+/**
+ * The note of a request (ATIP-0041 1.6): none for an operation that remembers no plan, and none without a party the
+ * embedder names. It is scoped to the tool, the operation, the context, the caller, the party and what determines the plan.
+ */
+const noteOf = (
+  core: Core,
+  catalog: Catalog,
+  id: string,
+  validated: Validated,
+  context: OperationContext<unknown>,
+): Note | undefined => {
+  const declaration = core.catalog.operations.get(id) as CatalogOperation;
+  if (declaration.document["planMemory"] === undefined) return undefined;
+  const host = hosts.get(context);
+  const store = host?.plans ?? core.plans;
+  if (store === undefined || host?.session === undefined || host.session === "") return undefined;
+  const scope = JSON.stringify([
+    catalog.tool,
+    id,
+    context.context === undefined ? null : sortedJson(context.context),
+    context.caller ?? null,
+    host.session,
+    planPayload(declaration, validated),
+  ]);
+  return { store, key: sha256Hex(new TextEncoder().encode(scope)) };
+};
+
+/**
+ * The answer of a successful preview once its plan is the party's note: its commit step leaves `planDigest` out. A
+ * request with `cursor` changes no note, so its step does that only when the note holds this plan already. A store that
+ * cannot leaves the step whole.
+ */
+const remembered = async (
+  note: Note,
+  digest: string,
+  cursor: unknown,
+  envelope: Envelope,
+  context: OperationContext<unknown>,
+): Promise<Envelope> => {
+  try {
+    if (cursor === undefined) await note.store.write(note.key, digest);
+    else if ((await note.store.read(note.key)) !== digest) return envelope;
+  } catch (error) {
+    reportDefect(hosts.get(context)?.defect, error);
+    return envelope;
+  }
+  const meta = envelope["meta"] as JsonObject;
+  // a preview's first step is its commit step (ATIP-0041 1.1)
+  const [step, ...rest] = meta["next"] as [JsonObject, ...Array<JsonObject>];
+  const carried = step["arguments"] as JsonObject;
+  const { planDigest: _digest, ...args } = carried;
+  return { ...envelope, meta: { ...meta, next: [{ ...step, arguments: args }, ...rest] } };
+};
+
+/** What an `INTERNAL` answer says when the store of notes failed before this request ran anything. */
+const NOTE_NOT_READ = "the shown plan could not be looked up; this request started nothing";
+
 /** Runs a validated request: preview and commit, the handler (ATIP-0024 1.1 step 4). */
 const execute = async (
   core: Core,
@@ -1189,18 +1272,58 @@ const execute = async (
       "unknown",
     );
   const halves = definition.handler as DestructiveHandler<unknown, unknown, unknown>;
+  const preview = withoutCommit(validated.echo);
+  // the first page of a new plan: the cursor of the plan that is gone resumes nothing (ATIP-0041 1.3)
+  const first = Object.fromEntries(Object.entries(preview).filter(([name]) => name !== "cursor"));
+  /** A refusal of the commit that leads to a new preview. */
+  const again = (
+    code: "PLAN_STALE" | "INPUT_INVALID",
+    message: string,
+    field = "/planDigest",
+  ): Ran => {
+    const text = "preview again for a new digest";
+    const failure = failureOf(code, {
+      message,
+      ...(code === "INPUT_INVALID" ? { reason: "CONSTRAINT" } : {}),
+      field,
+      hint: { text, operation: id, arguments: first },
+    });
+    return {
+      envelope: failureEnvelope(core, id, schemaVersionOf(operation), failure, {
+        next: [{ operation: id, arguments: first, reason: text }],
+      }),
+      finish: "release",
+    };
+  };
+  const nothingShown = (): Ran =>
+    again("INPUT_INVALID", "commit without planDigest needs a preview that was shown to you");
+  const commit = values["commit"] === true;
+  const given = values["planDigest"] as string | undefined;
+  const note = noteOf(core, catalog, id, validated, context);
+  let shown = given;
+  // only an operation that remembers plans passes its constraints with a commit and no digest
+  if (commit && given === undefined) {
+    try {
+      shown = await note?.store.read(note.key);
+    } catch (error) {
+      return {
+        envelope: storeFailure(core, operation, context, error, NOTE_NOT_READ),
+        finish: "release",
+      };
+    }
+    if (shown === undefined) return nothingShown();
+  }
   // the plan makes no effect (ATIP-0008 2): a defect in it changed nothing
   const planned = await run(core, context, () => halves.plan(values, context));
   if (planned.kind === "failure") return ran(planned, "release");
   const plan = planned.value as Plan<Record<string, Json>>;
-  const preview = withoutCommit(validated.echo);
   // the key determines no effect, so a preview without it covers the commit that carries it (ATIP-0041 1.2)
   const { idempotencyKey: _key, ...inputs } = preview;
   const digest =
     plan.digest ??
     planDigest({ operation: id, arguments: inputs, effects: plan.effects, data: plan.data });
-  if (values["commit"] !== true)
-    return ran(
+  if (!commit) {
+    const previewed = ran(
       {
         kind: "data",
         value: new Answer(
@@ -1218,21 +1341,31 @@ const execute = async (
       },
       "release",
     );
-  if (values["planDigest"] !== digest) {
-    const text = "preview again for a new digest";
-    // the first page of the new plan: the cursor of the plan that is gone resumes nothing (ATIP-0041 1.3)
-    const first = Object.fromEntries(Object.entries(preview).filter(([name]) => name !== "cursor"));
-    const stale = failureOf("PLAN_STALE", {
-      message: plan.staleMessage ?? "the plan changed since the preview; nothing was changed",
-      field: "/planDigest",
-      hint: { text, operation: id, arguments: first },
-    });
+    if (note === undefined || previewed.envelope["ok"] !== true) return previewed;
     return {
-      envelope: failureEnvelope(core, id, schemaVersionOf(operation), stale, {
-        next: [{ operation: id, arguments: first, reason: text }],
-      }),
-      finish: "release",
+      ...previewed,
+      envelope: await remembered(note, digest, values["cursor"], previewed.envelope, context),
     };
+  }
+  if (shown !== digest)
+    return again(
+      "PLAN_STALE",
+      plan.staleMessage ?? "the plan changed since the preview; nothing was changed",
+      // a digest from the note has no argument to name (ATIP-0041 1.6)
+      given === undefined ? "/commit" : "/planDigest",
+    );
+  if (note !== undefined) {
+    // the note is taken as the work begins, in one step, so that two commits cannot use one preview
+    let taken: string | undefined;
+    try {
+      taken = await note.store.take(note.key);
+    } catch (error) {
+      return {
+        envelope: storeFailure(core, operation, context, error, NOTE_NOT_READ),
+        finish: "release",
+      };
+    }
+    if (given === undefined && taken !== digest) return nothingShown();
   }
   const committed = await run(core, context, () => halves.commit(values, plan, context));
   if (committed.kind === "failure") return ran(committed, "unknown");
@@ -1470,7 +1603,7 @@ const reconcile = async (
 // ---------------------------------------------------------------------------------------------------- builtins
 
 const schemaFailure = (core: Core, failure: ToolFailure): Answer_ =>
-  single(failureEnvelope(core, "schema", CONTRACT_VERSION, failure));
+  single(failureEnvelope(core, "schema", core.catalog.contractVersion, failure));
 
 const refusedSelector = (field: string): ToolFailure =>
   failureOf("INPUT_INVALID", {
@@ -1483,7 +1616,7 @@ const refusedSelector = (field: string): ToolFailure =>
 const schemaAnswer = (core: Core, catalog: Catalog, args: JsonObject): Answer_ => {
   const answer = (data: JsonObject): Answer_ => ({
     kind: "envelope",
-    envelope: { ok: true, data, meta: baseMeta(catalog, "schema", CONTRACT_VERSION) },
+    envelope: { ok: true, data, meta: baseMeta(catalog, "schema", catalog.contractVersion) },
   });
   if (args["errors"] === true)
     return answer({ kind: "errors", errors: catalog.errors as unknown as Json });
@@ -1681,6 +1814,33 @@ export const tooLarge = (
   );
 };
 
+/**
+ * A request with the key its MCP server gives it (ATIP-0043 1 step 9): a fresh one, or one of the payload and an identity
+ * of the call the embedder knows, so that the same call delivered twice runs once and another payload is another key.
+ */
+const withServerKey = (
+  core: Core,
+  catalog: Catalog,
+  id: string,
+  validated: Validated,
+  callIdentity: string | undefined,
+): Validated => {
+  if (catalog.binding !== "mcp" || !catalog.mcpFillsKeys) return validated;
+  const declaration = core.catalog.operations.get(id) as CatalogOperation;
+  if (!declaration.arguments.some((argument) => argument.name === "idempotencyKey"))
+    return validated;
+  const key = `mcp:${
+    callIdentity === undefined
+      ? crypto.randomUUID()
+      : sha256Hex(
+          new TextEncoder().encode(
+            JSON.stringify([callIdentity, fingerprintOf(declaration, validated)]),
+          ),
+        )
+  }`;
+  return { ...validated, key, values: { ...(validated.values as object), idempotencyKey: key } };
+};
+
 /** One request on a binding's catalog (ATIP-0024 1.1), to one envelope or a stream. */
 export const handle = async (
   core: Core,
@@ -1742,7 +1902,7 @@ export const handle = async (
   const startLine: JsonObject = {
     type: "start",
     contract: CONTRACT,
-    contractVersion: CONTRACT_VERSION,
+    contractVersion: catalog.contractVersion,
     tool: catalog.tool,
     toolVersion: catalog.toolVersion,
     operation: id,
@@ -1787,8 +1947,9 @@ export const handle = async (
     },
   };
   hosts.set(handlerContext, context);
-  const running = executeOnce(core, catalog, operation, validated, handlerContext).then(
-    (envelope) => withContext(published(envelope), resolved),
+  const keyed = withServerKey(core, catalog, id, validated, context.callIdentity);
+  const running = executeOnce(core, catalog, operation, keyed, handlerContext).then((envelope) =>
+    withContext(published(envelope), resolved),
   );
   if (streamOutput === undefined) return single(await running);
   // a stream starts at its first event, or at the end of a run that did not refuse (ATIP-0045 1.3)

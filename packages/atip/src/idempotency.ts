@@ -19,6 +19,19 @@ interface SchemaDefaults {
 
 const known = new WeakMap<CatalogOperation, SchemaDefaults>();
 
+/** What a key is not bound to: itself. */
+const OF_THE_KEY: ReadonlySet<string> = new Set(["idempotencyKey"]);
+/** What determines no plan (ATIP-0041 1.5, 1.6): the two that commit it, the listing controls and the key. */
+const NOT_OF_A_PLAN: ReadonlySet<string> = new Set([
+  "commit",
+  "planDigest",
+  "limit",
+  "cursor",
+  "all",
+  "fields",
+  "idempotencyKey",
+]);
+
 /** The schema defaults of a defined operation, found once. */
 const defaultsOf = (operation: CatalogOperation): SchemaDefaults => {
   let found = known.get(operation);
@@ -45,15 +58,19 @@ const defaultsOf = (operation: CatalogOperation): SchemaDefaults => {
  * (a date, a trimmed string, `fields`), it is written as the one element of a list. 0.6.0 bound the decoded values and
  * stored no list, so a key of it is never read as the same document with other values. `operation` is the CLI catalog's.
  */
-export const fingerprintOf = (operation: CatalogOperation, validated: Validated): string => {
+export const fingerprintOf = (
+  operation: CatalogOperation,
+  validated: Validated,
+  omitted: ReadonlySet<string> = OF_THE_KEY,
+): string => {
   const document: Record<string, Json> = {};
   for (const [name, value] of defaultsOf(operation).filled) document[name] = value;
   for (const [name, value] of Object.entries(validated.echo))
     if (value !== undefined) document[name] = value;
-  delete document["idempotencyKey"];
+  for (const name of omitted) delete document[name];
   const values = Object.fromEntries(
     Object.entries(validated.values as Record<string, unknown>).filter(
-      ([name, value]) => name !== "idempotencyKey" && value !== undefined,
+      ([name, value]) => !omitted.has(name) && value !== undefined,
     ),
   );
   const text = sortedJson(document);
@@ -96,3 +113,11 @@ const withoutEmpties = (operation: CatalogOperation, fingerprint: string): strin
  */
 export const samePayload = (operation: CatalogOperation, stored: string, sent: string): boolean =>
   stored === sent || withoutEmpties(operation, stored) === withoutEmpties(operation, sent);
+
+/**
+ * What a note of a shown plan is bound to (ATIP-0041 1.6): the arguments without those that only commit the plan or
+ * shape what an answer lists of it, and without `idempotencyKey`; an argument left out and given empty read the same.
+ * `operation` is the CLI catalog's.
+ */
+export const planPayload = (operation: CatalogOperation, validated: Validated): string =>
+  withoutEmpties(operation, fingerprintOf(operation, validated, NOT_OF_A_PLAN));

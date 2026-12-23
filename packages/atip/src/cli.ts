@@ -19,6 +19,7 @@ import {
 import { splitFieldList } from "./fields.ts";
 import { compact, isJsonObject, type Json, type JsonObject, sameJson, setMember } from "./json.ts";
 import { CONTROL_ARGUMENTS, type CliFacts, splitId } from "./operation.ts";
+import { filePlanStore } from "./plan-files.ts";
 import type { Tool } from "./tool.ts";
 
 /** What the CLI reads and writes; `processIo()` is the process's own. */
@@ -319,6 +320,12 @@ const helpText = (tool: Tool, id: string, operation: CatalogOperation | undefine
             }`;
       lines.push(`  ${flag}`, `      ${"help" in argument ? argument.help : ""}`);
     }
+    if (operation.document["planMemory"] !== undefined && tool.sessionEnv !== undefined)
+      lines.push(
+        "",
+        `  --commit without --plan-digest carries out the plan last previewed under the same $${tool.sessionEnv}.`,
+        "",
+      );
     lines.push(
       "  --input <JSON|FILE|->",
       "      The input document as JSON",
@@ -401,6 +408,11 @@ export const runCli = async (
   const json = (dashes < 0 ? argv : argv.slice(0, dashes)).includes("--json");
   const core = tool.core;
   const catalog = tool.catalog("cli");
+  for (const [id, { document }] of catalog.operations) {
+    const memory = document["planMemory"] as JsonObject | undefined;
+    if (memory !== undefined && memory["directory"] === undefined)
+      throw new Error(`${id}: planMemory names no directory, which a CLI needs (ATIP-0041 1.6)`);
+  }
   // an undeclared failure is written through `io`; a thrown defect stays silent on the CLI
   const defect = (error: unknown): void => {
     if (error instanceof UndeclaredFailure) io.stderr(`${error.message}\n`);
@@ -559,10 +571,19 @@ export const runCli = async (
       else put(document, argument, value);
       filled.push(argument.name);
     }
+    // the party that reads this process's answers, and where the plans it was shown are noted (ATIP-0041 1.6)
+    const session = tool.sessionEnv === undefined ? undefined : io.env[tool.sessionEnv];
+    const memory = operation.document["planMemory"] as JsonObject | undefined;
     const answer = await tool.handle(
       "cli",
       { operation: id, arguments: document },
-      { filled, defect, ...(bytes === undefined ? {} : { bytes }) },
+      {
+        filled,
+        defect,
+        ...(bytes === undefined ? {} : { bytes }),
+        ...(session === undefined ? {} : { session }),
+        ...(memory === undefined ? {} : { plans: filePlanStore(memory["directory"] as string) }),
+      },
     );
     if (answer.kind === "envelope")
       return writeEnvelope(tool, io, json, answer.envelope, operation);

@@ -434,6 +434,12 @@ export interface OperationSpec<
   /** Required for `write` and `destructive` (ATIP-0008 3). */
   readonly idempotency?: Idempotency;
   readonly effectNote?: string;
+  /**
+   * The tool keeps the plan it last showed a party, which may then commit without `planDigest` (ATIP-0041 1.6); a
+   * `destructive` operation only, and the tool declares contract `2.1`. `directory` is where a CLI keeps the notes, in
+   * the tool's own state or under a repository's `.git/`; `runCli` needs it.
+   */
+  readonly planMemory?: { readonly directory?: string };
   /** Accepted work (ATIP-0044 1.1): the monitor and the reason of the step that waits on it. */
   readonly async?: { readonly monitor: string; readonly reason?: string };
   readonly input: I;
@@ -595,6 +601,21 @@ export function defineOperation<
     );
   if (spec.batch !== undefined && spec.effect === "destructive")
     throw new Error(`${spec.operation}: a destructive operation takes no batch (ATIP-0047 2.1)`);
+  if (spec.planMemory !== undefined) {
+    if (spec.effect !== "destructive")
+      throw new Error(`${spec.operation}: planMemory is declared only by a destructive operation`);
+    if (
+      (spec.constraints ?? []).some(
+        (constraint) =>
+          constraint.rule === "requires" &&
+          constraint.if.name === "commit" &&
+          constraint.require.includes("planDigest"),
+      )
+    )
+      throw new Error(
+        `${spec.operation}: with planMemory commit does not require planDigest (ATIP-0041 1.3)`,
+      );
+  }
   const keyed = names.includes("idempotencyKey");
   if (
     !keyed &&

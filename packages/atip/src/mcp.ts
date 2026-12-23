@@ -61,6 +61,11 @@ export interface McpHandlerOptions {
    */
   readonly instructions?: string;
   /**
+   * The one party that reads this connection's answers, when the embedder knows the connection has one (ATIP-0041 1.6):
+   * with it, a commit may leave out the `planDigest` of a plan shown here. A shared connection or credential names none.
+   */
+  readonly session?: string;
+  /**
    * The deployment's settings of the tasks it reports (ATIP-0055 2.2): `ttlMs`, how long a task is kept from its
    * creation (`null`, the default: not stated), and `pollIntervalMs`, how often a client should poll (omitted unless set).
    *
@@ -86,11 +91,15 @@ export type JsonRpcMessage = JsonObject;
 export interface McpHandler {
   /**
    * Answers one JSON-RPC message (a parsed object, or the text of one): the response, or `undefined` for a notification.
-   * `notify` receives the `notifications/progress` of a stream before the response.
+   * `notify` receives the `notifications/progress` of a stream before the response. `delivery.callIdentity` is an identity
+   * of this `tools/call` that is never used again, when the embedder has one of its own (not the JSON-RPC `id`, and
+   * nothing the request says): for a tool whose MCP server gives idempotency keys, the same call delivered twice then
+   * runs once (ATIP-0043 1 step 9).
    */
   handle(
     message: unknown,
     notify?: (notification: JsonRpcMessage) => void,
+    delivery?: { readonly callIdentity?: string },
   ): Promise<JsonRpcMessage | undefined>;
   /** Serves newline-delimited JSON-RPC on a readable and a writer (MCP stdio transport). */
   serveStdio(
@@ -206,7 +215,11 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
       }
     }
   };
-  const context = { stdio, ...(options.caller === undefined ? {} : { caller: options.caller }) };
+  const context = {
+    stdio,
+    ...(options.caller === undefined ? {} : { caller: options.caller }),
+    ...(options.session === undefined ? {} : { session: options.session }),
+  };
   const settings = { ttlMs, ...(pollIntervalMs === undefined ? {} : { pollIntervalMs }) };
   /** The task members `meta.work` gives (ATIP-0055 2.2). */
   const taskOf = (work: JsonObject, status: string): JsonObject => ({
@@ -341,6 +354,7 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
     params: JsonObject,
     notify: (notification: JsonRpcMessage) => void,
     tasksOn: boolean,
+    callIdentity: string | undefined,
   ): Promise<JsonRpcMessage> => {
     const name = params["name"];
     if (typeof name !== "string" || !(MCP_TOOLS as ReadonlyArray<string>).includes(name))
@@ -432,7 +446,7 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
     const answered = await tool.handle(
       "mcp",
       { operation: operationId, arguments: given ?? {} },
-      { ...context, progress },
+      { ...context, progress, ...(callIdentity === undefined ? {} : { callIdentity }) },
     );
     if (answered.kind === "envelope") {
       const work = isJsonObject(answered.envelope["meta"])
@@ -449,7 +463,7 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
     }
     return result(id, last["result"] as JsonObject);
   };
-  const handle: McpHandler["handle"] = async (message, notify = () => {}) => {
+  const handle: McpHandler["handle"] = async (message, notify = () => {}, delivery = {}) => {
     let parsed: unknown = message;
     if (typeof message === "string") {
       try {
@@ -508,7 +522,7 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
           cacheScope: "public",
         });
       case "tools/call":
-        return call(id, params, notify, tasksOn);
+        return call(id, params, notify, tasksOn, delivery.callIdentity);
       case "tasks/get":
       case "tasks/update":
       case "tasks/cancel":

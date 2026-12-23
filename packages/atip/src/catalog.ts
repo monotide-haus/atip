@@ -85,6 +85,11 @@ export interface ToolSpec {
   readonly guides?: ReadonlyArray<GuideSpec>;
   /** The operation the `schema` operation's examples name; default the first operation of the tool. */
   readonly schemaExample?: string;
+  /**
+   * The tool's MCP server gives idempotency keys itself (ATIP-0043 1 step 9): on MCP no operation shows
+   * `idempotencyKey`, and each request gets a fresh key. The tool declares contract `2.1`.
+   */
+  readonly mcpFillsKeys?: boolean;
 }
 
 /** One operation of a catalog: its document, its `schemas` answer and its full argument set. */
@@ -97,10 +102,15 @@ export interface CatalogOperation {
   readonly definition?: AnyOperation;
   /** The query registry of its collection and how its relations resolve. */
   readonly scope?: QueryScope;
+  /** The `schemaVersion` of its answers where no output says it: the declared minor, for `schema` (ATIP-0022 1.1). */
+  readonly version?: string;
 }
 
 export interface Catalog {
   readonly tool: string;
+  /** The minor the tool declares on every binding (ATIP-0004 2.4): `2.1` when it uses something of it. */
+  readonly contractVersion: "2.0" | "2.1";
+  readonly mcpFillsKeys: boolean;
   readonly toolVersion: string;
   readonly binding: Binding;
   readonly level: Level;
@@ -605,6 +615,7 @@ const catalogOperation = (definition: AnyOperation, context: Context): CatalogOp
     ...(spec.idempotency === undefined ? {} : { idempotency: spec.idempotency }),
     ...(spec.effectNote === undefined ? {} : { effectNote: spec.effectNote }),
     ...(spec.async === undefined ? {} : { async: { monitor: spec.async.monitor } }),
+    ...(spec.planMemory === undefined ? {} : { planMemory: { ...spec.planMemory } }),
     ...(entries.length > 0 ? { arguments: entries as unknown as Json } : {}),
     ...(spec.constraints === undefined || spec.constraints.length === 0
       ? {}
@@ -741,13 +752,32 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
   const context: Context = { shared, collections: collectionSpecs, operations: defined };
   const exampleId = spec.schemaExample ?? defined[0]?.spec.operation ?? "schema";
   const exampleCollection = splitId(exampleId).collection ?? collectionOrder[0]?.collection;
+  const contractVersion =
+    spec.mcpFillsKeys === true || defined.some((entry) => entry.spec.planMemory !== undefined)
+      ? "2.1"
+      : "2.0";
+  if (spec.mcpFillsKeys === true)
+    for (const { spec: operation } of defined)
+      if (
+        (operation.constraints ?? []).flatMap(namedBy).includes("idempotencyKey") ||
+        (operation.validators ?? []).some((validator) =>
+          validator.arguments.includes("idempotencyKey"),
+        )
+      )
+        throw new Error(
+          `${operation.operation}: a constraint or validator names idempotencyKey, which the MCP server gives (ATIP-0043 1 step 9)`,
+        );
   const operations = new Map<string, CatalogOperation>();
   const add = (id: string, operation: CatalogOperation) => {
     if (operations.has(id)) throw new Error(`${id} is defined twice`);
     operations.set(id, operation);
   };
   const placeBuiltin = (name: string) => {
-    if (name === "schema") add("schema", schemaOperation(exampleId, exampleCollection));
+    if (name === "schema")
+      add("schema", {
+        ...schemaOperation(exampleId, exampleCollection),
+        version: contractVersion,
+      });
     else if (!l2)
       throw new Error(`${spec.name}: ${name} is an operation of an L2 tool (ATIP-0046 1)`);
     else if (name === "skills.list") add(name, skillsList());
@@ -847,6 +877,8 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
     operations: entries,
   };
   return {
+    contractVersion,
+    mcpFillsKeys: spec.mcpFillsKeys ?? false,
     tool: spec.name,
     toolVersion: spec.version,
     binding: "cli",
@@ -862,9 +894,46 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
   };
 };
 
+/** The arguments a constraint speaks of. */
+const namedBy = (constraint: Constraint): ReadonlyArray<string> => {
+  switch (constraint.rule) {
+    case "requires":
+      return [constraint.if.name, ...constraint.require];
+    case "forbids":
+      return [constraint.if.name, ...constraint.forbid];
+    default:
+      return constraint.names;
+  }
+};
+
 /** Whether an operation takes a `path` argument. */
 const takesPath = (operation: CatalogOperation): boolean =>
   operation.arguments.some((argument) => argument.valueType === "path");
+
+/** An operation without the argument `idempotencyKey`, which its MCP server gives (ATIP-0025 2.1). */
+const withoutKey = (operation: CatalogOperation): CatalogOperation => {
+  const isKey = (entry: Json) => (isJsonObject(entry) ? entry["name"] : entry) === "idempotencyKey";
+  const { arguments: listed, examples, ...rest } = operation.document;
+  const args = ((listed ?? []) as ReadonlyArray<Json>).filter((entry) => !isKey(entry));
+  const all = operation.schemas["schemas"] as JsonObject;
+  const input = all["Input"] as JsonObject;
+  const { idempotencyKey: _key, ...properties } = input["properties"] as JsonObject;
+  return {
+    ...operation,
+    arguments: operation.arguments.filter((argument) => argument.name !== "idempotencyKey"),
+    document: {
+      ...rest,
+      ...(args.length === 0 ? {} : { arguments: args }),
+      examples: (examples as ReadonlyArray<JsonObject>).map((example) =>
+        omitKeys(example, ["idempotencyKey"]),
+      ),
+    },
+    schemas: {
+      ...operation.schemas,
+      schemas: { ...all, Input: { ...input, properties } },
+    },
+  };
+};
 
 /** The operation document a binding other than the CLI serves: no `cli`, no batch, no artifact (ATIP-0025 2.1). */
 const projectOperation = (operation: CatalogOperation): CatalogOperation => {
@@ -877,8 +946,10 @@ const projectOperation = (operation: CatalogOperation): CatalogOperation => {
         isJsonObject(entry) ? omitKeys(entry, ["cli"]) : entry,
       )
     : undefined;
+  const memory = document["planMemory"];
   const projected: JsonObject = {
     ...document,
+    ...(memory === undefined ? {} : { planMemory: omitKeys(memory as JsonObject, ["directory"]) }),
     ...(args === undefined ? {} : { arguments: args }),
     outputs,
     input: omitKeys(document["input"] as JsonObject, ["batch", "maxItems"]),
@@ -918,9 +989,13 @@ const projectOperation = (operation: CatalogOperation): CatalogOperation => {
 export const projectCatalog = (cli: Catalog, binding: Binding, stdio = false): Catalog => {
   if (binding === "cli") return cli;
   const keepPath = binding === "mcp" && stdio;
+  const fills = binding === "mcp" && cli.mcpFillsKeys;
   const operations = new Map<string, CatalogOperation>();
   for (const [id, operation] of cli.operations)
-    if (keepPath || !takesPath(operation)) operations.set(id, projectOperation(operation));
+    if (keepPath || !takesPath(operation)) {
+      const projected = projectOperation(operation);
+      operations.set(id, fills ? withoutKey(projected) : projected);
+    }
   const collections = new Map<string, JsonObject>();
   for (const [name, document] of cli.collections) {
     const own = (document["operations"] as ReadonlyArray<JsonObject>).filter((entry) =>

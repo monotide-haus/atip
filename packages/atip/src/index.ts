@@ -126,5 +126,8 @@ export {
   splitFieldList,
 } from "./fields.ts";
 export { canonicalJson, PLAN_DIGEST_PATTERN, planDigest } from "./plan.ts";
+export { matchShort, shortForm, shortForms, type ShortMatch } from "./short.ts";
+export { memoryPlanStore, type PlanStore } from "./plan-memory.ts";
+export { filePlanStore } from "./plan-files.ts";
 export type { Json, JsonObject, JsonSchema } from "./json.ts";
 export { bundleContract } from "./bundle.ts";
