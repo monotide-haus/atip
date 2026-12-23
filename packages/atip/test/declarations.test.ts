@@ -205,6 +205,81 @@ describe("a composed answer is an object with a required string id in every case
   ])("%s is refused", (_, schema) => {
     expect(defined(schema, named)).toThrow(noId("Thing"));
   });
+
+  /** An item defined in the schema's own `$defs`. */
+  const inline = (item: JsonObject) => ({ $ref: "#/$defs/Made", $defs: { Made: item } });
+
+  test.each<[string, AnyOutput["schema"]]>([
+    ["a record keyed by the literal id", z.record(z.enum(["id"]), z.string())],
+    ["a root $ref into $defs", inline(object)],
+  ])("%s is defined", (_, schema) => {
+    expect(defined(schema)).not.toThrow();
+  });
+
+  test.each<[string, AnyOutput["schema"]]>([
+    ["a record keyed by id whose values are numbers", z.record(z.enum(["id"]), z.number())],
+    ["a record of strings that does not require id", z.record(z.string(), z.string())],
+    ["a $defs item whose id is not required", inline({ type: "object", properties: { id: text } })],
+    ["a $defs item whose id is a number", inline(withId({ type: "number" }))],
+  ])("%s is refused", (_, schema) => {
+    expect(defined(schema)).toThrow(noId("Thing"));
+  });
+
+  test("the $defs a create answers with are published as schemas, and POST answers 201", async () => {
+    const schema = {
+      $ref: "#/$defs/Made",
+      $defs: {
+        Made: { ...object, properties: { id: text, owner: { $ref: "#/$defs/Owner" } } },
+        Owner: { type: "object" },
+      },
+    };
+    const tool = toolOf(creation([report("Thing", schema)], {}, { id: "t1" }));
+    expect(
+      await tool.handle("http", {
+        operation: "schema",
+        arguments: { operation: "things.create", schemas: true },
+      }),
+    ).toMatchObject({
+      envelope: {
+        data: {
+          schemas: {
+            Thing: { properties: { owner: { $ref: "#/schemas/Owner" } } },
+            Owner: { type: "object" },
+          },
+        },
+      },
+    });
+    const response = await fetchHandler(tool)(
+      new Request("https://acme.example/v1/things", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      }),
+    );
+    expect(response.status).toBe(201);
+    expect(response.headers.get("location")).toBe("/v1/things/t1");
+  });
+
+  test.each<[string, AnyOutput["schema"], string]>([
+    ["a $ref to no definition", { $ref: "#/$defs/Gone", $defs: { Made: object } }, "#/$defs/Gone"],
+    [
+      "a definition that points into the schema holding it",
+      {
+        ...object,
+        properties: { id: text, again: { $ref: "#/$defs/Again" } },
+        $defs: { Again: { $ref: "#/properties/id" } },
+      },
+      "#/properties/id",
+    ],
+    [
+      "a definition named as another schema of the operation",
+      { ...withId({ $ref: "#/$defs/Id" }), $defs: { Id: { type: "string", minLength: 1 } } },
+      "#/$defs/Id",
+    ],
+  ])("%s is refused by its reference, pointing at spec.schemas", (_, schema, reference) => {
+    expect(defined(schema, named)).toThrow(`$ref ${reference} `);
+    expect(defined(schema, named)).toThrow("spec.schemas");
+  });
 });
 
 describe("several outputs and dryRun (ATIP-0042 1)", () => {

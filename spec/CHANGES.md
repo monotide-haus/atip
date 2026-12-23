@@ -118,6 +118,7 @@
 - 2026-12-23 · ATIP-0014@2.1 · 2: how the `Location` of a `201` is read when `get` requires an argument besides `id` and `parent` (issue #243) (author atip-COL; reviewer CoverageReview)
 - 2026-12-23 · ATIP-0021@1.1 · 2.1: a binding may except the hint of a refusal it makes before the arguments are read (author atip-COL; reviewer BriefReview)
 - 2026-12-23 · ATIP-0022@1.1 · 5.2: a finer code registered in place of `INPUT_INVALID` MAY be listed, as both implementations accept (author atip-COL; reviewer CoverageReview)
+- 2026-12-23 · ATIP-0030@2.1 · 6: what a requested path answers when only the answer shows which of several outputs the request selected (author atip-COL; reviewer CoverageReview)
 - 2026-12-23 · ATIP-0045@1.2 · 1.4: an operation resumes a stream with `cursor`, on every binding (author atip-COL; reviewer CoverageReview)
 - 2026-12-22 · ATIP-0025@1.1 · exempt built-in `schema` operation `examples` from cross-binding catalog parity because each binding's examples name operations and collections reachable on that binding (issue #200) (author atip-COL; reviewer PendingReview)
 - 2026-12-17 · ATIP-0045@1.1 · add optional single-line `id` on `event` items for resumable streams (author atip-COL; reviewer PendingReview)

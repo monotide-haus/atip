@@ -135,7 +135,8 @@ Two declarations that break the contract are refused when they are made, by an e
 rule:
 
 - **A `create` whose answer can lack `id`.** A `create` answers the created item, and HTTP answers `201` with its `id` in
-  `Location` (`ATIP-0018 1.5`), so `defineTool` requires an object with a required top-level string `id`. It reads the
+  `Location` (`ATIP-0018 1.5`), so `defineTool` requires an object with a required top-level string `id`, stated by
+  `properties.id` or, for a record, by `additionalProperties`. It reads the
   published JSON Schema of each report and artifact output and of a stream's end result, through `$ref`, `allOf` and
   every branch of a `oneOf` or `anyOf`. With `dryRun`, one such output is enough: declare the item and the dry-run report
   as two outputs, each with a `when`, and name the output in the handler's answer. A report output that declares `fields`
@@ -326,8 +327,11 @@ const input = Schema.Struct({
 Every operation declares at least one output in `outputs` (`ATIP-0022 5.3`). An output's schema (`OutputSchema`) can be a
 zod schema, an Effect schema, or a plain JSON Schema object (`JsonSchema`). The package publishes a zod or Effect schema
 as JSON Schema: zod's `$defs` entries and Effect's schemas with an `identifier` annotation are lifted into the
-operation's `schemas` map and referred to as `#/schemas/<Name>`. When you pass JSON Schema objects that reference helper
-definitions under `#/schemas/<Name>`, pass those helper schemas in the operation's `schemas` map. Every published
+operation's `schemas` map and referred to as `#/schemas/<Name>`, and so are the `$defs` of a JSON Schema object. When a
+JSON Schema object refers to a helper definition under `#/schemas/<Name>`, pass that helper in the operation's `schemas`
+map. `defineTool` refuses a `$ref` of a JSON Schema object that would resolve to nothing (ATIP-0022 6.1): one that names
+neither an entry of its `$defs` nor of `schemas`, one inside a `$defs` entry that points into the schema holding it, and
+one to a `$defs` entry whose name is not letters and digits or is another schema's of the operation. Every published
 schema keeps to the JSON Schema subset of ATIP-0022 7 rule 17: `defineTool` refuses `if`, `then`, `else`,
 `unevaluatedProperties`, `unevaluatedItems`, `dependentRequired`, `dependentSchemas` and `dependencies`.
 
@@ -372,6 +376,11 @@ const bundleOutput = artifact(
 - **Field selection (`fields`).** Declaring `fields: { records, keep?, paths, default? }` on a `report` output adds the
   reserved `fields` argument to the operation, checks requested paths against `paths` (and one key deep into map
   objects, ATIP-0030 3), projects each record at the RFC 6901 pointer `records`, and sets `meta.fields` to the kept paths.
+  Each answer is cut by the declaration, and the `default`, of the output it follows: the one its `output` names, else the
+  first without `batch: true` (ATIP-0030 6). An answer of an output that declares no `fields` is not cut. Which output
+  answers is known only after the handler, so before it only a path that no output selects is refused. A path that another
+  output selects, but the answered one does not, is refused after the handler on a `read`, a dry run and a preview. After
+  an effect nothing can be refused: that answer is given whole, without `meta.fields`.
 - **CLI batches (`batch`).** A `read` or `write` operation can accept an array or NDJSON stream of input documents via
   `--input` on the CLI (`ATIP-0047 2`) by declaring `batch: { name, schema, when?, maxItems }` on `defineOperation`.
   Every item is validated through steps 1–3 before item 0 runs; if item $k$ fails at runtime, the batch stops and

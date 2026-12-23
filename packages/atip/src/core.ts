@@ -423,8 +423,6 @@ export interface Validated {
   readonly values: unknown;
   /** The arguments as given (no defaults): what a step that repeats the request carries. */
   readonly echo: JsonObject;
-  /** The projection the request asks for (ATIP-0030 1.1, ATIP-0032 2), when one runs. */
-  readonly selection?: { readonly records: string; readonly plan: Selection };
 }
 
 const outputsOf = (operation: CatalogOperation): ReadonlyArray<JsonObject> =>
@@ -553,6 +551,49 @@ const identifierFailure = (
       return refuse(`${name} is the verb of an action on ${String(scope)} and names no item`);
   }
   return undefined;
+};
+
+/**
+ * The refusal of the first of `paths` that none of `outputs` selects (ATIP-0030 1.1) and no relation of the collection
+ * holds (ATIP-0032 2), `expected` their declared paths; `undefined` when every path is selected.
+ */
+const fieldsFailure = (
+  operation: CatalogOperation,
+  outputs: ReadonlyArray<JsonObject>,
+  paths: ReadonlyArray<string>,
+): ToolFailure | undefined => {
+  const schemas = operation.schemas["schemas"] as JsonObject;
+  const scope = operation.scope;
+  const underRelations = (scope?.query.relations ?? []).flatMap((relation) => {
+    const member = relation.many === true ? `${relation.name}[]` : relation.name;
+    const { fields: _declared, ...open } = relation;
+    return relationSelectable(open, scope?.target(relation) ?? {}).map(
+      (path) => `${member}.${path}`,
+    );
+  });
+  const unknown = paths.findIndex(
+    (path) =>
+      !underRelations.includes(path) &&
+      !outputs.some((output) =>
+        selectable(
+          schemas,
+          refName(output["schemaRef"] as string),
+          output["fields"] as unknown as FieldsDeclaration,
+          path,
+        ),
+      ),
+  );
+  if (unknown < 0) return undefined;
+  return failureOf("INPUT_INVALID", {
+    message: "a requested path is no field path of this answer",
+    reason: "INVALID_VALUE",
+    field: `/fields/${unknown}`,
+    expected: [
+      ...new Set(
+        outputs.flatMap((output) => (output["fields"] as unknown as FieldsDeclaration).paths),
+      ),
+    ],
+  });
 };
 
 /** The declared relations of an operation's collection as a selection plan reads them (ATIP-0032 2). */
@@ -730,40 +771,15 @@ export const validate = (
       });
     }
   }
-  // field selection (ATIP-0030 1.1) in two scopes: the paths the request names (or the output's default) and the
-  // effective selection of each included relation (ATIP-0032 2)
-  const output = outputsOf(operation).find(
-    (candidate) => isJsonObject(candidate["fields"]) && candidate["batch"] !== true,
-  );
-  if (output === undefined) return { values, echo: document };
-  const fields = output["fields"] as unknown as FieldsDeclaration;
+  // field selection (ATIP-0030 1.1): `fields` is read against the output the request selects (ATIP-0030 6), which only
+  // the answer names (`selectionOf`), so before the run only a path that no output of the operation selects is refused
   const requested = document["fields"] as ReadonlyArray<string> | undefined;
-  const relations = relationsOf(operation, document["include"]);
   if (requested !== undefined) {
-    const schemas = operation.schemas["schemas"] as JsonObject;
-    const root = refName(output["schemaRef"] as string);
-    const underRelations = (scope?.query.relations ?? []).flatMap((relation) => {
-      const member = relation.many === true ? `${relation.name}[]` : relation.name;
-      const { fields: _declared, ...open } = relation;
-      return relationSelectable(open, scope?.target(relation) ?? {}).map(
-        (path) => `${member}.${path}`,
-      );
-    });
-    const unknown = requested.findIndex(
-      (path) => !selectable(schemas, root, fields, path) && !underRelations.includes(path),
-    );
-    if (unknown >= 0)
-      return failureOf("INPUT_INVALID", {
-        message: "a requested path is no field path of this answer",
-        reason: "INVALID_VALUE",
-        field: `/fields/${unknown}`,
-        expected: fields.paths,
-      });
+    const declaring = outputsOf(operation).filter((output) => isJsonObject(output["fields"]));
+    const unknown = fieldsFailure(operation, declaring, requested);
+    if (unknown !== undefined) return unknown;
   }
-  const plan = selectionPlan(fields, requested, relations);
-  // a relation the request does not include is absent from every record (ATIP-0032 2 rule 1), projected or not
-  if (plan.meta === undefined && plan.excluded.length === 0) return { values, echo: document };
-  return { values, echo: document, selection: { records: fields.records, plan } };
+  return { values, echo: document };
 };
 
 // ---------------------------------------------------------------------------------------------------- running
@@ -987,6 +1003,39 @@ const published = (envelope: Envelope): Envelope => {
   return sent;
 };
 
+/**
+ * The projection of an answer that follows `output` (ATIP-0030 6): by that output's declaration and its default, so an
+ * answer of an output that declares no `fields` is not cut. A requested path that only another output selects is known
+ * only now. A request that made no effect is refused as for any unknown path. After an effect a refusal would be untrue,
+ * and cutting by the paths left would drop what was asked for: the answer stays whole, without `meta.fields`.
+ */
+const selectionOf = (
+  operation: CatalogOperation,
+  validated: Validated,
+  output: JsonObject | undefined,
+): { readonly records: string; readonly plan: Selection } | ToolFailure | undefined => {
+  if (output === undefined || !isJsonObject(output["fields"])) return undefined;
+  const fields = output["fields"] as unknown as FieldsDeclaration;
+  const requested = validated.echo["fields"] as ReadonlyArray<string> | undefined;
+  const unknown =
+    requested === undefined ? undefined : fieldsFailure(operation, [output], requested);
+  if (
+    unknown !== undefined &&
+    (operation.document["effect"] === "read" || changesNothing(operation, validated))
+  )
+    return unknown;
+  // two scopes (ATIP-0032 2): the top level by `fields` or the default, each included relation by its own selection
+  const relations = relationsOf(operation, validated.echo["include"]);
+  const plan =
+    unknown === undefined
+      ? selectionPlan(fields, requested, relations)
+      : selectionPlan(undefined, undefined, relations);
+  // a relation the request does not include is absent from every record (ATIP-0032 2 rule 1), projected or not
+  return plan.meta === undefined && plan.excluded.length === 0
+    ? undefined
+    : { records: fields.records, plan };
+};
+
 /** The success envelope of a handler's value (ATIP-0001 1): projection, page step, work and monitor steps. */
 const successEnvelope = (
   catalog: Catalog,
@@ -1012,14 +1061,6 @@ const successEnvelope = (
     if (work.state === "working" && validated.echo["wait"] !== true)
       next.unshift(waitStep(catalog, id, work.id));
   }
-  if (validated.selection !== undefined)
-    data = project(data, validated.selection.records, validated.selection.plan);
-  if (extras.page?.nextCursor !== undefined)
-    next.push({
-      operation: id,
-      arguments: { ...validated.echo, cursor: extras.page.nextCursor },
-      reason: "the next page",
-    });
   const reports = outputsOf(operation).filter((output) => output["batch"] !== true);
   const outputName = extras.output;
   if (reports.length > 1 && outputName === undefined)
@@ -1030,6 +1071,15 @@ const successEnvelope = (
     outputName === undefined
       ? reports[0]
       : reports.find((candidate) => refName(candidate["schemaRef"] as string) === outputName);
+  const selection = selectionOf(operation, validated, output);
+  if (selection instanceof ToolFailure) return selection;
+  if (selection !== undefined) data = project(data, selection.records, selection.plan);
+  if (extras.page?.nextCursor !== undefined)
+    next.push({
+      operation: id,
+      arguments: { ...validated.echo, cursor: extras.page.nextCursor },
+      reason: "the next page",
+    });
   return {
     ok: true,
     data,
@@ -1048,9 +1098,7 @@ const successEnvelope = (
         ? {}
         : { warnings: extras.warnings as unknown as Json }),
       ...(extras.coverage === undefined ? {} : { coverage: extras.coverage }),
-      ...(validated.selection?.plan.meta === undefined
-        ? {}
-        : { fields: [...validated.selection.plan.meta] }),
+      ...(selection?.plan.meta === undefined ? {} : { fields: [...selection.plan.meta] }),
       ...(extras.page === undefined ? {} : { page: extras.page as unknown as Json }),
       ...(extras.truncated === undefined ? {} : { truncated: extras.truncated as unknown as Json }),
       ...(next.length === 0 ? {} : { next: next as unknown as Json }),
