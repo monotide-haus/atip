@@ -84,8 +84,9 @@ export interface RequestContext {
   /** Where this request's plans are noted, when not in the tool's store: `runCli` gives the files of `planMemory.directory`. */
   readonly plans?: PlanStore;
   /**
-   * An identity of this call that the embedder knows is never used again, for an MCP server that gives idempotency keys
-   * (ATIP-0043 1 step 9): a call delivered twice then runs once. Without it every request gets a fresh key.
+   * An identity of this one call that the embedder knows is never used again (not one of a turn or a conversation), for
+   * an MCP server that gives idempotency keys (ATIP-0043 1 step 9): a call delivered twice then runs once. Without it
+   * every request gets a fresh key.
    */
   readonly callIdentity?: string;
   /** The byte length of the raw input document, checked against `input.maxBytes` (ATIP-0019 6.1). */
@@ -1905,8 +1906,9 @@ export const tooLarge = (
 };
 
 /**
- * A request with the key its MCP server gives it (ATIP-0043 1 step 9): a fresh one, or one of the payload and an identity
- * of the call the embedder knows, so that the same call delivered twice runs once and another payload is another key.
+ * A request with the key its MCP server gives it (ATIP-0043 1 step 9): a fresh one, or one of the operation, the payload
+ * and an identity of the call the embedder knows, so that the same call delivered twice runs once and another operation
+ * or payload is another key.
  */
 const withServerKey = (
   core: Core,
@@ -1924,7 +1926,7 @@ const withServerKey = (
       ? crypto.randomUUID()
       : sha256Hex(
           new TextEncoder().encode(
-            JSON.stringify([callIdentity, fingerprintOf(declaration, validated)]),
+            JSON.stringify([callIdentity, id, fingerprintOf(declaration, validated)]),
           ),
         )
   }`;

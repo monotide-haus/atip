@@ -63,7 +63,7 @@ reserved argument `idempotencyKey` (ATIP-0019 4.1); when `idempotencyKey` is giv
    it shows on MCP (`schema` answers, listings and input schemas, ATIP-0025 2.1), so that a given one is an unknown
    argument, and it keeps steps 1 to 8 with a key of its own. It gives every request it receives a fresh key. Only its
    embedder (ATIP-0041 1.6) may know an identity of the call that is never used again; the identity comes from the
-   embedder, not from the request's `params._meta`. The server may then make the key from that identity and the payload,
+   embedder, not from the request's `params._meta`. The server may then make the key from that identity, the operation id and the payload,
    so that the same call delivered twice runs once. A changed payload is then another key, and a caller that sent no key
    is never answered `IDEMPOTENCY_KEY_CONFLICT`. The server MUST NOT give two calls one key unless it knows they are one
    call delivered again; the JSON-RPC `id`, which MCP asks to differ only from those of the requests still unanswered,

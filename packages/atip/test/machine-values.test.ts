@@ -65,7 +65,19 @@ const purger = (directory: string) => {
           outputs: [report("Added", { type: "object" })],
           examples: [{}],
         },
-        () => Effect.sync(() => ({ n: ++world.ran })),
+        (input) => Effect.sync(() => ({ n: ++world.ran, key: input.idempotencyKey })),
+      ),
+      defineOperation(
+        {
+          operation: "mark",
+          summary: "Mark a record",
+          effect: "write",
+          idempotency: "replay-safe",
+          input: z.object({ idempotencyKey: reserved.idempotencyKey }),
+          outputs: [report("Marked", { type: "object" })],
+          examples: [{}],
+        },
+        (input) => Effect.sync(() => ({ n: ++world.ran, key: input.idempotencyKey })),
       ),
     ],
   });
@@ -193,7 +205,7 @@ describe("a key the MCP server gives", () => {
   const served = () => {
     const { tool, world } = purger(join(work, "mcp"));
     const mcp = mcpHandler(tool);
-    const call = async (id: number, args: object, callIdentity?: string) => {
+    const call = async (id: number, args: object, callIdentity?: string, operation = "add") => {
       const response = await mcp.handle(
         {
           jsonrpc: "2.0",
@@ -201,7 +213,7 @@ describe("a key the MCP server gives", () => {
           method: "tools/call",
           params: {
             name: "write",
-            arguments: { operation: "add", arguments: args },
+            arguments: { operation, arguments: args },
             _meta: {
               "io.modelcontextprotocol/protocolVersion": "2026-07-28",
               "io.modelcontextprotocol/clientCapabilities": {},
@@ -236,6 +248,15 @@ describe("a key the MCP server gives", () => {
     const first = await call(8, {}, "delivery-1");
     expect((await call(9, {}, "delivery-1")).data).toEqual(first.data);
     expect(world.ran).toBe(3);
+  });
+
+  test("one identity and one payload make another key on another operation", async () => {
+    const { world, call } = served();
+    const added = await call(1, {}, "turn-1");
+    const marked = await call(2, {}, "turn-1", "mark");
+    expect(marked.data?.["key"]).not.toBe(added.data?.["key"]);
+    expect((await call(3, {}, "turn-1", "mark")).data).toEqual(marked.data);
+    expect(world.ran).toBe(2);
   });
 });
 
