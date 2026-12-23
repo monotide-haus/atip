@@ -18,7 +18,7 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
 
-## Checker atip-check 0.18.2 (unreleased)
+## Checker atip-check 0.18.2 (2026-12-24)
 
 - **A run that takes long says what it waits for (issue #268).** A deep run printed nothing until its end. `atip check`
   now writes progress lines to stderr, never to stdout: one when the tool has not answered a request for 10 seconds, with

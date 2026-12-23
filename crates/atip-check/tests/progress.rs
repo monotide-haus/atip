@@ -75,7 +75,6 @@ fn a_slow_answer_is_named_with_its_check_while_the_run_waits() {
         "{text}"
     );
     // The same slow answer again, with `quiet`.
-    std::fs::remove_file(format!("{}.slept", bin.display()))
-        .expect("the mark of the first run");
+    std::fs::remove_file(format!("{}.slept", bin.display())).expect("the mark of the first run");
     assert_eq!(written(&bin, true), "");
 }
