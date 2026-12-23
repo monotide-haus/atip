@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use support::{check_deep_on, scratch, seeded_fake};
 
 /// Each seed of the fake tool and the one check it fails.
-const SEEDS: [(&str, &str); 87] = [
+const SEEDS: [(&str, &str); 88] = [
     ("extraMember", "L0.envelope"),
     ("nullHint", "L0.no-null"),
     ("indented", "L0.compact"),
@@ -69,6 +69,7 @@ const SEEDS: [(&str, &str); 87] = [
     ("batchElementWhole", "L2.batch"),
     ("separateValueMisread", "L1.argv-grammar"),
     ("switchTwiceRefused", "L1.argv-grammar"),
+    ("emptyPieceDropped", "L1.argv-grammar"),
     ("switchValueAccepted", "L1.malformed-argv"),
     ("inputReadFirst", "L1.argv-order"),
     ("helpNoGuide", "L2.help-guide"),
@@ -186,9 +187,11 @@ const CORE_ON_HTTP: [(&str, &str); 8] = [
 /// argument the document lacks); a batch element that is not an object answered at `""` is the subject of `L2.batch` (the
 /// refusal is at the element) and of `L0.error-field` (the pointer names the document, not the element); a refused commit
 /// whose key stays reserved has left its reservation in `keys/`, which `L0.refusal-effects` watches. A store that reserves
-/// a key too late also runs a pair of `items.create` twice, which is `L2.idempotency-key`'s.
-const ALSO: [(&str, &str); 4] = [
+/// a key too late also runs a pair of `items.create` twice, which is `L2.idempotency-key`'s. A name the tool makes up is
+/// the subject of `L1.input-missing` and of `L0.no-prompt`: the request without it is not refused.
+const ALSO: [(&str, &str); 5] = [
     ("missingFieldWrong", "L1.input-missing"),
+    ("nameDefaulted", "L0.no-prompt"),
     ("batchElementWhole", "L0.error-field"),
     ("refusedKeyKept", "L0.refusal-effects"),
     ("pairRunsTwice", "L2.idempotency-key"),
@@ -227,7 +230,8 @@ fn each_seed(binding: &str, seeds: &[(&str, &str)]) {
     let problems = Mutex::new(Vec::new());
     let next = Mutex::new(0usize);
     std::thread::scope(|scope| {
-        for _ in 0..4 {
+        // more runs at once than processors: each spends seconds on the time limit of work that never ends
+        for _ in 0..8 {
             scope.spawn(|| loop {
                 let at = {
                     let mut next = next.lock().expect("the counter");

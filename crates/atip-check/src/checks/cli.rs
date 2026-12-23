@@ -1,7 +1,7 @@
 //! The checks of the CLI binding alone (ATIP-0010, ATIP-0011 and ATIP-0033 to ATIP-0035): what a command line, a terminal and the process's channels
 //! add to the core. They send argv the rendering of ATIP-0034 Table T9 never makes, through [`crate::driver::CliDriver`].
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -302,10 +302,11 @@ fn unknown_argument(
     Ok(())
 }
 
-/// The `read` operations of the catalog a refused argv can name, each with its full argument set.
+/// The `read` operations of the catalog a refused argv can name, each with its full argument set, in id order.
 fn read_operations(ctx: &Ctx<'_>) -> Vec<(String, Vec<Value>)> {
-    ctx.operation_ids()
-        .into_iter()
+    let mut ids = ctx.operation_ids();
+    ids.sort_unstable();
+    ids.into_iter()
         .filter(|id| ctx.effect(id) == "read" && !ctx.fixture.is_not_run(id))
         .map(|id| {
             let arguments = ctx.arguments(&id);
@@ -314,20 +315,55 @@ fn read_operations(ctx: &Ctx<'_>) -> Vec<(String, Vec<Value>)> {
         .collect()
 }
 
-/// `--name` of the first argument of a read operation that `wanted` takes, with that operation.
-fn first_option(
-    operations: &[(String, Vec<Value>)],
-    wanted: impl Fn(&Value) -> bool,
-) -> Option<(&str, String)> {
-    operations.iter().find_map(|(id, arguments)| {
+/// The first sample of each key, in key order. With the samples in id order, the one a check takes for a kind does not
+/// depend on the order the catalog lists its operations in.
+fn one_per<K: Ord, T>(samples: impl IntoIterator<Item = (K, T)>) -> impl Iterator<Item = T> {
+    let mut first = BTreeMap::new();
+    for (key, sample) in samples {
+        first.entry(key).or_insert(sample);
+    }
+    first.into_values()
+}
+
+/// One of `operations` for each operand shape: how many positions it has, and whether the last takes any number of words.
+fn by_shape(operations: &[(String, Vec<Value>)]) -> impl Iterator<Item = (&str, (usize, bool))> {
+    one_per(operations.iter().map(|(id, arguments)| {
+        let positions = arguments
+            .iter()
+            .filter(|argument| argument["cli"]["position"].is_number());
+        let variadic = positions
+            .clone()
+            .any(|argument| argument["cli"]["variadic"] == true);
+        let shape = (positions.count(), variadic);
+        (shape, (id.as_str(), shape))
+    }))
+}
+
+/// Every option of `operations`, with its operation: an operand is none.
+fn options(operations: &[(String, Vec<Value>)]) -> impl Iterator<Item = (&str, &Value)> {
+    operations.iter().flat_map(|(id, arguments)| {
         arguments
             .iter()
-            .find(|argument| !argument["cli"]["position"].is_number() && wanted(argument))
-            .map(|argument| {
-                let flag = atip::id::flag_name(atip::catalog::name_of(argument));
-                (id.as_str(), format!("--{flag}"))
-            })
+            .filter(|argument| !argument["cli"]["position"].is_number())
+            .map(move |argument| (id.as_str(), argument))
     })
+}
+
+/// One of `options` for each value type, repeatable or not.
+fn by_type<'a>(
+    options: impl IntoIterator<Item = (&'a str, &'a Value)>,
+) -> impl Iterator<Item = (&'a str, &'a Value)> {
+    one_per(options.into_iter().map(|(id, argument)| {
+        let repeatable = atip::catalog::is_repeatable(argument);
+        let kind = (atip::catalog::value_type_of(argument), repeatable);
+        (kind, (id, argument))
+    }))
+}
+
+/// `--name` of an argument.
+fn flag_of(argument: &Value) -> String {
+    let name = atip::catalog::name_of(argument);
+    format!("--{}", atip::id::flag_name(name))
 }
 
 fn is_switch(argument: &Value) -> bool {
@@ -343,64 +379,103 @@ fn argv_of<S: AsRef<str>>(id: &str, tail: &[S]) -> Call {
     )
 }
 
-/// The first read operation with a last position, and one word more than it has positions.
-fn operands_too_many(operations: &[(String, Vec<Value>)]) -> Option<(&str, Vec<String>)> {
-    operations.iter().find_map(|(id, arguments)| {
-        let positions = arguments
-            .iter()
-            .filter(|argument| argument["cli"]["position"].is_number());
-        let variadic = positions
-            .clone()
-            .any(|argument| argument["cli"]["variadic"] == true);
-        (!variadic).then(|| (id.as_str(), vec!["xyz".to_string(); positions.count() + 1]))
-    })
+/// `argv` with `words` before its closing `--json`.
+fn before_json(argv: &[String], words: impl IntoIterator<Item = String>) -> Call {
+    let at = argv
+        .iter()
+        .position(|word| word == "--json")
+        .unwrap_or(argv.len());
+    let mut out = argv.to_vec();
+    out.splice(at..at, words);
+    Call::new(out)
+}
+
+/// `cases` added to `calls`, and `note` for `id` when there is none: no operation shows that case.
+fn add_cases(
+    ctx: &mut Ctx<'_>,
+    id: &'static str,
+    calls: &mut Vec<Call>,
+    cases: impl IntoIterator<Item = Call>,
+    note: &str,
+) {
+    let before = calls.len();
+    calls.extend(cases);
+    if calls.len() == before {
+        ctx.note(id, note);
+    }
 }
 
 /// `L1.malformed-argv`: a value missing, a value on a switch (`--json=true` among them), an option given twice, an
 /// element that is no option (`--=x` among them) and an operand beyond the positions, before and after `--`, are each
-/// `SYNTAX` at `""` (ATIP-0033 2.4).
+/// `SYNTAX` at `""` (ATIP-0033 2.4). The reading of argv is the parser's: a `read` operation of each operand shape and
+/// an option of each value type show it.
 fn malformed_argv(ctx: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L1.malformed-argv";
     let operations = read_operations(ctx);
-    let Some((first, _)) = operations.first() else {
+    if operations.is_empty() {
         ctx.set(ID, CheckResult::Unsupported);
         return Ok(());
-    };
-    let mut calls = vec![
-        argv_of(first, &["--json=true", "--json"]),
-        argv_of(first, &["--=x", "--json"]),
-        argv_of(first, &["-ab", "--json"]),
-    ];
-    match first_option(&operations, |argument| !is_switch(argument)) {
-        Some((id, flag)) => calls.push(argv_of(id, &[flag.as_str(), "--json"])),
-        None => ctx.note(ID, "unsupported: a value missing (no read operation declares an option that takes a value)"),
     }
-    match first_option(&operations, |argument| {
-        !is_switch(argument) && !atip::catalog::is_repeatable(argument)
-    }) {
-        Some((id, flag)) => {
-            let given = format!("{flag}=xyz");
-            calls.push(argv_of(id, &[given.as_str(), given.as_str(), "--json"]));
+    let mut calls = Vec::new();
+    let mut operands = Vec::new();
+    for (id, (positions, variadic)) in by_shape(&operations) {
+        calls.push(argv_of(id, &["--json=true", "--json"]));
+        calls.push(argv_of(id, &["--=x", "--json"]));
+        calls.push(argv_of(id, &["-ab", "--json"]));
+        if !variadic {
+            let mut before = vec!["xyz"; positions + 1];
+            before.push("--json");
+            let mut after = vec!["--json", "--"];
+            after.resize(positions + 3, "xyz");
+            operands.extend([argv_of(id, &before), argv_of(id, &after)]);
         }
-        None => ctx.note(ID, "unsupported: an option given twice (no read operation declares an option that takes one value)"),
     }
-    match first_option(&operations, is_switch) {
-        Some((id, flag)) => {
-            calls.push(argv_of(id, &[format!("{flag}=true").as_str(), "--json"]));
-        }
-        None => ctx.note(ID, "unsupported: a value on a declared switch (no read operation declares a boolean or a count)"),
-    }
-    match operands_too_many(&operations) {
-        Some((id, operands)) => {
-            let mut before = operands.clone();
-            before.push("--json".to_string());
-            let mut after = vec!["--json".to_string(), "--".to_string()];
-            after.extend(operands);
-            calls.push(argv_of(id, &before));
-            calls.push(argv_of(id, &after));
-        }
-        None => ctx.note(ID, "unsupported: an operand beyond the positions (every read operation takes any number of operands)"),
-    }
+    add_cases(
+        ctx,
+        ID,
+        &mut calls,
+        operands,
+        "unsupported: an operand too many (every read operation takes any number of them)",
+    );
+    let every = options(&operations);
+    let (valued, switches): (Vec<_>, Vec<_>) = every.partition(|(_, found)| !is_switch(found));
+    let missing = by_type(valued.iter().copied()).map(|(id, argument)| {
+        let flag = flag_of(argument);
+        argv_of(id, &[flag.as_str(), "--json"])
+    });
+    add_cases(
+        ctx,
+        ID,
+        &mut calls,
+        missing,
+        "unsupported: a value missing (no read operation declares an option that takes a value)",
+    );
+    let once = valued
+        .iter()
+        .copied()
+        .filter(|(_, argument)| !atip::catalog::is_repeatable(argument));
+    let twice = by_type(once).map(|(id, argument)| {
+        let given = format!("{}=xyz", flag_of(argument));
+        argv_of(id, &[given.as_str(), given.as_str(), "--json"])
+    });
+    add_cases(
+        ctx,
+        ID,
+        &mut calls,
+        twice,
+        "unsupported: an option given twice (no read operation declares a one-value option)",
+    );
+    let on_switch = by_type(switches).map(|(id, argument)| {
+        let given = format!("{}=true", flag_of(argument));
+        argv_of(id, &[given.as_str(), "--json"])
+    });
+    add_cases(
+        ctx,
+        ID,
+        &mut calls,
+        on_switch,
+        "unsupported: a value on a switch (no read operation declares a boolean or a count)",
+    );
     for answer in send_calls(ctx, &calls)? {
         if !refuses_malformed(&answer, "SYNTAX", "") {
             ctx.fail_at(
@@ -418,7 +493,8 @@ fn malformed_argv(ctx: &mut Ctx<'_>) -> Res<()> {
 
 /// `L1.argv-order`: an undeclared option is `OPERATION_REQUIRED` when no operation is named, and `UNKNOWN_ARGUMENT`
 /// ahead of a required argument missing, of an operand too many and of an `--input` file that does not exist (ATIP-0033
-/// 2.5).
+/// 2.5). The order is the parser's: a `read` operation of each operand shape shows the file and the operand, one of each
+/// kind of required argument the missing one.
 fn argv_order(ctx: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L1.argv-order";
     let operations = read_operations(ctx);
@@ -433,27 +509,47 @@ fn argv_order(ctx: &mut Ctx<'_>) -> Res<()> {
             ),
         );
     }
-    let Some((first, _)) = operations.first() else {
+    if operations.is_empty() {
         return Ok(());
-    };
-    let mut calls = vec![argv_of(
-        first,
-        &["--input=./missing-xyz.json", "--bogus-xyz", "--json"],
-    )];
-    match operations
-        .iter()
-        .find(|(_, arguments)| arguments.iter().any(atip::catalog::is_required))
-    {
-        Some((id, _)) => calls.push(argv_of(id, &["--bogus-xyz", "--json"])),
-        None => ctx.note(ID, "unsupported: an unknown option with a required argument missing (no read operation requires one)"),
     }
-    match operands_too_many(&operations) {
-        Some((id, mut operands)) => {
-            operands.extend(["--bogus-xyz".to_string(), "--json".to_string()]);
-            calls.push(argv_of(id, &operands));
+    let mut calls = Vec::new();
+    let mut operands = Vec::new();
+    for (id, (positions, variadic)) in by_shape(&operations) {
+        calls.push(argv_of(
+            id,
+            &["--input=./missing-xyz.json", "--bogus-xyz", "--json"],
+        ));
+        if !variadic {
+            let mut words = vec!["xyz"; positions + 1];
+            words.extend(["--bogus-xyz", "--json"]);
+            operands.push(argv_of(id, &words));
         }
-        None => ctx.note(ID, "unsupported: an unknown option with an operand too many (every read operation takes any number of operands)"),
     }
+    add_cases(
+        ctx,
+        ID,
+        &mut calls,
+        operands,
+        "unsupported: an unknown option beside an extra operand (no read operation bounds them)",
+    );
+    let required = operations.iter().flat_map(|(id, arguments)| {
+        arguments
+            .iter()
+            .filter(|argument| atip::catalog::is_required(argument))
+            .map(move |argument| {
+                let operand = argument["cli"]["position"].is_number();
+                let kind = (operand, atip::catalog::value_type_of(argument));
+                (kind, id.as_str())
+            })
+    });
+    let missing = one_per(required).map(|id| argv_of(id, &["--bogus-xyz", "--json"]));
+    add_cases(
+        ctx,
+        ID,
+        &mut calls,
+        missing,
+        "unsupported: an unknown option beside a missing argument (none is required by a read)",
+    );
     for answer in send_calls(ctx, &calls)? {
         if !refuses_malformed(&answer, "UNKNOWN_ARGUMENT", "/bogusXyz") {
             ctx.fail_at(
@@ -643,67 +739,87 @@ fn help_json(ctx: &mut Ctx<'_>) -> Res<()> {
     Ok(())
 }
 
-/// The request that leaves a required value out: the fixture's first `missingValue`, else a covered `read` operation's
-/// request without its first required argument.
-fn missing_value(ctx: &Ctx<'_>) -> Option<Request> {
-    let listed = ctx
+/// The requests that leave a required value out: each `missingValue` the fixture lists and, for each covered operation
+/// it lists none for, its request without the first required argument it holds. An effect other than `read` is sent
+/// only in a deep run, whose calls have copies of their own.
+fn missing_values(ctx: &Ctx<'_>) -> Vec<Request> {
+    let mut requests: Vec<Request> = ctx
         .fixture
         .operations
         .values()
-        .find_map(|entries| entries.missing_value.first())
-        .map(|invocation| Request::new(invocation.operation.clone(), invocation.arguments.clone()));
-    listed.or_else(|| {
-        ctx.covered().into_iter().find_map(|(id, base)| {
-            if ctx.effect(&id) != "read" {
-                return None;
-            }
-            ctx.arguments(&id)
-                .iter()
-                .find(|argument| atip::catalog::is_required(argument))
-                .map(|argument| {
-                    Request::new(id.clone(), base.clone()).without(atip::catalog::name_of(argument))
-                })
-        })
-    })
+        .flat_map(|entries| &entries.missing_value)
+        .map(|invocation| Request::new(invocation.operation.clone(), invocation.arguments.clone()))
+        .collect();
+    for (id, base) in ctx.covered() {
+        if !ctx.fixture.entries(&id).missing_value.is_empty()
+            || (!ctx.deep && ctx.effect(&id) != "read")
+        {
+            continue;
+        }
+        let arguments = ctx.arguments(&id);
+        let given = arguments.iter().find(|argument| {
+            atip::catalog::is_required(argument)
+                && base.contains_key(atip::catalog::name_of(argument))
+        });
+        if let Some(argument) = given {
+            let name = atip::catalog::name_of(argument);
+            requests.push(Request::new(id, base).without(name));
+        }
+    }
+    requests
 }
 
 /// `L0.no-prompt`: a request that leaves a required value out is refused at once, with stdin at end of file and, in a
-/// deep run, with stdin and stdout on a terminal (ATIP-0010 2.4).
+/// deep run, with stdin and stdout on a terminal (ATIP-0010 2.4). Each operation asks for its own values, so each is
+/// sent one ([`missing_values`]).
 fn no_prompt(ctx: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L0.no-prompt";
-    let Some(request) = missing_value(ctx) else {
-        ctx.unprovided(ID, Detail::new("missing-fixture-entry", "the fixture lists no missingValue request, and no read operation has a required argument to leave out"));
+    let calls: Vec<Call> = missing_values(ctx)
+        .iter()
+        .map(|request| Call::new(render(&request.operation, &request.arguments)))
+        .collect();
+    if calls.is_empty() {
+        ctx.unprovided(ID, Detail::new("missing-fixture-entry", "the fixture lists no missingValue request, and no covered operation has a required argument to leave out"));
         return Ok(());
+    }
+    // The calls of a deep run have copies of their own and go together; the others share one, in turn.
+    let controls = if ctx.deep {
+        send_calls(ctx, &calls)?
+    } else {
+        calls
+            .iter()
+            .map(|call| send_call(ctx, call))
+            .collect::<Res<_>>()?
     };
-    let call = Call::new(render(&request.operation, &request.arguments));
-    let control = send_call(ctx, &call)?;
-    if !control.refused() {
-        ctx.fail_at(
-            ID,
-            &control,
-            format!(
-                "a request without a required value answered {} with stdin at end of file",
-                control.outcome_words()
-            ),
-        );
-        return Ok(());
-    }
-    if !ctx.deep {
-        return Ok(());
-    }
     let limit = ctx.cli().timeout();
-    let deadline = (control.cli().elapsed * 2 + Duration::from_secs(2)).min(limit);
-    let terminal = ctx.cli().run_on_terminal(&call.on_terminal(), deadline)?;
-    ctx.seen(&terminal);
-    match &terminal.cli().at_deadline {
-        None if terminal.refused() => {}
-        None => ctx.fail_at(ID, &terminal, format!("on a terminal it answered {}", terminal.outcome_words())),
-        Some(seen) if seen.reacted_to_eof || !seen.output.is_empty() => ctx.fail_at(
-            ID,
-            &terminal,
-            format!("on a terminal it waited for input: {:?}", String::from_utf8_lossy(&seen.output)),
-        ),
-        Some(_) => ctx.unprovided(ID, terminal.detail("ran-over-time-limit", "on a terminal it ran past the deadline without output or a reaction to end of file")),
+    for (call, control) in calls.into_iter().zip(&controls) {
+        if !control.refused() {
+            ctx.fail_at(
+                ID,
+                control,
+                format!(
+                    "a request without a required value answered {} with stdin at end of file",
+                    control.outcome_words()
+                ),
+            );
+            continue;
+        }
+        if !ctx.deep {
+            continue;
+        }
+        let deadline = (control.cli().elapsed * 2 + Duration::from_secs(2)).min(limit);
+        let terminal = ctx.cli().run_on_terminal(&call.on_terminal(), deadline)?;
+        ctx.seen(&terminal);
+        match &terminal.cli().at_deadline {
+            None if terminal.refused() => {}
+            None => ctx.fail_at(ID, &terminal, format!("on a terminal it answered {}", terminal.outcome_words())),
+            Some(seen) if seen.reacted_to_eof || !seen.output.is_empty() => ctx.fail_at(
+                ID,
+                &terminal,
+                format!("on a terminal it waited for input: {:?}", String::from_utf8_lossy(&seen.output)),
+            ),
+            Some(_) => ctx.unprovided(ID, terminal.detail("ran-over-time-limit", "on a terminal it ran past the deadline without output or a reaction to end of file")),
+        }
     }
     Ok(())
 }
@@ -895,11 +1011,13 @@ fn same_answer(a: &Answer, b: &Answer, volatile: &BTreeSet<String>) -> bool {
     })
 }
 
-/// The requests the CLI checks compare forms of: each fixture `ok` request and, for a `read` operation, its first
-/// example; never a `notRun` operation.
+/// The requests the CLI checks compare forms of, in operation id order: each fixture `ok` request and, for a `read`
+/// operation, its first example; never a `notRun` operation.
 fn compared(ctx: &Ctx<'_>) -> Vec<(String, Map<String, Value>)> {
     let mut out = Vec::new();
-    for id in ctx.operation_ids() {
+    let mut ids = ctx.operation_ids();
+    ids.sort_unstable();
+    for id in ids {
         if ctx.fixture.is_not_run(&id) {
             continue;
         }
@@ -987,69 +1105,129 @@ fn other_value(argument: &Value, value: &Value) -> Option<Value> {
     }
 }
 
+/// `arguments` of the operation `id` in a form that changes nothing: as they are for a `read` operation and a preview,
+/// else with `dryRun` where the operation declares it. `None` for a write that has no such form.
+fn changing_nothing(
+    ctx: &Ctx<'_>,
+    id: &str,
+    full: &[Value],
+    arguments: &Map<String, Value>,
+) -> Option<Map<String, Value>> {
+    let declares = |name: &str| {
+        full.iter()
+            .any(|argument| atip::catalog::name_of(argument) == name)
+    };
+    let committed = arguments.get("commit") == Some(&Value::Bool(true));
+    if ctx.effect(id) == "read" || (declares("commit") && !committed) {
+        return Some(arguments.clone());
+    }
+    declares("dryRun").then(|| {
+        let mut dry = arguments.clone();
+        dry.insert("dryRun".to_string(), Value::Bool(true));
+        dry
+    })
+}
+
+/// `argv` with `--input` holding `document`.
+fn with_input(argv: &[String], document: &Value) -> Call {
+    before_json(argv, [format!("--input={document}")])
+}
+
 /// `L1.input-conflict`: an argument given on argv and in `--input` with different values is `INPUT_CONFLICT` at its
-/// pointer, and with the same value it merges (ATIP-0034 3.2).
+/// pointer, and with the same value it merges (ATIP-0034 3.2). Every request that can give an argument twice is refused
+/// with two values. That equal values merge is the parser's: an argument of each value type shows it, in a `read` request
+/// where one gives the type, else in another that changes nothing; where no request does, the write with the smallest id
+/// shows it as it is.
 fn input_conflict(ctx: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L1.input-conflict";
-    for (id, arguments) in compared(ctx) {
+    let mut names = Vec::new();
+    let mut calls = Vec::new();
+    // Per value type: the argv, the argument and its value.
+    let mut merged = BTreeMap::new();
+    let mut written = None;
+    let mut requests = compared(ctx);
+    requests.sort_by_cached_key(|(id, _)| ctx.effect(id) != "read");
+    for (id, arguments) in requests {
         let full = ctx.arguments(&id);
-        let found = arguments.iter().find_map(|(name, value)| {
+        let still = changing_nothing(ctx, &id, &full, &arguments);
+        let Some(argv) = flag_form(&id, still.as_ref().unwrap_or(&arguments), &full) else {
+            continue;
+        };
+        let mut first = true;
+        for (name, value) in &arguments {
             if atip::step::is_control(name) {
-                return None;
+                continue;
             }
-            let argument = full
+            let Some(argument) = full
                 .iter()
-                .find(|argument| atip::catalog::name_of(argument) == name)?;
-            other_value(argument, value).map(|other| (name.clone(), value.clone(), other))
-        });
-        let Some((name, same, other)) = found else {
-            continue;
-        };
-        let Some(argv) = flag_form(&id, &arguments, &full) else {
-            continue;
-        };
-        let with_input = |value: &Value| {
-            let mut words = argv.clone();
-            let at = words
-                .iter()
-                .position(|word| word == "--json")
-                .unwrap_or(words.len());
-            words.insert(at, format!("--input={}", json!({ name.as_str(): value })));
-            Call::new(words)
-        };
-        let answers = send_calls(
-            ctx,
-            &[
-                with_input(&other),
-                with_input(&same),
-                Call::new(argv.clone()),
-            ],
-        )?;
-        if answers[0].code() != Some("INPUT_CONFLICT")
-            || answers[0].field() != Some(atip::pointer([name.as_str()]).as_str())
-        {
-            ctx.fail_at(ID, &answers[0], format!("{name} given twice with different values answered {}, not INPUT_CONFLICT at /{name}", answers[0].outcome_words()));
+                .find(|argument| atip::catalog::name_of(argument) == name)
+            else {
+                continue;
+            };
+            let Some(other) = other_value(argument, value) else {
+                continue;
+            };
+            if first {
+                first = false;
+                names.push(name.clone());
+                calls.push(with_input(&argv, &json!({ name.as_str(): other })));
+            }
+            let sample = || (argv.clone(), name.clone(), value.clone());
+            if still.is_some() {
+                let kind = atip::catalog::value_type_of(argument).to_string();
+                merged.entry(kind).or_insert_with(sample);
+            } else if written.is_none() {
+                written = Some(sample());
+            }
         }
-        if answers[1].code() == Some("INPUT_CONFLICT") || answers[1].ok() != answers[2].ok() {
+    }
+    if names.is_empty() {
+        ctx.unprovided(
+            ID,
+            Detail::new(
+                "missing-fixture-entry",
+                "no request gives a string or number argument to give twice",
+            ),
+        );
+        return Ok(());
+    }
+    if merged.is_empty() {
+        merged.extend(written.map(|sample| (String::new(), sample)));
+    }
+    // One call with `--input` and one without per request, however many of its arguments are sampled.
+    let mut samples: BTreeMap<Vec<String>, Map<String, Value>> = BTreeMap::new();
+    for (argv, name, value) in merged.into_values() {
+        samples.entry(argv).or_default().insert(name, value);
+    }
+    for (argv, document) in &samples {
+        calls.push(with_input(argv, &json!(document)));
+        calls.push(Call::new(argv.clone()));
+    }
+    let answers = send_calls(ctx, &calls)?;
+    let (refused, pairs) = answers.split_at(names.len());
+    for (name, answer) in names.iter().zip(refused) {
+        if answer.code() != Some("INPUT_CONFLICT")
+            || answer.field() != Some(atip::pointer([name.as_str()]).as_str())
+        {
+            ctx.fail_at(ID, answer, format!("{name} given twice with different values answered {}, not INPUT_CONFLICT at /{name}", answer.outcome_words()));
+        }
+    }
+    for (document, pair) in samples.values().zip(pairs.chunks_exact(2)) {
+        let (same, alone) = (&pair[0], &pair[1]);
+        if same.code() == Some("INPUT_CONFLICT") || same.ok() != alone.ok() {
+            let given: Vec<&str> = document.keys().map(String::as_str).collect();
             ctx.fail_at(
                 ID,
-                &answers[1],
+                same,
                 format!(
-                    "{name} given twice with one value answered {}, alone {}",
-                    answers[1].outcome_words(),
-                    answers[2].outcome_words()
+                    "{} given twice with one value answered {}, alone {}",
+                    given.join(", "),
+                    same.outcome_words(),
+                    alone.outcome_words()
                 ),
             );
         }
-        return Ok(());
     }
-    ctx.unprovided(
-        ID,
-        Detail::new(
-            "missing-fixture-entry",
-            "no request gives a string or number argument to give twice",
-        ),
-    );
     Ok(())
 }
 
@@ -1113,87 +1291,72 @@ fn control_in_document(ctx: &mut Ctx<'_>) -> Res<()> {
     Ok(())
 }
 
+/// The framing failures of `--input` for the operation `id`, which reads `max` bytes at most and takes a batch or none,
+/// each with its reason.
+fn framing_cases(id: &str, batch: bool, max: u64) -> Vec<(&'static str, Call)> {
+    let one = |input: &str| argv_of(id, &[input, "--json"]);
+    let piped = |bytes: Vec<u8>| argv_of(id, &["--input", "-", "--json"]).with_stdin(bytes);
+    let padding = " ".repeat(usize::try_from(max).unwrap_or(4096) + 1);
+    let long = piped(format!("{{}}{padding}").into_bytes());
+    let twice = argv_of(id, &["--input={}", "--input={}", "--json"]);
+    let mut cases = vec![
+        ("NOT_JSON", one("--input={nope")),
+        ("NOT_OBJECT", piped(b"42".to_vec())),
+        ("EMPTY", one("--input=")),
+        ("UNREADABLE", one("--input=./missing-xyz.json")),
+        ("TOO_MANY_BYTES", long),
+        ("SYNTAX", twice),
+        ("SYNTAX", one("--input")),
+    ];
+    if !batch {
+        cases.push(("BATCH_UNSUPPORTED", one("--input=[{}]")));
+    }
+    cases
+}
+
 /// `L1.input-framing`: each framing failure of `--input` is refused at `""` with its code and, when the tool gives one,
 /// its reserved reason; `--input` given twice or without a value is `SYNTAX`, the reason required (ATIP-0033 2.4,
-/// ATIP-0034 1 and 2).
+/// ATIP-0034 1 and 2). The framing is the parser's, by what an operation declares as its `input`: one operation for each
+/// pair of `batch` and `maxBytes` is sent every case, a `read` one where one declares the pair.
 fn input_framing(ctx: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L1.input-framing";
-    let Some((id, _)) = ctx
-        .covered()
-        .into_iter()
-        .find(|(id, _)| ctx.effect(id) == "read")
-    else {
+    let mut covered = ctx.covered();
+    covered.sort_by_cached_key(|(id, _)| (ctx.effect(id) != "read", id.clone()));
+    let samples: Vec<(&str, bool, u64)> = one_per(covered.iter().map(|(id, _)| {
+        let op = ctx.op(id);
+        let batch = op.is_some_and(|op| op["input"]["batch"] == true);
+        let max = op
+            .and_then(|op| op["input"]["maxBytes"].as_u64())
+            .unwrap_or(4096);
+        ((batch, max), (id.as_str(), batch, max))
+    }))
+    .collect();
+    if samples.is_empty() {
         ctx.unprovided(
             ID,
-            Detail::new("missing-fixture-entry", "no read operation has a request"),
+            Detail::new("missing-fixture-entry", "no operation has a request"),
         );
         return Ok(());
-    };
-    let op = ctx.op(&id).cloned().unwrap_or_default();
-    let max = op["input"]["maxBytes"].as_u64().unwrap_or(4096);
-    let words: Vec<String> = atip::id::words(&id).map(str::to_string).collect();
-    let call = |tail: &[String]| {
-        Call::new(
-            words
-                .iter()
-                .cloned()
-                .chain(tail.iter().cloned())
-                .chain(["--json".to_string()]),
-        )
-    };
-    let padding = " ".repeat(usize::try_from(max).unwrap_or(4096) + 1);
-    let mut cases: Vec<(Call, &str, &str)> = vec![
-        (
-            call(&["--input={nope".to_string()]),
-            "INPUT_INVALID",
-            "NOT_JSON",
-        ),
-        (
-            call(&["--input".to_string(), "-".to_string()]).with_stdin(b"42".to_vec()),
-            "INPUT_INVALID",
-            "NOT_OBJECT",
-        ),
-        (call(&["--input=".to_string()]), "INPUT_INVALID", "EMPTY"),
-        (
-            call(&["--input=./missing-xyz.json".to_string()]),
-            "INPUT_INVALID",
-            "UNREADABLE",
-        ),
-        (
-            call(&["--input".to_string(), "-".to_string()])
-                .with_stdin(format!("{{}}{padding}").into_bytes()),
-            "INPUT_TOO_LARGE",
-            "TOO_MANY_BYTES",
-        ),
-        (
-            call(&["--input={}".to_string(), "--input={}".to_string()]),
-            "INPUT_INVALID",
-            "SYNTAX",
-        ),
-        (call(&["--input".to_string()]), "INPUT_INVALID", "SYNTAX"),
-    ];
-    if op["input"]["batch"] != true {
-        cases.push((
-            call(&["--input=[{}]".to_string()]),
-            "INPUT_INVALID",
-            "BATCH_UNSUPPORTED",
-        ));
     }
-    let calls: Vec<Call> = cases.iter().map(|(call, _, _)| call.clone()).collect();
+    let (mut reasons, calls): (Vec<&str>, Vec<Call>) = samples
+        .iter()
+        .flat_map(|&(id, batch, max)| framing_cases(id, batch, max))
+        .unzip();
     let mut answers = send_calls(ctx, &calls)?;
     let limit = ctx.cli().timeout();
-    let tty = ctx.cli().run_on_terminal(
-        &call(&["--input".to_string(), "-".to_string()]).on_terminal(),
-        limit,
-    )?;
-    ctx.seen(&tty);
-    answers.push(tty);
-    cases.push((
-        Call::new(Vec::<String>::new()),
-        "INPUT_INVALID",
-        "STDIN_TTY",
-    ));
-    for ((_, code, reason), answer) in cases.into_iter().zip(answers) {
+    for &(id, ..) in &samples {
+        let call = argv_of(id, &["--input", "-", "--json"]).on_terminal();
+        let tty = ctx.cli().run_on_terminal(&call, limit)?;
+        ctx.seen(&tty);
+        answers.push(tty);
+        reasons.push("STDIN_TTY");
+    }
+    for (reason, answer) in reasons.into_iter().zip(answers) {
+        let code = if reason == "TOO_MANY_BYTES" {
+            "INPUT_TOO_LARGE"
+        } else {
+            "INPUT_INVALID"
+        };
         let reason_ok = answer.reason().is_none_or(|got| got == reason);
         // argv at fault is answered by the table of ATIP-0033 2.4: the reason is required, a finer code takes its place
         let right = if reason == "SYNTAX" {
@@ -1297,84 +1460,130 @@ fn argv_grammar(ctx: &mut Ctx<'_>) -> Res<()> {
         }
     }
     switch_again(ctx, &mut tried)?;
-    for (id, base) in ctx.covered() {
+    comma_lists(ctx, &mut tried)?;
+    if !tried {
+        ctx.set(ID, CheckResult::Unsupported);
+    }
+    Ok(())
+}
+
+/// One comma list of a covered request: the flag, its pointer and the three forms of it.
+struct CommaList {
+    flag: String,
+    pointer: String,
+    split: Call,
+    repeated: Call,
+    empty: Call,
+    /// Whether the request is in a form that changes nothing.
+    still: bool,
+}
+
+/// The comma-list half of `L1.argv-grammar`: every comma list of every covered request answers the same split on `,` and
+/// repeated, and refuses an empty piece (ATIP-0033 3.2), for each argument splits its own. The split and repeated forms
+/// run where they change nothing; another write is sent the empty piece alone, which is refused, unless no comma list
+/// has such a form: then the write with the smallest id is sent all three.
+fn comma_lists(ctx: &mut Ctx<'_>, tried: &mut bool) -> Res<()> {
+    const ID: &str = "L1.argv-grammar";
+    let mut lists = Vec::new();
+    let mut covered = ctx.covered();
+    covered.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+    for (id, base) in covered {
         let full = ctx.arguments(&id);
-        let Some(argument) = full
-            .iter()
-            .find(|argument| argument["cli"]["commaList"] == true)
-            .cloned()
-        else {
-            continue;
-        };
-        let name = atip::catalog::name_of(&argument).to_string();
-        let Some(Value::Array(values)) = valid_value(&argument, &[&base]) else {
-            continue;
-        };
-        let Some(first) = values.first().cloned() else {
-            continue;
-        };
-        tried = true;
-        let word = |value: &Value| {
-            value
-                .as_str()
-                .map_or_else(|| value.to_string(), str::to_string)
-        };
-        let mut rest = base;
-        rest.remove(&name);
-        let Some(prefix) = flag_form(&id, &rest, &full) else {
-            continue;
-        };
-        let flag = format!("--{}", atip::id::flag_name(&name));
-        let with = |tail: Vec<String>| {
-            let mut words = prefix.clone();
-            let at = words
-                .iter()
-                .position(|word| word == "--json")
-                .unwrap_or(words.len());
-            for (offset, word) in tail.into_iter().enumerate() {
-                words.insert(at + offset, word);
+        let examples = ctx.op(&id).and_then(|op| op["examples"].as_array());
+        let mut seen = vec![&base];
+        seen.extend(examples.into_iter().flatten().filter_map(Value::as_object));
+        for argument in &full {
+            if argument["cli"]["commaList"] != true {
+                continue;
             }
-            Call::new(words)
-        };
-        let calls = [
-            with(vec![format!("{flag}={},{}", word(&first), word(&first))]),
-            with(vec![
-                format!("{flag}={}", word(&first)),
-                format!("{flag}={}", word(&first)),
-            ]),
-            with(vec![format!("{flag}={},", word(&first))]),
-        ];
-        let answers = send_calls(ctx, &calls)?;
-        if !same_answer(&answers[0], &answers[1], &BTreeSet::new()) {
-            ctx.fail_at(
-                ID,
-                &answers[0],
-                format!(
-                    "{flag}=a,a answered {}, {flag}=a {flag}=a {}",
-                    answers[0].outcome_words(),
-                    answers[1].outcome_words()
-                ),
-            );
+            let Some(Value::Array(values)) = valid_value(argument, &seen) else {
+                continue;
+            };
+            let Some(first) = values.first() else {
+                continue;
+            };
+            let piece = first
+                .as_str()
+                .map_or_else(|| first.to_string(), str::to_string);
+            let name = atip::catalog::name_of(argument);
+            let mut rest = base.clone();
+            rest.remove(name);
+            let still = changing_nothing(ctx, &id, &full, &rest);
+            let Some(prefix) = flag_form(&id, still.as_ref().unwrap_or(&rest), &full) else {
+                continue;
+            };
+            let flag = flag_of(argument);
+            let one = format!("{flag}={piece}");
+            lists.push(CommaList {
+                split: before_json(&prefix, [format!("{one},{piece}")]),
+                repeated: before_json(&prefix, [one.clone(), one.clone()]),
+                empty: before_json(&prefix, [format!("{one},")]),
+                pointer: atip::pointer([name]),
+                still: still.is_some(),
+                flag,
+            });
         }
-        let pointer = atip::pointer([name.as_str()]);
-        if !answers[2].refused()
-            || !answers[2]
+    }
+    *tried |= !lists.is_empty();
+    let one_write = lists.iter().all(|list| !list.still);
+    let paired: Vec<&CommaList> = lists
+        .iter()
+        .enumerate()
+        .filter(|(at, list)| list.still || (one_write && *at == 0))
+        .map(|(_, list)| list)
+        .collect();
+    let mut calls: Vec<Call> = lists.iter().map(|list| list.empty.clone()).collect();
+    for list in &paired {
+        calls.extend([list.split.clone(), list.repeated.clone()]);
+    }
+    let answers = send_calls(ctx, &calls)?;
+    let (empties, pairs) = answers.split_at(lists.len());
+    for (list, answer) in lists.iter().zip(empties) {
+        if !answer.refused()
+            || !answer
                 .field()
-                .is_some_and(|field| field.starts_with(&pointer))
+                .is_some_and(|field| field.starts_with(&list.pointer))
         {
             ctx.fail_at(
                 ID,
-                &answers[2],
+                answer,
                 format!(
-                    "an empty piece of {flag} answered {}, not a refusal at {pointer}",
-                    answers[2].outcome_words()
+                    "an empty piece of {} answered {}, not a refusal at {}",
+                    list.flag,
+                    answer.outcome_words(),
+                    list.pointer
                 ),
             );
         }
-        break;
     }
-    if !tried {
-        ctx.set(ID, CheckResult::Unsupported);
+    for (list, pair) in paired.into_iter().zip(pairs.chunks_exact(2)) {
+        let (split, repeated) = (&pair[0], &pair[1]);
+        if same_answer(split, repeated, &BTreeSet::new()) {
+            continue;
+        }
+        // What differs between two runs of the split form is left out, a clock reading say.
+        let mut volatile = BTreeSet::new();
+        if list.still {
+            let again = send_calls(ctx, std::slice::from_ref(&list.split))?.remove(0);
+            differences(
+                split.data().unwrap_or(&Value::Null),
+                again.data().unwrap_or(&Value::Null),
+                "",
+                &mut volatile,
+            );
+        }
+        if !same_answer(split, repeated, &volatile) {
+            let flag = &list.flag;
+            ctx.fail_at(
+                ID,
+                split,
+                format!(
+                    "{flag}=a,a answered {}, {flag}=a {flag}=a {}",
+                    split.outcome_words(),
+                    repeated.outcome_words()
+                ),
+            );
+        }
     }
     Ok(())
 }

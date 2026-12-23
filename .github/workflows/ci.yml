@@ -1,6 +1,7 @@
 name: CI
 
-# One job per OS, the same steps `just ci` runs locally, in the same order:
+# One job per OS, the steps `just ci` runs locally, in the same order. macOS runs clippy and the tests; the other steps read
+# files or cargo's graph and answer the same on every system, so ubuntu alone runs them:
 #   scripts/validate.sh                      the examples against the schemas, the spec's cross-references, the rules of ATIP-0000 11
 #                                            over spec/ (against SPECS_BASE), the schema files against their declarations
 #                                            (scripts/schemas.ts), the plan digest vectors and the Rust column of the pattern
@@ -11,7 +12,7 @@ name: CI
 #                                            then `atip` alone without its `validate` feature
 #   scripts/check_no_jsonschema.sh           cargo tree: `atip`'s default features and `atip-probe` pull no jsonschema
 #   cargo test --workspace                   the `atip` crate and the checker, with its fake tool
-# and, on ubuntu only, one step `just ci` leaves out (`just package` runs it):
+# and, in the job of `cargo deny`, one step `just ci` leaves out (`just package` runs it):
 #   cargo package -p atip -p atip-check      the two published crates package and build from their own files alone (what
 #                                            publish-crate.yml and publish-check.yml publish). Packaged together, cargo
 #                                            verifies `atip-check` against the `atip` it has just packaged, put in a
@@ -98,16 +99,20 @@ jobs:
       - name: cargo fetch --locked
         run: cargo fetch --locked
 
+      # what reads only files and answers the same on every system runs on Linux alone
       - name: scripts/validate.sh
+        if: runner.os == 'Linux'
         env:
           # the commit the change is merged onto: the base branch's head of a pull request, the previous head of main on a push
           SPECS_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: scripts/validate.sh
 
       - name: scripts/check_visibility.sh
+        if: runner.os == 'Linux'
         run: scripts/check_visibility.sh
 
       - name: cargo fmt --check
+        if: runner.os == 'Linux'
         run: cargo fmt --all --check
 
       - name: cargo clippy
@@ -117,14 +122,11 @@ jobs:
         run: cargo clippy -p atip --lib --locked -- -D warnings
 
       - name: scripts/check_no_jsonschema.sh
+        if: runner.os == 'Linux'
         run: scripts/check_no_jsonschema.sh
 
       - name: cargo test --workspace
         run: cargo test --workspace --locked
-
-      - name: cargo package (the published crates)
-        if: runner.os == 'Linux'
-        run: cargo package -p atip -p atip-check --locked --target-dir "$RUNNER_TEMP/cargo-package"
 
   deny:
     name: cargo deny
@@ -161,6 +163,10 @@ jobs:
 
       - name: cargo deny --locked check
         run: PATH="$HOME/.cargo/bin:$PATH" cargo deny --locked check
+
+      # here and not in the first job, which is the longest: it builds into a directory of its own, so no cache there helps it
+      - name: cargo package (the published crates)
+        run: cargo package -p atip -p atip-check --locked --target-dir "$RUNNER_TEMP/cargo-package"
 
   msrv:
     name: atip on its rust-version
