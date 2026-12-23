@@ -68,7 +68,10 @@ fn normalize_for_parity(id: &str, operation: &Value, filled: bool, unshown: bool
 /// An operation document without the argument `name`, in its arguments and its examples.
 fn without_argument(operation: &mut Map<String, Value>, name: &str) {
     if let Some(arguments) = operation.get_mut("arguments").and_then(Value::as_array_mut) {
-        arguments.retain(|argument| atip::catalog::name_of(argument) != name);
+        // an entry is an argument object, or the name of a shared or reserved one
+        arguments.retain(|argument| {
+            argument.as_str() != Some(name) && atip::catalog::name_of(argument) != name
+        });
         if arguments.is_empty() {
             operation.remove("arguments");
         }

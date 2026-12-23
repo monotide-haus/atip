@@ -1817,6 +1817,16 @@ fn hides_digest() -> bool {
     seeded("digestHidden") && matches!(SERVING.get(), Some(Serving::Mcp))
 }
 
+/// Where the notes lie. The MCP server of `digestHidden` keeps them beside the directory it runs in: its catalog names
+/// no place for them (ATIP-0025 2.1), so a file it wrote under that directory would be an effect of the preview.
+fn note_dir() -> PathBuf {
+    if hides_digest() {
+        Path::new("..").join(notes())
+    } else {
+        PathBuf::from(notes())
+    }
+}
+
 /// The note of the plan of `below` shown to the party `FAKE_SESSION` names; `None` where nothing is remembered. No server
 /// of the fake tool is told a party but the MCP server of `digestHidden`.
 fn note_of(below: u64) -> Option<PathBuf> {
@@ -1833,7 +1843,7 @@ fn note_of(below: u64) -> Option<PathBuf> {
     } else {
         party
     };
-    Some(Path::new(notes()).join(format!("{party}-{below}")))
+    Some(note_dir().join(format!("{party}-{below}")))
 }
 
 fn purge(request: &atip::input::Request) -> Reply {
@@ -1948,7 +1958,7 @@ fn purge(request: &atip::input::Request) -> Reply {
     if let Some(note) = note {
         // without a repository there is no `.git/` to hold a note, and the step keeps the digest (ATIP-0041 1.6)
         let written = (!seeded("notesUnderGit") || Path::new(".git").is_dir())
-            && std::fs::create_dir_all(notes())
+            && std::fs::create_dir_all(note_dir())
                 .and_then(|()| std::fs::write(note, digest.as_str()))
                 .is_ok();
         if written && !seeded("digestInStep") {

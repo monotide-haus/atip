@@ -35,7 +35,10 @@ fn hide_digest(catalog: &mut Catalog) {
         .and_then(Value::as_object_mut)
     {
         if let Some(arguments) = operation.get_mut("arguments").and_then(Value::as_array_mut) {
-            arguments.retain(|argument| atip::catalog::name_of(argument) != DIGEST);
+            // an entry is an argument object, or the name of a reserved one
+            arguments.retain(|argument| {
+                argument.as_str() != Some(DIGEST) && atip::catalog::name_of(argument) != DIGEST
+            });
         }
         if let Some(constraints) = operation
             .get_mut("constraints")
