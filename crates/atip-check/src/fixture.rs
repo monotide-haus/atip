@@ -218,6 +218,8 @@ struct File {
     #[serde(default)]
     warnings: Option<Vec<String>>,
     #[serde(default)]
+    key_store: Vec<String>,
+    #[serde(default)]
     operations: BTreeMap<String, Entries>,
     #[serde(default)]
     search: Vec<Search>,
@@ -242,6 +244,9 @@ pub struct Fixture {
     pub registry: Registry,
     /// The fixture's copy of the warning registry's codes, with a listed registry.
     pub warnings: Option<Vec<String>>,
+    /// Paths of the files that hold the tool's idempotency keys (`crate::glob`): a refused request that gave a key may
+    /// change their bytes, since it reserves the key and frees it again (ATIP-0043 1 step 8).
+    pub key_store: Vec<String>,
     pub operations: BTreeMap<String, Entries>,
     pub search: Vec<Search>,
     /// How to start the tool as a server, per binding: what the HTTP and MCP drivers need.
@@ -260,6 +265,7 @@ impl Fixture {
             not_run: Vec::new(),
             registry: Registry::Absent,
             warnings: None,
+            key_store: Vec::new(),
             operations: BTreeMap::new(),
             search: Vec::new(),
             serve: Serve::default(),
@@ -430,6 +436,7 @@ impl Fixture {
             not_run: file.not_run,
             registry,
             warnings: file.warnings,
+            key_store: file.key_store,
             operations: file.operations,
             search: file.search,
             serve: file.serve,

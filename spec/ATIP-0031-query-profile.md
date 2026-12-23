@@ -1,15 +1,18 @@
 ---
 id: ATIP-0031
 title: Query profile
-status: draft
+status: candidate
 requirement: optional
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0029@1.0, ATIP-0020@1.0, ATIP-0028@2.1, ATIP-0022@1.0]
+depends: [ATIP-0029@1.1, ATIP-0020@1.1, ATIP-0028@2.2, ATIP-0022@1.2]
 registers: [reasons, reserved-arguments]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how a caller filters and sorts a collection, moved from the core and Annexes Q and S without a change of rule"}
+  - {rev: "1.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0031: Query profile

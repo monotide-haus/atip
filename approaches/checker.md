@@ -285,10 +285,14 @@ The level is the one claimed, else the lower of the two trees'. The report reads
 The checker snapshots the request's directory and `HOME` (path, size, SHA-256 of every file) before and after it, and
 asks the fixture's `probe` request for remote state when there is one. A file of a copy is not read again when it has
 the template's size and modification time and neither it nor a directory above it changed since the copy was made.
-Snapshots count files only. An `allowedEffects` pattern is a path relative to the directory (a leading `./` allowed) or,
+Snapshots count files only. An `allowedEffects` or `keyStore` pattern is a path relative to the directory (a leading `./` allowed) or,
 written `~/…`, to `HOME`; `*` matches within one segment, `**` across segments, `?` one character other than `/`.
 
-- A **refusal** changes nothing: `L0.refusal-effects`, from L0 (ATIP-0024 1.1, ATIP-0008 2).
+- A **refusal** changes nothing: `L0.refusal-effects`, from L0 (ATIP-0024 1.1, ATIP-0008 2). The one exception is a request
+  that gave an `idempotencyKey`: it may have reserved the key and freed it again (ATIP-0043 1 step 8), so the files
+  `keyStore` lists may change. A dry run and a preview reserve no key, and a key refused as a conflict was not reserved, so none of
+  these is excepted. A tool that keeps its keys in the database of its data lists that database; the same refusal without a key is
+  still compared byte for byte.
 - `schema` changes nothing: `L1.no-state`. `skills.list` and `skills.get` change nothing: `L2.skills`.
 - A **preview** changes nothing: `L2.destructive-preview`. A `dryRun` changes nothing: `L2.dry-run`. `--help` and
   `--version` change nothing, and a successful `read` changes only what its `allowedEffects` lists when its document
@@ -358,6 +362,7 @@ which the driver renders for its binding:
 | `serve.mcp` | How the MCP driver starts the tool as an MCP server over stdio (§3.5): `argv` after the binary and `env`. Required on MCP. |
 | `registry` | `"from-schema"` (the tool's `schema` registries, compared with nothing) or a list of `{code, refused, retryable, reasons?}` the tool's registry must equal. |
 | `warnings` | The warning codes the tool registers, when it answers no warning registry. |
+| `keyStore` | Paths of the files that hold the tool's idempotency keys, in the patterns of §4: a refused request that gave an `idempotencyKey` may change them (`L0.refusal-effects`). |
 | `operations.<id>.ok` | Requests that succeed in the fixture state. `L2.stream-resume` resumes the first of a stream operation that declares `cursor`. |
 | `operations.<id>.missingValue` | Requests that leave a required value out (`L0.no-prompt`). |
 | `operations.<id>.paged` | Requests that answer `meta.page.nextCursor` in the fixture state (`L1.paging`). |
@@ -395,7 +400,7 @@ only".
 | L0.answers | M | D | Outcome | every answer keeps the rules of `envelope_problems` that need only the envelope and its request, with no catalog: `meta.operation` present once an operation resolved, absent on a refusal of authentication or of an unknown operation, no `retryAfter` on an error that is not retryable | ATIP-0001 1.5; ATIP-0002 1.1 |
 | L0.registry | M | I | Registry | the tool answers its registries (or the fixture lists one), each row is valid, a listed fixture registry equals the tool's, and every emitted code, reason and warning is registered | ATIP-0002 5, ATIP-0003 1, ATIP-0002 6 |
 | L0.error-field | M | D | Outcome | A framing failure names the document as a whole (`""`); on MCP a `NOT_OBJECT` names `/arguments`, and on the CLI a batch element that is not an object (the first of the request's batch) names `/<index>`. Any other `error.field` resolves in the request's input document. A tool that answers no tree is judged on the framing pointers and on core codes whose reason is not `INVALID_VALUE`, `CONSTRAINT`, `MISSING_ARGUMENT` or `UNKNOWN_ARGUMENT`, and not on codes of its own. Those are skipped because the request the checker holds need not carry the pointer: `CONSTRAINT` and `MISSING_ARGUMENT` name an argument to add; `INVALID_VALUE` may name a value filled from the environment or a default; `UNKNOWN_ARGUMENT` names an argument that is in the call, which the checker's request cannot carry; only the declared arguments say which. With a tree, `error.field` is judged for every code, but a pointer that names an argument to add on a constraint refusal is `L1.error-field`'s | ATIP-0002 1.1, 4.3 |
-| L0.refusal-effects | M | D | Outcome | a refusal changes nothing in the directory, `HOME` or the probe's report | ATIP-0002 3.1 |
+| L0.refusal-effects | M | D | Outcome | a refusal changes nothing in the directory, `HOME` or the probe's report; one of a request with an `idempotencyKey` may change the files `keyStore` lists | ATIP-0002 3.1 |
 | L0.no-echo | M | D | Outcome | the refusal of a probe the checker sends to break the input rules (an unknown key, a wrong type, a missing argument), in `error` or in an item of `error.details`, carries no `received`: the framework answers it and repeats no value the caller sent (a tool's own refusal is never judged and may carry it) | ATIP-0006 1.1 |
 | L0.unknown-operation | M | I | Outcome | an unknown id is `OPERATION_NOT_FOUND` with a non-empty `expected`, no `meta.operation`, no `field`, `meta.schemaVersion` `1.0` | ATIP-0002 4.1; ATIP-0001 1.5, 1.7; ATIP-0002 1.1 |
 | L0.bare | M | I | Outcome | a request naming no operation is `OPERATION_REQUIRED` with a non-empty `expected` (not on MCP, which has no bare request: `L1.mcp-resolution`) | ATIP-0002 4.1 |

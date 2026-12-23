@@ -1,11 +1,13 @@
 ---
 id: ATIP-0052
 title: Derived OpenAPI document
-status: draft
+status: candidate
 requirement: mandatory
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0004@3.1, ATIP-0025@1.1, ATIP-0038@3.3]
+depends: [ATIP-0004@3.2, ATIP-0025@1.2, ATIP-0038@3.4]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: the OpenAPI 3.2.1 document derived from the HTTP catalog, and how a client finds it, moved from the HTTP binding without a change of rule"}
@@ -13,6 +15,7 @@ revisions:
   - {rev: "2.1", date: "2026-12-05", class: minor, author: atip-COL, reviewer: Pr86Review, summary: "1.1 item 5: a tool whose client is generated from the derived document SHOULD keep its own operation schemas free of the keywords a generator cannot type (not, patternProperties, propertyNames in a union, multi-type type arrays, enum of objects or arrays); a checker names each one (issue #83 follow-up)"}
   - {rev: "3.0", date: "2026-12-06", class: major, author: atip-COL, reviewer: Pr86Review, summary: "1.1 item 5: the derived document marks its selector unions so that a generated client reads a selector value a later minor adds: a oneOf whose arms are selected by a string member carries a discriminator with a default arm (Unknown, which allows only a selector no arm names, so the arms stay exclusive); enums stay closed and typed and a note names the generator options that keep unknown enum values open; the StreamItem arms are titled; the served document of an existing tool no longer equals the derivation (L1.http-openapi), so a major"}
   - {rev: "3.1", date: "2026-12-10", class: minor, author: atip-COL, reviewer: ReplayedDocsReview, summary: "1.2: a replayed credential answers `401` on the discovery routes too (ATIP-0038 Table T10 step 1)"}
+  - {rev: "3.2", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0052: Derived OpenAPI document

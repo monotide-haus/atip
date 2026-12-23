@@ -1,15 +1,18 @@
 ---
 id: ATIP-0016
 title: HTTP caching
-status: draft
+status: candidate
 requirement: mandatory
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0014@2.0]
+depends: [ATIP-0014@2.2]
 registers: [http-status]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L0
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: which `Cache-Control`, `ETag` and `304` behaviour each HTTP response has, moved from the HTTP binding without a change of rule"}
+  - {rev: "1.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0016: HTTP caching

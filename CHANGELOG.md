@@ -3,14 +3,44 @@
 What each version of the contract, the Rust crates and the TypeScript package changed, newest first. Unreleased
 versions are at the top.
 
-## TypeScript 0.14.0 (unreleased)
+## The minor 2.0 of the contract (unreleased)
+
+- **The 55 specifications of `atip/2` and the grammar ATIP-0000 are `candidate`, and the minor `2.0` is a closed list
+  (ATIP-0004 5.3, D70).** Nothing changes for a tool: `meta.contractVersion` stays `"2.0"`, and no rule is new. A conformance
+  claim may now cite the specifications. From here on, a new MUST that a conforming tool can fail needs `atip/3`. An
+  addition, and a MUST that binds only documents declaring `2.1`, need `2.1`. The text of `2.0` is at the tag `v2.0`.
+- **A minor may correct a sentence that contradicts another of the minor before it, or that no tool can meet (ATIP-0004 2.1).**
+  Every tool that passes the checks of that minor has to pass them still.
+- **The gate of `candidate` asks for a check for every MUST, or the reason why no program can judge it (ATIP-0000 4.1).**
+- **The `Location` of a `201` identifies the created item, whether or not the collection declares a `get` (ATIP-0014 2,
+  issue #248).** Tools already answer so. A caller looks for `get` in the catalog before it reads that URL.
+- **Reserving an idempotency key that the refusal frees again is not an effect (ATIP-0008 2.1, issue #250).** ATIP-0043 already
+  asks a tool to do so.
+- **The class in `idempotency` is that of the work itself, as if the operation took no `idempotencyKey` (ATIP-0008 3.1).** The
+  sentence could be read both ways for an operation whose key is optional. Such an operation is `appends` when its repeat
+  creates another record, since a caller may repeat a `replay-safe` operation without a key, and the TypeScript client
+  marks its lost call `retryable`. ATIP-0043 1 step 5 already told a keyed operation that is not `replay-safe` apart. The
+  reference tool had `deploys.create` wrong and now declares `appends`.
+- The rows of the nine registries are `beta`.
+
+## Checker atip-check 0.17.0 (unreleased)
+
+- **New fixture key `keyStore`: the files that hold the tool's idempotency keys (issue #250).** A refused request that gave a
+  key reserves it and frees it again, which changes the bytes of a database file and nothing it holds.
+  `L0.refusal-effects` failed such a tool. It now accepts a change of the listed files after a refusal of a request with a
+  key, unless it is a dry run or a preview, or the refusal is
+  `IDEMPOTENCY_KEY_CONFLICT`. Any other refusal, and any other file, is judged as before.
+- **`L1.input-missing` over HTTP and MCP leaves out a required argument whose `cli.env` the fixture's `env` sets.** Only a
+  command line fills an argument from the environment (ATIP-0034 3.2), so 0.16.1 passed over a fault there.
+
+## TypeScript 0.14.0 (2026-12-23)
 
 - **`mcpHandler` takes the tool's own lines for the server's `instructions` (issue #254).** The new option
   `instructions` is put after the library's first line, which still points at `schema`. A tool that rewrote the answer to
   `server/discover` can drop that code. The crate needs no option: `discover_result` returns the value, and a tool adds
   its lines to `instructions` there.
 
-## Checker atip-check 0.16.1 (unreleased)
+## Checker atip-check 0.16.1 (2026-12-23)
 
 - **Six command line checks no longer stop at the first request they can judge (issue #247).** `L0.no-prompt`,
   `L1.input-conflict`, `L1.input-framing`, the comma lists of `L1.argv-grammar`, `L1.malformed-argv` and `L1.argv-order`

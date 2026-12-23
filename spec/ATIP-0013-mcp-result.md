@@ -1,15 +1,18 @@
 ---
 id: ATIP-0013
 title: MCP result
-status: draft
+status: candidate
 requirement: mandatory
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0012@2.0, ATIP-0002@4.0]
+depends: [ATIP-0012@2.1, ATIP-0002@4.1]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L0
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how a `tools/call` result carries the envelope and signals the outcome in `isError`, moved from the MCP binding without a change of rule"}
   - {rev: "2.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D65-four-level-rows.md, summary: "the result of `tools/call` is mapped for any tool, not only an umbrella tool; the error for a tool name that is none of the three umbrella tools says \"At L1\""}
+  - {rev: "2.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0013: MCP result

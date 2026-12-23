@@ -1,12 +1,14 @@
 ---
 id: ATIP-0002
 title: Errors
-status: draft
+status: candidate
 requirement: mandatory
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0001@3.0]
+depends: [ATIP-0001@3.1]
 registers: [catalog-rules, conditions, core-codes, meta-members]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L0
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: errors, moved from the core without a change of rule"}
@@ -15,6 +17,7 @@ revisions:
   - {rev: "3.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Pr86Review, summary: "`received` is only for a tool's own refusal of a value it knows holds no secret; the refusals of input validation, framing and the binding carry none (ATIP-0006 1.1)"}
   - {rev: "3.1", date: "2026-12-10", class: minor, author: atip-COL, reviewer: Issue164Review, summary: "4.3: the reserved reason REPLAYED of AUTHENTICATION_REQUIRED, for a credential that was valid once and is presented again; it is answered as INVALID and EXPIRED are (issue #164)"}
   - {rev: "4.0", date: "2026-12-22", class: major, author: atip-COL, reviewer: BriefReview, summary: "`INPUT_CONFLICT` is between argv and `--input`; an option given twice on argv is malformed (ATIP-0033 2.4)"}
+  - {rev: "4.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0002: Errors

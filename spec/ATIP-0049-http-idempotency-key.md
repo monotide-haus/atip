@@ -1,14 +1,17 @@
 ---
 id: ATIP-0049
 title: HTTP Idempotency-Key header
-status: draft
+status: candidate
 requirement: optional
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0038@3.3, ATIP-0043@4.0]
+depends: [ATIP-0038@3.4, ATIP-0043@5.1]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L2
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how `idempotencyKey` travels in the `Idempotency-Key` header and what a server answers when it is malformed, moved from the HTTP binding without a change of rule"}
+  - {rev: "1.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0049: HTTP Idempotency-Key header

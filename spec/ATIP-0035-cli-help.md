@@ -1,17 +1,20 @@
 ---
 id: ATIP-0035
 title: CLI help and discovery
-status: draft
+status: candidate
 requirement: mandatory
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0033@3.0, ATIP-0021@1.1, ATIP-0046@1.0]
+depends: [ATIP-0033@3.1, ATIP-0021@1.2, ATIP-0046@1.1]
 registers: [cli-flags]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: what `--help` and `--version` do and how the command line points an agent at `schema` and at the guides, moved from the CLI binding without a change of rule"}
   - {rev: "2.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D63-level-is-per-sentence.md, summary: "what `skills get` and `skills list` print, and that a fenced command line of a guide parses, say \"At L2\": the guide is of level L2"}
   - {rev: "3.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: CoverageReview, summary: "1.3: that help names no `schema` the tool lacks binds at L0; at L1 every tool has `schema`"}
+  - {rev: "3.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0035: CLI help and discovery

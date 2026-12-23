@@ -1,12 +1,14 @@
 ---
 id: ATIP-0038
 title: HTTP request order
-status: draft
+status: candidate
 requirement: mandatory
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0037@4.0, ATIP-0009@2.0]
+depends: [ATIP-0037@4.1, ATIP-0009@2.1]
 registers: [reasons]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L0
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: the order in which a server judges an HTTP request and the answer of each framing failure, moved from the HTTP binding without a change of rule"}
@@ -15,6 +17,7 @@ revisions:
   - {rev: "3.1", date: "2026-12-05", class: minor, author: atip-COL, reviewer: Pr86Review, summary: "2.1: a server MAY bound the total time from the start of a request to the end of its body; a body not complete in time is refused with 408 Request Timeout, INPUT_INVALID with the reserved reason BODY_TIMEOUT, and the connection is closed (a slow-body defence)"}
   - {rev: "3.2", date: "2026-12-05", class: minor, author: atip-COL, reviewer: Pr86Review, summary: "1.4: a credential the server cannot judge because something the judgement needs is unavailable is answered at step 1 with a registered failure whose code's condition is UNAVAILABLE, with that code's status and without meta.operation, and the request does not proceed as one without a caller"}
   - {rev: "3.3", date: "2026-12-10", class: minor, author: atip-COL, reviewer: Issue164Review, summary: "ATIP-0038 Table T10 step 1, 1.4: a credential presented again after it was valid once is refused at step 1 with reason REPLAYED, as an invalid or expired one is (ATIP-0002 4.3; issue #164)"}
+  - {rev: "3.4", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0038: HTTP request order

@@ -1,16 +1,19 @@
 ---
 id: ATIP-0025
 title: Binding projection
-status: draft
+status: candidate
 requirement: mandatory
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0022@1.0]
+depends: [ATIP-0022@1.2]
 registers: [catalog-rules, unknown-values]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: what may differ between two bindings of one tool, moved from the core, the HTTP and MCP bindings and Annex S without a change of rule"}
   - {rev: "1.1", date: "2026-12-22", class: minor, author: atip-COL, reviewer: PendingReview, summary: "exempt built-in `schema` operation `examples` from cross-binding catalog parity because each binding's examples name operations and collections reachable on that binding (issue #200)"}
+  - {rev: "1.2", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0025: Binding projection

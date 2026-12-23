@@ -1,12 +1,14 @@
 ---
 id: ATIP-0043
 title: Idempotency keys
-status: draft
+status: candidate
 requirement: optional
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0007@1.1, ATIP-0021@1.1, ATIP-0022@1.0]
+depends: [ATIP-0007@1.2, ATIP-0021@1.2, ATIP-0022@1.2]
 registers: [core-codes, reserved-arguments]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L2
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how a caller makes a write safe to repeat with a key of its own: `idempotencyKey`, moved from the core without a change of rule"}
@@ -14,6 +16,7 @@ revisions:
   - {rev: "3.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: DryRunKeyReview, summary: "1 step 7: a request that changes nothing, a dry run or a preview, neither reserves its key nor is compared with it (issue #223)"}
   - {rev: "4.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: RefusedKeyReview, summary: "1 step 8: a refused request leaves its key as it found it: a key it reserved is free again, and a key whose outcome is unknown stays reserved (issue #235)"}
   - {rev: "5.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: CoverageReview, summary: "1 step 5: that no new key starts the same work while the outcome is unknown binds the caller; a tool cannot tell that two keys mean the same work"}
+  - {rev: "5.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0043: Idempotency keys

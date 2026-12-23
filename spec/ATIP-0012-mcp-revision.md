@@ -1,15 +1,18 @@
 ---
 id: ATIP-0012
 title: MCP revision
-status: draft
+status: candidate
 requirement: mandatory
 binds: [tool]
 wire: atip/2
 depends: []
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L0
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: the MCP revision, the protocol fields of every request and `server/discover`, moved from the MCP binding without a change of rule"}
   - {rev: "2.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D65-four-level-rows.md, summary: "an MCP server at L0 maps results and framing failures, answers `tools/call` with the envelope and answers `server/discover`; the `instructions` and `capabilities.tools` of its result, `tools/list` and the umbrella tools are L1"}
+  - {rev: "2.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0012: MCP revision

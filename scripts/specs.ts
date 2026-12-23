@@ -24,8 +24,8 @@
 //       and "At L2"; a body names a level in a phrase and in no other words, outside code
 //   X7  the coverage file (spec/coverage.json): each of its rows names a specification, a section and a sentence of it (`text`),
 //       with the checker rules (`checks`) and the test files (`tests`) that judge the sentence, what they do not reach (`gap`) or
-//       why no program can judge it (`reason`). Every sentence with MUST or MUST NOT of a specification whose wire is not `none`
-//       and that is not `withdrawn`, a `draft` included, has a row that quotes it. A passing run prints how many rows are judged
+//       why no program can judge it (`reason`). Every sentence with MUST or MUST NOT of a specification that is not `withdrawn`,
+//       a `draft` included, has a row that quotes it. A passing run prints how many rows are judged
 //       whole (a check or a test and no `gap`), in part (a `gap`) and carry only a `reason`
 //
 // The sentences X7 reads. The body is cut into blocks: a paragraph, a heading, a list item and a numbered item each begin one, a
@@ -768,7 +768,7 @@ const checkCoverage = (head: Root, specs: Spec[], bad: (where: string, text: str
     else reasoned++
   }
   for (const [id, { spec, sentences }] of read) {
-    if (asString(spec.header["wire"]) === "none" || statusOf(spec) === "withdrawn") continue
+    if (statusOf(spec) === "withdrawn") continue
     for (const { place, text, musts } of sentences) {
       const held = quotes.get(`${id} ${place}`) ?? []
       const missed = musts.filter((at) => !held.some((q) => q.includes(text) || [...text.matchAll(new RegExp(RegExp.escape(q), "g"))].some((m) => m.index <= at && at < m.index + q.length)))

@@ -32,6 +32,8 @@ waive:
 
 # Answer an undeclared failure as a defect, take a nested object argument from its schema, and bind a key to the document sent
 
+Source: spec/ATIP-0022-catalog.md#5-operation, spec/ATIP-0020-argument-domains.md#2-keywords, spec/ATIP-0043-idempotency-keys.md#1-idempotency-keys-idempotencykey; issues monotide-haus/atip#205 and monotide-haus/atip#211.
+
 ## Intent
 
 `@monotide/atip` leaves two things to the tool author (monotide-haus/atip#205), and a defect blocks the second (#211).

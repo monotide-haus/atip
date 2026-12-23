@@ -1,16 +1,19 @@
 ---
 id: ATIP-0021
 title: Steps
-status: draft
+status: candidate
 requirement: mandatory
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0019@4.0, ATIP-0006@2.0]
+depends: [ATIP-0019@4.1, ATIP-0006@2.1]
 registers: [meta-members]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: steps in `meta.next` and hints in `error.hint`, moved from the core without a change of rule"}
   - {rev: "1.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: BriefReview, summary: "2.1: a binding may except the hint of a refusal it makes before the arguments are read"}
+  - {rev: "1.2", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0021: Steps

@@ -1,16 +1,19 @@
 ---
 id: ATIP-0015
 title: HTTP problem details
-status: draft
+status: candidate
 requirement: mandatory
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0014@2.0, ATIP-0016@1.0, ATIP-0022@1.0]
+depends: [ATIP-0014@2.2, ATIP-0016@1.1, ATIP-0022@1.2]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L0
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how a failure travels as an RFC 9457 problem object that carries the envelope, moved from the HTTP binding without a change of rule"}
   - {rev: "2.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D65-four-level-rows.md, summary: "the server MUST serve the registry entry of a code at its `type` URL from L1; at L0 it SHOULD"}
   - {rev: "2.1", date: "2026-12-11", class: minor, author: atip-COL, reviewer: Issue167Review, summary: "2.1 says why an unknown CODE is 422 and not 404 (the route is the schema call); the title row asks for a meaning of one short sentence"}
+  - {rev: "2.2", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0015: HTTP problem details

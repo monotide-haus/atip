@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use atip::catalog::RESERVED_ARGUMENTS;
 use atip::schema::Shape;
@@ -12,6 +12,7 @@ use atip::schema::Shape;
 use super::{Ctx, Known};
 use crate::driver::{Answer, Transport};
 use crate::fixture::Registry;
+use crate::glob;
 use crate::report::Detail;
 
 /// Runs the checks of this module over every answer of the run.
@@ -520,23 +521,50 @@ pub fn no_echo(ctx: &mut Ctx<'_>, answer: &Answer) {
 }
 
 /// `L0.refusal-effects`: a refusal changed nothing in the directory and `HOME`, nor the remote state the probe reports
-/// (ATIP-0024 1.1, ATIP-0008 2).
+/// (ATIP-0024 1.1, ATIP-0008 2). A request that gave an idempotency key may have reserved it and freed it again, which can
+/// change the files the fixture's `keyStore` lists (ATIP-0043 1 step 8); a key refused as a conflict was not reserved.
 fn refusal_effects(ctx: &mut Ctx<'_>, answer: &Answer) {
     let refused = answer.refused() || answer.signals_refusal();
     if !refused {
         return;
     }
-    if !answer.changes.is_empty() {
+    let destructive = answer
+        .operation
+        .as_deref()
+        .is_some_and(|id| ctx.effect(id) == "destructive");
+    let keyed = answer.code() != Some("IDEMPOTENCY_KEY_CONFLICT")
+        && (reserves_key(&answer.arguments, destructive)
+            || answer
+                .batch
+                .iter()
+                .flatten()
+                .filter_map(Value::as_object)
+                .any(|element| reserves_key(element, destructive)));
+    let store = &ctx.fixture.key_store;
+    let changes: Vec<&str> = answer
+        .changes
+        .iter()
+        .filter(|path| !(keyed && store.iter().any(|pattern| glob::matches(pattern, path))))
+        .map(String::as_str)
+        .collect();
+    if !changes.is_empty() {
         ctx.fail_at(
             "L0.refusal-effects",
             answer,
             format!(
                 "the refusal {} changed {}",
                 answer.outcome_words(),
-                answer.changes.join(", ")
+                changes.join(", ")
             ),
         );
     }
+}
+
+/// Whether a request with `arguments` reserves an idempotency key: it gives one and is neither a dry run nor the preview
+/// of a `destructive` operation (ATIP-0043 1 step 7).
+fn reserves_key(arguments: &Map<String, Value>, destructive: bool) -> bool {
+    let set = |name: &str| arguments.get(name) == Some(&Value::Bool(true));
+    arguments.contains_key("idempotencyKey") && !set("dryRun") && (!destructive || set("commit"))
 }
 
 /// `L1.constraints`, over every answer: a refusal that says a constraint is broken comes from an operation whose
@@ -690,7 +718,25 @@ fn rules(ctx: &mut Ctx<'_>, answer: &Answer) {
 mod tests {
     use serde_json::json;
 
-    use super::{echoes, is_compact, route};
+    use super::{echoes, is_compact, reserves_key, route};
+
+    #[test]
+    fn a_request_reserves_a_key_when_it_gives_one_and_is_no_dry_run_or_preview() {
+        let write = json!({"id": "a", "idempotencyKey": "k"});
+        let dry = json!({"idempotencyKey": "k", "dryRun": true});
+        let commit = json!({"idempotencyKey": "k", "commit": true});
+        let plain = json!({"id": "a"});
+        for (arguments, destructive, reserves) in [
+            (&write, false, true),
+            (&dry, false, false),
+            (&plain, false, false),
+            (&write, true, false),
+            (&commit, true, true),
+        ] {
+            let arguments = arguments.as_object().expect("an object");
+            assert_eq!(reserves_key(arguments, destructive), reserves);
+        }
+    }
 
     #[test]
     fn a_refusal_of_the_framework_is_judged_for_received_in_its_error_and_its_details() {

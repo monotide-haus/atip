@@ -1,16 +1,19 @@
 ---
 id: ATIP-0017
 title: HTTP authentication
-status: draft
+status: candidate
 requirement: optional
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0007@1.1, ATIP-0015@2.1, ATIP-0038@3.3]
+depends: [ATIP-0007@1.2, ATIP-0015@2.2, ATIP-0038@3.4]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L0
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how a credential arrives over HTTP, the `WWW-Authenticate` challenge and the single `401` answer, moved from the HTTP binding without a change of rule"}
   - {rev: "1.1", date: "2026-12-05", class: minor, author: atip-COL, reviewer: Pr86Review, summary: "1.1: a request whose credential the server cannot judge because something the judgement needs is unavailable is answered as ATIP-0038 1.4 says, neither as a request without a caller nor as a refused credential"}
   - {rev: "1.2", date: "2026-12-10", class: minor, author: atip-COL, reviewer: Issue164Review, summary: "1.1, 2.2: a credential that was valid once and is presented again is refused at step 1 with reason REPLAYED, and its challenge carries error=\"invalid_token\" as that of an invalid or expired one does (ATIP-0002 4.3; issue #164)"}
+  - {rev: "1.3", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0017: HTTP authentication

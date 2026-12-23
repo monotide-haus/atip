@@ -14,11 +14,15 @@
       "spec": "ATIP-0019",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-03",
           "rev": "1.0"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "4.1"
         }
       },
       "data": {
@@ -32,11 +36,15 @@
       "spec": "ATIP-0019",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-03",
           "rev": "1.0"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "4.1"
         }
       },
       "data": {
@@ -50,11 +58,15 @@
       "spec": "ATIP-0019",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-03",
           "rev": "1.0"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "4.1"
         }
       },
       "data": {
@@ -68,11 +80,15 @@
       "spec": "ATIP-0038",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-05",
           "rev": "3.1"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "3.4"
         }
       },
       "data": {
@@ -86,11 +102,15 @@
       "spec": "ATIP-0019",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-03",
           "rev": "1.0"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "4.1"
         }
       },
       "data": {
@@ -104,11 +124,15 @@
       "spec": "ATIP-0019",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-03",
           "rev": "1.0"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "4.1"
         }
       },
       "data": {
@@ -122,11 +146,15 @@
       "spec": "ATIP-0019",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-03",
           "rev": "1.0"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "4.1"
         }
       },
       "data": {
@@ -140,11 +168,15 @@
       "spec": "ATIP-0019",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-03",
           "rev": "1.0"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "4.1"
         }
       },
       "data": {
@@ -158,11 +190,15 @@
       "spec": "ATIP-0031",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-03",
           "rev": "1.0"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "1.1"
         }
       },
       "data": {
@@ -176,11 +212,15 @@
       "spec": "ATIP-0031",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-03",
           "rev": "1.0"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "1.1"
         }
       },
       "data": {
@@ -194,11 +234,15 @@
       "spec": "ATIP-0031",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-03",
           "rev": "1.0"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "1.1"
         }
       },
       "data": {
@@ -212,11 +256,15 @@
       "spec": "ATIP-0032",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-03",
           "rev": "1.0"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "1.1"
         }
       },
       "data": {
@@ -230,11 +278,15 @@
       "spec": "ATIP-0023",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-03",
           "rev": "1.0"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "1.1"
         }
       },
       "data": {
@@ -248,11 +300,15 @@
       "spec": "ATIP-0034",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-03",
           "rev": "1.0"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "3.1"
         }
       },
       "data": {
@@ -266,11 +322,15 @@
       "spec": "ATIP-0034",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-03",
           "rev": "1.0"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "3.1"
         }
       },
       "data": {
@@ -284,11 +344,15 @@
       "spec": "ATIP-0034",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-03",
           "rev": "1.0"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "3.1"
         }
       },
       "data": {
@@ -302,11 +366,15 @@
       "spec": "ATIP-0034",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-03",
           "rev": "1.0"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "3.1"
         }
       },
       "data": {
@@ -320,11 +388,15 @@
       "spec": "ATIP-0040",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-03",
           "rev": "1.0"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "3.1"
         }
       },
       "data": {
@@ -338,11 +410,15 @@
       "spec": "ATIP-0007",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-03",
           "rev": "1.0"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "1.2"
         }
       },
       "data": {
@@ -356,11 +432,15 @@
       "spec": "ATIP-0007",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-03",
           "rev": "1.0"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "1.2"
         }
       },
       "data": {
@@ -374,11 +454,15 @@
       "spec": "ATIP-0007",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-03",
           "rev": "1.0"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "1.2"
         }
       },
       "data": {
@@ -392,11 +476,15 @@
       "spec": "ATIP-0007",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-10",
           "rev": "1.1"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "1.2"
         }
       },
       "data": {
@@ -410,11 +498,15 @@
       "spec": "ATIP-0019",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-03",
           "rev": "1.0"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "4.1"
         }
       },
       "data": {
@@ -428,11 +520,15 @@
       "spec": "ATIP-0047",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-03",
           "rev": "1.0"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "5.1"
         }
       },
       "data": {
@@ -446,11 +542,15 @@
       "spec": "ATIP-0031",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-03",
           "rev": "1.0"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "1.1"
         }
       },
       "data": {
@@ -464,11 +564,15 @@
       "spec": "ATIP-0028",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-03",
           "rev": "1.0"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "2.2"
         }
       },
       "data": {
@@ -482,11 +586,15 @@
       "spec": "ATIP-0028",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-03",
           "rev": "1.0"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "2.2"
         }
       },
       "data": {
@@ -500,11 +608,15 @@
       "spec": "ATIP-0028",
       "anchor": "ATIP-0002 4.3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
           "date": "2026-12-03",
           "rev": "1.0"
+        },
+        "beta": {
+          "date": "2026-12-23",
+          "rev": "2.2"
         }
       },
       "data": {

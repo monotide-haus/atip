@@ -185,15 +185,13 @@ const CORE_ON_HTTP: [(&str, &str); 8] = [
 /// A check a seed fails besides its owner, because both judge the same line: a wrong pointer on `MISSING_ARGUMENT` is the
 /// subject of `L1.input-missing` (the refusal is at the argument) and of `L1.error-field` (the pointer names a declared
 /// argument the document lacks); a batch element that is not an object answered at `""` is the subject of `L2.batch` (the
-/// refusal is at the element) and of `L0.error-field` (the pointer names the document, not the element); a refused commit
-/// whose key stays reserved has left its reservation in `keys/`, which `L0.refusal-effects` watches. A store that reserves
+/// refusal is at the element) and of `L0.error-field` (the pointer names the document, not the element). A store that reserves
 /// a key too late also runs a pair of `items.create` twice, which is `L2.idempotency-key`'s. A name the tool makes up is
 /// the subject of `L1.input-missing` and of `L0.no-prompt`: the request without it is not refused.
-const ALSO: [(&str, &str); 5] = [
+const ALSO: [(&str, &str); 4] = [
     ("missingFieldWrong", "L1.input-missing"),
     ("nameDefaulted", "L0.no-prompt"),
     ("batchElementWhole", "L0.error-field"),
-    ("refusedKeyKept", "L0.refusal-effects"),
     ("pairRunsTwice", "L2.idempotency-key"),
 ];
 

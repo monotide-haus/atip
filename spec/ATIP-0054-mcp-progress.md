@@ -1,14 +1,17 @@
 ---
 id: ATIP-0054
 title: MCP progress notifications
-status: draft
+status: candidate
 requirement: optional
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0045@1.1, ATIP-0055@1.0]
+depends: [ATIP-0045@1.3, ATIP-0055@1.1]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L2
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how a stream is returned over MCP and how its events, and the wait of a monitor, are reported through `notifications/progress`, moved from the MCP binding without a change of rule"}
+  - {rev: "1.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0054: MCP progress notifications

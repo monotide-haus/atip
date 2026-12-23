@@ -658,7 +658,7 @@ fn acme_table(answers: &BTreeMap<String, Value>) -> Table {
         )
         .op(
             "deploys.create",
-            Op::write(Idempotency::ReplaySafe)
+            Op::write(Idempotency::Appends)
                 .note("records one deployment, then queues it on the deploy worker; a repeat with the same idempotencyKey and arguments returns the deployment it started")
                 .monitor("deploys.get")
                 .errors(["DEPLOYMENT_DENIED", "DEPLOYMENT_INCOMPLETE", "ENVIRONMENT_NOT_FOUND", "RATE_LIMITED", "RECONCILIATION_REQUIRED"])

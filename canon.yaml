@@ -38,6 +38,14 @@ write:
 # The language briefs are written in: templates and prose rules ship for
 # `en` and `ko`; any other tag gets `en` headings and the structure rules.
 # language: en
+# A feature brief links the section of the specification it builds or changes (`spec/ATIP-NNNN-slug.md#section`) in its
+# `Source:` line or `## Materials`; `canon briefs check` and the approval stop without it. A brief approved before this
+# setting is not stopped. Work no specification covers yet says so in a `waive:` entry of the rule `brief.design-ref`.
+briefs:
+  require_refs:
+    design:
+      paths: ["spec/**/*.md"]
+      anchor: true
 # Harnesses the canon skill is installed for: any of claude, codex, omp, pi
 # (`[]` for none). `canon skills-install|check|doctor` follow this list;
 # `canon skills-install --harness <name>` (once per name) or `--no-harness` rewrites it.

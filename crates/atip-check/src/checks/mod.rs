@@ -682,13 +682,15 @@ impl<'a> Ctx<'a> {
     }
 
     /// Whether the tool has a value for `argument` when a request leaves it out: the fixture's environment holds its
-    /// `cli.env` (ATIP-0034 3.2 step 4).
+    /// `cli.env`, which only a command line reads (ATIP-0034 3.2 step 4).
     pub fn fills(&self, argument: &Value) -> bool {
         let variable = &argument["cli"]["env"];
-        self.fixture
-            .env
-            .iter()
-            .any(|(name, _)| *variable == name.as_str())
+        self.binding == CLI
+            && self
+                .fixture
+                .env
+                .iter()
+                .any(|(name, _)| *variable == name.as_str())
     }
 
     /// A missing fixture entry, or a listed request refused for want of state, for `id`.

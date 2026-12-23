@@ -1,17 +1,20 @@
 ---
 id: ATIP-0028
 title: Paging
-status: draft
+status: candidate
 requirement: mandatory
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0021@1.1, ATIP-0007@1.1]
+depends: [ATIP-0021@1.2, ATIP-0007@1.2]
 registers: [core-codes, meta-members, reasons, reserved-arguments]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how a tool returns part of a result and tells the caller how to get the rest, moved from the core without a change of rule"}
   - {rev: "2.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D65-four-level-rows.md, summary: "every `list` operation declares the reserved control arguments `limit` and `cursor`"}
   - {rev: "2.1", date: "2026-12-05", class: minor, author: atip-COL, reviewer: Pr86Review, summary: "the arguments a cursor does not bind are the six control arguments, `commit` and `planDigest` included, as ATIP-0019 4.2 already says (issue #90)"}
+  - {rev: "2.2", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0028: Paging

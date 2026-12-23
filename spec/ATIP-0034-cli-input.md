@@ -1,17 +1,20 @@
 ---
 id: ATIP-0034
 title: CLI input document
-status: draft
+status: candidate
 requirement: mandatory
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0033@3.0, ATIP-0024@2.0, ATIP-0021@1.1]
+depends: [ATIP-0033@3.1, ATIP-0024@2.1, ATIP-0021@1.2]
 registers: [cli-flags, core-codes, reasons]
+conformance: spec/coverage.json
+implemented-in: [packages/atip, crates/atip]
 x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how one JSON document gives an operation's arguments on the command line, how it merges with argv, and how a caller renders a step into argv, moved from the CLI binding without a change of rule"}
   - {rev: "2.0", date: "2026-12-22", class: major, author: atip-COL, reviewer: BriefReview, summary: "malformed argv is refused before `--input` is read"}
   - {rev: "3.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: BriefReview, summary: "2.2 states the refusal of a batch by an operation without batch input, and of a value that is neither an object nor an array, moved from `ATIP-0047` 1"}
+  - {rev: "3.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
 ---
 
 # ATIP-0034: CLI input document

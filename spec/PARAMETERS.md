@@ -105,4 +105,4 @@ A header may carry members whose name begins with `x-` (`ATIP-0000` 3.6). atip u
 `scripts/specs.ts` lists the parameters above that are not set in the front matter of this file (`unset`) and refuses
 each one in the first state in which a present specification needs it: the deprecation window, once a specification is
 `deprecated` or `withdrawn`; the admissions and the implementations of the other parties, once a specification is
-`stable`. Every present specification is a `draft`.
+`stable`. Every present specification is a `candidate`.
