@@ -74,7 +74,7 @@ The fixture tells the checker what state to build and which requests to send. Ev
 `{operation, arguments}`, the shape of a `meta.next` step; the driver renders it for its binding. The members are
 `prepare` (programs that make the world the tool works in), `setup` (requests that build its state), `env`,
 `timeoutSeconds`, `probe` (a request that needs no state), `notRun` (operations that do not end on their own), the
-`registry` (or `"from-schema"`), `warnings`, `search`, `serve` (`serve.http`: the `argv` that start the server, its
+`registry` (or `"from-schema"`), `warnings`, `keyStore` (the files that hold the tool's idempotency keys), `search`, `serve` (`serve.http`: the `argv` that start the server, its
 `env`, its `url` or the first `http://` URL it prints, its `surface` segment (`v1` by default), a `ready` path, the
 `credentials` headers and the operations `open` without one; `serve.mcp`: the `argv` and `env` that start the MCP
 server over stdio), and per operation in `operations`: the requests that succeed
@@ -82,7 +82,9 @@ server over stdio), and per operation in `operations`: the requests that succeed
 (`fields`), values outside a pattern (`domainRejects`), `allowedEffects`, `batchFailsAt`, `async`, the requests of a
 check whose scope holds nothing (`emptyScope`) and the batches of keyed documents sent twice (`keyedBatches`). An
 operation that takes `idempotencyKey` lists a second `ok` request when every argument has a `pattern`:
-`L2.idempotency-key` sends it with the key of the first. A fixture can name what to run, never declare a feature absent:
+`L2.idempotency-key` sends it with the key of the first. A tool that keeps its keys in a database file lists that file in
+`keyStore`: a request refused after its key was reserved frees the key again, which may change the file's bytes, and
+`L0.refusal-effects` then accepts it. A fixture can name what to run, never declare a feature absent:
 a check whose entry is missing is `unprovided`, which fails the level (`L0.unverifiable`, which no catalog can ask for,
 is `unsupported` without `emptyScope`).
 

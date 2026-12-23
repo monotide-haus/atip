@@ -289,9 +289,10 @@ Snapshots count files only. An `allowedEffects` or `keyStore` pattern is a path 
 written `~/…`, to `HOME`; `*` matches within one segment, `**` across segments, `?` one character other than `/`.
 
 - A **refusal** changes nothing: `L0.refusal-effects`, from L0 (ATIP-0024 1.1, ATIP-0008 2). The one exception is a request
-  that gave an `idempotencyKey`: it reserves the key and frees it again (ATIP-0043 1 step 8), so the files `keyStore` lists
-  may hold other bytes afterwards. A tool that keeps its keys in the database of its data lists that database; the same
-  refusal without a key is still compared byte for byte.
+  that gave an `idempotencyKey`: it may have reserved the key and freed it again (ATIP-0043 1 step 8), so the files
+  `keyStore` lists may change. A dry run reserves no key and a key refused as a conflict was not reserved, so neither is
+  excepted. A tool that keeps its keys in the database of its data lists that database; the same refusal without a key is
+  still compared byte for byte.
 - `schema` changes nothing: `L1.no-state`. `skills.list` and `skills.get` change nothing: `L2.skills`.
 - A **preview** changes nothing: `L2.destructive-preview`. A `dryRun` changes nothing: `L2.dry-run`. `--help` and
   `--version` change nothing, and a successful `read` changes only what its `allowedEffects` lists when its document

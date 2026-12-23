@@ -105,7 +105,7 @@ const SCANNED: string[] = [
 ].filter((p) => existsSync(join(repo, p)) && statSync(join(repo, p)).isFile())
 /** The generated files that list revisions: a cell `1.1` is a revision, and the summaries they copy from headers say `1.2` of the specification the line names, not of the list. (A pin `ATIP-0009@1.1` is a revision anywhere: the bare rule leaves a number after `@` alone.) */
 const REVISION_LISTS = ["spec/CHANGES.md", "spec/MINORS.md"]
-/** What stands before the revision in a row of a closed minor's list (ATIP-0004 5.3): the number after it is a revision too. */
+/** What stands before the revision in a row of a closed minor's list, which ATIP-0004 5 holds: the number after it is a revision too. */
 const CLOSED_ROW_LEAD = /(?:^|\n)\| `[A-Z]+-\d{4}` \| $/
 
 /** The lines of a file that carry citations: all of them, but of CHANGELOG.md only the `## Unreleased` section (the rest is history). */
@@ -293,7 +293,7 @@ const scan = (source: Source) => {
     const bare = /(?<![\w./`"'§$#:=@-])(\d+(?:\.\d+)+)(?![\w]|-\d|\.\d)/g
     const qualifier = new RegExp(QUALIFIER, "y")
     for (let m = bare.exec(text); m !== null; m = bare.exec(text)) {
-      if (isConsumed(m.index) || isAnchorDefinition(text, m.index) || REVISION_LISTS.includes(source.path) || CLOSED_ROW_LEAD.test(text.slice(Math.max(0, m.index - 24), m.index))) continue
+      if (isConsumed(m.index) || isAnchorDefinition(text, m.index) || REVISION_LISTS.includes(source.path) || (source.doc === "ATIP-0004" && CLOSED_ROW_LEAD.test(text.slice(Math.max(0, m.index - 24), m.index)))) continue
       const before = text.slice(Math.max(0, m.index - 14), m.index)
       if (/(?:OpenAPI|ATIP|RFC|YAML|version|minor|draft|ES|v)\s*$/.test(before)) continue
       if (m[1]?.split(".").includes("0")) continue

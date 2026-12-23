@@ -61,7 +61,7 @@ const readingGuide = [
   "- **Checks** is `passed/cited`: how many of the checks that cite the specification passed, out of all that cite it, or `not cited` when none does. A check that does not apply to atip (the tool does not offer the feature, such as dry runs) or that could not be proved is named after it, as `not run`.",
   "- **Status** is the status in the specification's own header (`draft`, `candidate`, `stable`, `deprecated`, `withdrawn`). **Level** is the conformance level of its body; individual rules can name another level (see [Levels](LEVELS.md)). **Requirement** says whether a party the specification binds may omit it (`optional`) or not (`mandatory`). **Revision** is the latest revision of the header.",
   "- The layer summary counts the specifications of each layer: `12/30` is 12 of the 30 specifications of the layer. Governance, the specifications outside the `atip/2` contract (`wire: none`), is not counted.",
-  "- An open minor closes when all its listed specifications are `candidate` ([D61](../decisions/D61-release-as-draft.md)). Each open minor is counted from [MINORS.md](MINORS.md).",
+  "- Each open minor is counted from [MINORS.md](MINORS.md).",
   "- The packages are the published crates of the Cargo workspace, where `publish` is read through `workspace.package` for a crate that says `publish.workspace = true`, and the npm package. A crate that is not published is left out. `atip-check` takes its state from the run above, since the run checks its binary; the other packages have none, because nothing here records a verification result for them.",
   "- The run is kept in `x-checkRun` of `status.json`, stamped with the version of `atip-check` that ran, and refreshed only by `bun scripts/status.ts --run`, which builds the checker and refuses a run that did not pass. `--write` keeps it, so it may be older than the head.",
   "- The history of the specifications is in [CHANGES.md](CHANGES.md) and the decisions are in `decisions/`.",
@@ -479,10 +479,7 @@ function checksCell({ checks, passed, failed, unprovided, unsupported, entailed 
 
 function render(status: Status): string {
   const { layers: pageLayers, open, "x-minors": minors } = status.repository
-  const closure = minors.find(({ wire, minor }) => wire === "atip/2" && minor === "2.0")
-  const lead = closure === undefined
-    ? (minors.length === 0 ? "No minors are open." : "See [Open minors](#open-minors) for the current revision lists.")
-    : `**${closure.candidates} of ${closure.total}** specifications in minor \`2.0\` are \`candidate\`; the minor closes when all are ([D61](../decisions/D61-release-as-draft.md)).`
+  const lead = minors.length === 0 ? "No minors are open." : "See [Open minors](#open-minors) for the current revision lists."
   const run = status["x-checkRun"]
   const found = tally(run.checks)
   const out = [
@@ -527,8 +524,7 @@ function render(status: Status): string {
   out.push("## Open minors", "", "See [MINORS.md](MINORS.md) for the specifications and revisions in each open minor.")
   for (const { wire, minor, total, candidates } of minors) {
     out.push("", `### \`${wire}\`, minor \`${minor}\``, "")
-    const count = `**${candidates} of ${total}** listed specifications are \`candidate\`.`
-    out.push(wire === "atip/2" && minor === "2.0" ? `${count} **${total - candidates}** remain before the minor can close.` : count)
+    out.push(`**${candidates} of ${total}** listed specifications are \`candidate\`.`)
   }
   out.push("", "## Reading", "", ...status.readingGuide)
   return `${out.join("\n")}\n`

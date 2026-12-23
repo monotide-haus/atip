@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use atip::catalog::RESERVED_ARGUMENTS;
 use atip::schema::Shape;
@@ -521,19 +521,21 @@ pub fn no_echo(ctx: &mut Ctx<'_>, answer: &Answer) {
 }
 
 /// `L0.refusal-effects`: a refusal changed nothing in the directory and `HOME`, nor the remote state the probe reports
-/// (ATIP-0024 1.1, ATIP-0008 2). A request that gave an idempotency key reserved it and freed it again, which may leave
-/// other bytes in the files the fixture's `keyStore` lists (ATIP-0043 1 step 8).
+/// (ATIP-0024 1.1, ATIP-0008 2). A request that gave an idempotency key may have reserved it and freed it again, which can
+/// change the files the fixture's `keyStore` lists (ATIP-0043 1 step 8); a key refused as a conflict was not reserved.
 fn refusal_effects(ctx: &mut Ctx<'_>, answer: &Answer) {
     let refused = answer.refused() || answer.signals_refusal();
     if !refused {
         return;
     }
-    let keyed = answer.arguments.contains_key("idempotencyKey")
-        || answer
-            .batch
-            .iter()
-            .flatten()
-            .any(|element| element.get("idempotencyKey").is_some());
+    let keyed = answer.code() != Some("IDEMPOTENCY_KEY_CONFLICT")
+        && (reserves_key(&answer.arguments)
+            || answer
+                .batch
+                .iter()
+                .flatten()
+                .filter_map(Value::as_object)
+                .any(reserves_key));
     let store = &ctx.fixture.key_store;
     let changes: Vec<&str> = answer
         .changes
@@ -552,6 +554,11 @@ fn refusal_effects(ctx: &mut Ctx<'_>, answer: &Answer) {
             ),
         );
     }
+}
+
+/// Whether a request with `arguments` reserves an idempotency key: it gives one and is no dry run (ATIP-0043 1 step 7).
+fn reserves_key(arguments: &Map<String, Value>) -> bool {
+    arguments.contains_key("idempotencyKey") && arguments.get("dryRun") != Some(&Value::Bool(true))
 }
 
 /// `L1.constraints`, over every answer: a refusal that says a constraint is broken comes from an operation whose
@@ -705,7 +712,18 @@ fn rules(ctx: &mut Ctx<'_>, answer: &Answer) {
 mod tests {
     use serde_json::json;
 
-    use super::{echoes, is_compact, route};
+    use super::{echoes, is_compact, reserves_key, route};
+
+    #[test]
+    fn a_request_reserves_a_key_when_it_gives_one_and_is_no_dry_run() {
+        let reserves = |arguments: serde_json::Value| {
+            reserves_key(arguments.as_object().expect("an object"))
+        };
+        assert!(reserves(json!({"id": "a", "idempotencyKey": "k"})));
+        assert!(reserves(json!({"idempotencyKey": "k", "dryRun": false})));
+        assert!(!reserves(json!({"idempotencyKey": "k", "dryRun": true})));
+        assert!(!reserves(json!({"id": "a"})));
+    }
 
     #[test]
     fn a_refusal_of_the_framework_is_judged_for_received_in_its_error_and_its_details() {

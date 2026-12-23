@@ -21,7 +21,7 @@ versions are at the top.
 - **New fixture key `keyStore`: the files that hold the tool's idempotency keys (issue #250).** A refused request that gave a
   key reserves it and frees it again, which changes the bytes of a database file and nothing it holds.
   `L0.refusal-effects` failed such a tool. It now accepts a change of the listed files after a refusal of a request with a
-  key. Any other refusal, and any other file, is judged as before.
+  key, unless it is a dry run or the refusal is `IDEMPOTENCY_KEY_CONFLICT`. Any other refusal, and any other file, is judged as before.
 - **`L1.input-missing` over HTTP and MCP leaves out a required argument whose `cli.env` the fixture's `env` sets.** Only a
   command line fills an argument from the environment (ATIP-0034 3.2), so 0.16.1 passed over a fault there.
 
