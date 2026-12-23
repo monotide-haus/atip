@@ -43,7 +43,8 @@ fn written(bin: &Path, quiet: bool) -> String {
         count: Duration::from_millis(200),
     };
     let arguments = arguments.as_object().expect("an object");
-    let report = check_reporting(arguments, pace, sink.clone()).expect("a run");
+    let run = check_reporting(arguments, pace, sink.clone());
+    let report = run.expect("a run");
     assert!(report.passed, "{}", report.text());
     let written = sink.0.lock().unwrap_or_else(PoisonError::into_inner);
     String::from_utf8_lossy(&written).into_owned()
@@ -74,6 +75,7 @@ fn a_slow_answer_is_named_with_its_check_while_the_run_waits() {
         "{text}"
     );
     // The same slow answer again, with `quiet`.
-    std::fs::remove_file(format!("{}.slept", bin.display())).expect("the mark of the first run");
+    std::fs::remove_file(format!("{}.slept", bin.display()))
+        .expect("the mark of the first run");
     assert_eq!(written(&bin, true), "");
 }
