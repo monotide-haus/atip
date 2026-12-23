@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon-plan-import-canon"
+  },
+  "at": "2026-12-23T03:24:34.021287875Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "specs-candidate",
+  "digest": "sha256:87579659af084de05e80f1dc867c21265700279aafeb189bd8007ccc22ee1002",
+  "kind": "change",
+  "schema": 3,
+  "status": "proposed",
+  "subject_ids": [
+    "specs-candidate"
+  ],
+  "summary": "The atip/2 specifications become candidate",
+  "title": "specs-candidate"
+}
