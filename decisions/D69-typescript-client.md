@@ -20,6 +20,7 @@ Set aside:
 
 - **A runtime copied into each app.** A fix would reach an app only when it generates again.
 - **Checking the data against its schema.** It would put a schema library into the bundle of each app.
+  [D71](D71-client-decoding.md) replaces this line: an app may ask for the check.
 - **Error codes in the OpenAPI document.** That is a revision of ATIP-0052 of its own. After it, the generator could read
   one document.
 

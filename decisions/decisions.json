@@ -491,6 +491,13 @@
       "version": "2.0",
       "title": "The specifications are `candidate`, and the minor `2.0` is closed",
       "file": "D70-candidate-and-closed-minor.md"
+    },
+    {
+      "id": "D71",
+      "date": "2026-12-23",
+      "version": "2.0",
+      "title": "An app may have every answer of the generated client checked",
+      "file": "D71-client-decoding.md"
     }
   ]
 }

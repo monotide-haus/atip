@@ -879,14 +879,15 @@ else
 - **Failures.** A call never rejects. `error.code` is a code of the operation or a core code, in capitals, or one of the
   client's own, in small letters:
 
-  | `code`     | When                                                                              | `refused` |
-  | ---------- | --------------------------------------------------------------------------------- | --------- |
-  | `unlisted` | the server answered a code the operation does not list; `answered` holds it       | as sent   |
-  | `unsent`   | nothing was sent: an `id` that cannot travel in a path, a malformed key           | `true`    |
-  | `network`  | `fetch` failed; the thrown value is in `cause`                                    | `false`   |
-  | `aborted`  | the caller's `signal` ended the call                                              | `false`   |
-  | `foreign`  | the answer is no atip/2 envelope, such as a proxy's page; `status` has its status | `false`   |
-  | `cut`      | a stream stopped before its `end`                                                 | `false`   |
+  | `code`      | When                                                                                    | `refused` |
+  | ----------- | --------------------------------------------------------------------------------------- | --------- |
+  | `unlisted`  | the server answered a code the operation does not list; `answered` holds it             | as sent   |
+  | `unsent`    | nothing was sent: an `id` that cannot travel in a path, a malformed key                 | `true`    |
+  | `network`   | `fetch` failed; the thrown value is in `cause`                                          | `false`   |
+  | `aborted`   | the caller's `signal` ended the call                                                    | `false`   |
+  | `foreign`   | the answer is no atip/2 envelope, such as a proxy's page; `status` has its status       | `false`   |
+  | `cut`       | a stream stopped before its `end`                                                       | `false`   |
+  | `malformed` | the data has another shape ([Checked answers](#checked-answers)); `member` says where   | `false`   |
 
   `refused: false` means the client cannot know whether something changed. `retryable` is `true` only where a repeat is
   safe: a read, a `replay-safe` operation, or a call with an `idempotencyKey`. The client sends each call once and never
@@ -894,6 +895,11 @@ else
 
 - **Keys and previews.** `idempotencyKey` is an argument; the client never makes one. A destructive operation answers its
   plan, and the type takes `commit: true` only together with `planDigest`.
+- **Unknown kinds.** In answer types, a union selected by a member such as `kind` has one more arm: that member alone,
+  typed `Unlisted`, a string that equals none of the known values. A newer server may send such a kind. `switch` and `===`
+  narrow the known arms as before; an exhaustiveness check compiles only once it handles the new one. A member that every
+  known arm has is read after narrowing, since nothing promises it on an unknown kind. A `Record` keyed by the member asks
+  for a key of `Unlisted` too: key it by `Exclude<Kind, Unlisted>` and narrow before the lookup. Input types stay closed.
 - **Pages.** `for await (const page of pages(client.members.list, { team }))`, with `pages` from `@monotide/atip/client`,
   yields one answer for each page and ends after the last one or the first failure.
 - **Streams.** A stream operation answers `events` to iterate over and `end()`, which answers how it ended. Leaving the loop
@@ -910,8 +916,8 @@ else
 - **Other runtimes.** The client runs in browsers, Node, Bun and on a Lynx background thread. Pass `fetch` to set your own
   rules, such as a deadline or a fixed origin.
 
-The client does not check the data against its schema. It imports neither `effect` nor `zod`. In an app on Effect, keep one
-wrapper for all calls:
+Without decoders the client does not check the data against its schema ([Checked answers](#checked-answers) has how to ask
+for that). It imports neither `effect` nor `zod` either way. In an app on Effect, keep one wrapper for all calls:
 
 ```ts
 import type { Answer, CallOptions } from "@monotide/atip/client";
@@ -939,6 +945,41 @@ const catalog = await readCatalog({
 });
 await writeFile("src/acme.client.ts", clientSource(catalog));
 ```
+
+### Checked answers
+
+`--decoders` writes a second file, of Effect schemas, that exports one value, `decode`. Pass it to the client, and the
+data of every answer is checked:
+
+```sh
+bunx atip-client generate https://api.example.com/api/v1 --out src/acme.client.ts --decoders src/acme.decoders.ts
+```
+
+```ts
+import { createClient } from "./acme.client.ts";
+import { decode } from "./acme.decoders.ts";
+
+const client = createClient({ baseUrl: "https://api.example.com/api", decode });
+
+const found = await client.members.get({ id: "7" });
+if (!found.ok && found.error.code === "malformed") log.error(found.error.operation, found.error.member);
+```
+
+- **What is checked.** The `data` of a success, of each stream event and of a stream's successful end, for every operation.
+  The `data` and `error` of a failure are not, nor are the arguments of a request, which the types hold and the server
+  enforces. An operation that the decoders do not know fails too, so generate both files together; `--check` with
+  `--decoders` compares both.
+- **What fails.** A required member that is missing, or a value of another JSON type. What a newer server adds passes and is
+  kept: an object member, an enum value, a union kind. A broken `pattern` or `format`, or a number out of its bounds,
+  passes. The call answers the data as it was parsed.
+- **The failure.** `error.code` is `malformed`. `member` is a JSON Pointer to the first mismatch, such as
+  `/data/items/3/title`, and `message` says what type was expected and found, never the value. `refused` is `false`: the
+  server answered success and may have changed something. A stream yields no event from the first that fails on, cancels
+  the request, and `end()` answers the failure.
+- **What it costs.** The file imports `effect`, and the schemas of all operations are in the bundle. They are built once,
+  when the file loads, and no code is built at run time. Without `decode` the bundle holds no schema.
+
+A schema that cannot be printed as a decoder is refused with `CATALOG_INVALID` and the name of the operation. A script writes the file with `decoderSource(catalog)` from `@monotide/atip/generate`.
 
 ## Wire shapes and `@monotide/atip/validate`
 

@@ -60,5 +60,5 @@
   "./zod": ["jsonArgument", "pathArgument", "reserved", "sharedArgument", "zodAdapter"],
   "./effect": ["effectAdapter", "jsonArgument", "pathArgument", "reserved", "sharedArgument"],
   "./client": ["camel", "connect", "pages"],
-  "./generate": ["CatalogError", "clientSource", "parseCatalog", "readCatalog"]
+  "./generate": ["CatalogError", "clientSource", "decoderSource", "parseCatalog", "readCatalog"]
 }

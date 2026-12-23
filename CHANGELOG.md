@@ -3,7 +3,22 @@
 What each version of the contract, the Rust crates and the TypeScript package changed, newest first. Unreleased
 versions are at the top.
 
-## The minor 2.0 of the contract (unreleased)
+## TypeScript 0.15.0 (unreleased)
+
+- **The generated client checks every answer when the app asks for it (D71).** `atip-client generate` takes
+  `--decoders <file>` and writes a second file, of Effect schemas. `createClient({ baseUrl, decode })` checks the data of
+  each success, stream event and stream end with it, and `--check` compares both files. A missing required member or a
+  value of another JSON type fails; what a newer server adds passes and is kept. `@monotide/atip/generate` gains
+  `decoderSource`. `@monotide/atip/client` still imports neither `effect` nor `zod`.
+- **A call may fail with a new code, `malformed`,** which names the operation and the member. A caller whose `switch`
+  covers every code of `ClientError` adds one case.
+- **In answer types, a union selected by a member has one more arm: that member alone, typed `Unlisted`,** which
+  `@monotide/atip/client` exports. It holds with and without decoders, for unions of `anyOf` as of `oneOf`. An
+  exhaustive `switch`, a member read without narrowing the kind, a `Record` keyed by it, or an assignment to a closed type
+  of the caller's own no longer compiles until it handles the arm. Input types stay closed; where an input differs from the answer type of the
+  same name, it is `<Name>Input`.
+
+## The minor 2.0 of the contract (2026-12-23)
 
 - **The 55 specifications of `atip/2` and the grammar ATIP-0000 are `candidate`, and the minor `2.0` is a closed list
   (ATIP-0004 5.3, D70).** Nothing changes for a tool: `meta.contractVersion` stays `"2.0"`, and no rule is new. A conformance
@@ -23,7 +38,7 @@ versions are at the top.
   reference tool had `deploys.create` wrong and now declares `appends`.
 - The rows of the nine registries are `beta`.
 
-## Checker atip-check 0.17.0 (unreleased)
+## Checker atip-check 0.17.0 (2026-12-23)
 
 - **New fixture key `keyStore`: the files that hold the tool's idempotency keys (issue #250).** A refused request that gave a
   key reserves it and frees it again, which changes the bytes of a database file and nothing it holds.
