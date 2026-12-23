@@ -2,28 +2,31 @@
 //!
 //! Every check of the core is written once against [`Driver`]: it sends a [`Request`] `{operation, arguments}` and
 //! receives an [`Answer`]: the documents the tool answered (one envelope, or the lines of a stream) and the facts of the
-//! transport they came over ([`Transport`]). A driver renders the request by its binding's rule, starts the tool in a fresh
+//! transport they came over ([`Transport`]). A driver renders the request by its binding's rule, runs the tool on a
 //! copy of the fixture state (or continues the copy an earlier answer left), and judges its binding's outcome signal
 //! ([`Driver::outcome_problems`], ATIP-0011 Table T3, ATIP-0014 Table T3, ATIP-0013 Table T3).
 //!
 //! Three drivers exist. [`cli::CliDriver`]: argv by ATIP-0034 Table T9, then stdout, stderr and the exit status.
-//! [`http::HttpDriver`]: the tool started as a server per sequence, a request per step on the route the catalog folds it
+//! [`http::HttpDriver`]: the tool started as a server, a request per step on the route the catalog folds it
 //! into (`{base}/{surface}/…`, ATIP-0037 4, Table T9),
 //! then the status, the headers and the body (an event stream read event by event). [`mcp::McpDriver`]: the tool started
-//! as an MCP server over stdio per sequence, a `tools/call` of the umbrella tool of the operation's effect per request by
-//! ATIP-0040 Table T9, then `structuredContent`, the text block, `isError` and the notifications. The checks of a binding alone
+//! as an MCP server over stdio, a `tools/call` of the umbrella tool of the operation's effect per request by
+//! ATIP-0040 Table T9, then `structuredContent`, the text block, `isError` and the notifications. A server answers one
+//! sequence, or the requests that change nothing (`pool`). The checks of a binding alone
 //! reach its driver through [`Driver::cli`], [`Driver::http`] or [`Driver::mcp`].
 
 pub mod cli;
 pub mod http;
 pub mod mcp;
+mod pool;
 
+use std::borrow::Cow;
 use std::rc::Rc;
 
 use serde_json::{json, Map, Value};
 
 use crate::exec::RunError;
-use crate::report::Detail;
+use crate::report::{Detail, Servers};
 
 pub use cli::CliDriver;
 pub use http::HttpDriver;
@@ -32,7 +35,8 @@ pub use mcp::McpDriver;
 /// Which copy of the fixture state a request runs in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum State {
-    /// A fresh copy of its own.
+    /// A copy of its own, as the fixture's `setup` left it; over HTTP and MCP a request that changes nothing runs in the
+    /// copy of a server it shares, which no request has changed (`pool`).
     Fresh,
     /// The one copy every shared request of the run uses (the interface mode, whose requests write nothing by contract).
     Shared,
@@ -61,6 +65,10 @@ pub struct Request {
     /// On MCP, the caller asks for the progress notifications of a stream (a `progressToken`, ATIP-0054 1.2); the other
     /// bindings stream as they are.
     pub progress: bool,
+    /// Every binding must refuse the request before an effect (an input the contract refuses, ATIP-0024 1.1; a commit of
+    /// a plan that is gone, ATIP-0041 1.3): over HTTP and MCP it may go to a server that answers other requests, as a
+    /// request of a `read` operation does.
+    pub must_refuse: bool,
 }
 
 impl Request {
@@ -74,6 +82,7 @@ impl Request {
             measure: false,
             served: false,
             progress: false,
+            must_refuse: false,
         }
     }
 
@@ -100,6 +109,13 @@ impl Request {
     #[must_use]
     pub fn measured(mut self) -> Self {
         self.measure = true;
+        self
+    }
+
+    /// The same request, which every binding must refuse before an effect.
+    #[must_use]
+    pub fn must_refuse(mut self) -> Self {
+        self.must_refuse = true;
         self
     }
 
@@ -167,6 +183,9 @@ pub struct Answer {
     pub remote_after: Option<Value>,
     /// The copy of the fixture state the request ran in.
     pub sequence: usize,
+    /// The last lines the server had written to its stderr when it gave an answer that is no envelope; empty otherwise,
+    /// and on the CLI.
+    pub server_errors: String,
     /// The request the document rules judge the answer against, when the driver decides it: a raw MCP call is judged as
     /// far as it resolved, and with no request at all (`Some(None)`) when it named no operation. Else
     /// [`Answer::request`] makes it of the answer's operation and arguments.
@@ -392,6 +411,8 @@ impl Answer {
 
     /// How the answer reads in a finding: the request, and what the transport sent.
     pub fn detail(&self, kind: &'static str, message: impl Into<String>) -> Detail {
+        let mut message = message.into();
+        self.explain(&mut message);
         let mut detail = Detail::new(kind, message);
         detail = match &self.transport {
             Transport::Cli(outcome) => detail.with_argv(&outcome.call.argv),
@@ -403,6 +424,41 @@ impl Answer {
                 detail.with_request(json!({"operation": operation, "arguments": self.arguments}));
         }
         detail
+    }
+
+    /// Adds to `message`, for an answer of a server that is no envelope, what tells why: the start of what the server
+    /// sent and the last lines of its stderr, control characters escaped.
+    fn explain(&self, message: &mut String) {
+        // The OpenAPI document is JSON and no envelope by design.
+        let openapi = |document: &Value| document.get("openapi").is_some();
+        if self.envelope().is_some() || self.documents.first().is_some_and(openapi) {
+            return;
+        }
+        let sent: Cow<'_, str> = match &self.transport {
+            Transport::Cli(_) => return,
+            Transport::Http(exchange) => {
+                // `HEAD`, `OPTIONS`, `204` and `304` have no body to be an envelope.
+                let bodiless = matches!(exchange.request.method.as_str(), "HEAD" | "OPTIONS")
+                    || matches!(exchange.status(), Some(204 | 304));
+                if bodiless && exchange.status().is_some_and(|status| status < 400) {
+                    return;
+                }
+                String::from_utf8_lossy(self.raw())
+            }
+            Transport::Mcp(exchange) => match &exchange.response {
+                Some(response) => response.to_string().into(),
+                None => exchange.stray.join("\n").into(),
+            },
+        };
+        if !sent.is_empty() {
+            let start = escaped(sent.chars().take(500));
+            message.push_str(&format!("; the answer starts \"{start}\""));
+        }
+        if !self.server_errors.is_empty() {
+            let skipped = self.server_errors.chars().count().saturating_sub(1000);
+            let last = escaped(self.server_errors.chars().skip(skipped));
+            message.push_str(&format!("; the server's stderr ends \"{last}\""));
+        }
     }
 
     /// The request in a few words, for a finding's message: the operation and its arguments, or the argv.
@@ -457,6 +513,19 @@ impl Answer {
     }
 }
 
+/// `text` with its control characters escaped.
+fn escaped(text: impl Iterator<Item = char>) -> String {
+    let mut out = String::new();
+    for c in text {
+        if c.is_control() {
+            out.extend(c.escape_default());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 /// A driver: the one way the checks reach the tool on a binding.
 pub trait Driver {
     /// The binding the driver speaks.
@@ -468,7 +537,7 @@ pub trait Driver {
     /// When the tool cannot be started or the scratch space fails.
     fn send(&mut self, request: &Request) -> Result<Rc<Answer>, RunError>;
 
-    /// Sends each of `requests` in a fresh copy of its own, as many at once as the run allows; the answers in order.
+    /// Sends each of `requests` as [`Driver::send`] does, as many at once as the run allows; the answers in order.
     ///
     /// # Errors
     /// As [`Driver::send`].
@@ -506,6 +575,15 @@ pub trait Driver {
 
     /// Reads the tool's catalog once discovery has it (the CLI driver reads raw argv with it).
     fn set_catalog(&mut self, _catalog: &atip::Catalog) {}
+
+    /// Stops the servers requests share, so that the next request that may share one goes to a server that has answered
+    /// none: for a check that compares what two processes answer. The CLI starts a process per request.
+    fn restart(&mut self) {}
+
+    /// The servers the driver started, for the report; none on the CLI.
+    fn servers(&self) -> Option<Servers> {
+        None
+    }
 
     /// Whether the binding can carry `request` to its operation at all; a request it cannot (an `id` that is no path
     /// segment on HTTP, a method the route does not take) probes nothing of the operation's input.

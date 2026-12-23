@@ -30,7 +30,7 @@ use crate::app::{run_failure, Stage};
 use crate::driver::{Answer, CliDriver, Driver, HttpDriver, McpDriver, Request, State};
 use crate::exec::RunError;
 use crate::fixture::Fixture;
-use crate::report::{Check, CheckResult, Detail, Mode, Report, Strength};
+use crate::report::{Check, CheckResult, Detail, Mode, Report, Servers, Strength};
 
 /// The bindings a check runs on: every one (the core checks, through the driver), one alone, every one but one (a core
 /// rule whose form on that binding another check owns), or two at once (parity).
@@ -739,7 +739,7 @@ impl<'a> Ctx<'a> {
         Ok(answer)
     }
 
-    /// Sends each of `requests` in a fresh copy of its own.
+    /// Sends each of `requests` as [`Ctx::send`] does, as many at once as the run allows.
     pub fn send_many(&mut self, requests: &[Request]) -> Res<Vec<Rc<Answer>>> {
         let answers = self.driver.send_many(requests)?;
         for answer in &answers {
@@ -1279,7 +1279,16 @@ pub fn run_parity(
         (atip::Binding::Mcp, atip::Binding::Http) => "mcp+http",
         _ => one.as_str(),
     };
-    Ok(report(first, mode, label))
+    let other = second.driver.servers();
+    let mut report = report(first, mode, label);
+    report.servers = [report.servers, other]
+        .into_iter()
+        .flatten()
+        .reduce(|one, two| Servers {
+            started: one.started + two.started,
+            ready_ms: one.ready_ms + two.ready_ms,
+        });
+    Ok(report)
 }
 
 /// What the fixture names that the tool's catalog does not have: a fixture error, known only once the tool was asked.
@@ -1411,6 +1420,7 @@ fn report(ctx: Ctx<'_>, mode: Mode, binding: &'static str) -> Report {
     };
     Report::new(level_name, binding, mode, checks, deep_checks)
         .with_prepare(ctx.fixture.prepare.clone())
+        .with_servers(ctx.driver.servers())
 }
 
 /// A request in the state the run's mode gives the read-only requests: the shared copy in interface mode.

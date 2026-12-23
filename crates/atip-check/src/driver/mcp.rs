@@ -1,6 +1,6 @@
 //! The MCP driver (ATIP-0039, ATIP-0040, ATIP-0012 2.4 and 3.1, ATIP-0013 3, ATIP-0022 1.1, ATIP-0025 2.1, ATIP-0046 1, ATIP-0053 to ATIP-0055; approaches/checker.md 3.5): the tool runs as an MCP server over stdio, started by
-//! the fixture's `serve.mcp` entry once per sequence in its copy of the fixture state and stopped with its process group
-//! when the sequence is over. The driver speaks MCP `2026-07-28` alone (ATIP-0012 1.1): there is no handshake, every
+//! the fixture's `serve.mcp` entry in a copy of the fixture state, one server per sequence, or one that the requests which
+//! change nothing share (`pool`), and stopped with its process group. The driver speaks MCP `2026-07-28` alone (ATIP-0012 1.1): there is no handshake, every
 //! request carries the protocol version, the client's capabilities and its info in `_meta`, and a server is ready once
 //! it answers `server/discover`.
 //!
@@ -11,22 +11,24 @@
 //! a `progressToken`, `tools/list`, `server/discover`, a request of another revision or without the protocol fields)
 //! through [`McpDriver::send_raw`] and [`McpDriver::rpc`].
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin, Stdio};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Map, Value};
 
+use super::pool::{note_errors, tail, Host, Left, Lent, Pool};
 use super::{Answer, Driver, Request, State, Transport};
 use crate::exec::{Call, RunError, Runner, Setting};
 use crate::fixture::{Fixture, McpServe};
 use crate::platform;
+use crate::report::Servers;
 use crate::snapshot::changed;
 
 /// The progress token the checker gives a call that asks for progress notifications.
@@ -144,6 +146,8 @@ pub struct Raw {
     pub bare: bool,
     /// Variables the server of a fresh copy is started with besides the fixture's (the worker of an `async` entry).
     pub env: Vec<(String, String)>,
+    /// Every binding must refuse the call before an effect: it may go to a server that answers other requests.
+    pub must_refuse: bool,
 }
 
 impl Raw {
@@ -159,6 +163,7 @@ impl Raw {
             operation,
             bare: false,
             env: Vec::new(),
+            must_refuse: false,
         }
     }
 
@@ -170,7 +175,15 @@ impl Raw {
             operation: None,
             bare: false,
             env: Vec::new(),
+            must_refuse: false,
         }
+    }
+
+    /// The same call, which every binding must refuse before an effect.
+    #[must_use]
+    pub fn must_refuse(mut self) -> Raw {
+        self.must_refuse = true;
+        self
     }
 
     /// The same request with `params` set to the members of `params`, the protocol fields added as for every request.
@@ -333,14 +346,6 @@ fn collect(mut source: impl Read + Send + 'static, sink: Arc<Mutex<Vec<u8>>>) ->
     })
 }
 
-/// The last lines of what a process printed, for an error.
-fn tail(bytes: &Mutex<Vec<u8>>) -> String {
-    let bytes = bytes.lock().unwrap_or_else(PoisonError::into_inner);
-    let text = String::from_utf8_lossy(&bytes);
-    let lines: Vec<&str> = text.lines().rev().take(5).collect();
-    lines.into_iter().rev().collect::<Vec<_>>().join(" | ")
-}
-
 /// The protocol fields every request carries in `_meta` (ATIP-0012 2.1).
 fn protocol_fields() -> Map<String, Value> {
     let mut meta = Map::new();
@@ -454,15 +459,127 @@ impl Server {
     }
 }
 
-/// What every request of a run shares: the runner, the `serve` entry, the probe and the catalog's effects.
+/// Sends `raw` to `server`: with the protocol fields the driver adds, or as it is when `raw` is bare.
+fn exchange_of(server: &Server, raw: &Raw, limit: Duration) -> Exchange {
+    if raw.bare {
+        server.raw_exchange(&raw.method, raw.params.clone(), limit, false)
+    } else {
+        server.exchange(&raw.method, raw.params.clone(), limit, false)
+    }
+}
+
+/// Whether a server answered `exchange` without failing itself (`-32603`, an internal error), so that it may answer
+/// another request.
+fn answered(exchange: &Exchange) -> bool {
+    exchange
+        .response
+        .as_ref()
+        .is_some_and(|response| response["error"]["code"] != -32603)
+}
+
+/// What every request of a run shares: the runner, the `serve` entry, the probe, the catalog and its effects.
 struct Context<'a> {
     runner: &'a Runner,
     serve: &'a McpServe,
     probe: Option<&'a Request>,
     effects: &'a BTreeMap<String, String>,
+    catalog: Option<&'a atip::Catalog>,
 }
 
 impl Context<'_> {
+    /// The `tools/call` of `request` by ATIP-0040 Table T9: the tool of its operation's effect (`read` for an id the catalog does
+    /// not hold), `{operation, arguments}`; a request that names no operation leaves `operation` out.
+    fn params(&self, request: &Request) -> Map<String, Value> {
+        let tool = self
+            .effects
+            .get(&request.operation)
+            .map_or("read", String::as_str);
+        let mut inner = Map::new();
+        if !request.operation.is_empty() {
+            inner.insert("operation".to_string(), json!(request.operation));
+        }
+        inner.insert(
+            "arguments".to_string(),
+            Value::Object(request.arguments.clone()),
+        );
+        let mut params = Map::new();
+        params.insert("name".to_string(), json!(tool));
+        params.insert("arguments".to_string(), Value::Object(inner));
+        params
+    }
+
+    /// The answer of an exchange for the request `operation` with `arguments`.
+    fn answer(
+        operation: Option<String>,
+        arguments: Map<String, Value>,
+        exchange: Exchange,
+        sequence: usize,
+    ) -> Answer {
+        let documents = documents(&exchange);
+        Answer {
+            operation,
+            arguments,
+            batch: None,
+            documents,
+            transport: Transport::Mcp(Box::new(exchange)),
+            changes: Vec::new(),
+            remote_after: None,
+            server_errors: String::new(),
+            sequence,
+            context: None,
+        }
+    }
+
+    /// Sends `raw` to `server` of sequence `number`, as [`Host::send_in`] does a request: the call the rendering never
+    /// makes, or another method.
+    fn raw_in(
+        &self,
+        server: &Server,
+        number: usize,
+        raw: &Raw,
+        measured: bool,
+        lent: bool,
+    ) -> Result<(Answer, Left), RunError> {
+        let before = if measured {
+            Some(self.runner.snapshot(number)?)
+        } else {
+            None
+        };
+        let exchange = exchange_of(server, raw, self.runner.timeout());
+        let mut left = Left {
+            answered: answered(&exchange),
+            unchanged: true,
+        };
+        let arguments = raw
+            .params
+            .get("arguments")
+            .and_then(|arguments| arguments.get("arguments"))
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        let mut answer = Self::answer(raw.operation.clone(), arguments, exchange, number);
+        answer.context = Some(context_of(self.catalog, &raw.params));
+        if let Some(before) = before {
+            if answer.refused() || lent {
+                let changes = changed(&before, &self.runner.snapshot(number)?);
+                left.unchanged = changes.is_empty();
+                if answer.refused() {
+                    answer.changes = changes;
+                }
+            }
+        }
+        note_errors(&mut answer, left, &server.errors);
+        Ok((answer, left))
+    }
+}
+
+impl Host for Context<'_> {
+    type Server = Server;
+
+    fn runner(&self) -> &Runner {
+        self.runner
+    }
+
     /// Starts the server in the sequence at `root`. There is no handshake; the server is ready once it answers
     /// `server/discover`, which MCP requires of every server, with a result or an error (what it answers is
     /// `L1.mcp-discover`'s), so that what it writes while it starts is not taken for an effect of the first request.
@@ -513,57 +630,24 @@ impl Context<'_> {
         Ok(server)
     }
 
-    /// The `tools/call` of `request` by ATIP-0040 Table T9: the tool of its operation's effect (`read` for an id the catalog does
-    /// not hold), `{operation, arguments}`; a request that names no operation leaves `operation` out.
-    fn params(&self, request: &Request) -> Map<String, Value> {
-        let tool = self
-            .effects
-            .get(&request.operation)
-            .map_or("read", String::as_str);
-        let mut inner = Map::new();
-        if !request.operation.is_empty() {
-            inner.insert("operation".to_string(), json!(request.operation));
-        }
-        inner.insert(
-            "arguments".to_string(),
-            Value::Object(request.arguments.clone()),
-        );
-        let mut params = Map::new();
-        params.insert("name".to_string(), json!(tool));
-        params.insert("arguments".to_string(), Value::Object(inner));
-        params
+    fn running(server: &mut Server) -> bool {
+        matches!(server.child.try_wait(), Ok(None))
     }
 
-    /// The answer of an exchange for the request `operation` with `arguments`.
-    fn answer(
-        operation: Option<String>,
-        arguments: Map<String, Value>,
-        exchange: Exchange,
-        sequence: usize,
-    ) -> Answer {
-        let documents = documents(&exchange);
-        Answer {
-            operation,
-            arguments,
-            batch: None,
-            documents,
-            transport: Transport::Mcp(Box::new(exchange)),
-            changes: Vec::new(),
-            remote_after: None,
-            sequence,
-            context: None,
-        }
+    fn effect(&self, operation: &str) -> Option<&str> {
+        self.effects.get(operation).map(String::as_str)
     }
 
-    /// Sends `request` to the server of sequence `number`; with `measured`, what it changed in the copy is measured when
-    /// it was refused or asks for it, and the probe reads the remote state after a refusal.
+    /// With `measured`, what the request changed in the copy is measured when it was refused or asks for it, and the
+    /// probe reads the remote state after a refusal.
     fn send_in(
         &self,
         server: &Server,
         number: usize,
         request: &Request,
         measured: bool,
-    ) -> Result<Answer, RunError> {
+        lent: bool,
+    ) -> Result<(Answer, Left), RunError> {
         let before = if measured {
             Some(self.runner.snapshot(number)?)
         } else {
@@ -577,11 +661,20 @@ impl Context<'_> {
             );
         }
         let exchange = server.exchange("tools/call", params, self.runner.timeout(), true);
+        let mut left = Left {
+            answered: answered(&exchange),
+            unchanged: true,
+        };
         let operation = (!request.operation.is_empty()).then(|| request.operation.clone());
         let mut answer = Self::answer(operation, request.arguments.clone(), exchange, number);
         if let Some(before) = before {
-            if answer.refused() || request.measure || request.state == State::Empty {
-                answer.changes = changed(&before, &self.runner.snapshot(number)?);
+            let judged = answer.refused() || request.measure || request.state == State::Empty;
+            if judged || lent {
+                let changes = changed(&before, &self.runner.snapshot(number)?);
+                left.unchanged = changes.is_empty();
+                if judged {
+                    answer.changes = changes;
+                }
             }
             if answer.refused() {
                 if let Some(probe) = self.probe {
@@ -594,19 +687,16 @@ impl Context<'_> {
                     answer.remote_after = documents(&probed)
                         .first()
                         .and_then(|probe| probe.get("data").cloned());
+                    // What the probe wrote is in the copy the next request would find.
+                    if lent && left.unchanged {
+                        left.unchanged =
+                            changed(&before, &self.runner.snapshot(number)?).is_empty();
+                    }
                 }
             }
         }
-        Ok(answer)
-    }
-
-    /// Sends `request` in a fresh sequence of its own, `number`, made now, with a server of its own.
-    fn send_fresh(&self, number: usize, request: &Request) -> Result<(Answer, Server), RunError> {
-        let empty = matches!(request.state, State::Empty | State::WithoutSetup);
-        let root = self.runner.make(number, empty)?;
-        let server = self.start(&root, &request.env, request.state == State::Empty)?;
-        let answer = self.send_in(&server, number, request, true)?;
-        Ok((answer, server))
+        note_errors(&mut answer, left, &server.errors);
+        Ok((answer, left))
     }
 }
 
@@ -658,16 +748,13 @@ pub struct McpDriver {
     /// The effect of each operation of the catalog: the tool a request goes through.
     effects: BTreeMap<String, String>,
     catalog: Option<atip::Catalog>,
-    /// The servers still running, by sequence: the kept ones, the shared one, and the last one until the next request.
-    servers: BTreeMap<usize, Server>,
-    kept: BTreeSet<usize>,
-    shared: Option<usize>,
+    pool: Pool<Server>,
 }
 
 impl std::fmt::Debug for McpDriver {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("McpDriver")
-            .field("servers", &self.servers.keys().collect::<Vec<_>>())
+            .field("servers", &self.pool)
             .finish_non_exhaustive()
     }
 }
@@ -675,7 +762,7 @@ impl std::fmt::Debug for McpDriver {
 impl Drop for McpDriver {
     /// Every server is stopped before the runner removes the copies they run in.
     fn drop(&mut self) {
-        self.servers.clear();
+        self.pool.clear();
     }
 }
 
@@ -702,6 +789,7 @@ impl McpDriver {
         };
         let mut runner = Runner::new(bin, &setting)?.with_jobs(jobs);
         let effects = BTreeMap::new();
+        let pool = Pool::new();
         if !fixture.setup.is_empty() {
             let template = runner.template_root().to_path_buf();
             let context = Context {
@@ -709,8 +797,9 @@ impl McpDriver {
                 serve: &serve,
                 probe: None,
                 effects: &effects,
+                catalog: None,
             };
-            let server = context.start(&template, &[], false)?;
+            let server = pool.start(&context, &template, &[], false)?;
             // Before discovery the effects are unknown: each setup request goes through the tool its answer names.
             for invocation in &fixture.setup {
                 let request = Request::step(&invocation.step());
@@ -752,9 +841,7 @@ impl McpDriver {
                 .map(|probe| Request::step(&probe.step())),
             effects,
             catalog: None,
-            servers: BTreeMap::new(),
-            kept: BTreeSet::new(),
-            shared: None,
+            pool,
         })
     }
 
@@ -764,60 +851,15 @@ impl McpDriver {
             serve: &self.serve,
             probe: self.probe.as_ref(),
             effects: &self.effects,
+            catalog: self.catalog.as_ref(),
         }
     }
 
-    /// Stops the servers of the sequences no later request continues: a new request is starting.
-    fn settle(&mut self) {
-        let keep: BTreeSet<usize> = self.kept.iter().copied().chain(self.shared).collect();
-        self.servers.retain(|number, _| keep.contains(number));
-    }
-
-    /// The server of the shared sequence, started at the first request that needs it.
+    /// The server of the interface mode's shared sequence, started at the first request that needs it.
     fn shared_server(&mut self) -> Result<usize, RunError> {
         let (number, root, _) = self.runner.shared_sequence()?;
-        if !self.servers.contains_key(&number) {
-            let server = self.context().start(&root, &[], false)?;
-            self.servers.insert(number, server);
-        }
-        self.shared = Some(number);
+        self.pool.share(&self.context(), number, &root)?;
         Ok(number)
-    }
-
-    /// A server in a fresh copy of the state, started with `env` besides the fixture's: its sequence number.
-    fn fresh_server(&mut self, env: &[(String, String)]) -> Result<usize, RunError> {
-        self.settle();
-        let (number, root) = self.runner.open(false)?;
-        let server = self.context().start(&root, env, false)?;
-        self.servers.insert(number, server);
-        Ok(number)
-    }
-
-    /// The running server of sequence `number`, which a request is about to join.
-    fn running_server(&self, number: usize) -> &Server {
-        self.servers.get(&number).unwrap_or_else(|| {
-            panic!("sequence {number} was not kept: a request that continues a sequence needs `Driver::keep`")
-        })
-    }
-
-    /// The server `raw` goes to in `state`: the shared one, or one in a fresh copy started with `raw.env`.
-    fn server_for(&mut self, state: State, raw: &Raw) -> Result<usize, RunError> {
-        if state == State::Shared {
-            self.shared_server()
-        } else {
-            self.fresh_server(&raw.env)
-        }
-    }
-
-    /// Sends `raw` to `server`: with the protocol fields the driver adds, or as it is when `raw` is bare.
-    fn exchange_raw(&self, number: usize, raw: &Raw) -> Exchange {
-        let server = &self.servers[&number];
-        let limit = self.runner.timeout();
-        if raw.bare {
-            server.raw_exchange(&raw.method, raw.params.clone(), limit, false)
-        } else {
-            server.exchange(&raw.method, raw.params.clone(), limit, false)
-        }
     }
 
     /// Sends the request `raw` of another method than `tools/call` (`tools/list`, `server/discover`, `initialize`) in
@@ -826,8 +868,12 @@ impl McpDriver {
     /// # Errors
     /// As [`Driver::send`].
     pub fn rpc(&mut self, raw: &Raw, state: State) -> Result<Exchange, RunError> {
-        let number = self.server_for(state, raw)?;
-        Ok(self.exchange_raw(number, raw))
+        match Rc::unwrap_or_clone(self.send_raw(raw, state)?).transport {
+            Transport::Mcp(exchange) => Ok(*exchange),
+            Transport::Cli(_) | Transport::Http(_) => {
+                unreachable!("the MCP driver answers MCP exchanges")
+            }
+        }
     }
 
     /// Sends `raw` to a server in a fresh copy started with `raw.env`, and keeps that server for the requests that
@@ -836,10 +882,11 @@ impl McpDriver {
     /// # Errors
     /// As [`Driver::send`].
     pub fn rpc_kept(&mut self, raw: &Raw) -> Result<(usize, Exchange), RunError> {
-        let number = self.fresh_server(&raw.env)?;
-        self.kept.insert(number);
+        let (number, server) = self.pool.open(&self.context(), &raw.env, false, false)?;
+        self.pool.hold(number, server);
+        self.pool.keep(number);
         self.runner.keep(number);
-        Ok((number, self.exchange_raw(number, raw)))
+        Ok((number, self.rpc_in(number, raw)))
     }
 
     /// Sends `raw` to the server of the kept sequence `number`.
@@ -848,39 +895,52 @@ impl McpDriver {
     /// When `number` is not a sequence [`McpDriver::rpc_kept`] kept.
     pub fn rpc_in(&self, number: usize, raw: &Raw) -> Exchange {
         assert!(
-            self.kept.contains(&number),
+            self.pool.kept(number),
             "sequence {number} was not kept: a request that continues a sequence needs `McpDriver::rpc_kept`"
         );
-        self.exchange_raw(number, raw)
+        let limit = self.runner.timeout();
+        self.pool
+            .on(number, |server| exchange_of(server, raw, limit))
     }
 
-    /// Sends the `tools/call` `raw` in `state` (a fresh copy, or the shared one): the call the rendering never makes, as
-    /// it is. A refusal in a fresh copy is measured.
+    /// Sends `raw` in `state` (a copy of its own or one no request changed, or the shared one): the call the rendering
+    /// never makes, as it is. A refusal in a copy that is not the shared one is measured.
     ///
     /// # Errors
     /// As [`Driver::send`].
     pub fn send_raw(&mut self, raw: &Raw, state: State) -> Result<Rc<Answer>, RunError> {
-        let number = self.server_for(state, raw)?;
-        let measured = state != State::Shared;
-        let before = if measured {
-            Some(self.runner.snapshot(number)?)
-        } else {
-            None
-        };
-        let exchange = self.exchange_raw(number, raw);
-        let tool_arguments = raw.params.get("arguments");
-        let arguments = tool_arguments
-            .and_then(|arguments| arguments.get("arguments"))
-            .and_then(Value::as_object)
-            .cloned()
-            .unwrap_or_default();
-        let mut answer = Context::answer(raw.operation.clone(), arguments, exchange, number);
-        answer.context = Some(context_of(self.catalog.as_ref(), &raw.params));
-        if let Some(before) = before {
-            if answer.refused() {
-                answer.changes = changed(&before, &self.runner.snapshot(number)?);
-            }
+        if state == State::Shared {
+            let number = self.shared_server()?;
+            let context = self.context();
+            let (answer, _) = self.pool.on(number, |server| {
+                context.raw_in(server, number, raw, false, false)
+            })?;
+            return Ok(Rc::new(answer));
         }
+        self.pool.settle();
+        let context = self.context();
+        // Another method than `tools/call` changes no state. A request without the protocol fields (`initialize`) may
+        // leave the server speaking another protocol, and a subscription may go on writing: each has one to itself.
+        let call = raw.method == "tools/call";
+        let reads = !call
+            || raw
+                .operation
+                .as_deref()
+                .is_none_or(|operation| context.reads(operation));
+        let alone = raw.bare || !raw.env.is_empty() || raw.method == "subscriptions/listen";
+        if !alone && (reads || raw.must_refuse) {
+            return self
+                .pool
+                .lend(&context, false, false, |server, number| {
+                    let (answer, left) = context.raw_in(server, number, raw, true, true)?;
+                    let lent = Lent::after(&answer, left, reads);
+                    Ok((answer, lent))
+                })
+                .map(Rc::new);
+        }
+        let (number, server) = self.pool.open(&context, &raw.env, false, false)?;
+        let (answer, _) = context.raw_in(&server, number, raw, true, false)?;
+        self.pool.hold(number, server);
         Ok(Rc::new(answer))
     }
 }
@@ -894,68 +954,22 @@ impl Driver for McpDriver {
         if request.state == State::Shared {
             let number = self.shared_server()?;
             let context = self.context();
-            let answer = context.send_in(&self.servers[&number], number, request, false)?;
+            let (answer, _) = self.pool.on(number, |server| {
+                context.send_in(server, number, request, false, false)
+            })?;
             return Ok(Rc::new(answer));
         }
-        self.settle();
-        let empty = matches!(request.state, State::Empty | State::WithoutSetup);
-        let (number, root) = self.runner.open(empty)?;
-        let context = self.context();
-        let server = context.start(&root, &request.env, request.state == State::Empty)?;
-        let answer = context.send_in(&server, number, request, true)?;
-        self.servers.insert(number, server);
-        Ok(Rc::new(answer))
+        self.pool.send(&self.context(), request).map(Rc::new)
     }
 
     fn send_many(&mut self, requests: &[Request]) -> Result<Vec<Rc<Answer>>, RunError> {
-        self.settle();
-        let first = self.runner.reserve_many(requests.len());
-        let context = self.context();
-        let run_one = |at: usize| -> Result<Answer, RunError> {
-            let number = first + at;
-            let result = context
-                .send_fresh(number, &requests[at])
-                .map(|(answer, _server)| answer);
-            context.runner.release_now(number);
-            result
-        };
-        let jobs = self.runner.jobs().min(requests.len()).max(1);
-        let slots: Vec<Mutex<Option<Result<Answer, RunError>>>> =
-            requests.iter().map(|_| Mutex::new(None)).collect();
-        let next = AtomicUsize::new(0);
-        thread::scope(|scope| {
-            for _ in 0..jobs {
-                scope.spawn(|| loop {
-                    let at = next.fetch_add(1, Ordering::Relaxed);
-                    if at >= requests.len() {
-                        break;
-                    }
-                    let result = run_one(at);
-                    *slots[at].lock().unwrap_or_else(PoisonError::into_inner) = Some(result);
-                });
-            }
-        });
-        slots
-            .into_iter()
-            .map(|slot| {
-                slot.into_inner()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .unwrap_or_else(|| {
-                        Err(RunError::Spawn(
-                            "a request thread ended before its request".to_string(),
-                        ))
-                    })
-                    .map(Rc::new)
-            })
-            .collect()
+        self.pool.send_many(&self.context(), requests)
     }
 
     fn send_after(&mut self, earlier: &Answer, request: &Request) -> Result<Rc<Answer>, RunError> {
-        let number = earlier.sequence;
-        let context = self.context();
-        let server = self.running_server(number);
-        let answer = context.send_in(server, number, request, true)?;
-        Ok(Rc::new(answer))
+        self.pool
+            .send_after(&self.context(), earlier.sequence, request)
+            .map(Rc::new)
     }
 
     fn send_together(
@@ -963,40 +977,21 @@ impl Driver for McpDriver {
         after: Option<&Answer>,
         requests: &[Request],
     ) -> Result<Vec<Rc<Answer>>, RunError> {
-        let number = match after {
-            Some(earlier) => earlier.sequence,
-            None => {
-                let env = requests
-                    .first()
-                    .map_or_default(|request| request.env.clone());
-                self.fresh_server(&env)?
-            }
-        };
-        let context = self.context();
-        let server = self.running_server(number);
-        let answers: Vec<Result<Answer, RunError>> = thread::scope(|scope| {
-            let handles: Vec<_> = requests
-                .iter()
-                .map(|request| scope.spawn(|| context.send_in(server, number, request, false)))
-                .collect();
-            handles
-                .into_iter()
-                .map(|handle| {
-                    handle.join().unwrap_or_else(|_| {
-                        Err(RunError::Spawn("a request thread panicked".to_string()))
-                    })
-                })
-                .collect()
-        });
-        answers
-            .into_iter()
-            .map(|answer| answer.map(Rc::new))
-            .collect()
+        let after = after.map(|answer| answer.sequence);
+        self.pool.send_together(&self.context(), after, requests)
     }
 
     fn keep(&mut self, answer: &Answer) {
-        self.kept.insert(answer.sequence);
+        self.pool.keep(answer.sequence);
         self.runner.keep(answer.sequence);
+    }
+
+    fn restart(&mut self) {
+        self.pool.restart(&self.runner);
+    }
+
+    fn servers(&self) -> Option<Servers> {
+        Some(self.pool.tally())
     }
 
     fn state_of(&self, answer: &Answer) -> Result<String, RunError> {

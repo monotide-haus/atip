@@ -156,6 +156,8 @@ fn answers(first: &mut Ctx<'_>, second: &mut Ctx<'_>) -> Res<()> {
             first.judged(ID);
             continue;
         }
+        // Again from another process: what varies between two processes is not the binding's difference.
+        first.driver.restart();
         let again = first.send(&request)?;
         let varying = again
             .envelope()

@@ -8,14 +8,14 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::LazyLock;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
 use atip::http::{Access, Call, Deployment, Framed, Head, Refusal, Response, Target};
 use atip::{Binding, Catalog, Envelope, Error};
 
-use crate::{meta, outgoing, run, seeded, Reply, DESCRIBED, TOOL};
+use crate::{meta, outgoing, run, seeded, served, Reply, DESCRIBED, TOOL};
 
 /// The base every route of the fake hangs under.
 pub const BASE: &str = "/fake";
@@ -30,8 +30,12 @@ const MAX_AGE: u64 = 300;
 pub static CATALOG: LazyLock<Catalog> =
     LazyLock::new(|| DESCRIBED.catalog.project(Binding::Http, false));
 
+/// When the server started serving (`httpWarmingUp`).
+static STARTED: LazyLock<Instant> = LazyLock::new(Instant::now);
+
 /// Serves every connection of `listener` on a thread of its own, until the process is signalled.
 pub fn serve(listener: &TcpListener) {
+    LazyLock::force(&STARTED);
     for stream in listener.incoming().flatten() {
         std::thread::spawn(move || answer(stream));
     }
@@ -141,7 +145,18 @@ fn answer(stream: TcpStream) {
     let Some(received) = read_head(&mut reader) else {
         return;
     };
+    served("request");
     let mut writer = stream;
+    // `httpWarmingUp`: for its first 300 ms the server answers everything, its readiness probe too, with `503`.
+    if seeded("httpWarmingUp") && STARTED.elapsed() < Duration::from_millis(300) {
+        let warming = Response {
+            status: 503,
+            headers: Vec::new(),
+            body: String::new(),
+        };
+        write(&mut writer, &warming, false);
+        return;
+    }
     let response = process(&received, &mut reader);
     write(&mut writer, &response, received.method == "HEAD");
 }
@@ -292,6 +307,13 @@ fn process(received: &Received, reader: &mut BufReader<TcpStream>) -> Response {
         response
             .headers
             .retain(|(name, _)| !name.eq_ignore_ascii_case("www-authenticate"));
+    }
+    // `httpBareFailure`: the handler of a body that is not JSON fails, and says so on stderr alone.
+    if seeded("httpBareFailure") && response.body.contains("NOT_JSON") {
+        eprintln!("the handler panicked on a body");
+        response.status = 500;
+        response.headers = vec![("Content-Type", "text/plain".to_string())];
+        response.body = "boom\u{1b}".to_string();
     }
     response
 }

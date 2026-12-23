@@ -95,6 +95,22 @@ fn run_count() -> u64 {
     count
 }
 
+/// With `slowStart`, which breaks no rule: appends `line` to `<executable>.served`, `start` for each server started and
+/// `request` for each request one answers.
+fn served(line: &str) {
+    if !seeded("slowStart") {
+        return;
+    }
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let _written = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(format!("{}.served", exe.display()))
+        .and_then(|mut file| file.write_all(format!("{line}\n").as_bytes()));
+}
+
 // ------------------------------------------------------------------------------------------------- registry
 
 const INPUT_INVALID_REASONS: [ReasonInfo; 13] = [
@@ -2121,6 +2137,10 @@ fn serve() -> Reply {
         Some(Serving::Http(url)) => return success("serve", json!({"serving": true, "url": url})),
         Some(Serving::Mcp) => return success("serve", json!({"serving": true})),
         None => {}
+    }
+    if seeded("slowStart") {
+        served("start");
+        std::thread::sleep(std::time::Duration::from_millis(100));
     }
     if std::env::var_os("FAKE_MCP").is_some() {
         let _set = SERVING.set(Serving::Mcp);

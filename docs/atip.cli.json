@@ -380,7 +380,7 @@
             "type": "object"
           },
           "Mode": {
-            "description": "How much of the contract a run checks (approaches/checker.md 3.1). `Interface` is the default: the checks that judge\nwhat the tool answers to ordinary requests, a few requests on one shared copy of the fixture state. `Deep` (`--deep`)\nruns every check of the level, each request in a fresh copy of the state.",
+            "description": "How much of the contract a run checks (approaches/checker.md 3.1). `Interface` is the default: the checks that judge\nwhat the tool answers to ordinary requests, a few requests on one shared copy of the fixture state. `Deep` (`--deep`)\nruns every check of the level, in fresh copies of the state.",
             "enum": [
               "interface",
               "deep",
@@ -433,6 +433,10 @@
                   "type": "array"
                 },
                 "type": "array"
+              },
+              "servers": {
+                "$ref": "#/schemas/Servers",
+                "description": "The servers the run started, over HTTP and MCP."
               }
             },
             "required": [
@@ -444,6 +448,28 @@
               "checks"
             ],
             "title": "Report",
+            "type": "object"
+          },
+          "Servers": {
+            "description": "The servers a run over HTTP or MCP started (approaches/checker.md 3.4).",
+            "properties": {
+              "readyMs": {
+                "description": "The time from starting a server until it was ready, summed over the servers, in milliseconds.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "started": {
+                "description": "How many servers were started.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "started",
+              "readyMs"
+            ],
             "type": "object"
           },
           "Strength": {

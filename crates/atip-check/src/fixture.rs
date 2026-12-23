@@ -163,7 +163,7 @@ pub struct HttpServe {
     /// `argv` and `env`). Without it, the first `http://` URL the server prints on stdout is the base URL.
     #[serde(default)]
     pub url: Option<String>,
-    /// The path under the base whose `GET` answers once the server is ready, whatever the status; by default the
+    /// The path under the base whose `GET` answers with a status below `500` once the server is ready; by default the
     /// derived OpenAPI document, `/{surface}/openapi.json`.
     #[serde(default)]
     pub ready: Option<String>,

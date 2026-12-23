@@ -251,7 +251,8 @@ const UNKNOWN: &str = "nosuch-xyz";
 fn unknown_operation(ctx: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L0.unknown-operation";
     const TREE: &str = "L1.unknown-operation";
-    let answer = ctx.send(&plain(ctx, Request::new(UNKNOWN, Map::new())))?;
+    let request = plain(ctx, Request::new(UNKNOWN, Map::new()).must_refuse());
+    let answer = ctx.send(&request)?;
     let Some(envelope) = answer.envelope() else {
         ctx.fail_at(ID, &answer, "an unknown operation answered no envelope");
         return Ok(());
@@ -572,6 +573,8 @@ fn deterministic(ctx: &mut Ctx<'_>) -> Res<()> {
         .iter()
         .map(|(args, _)| Request::new("schema", args.clone()))
         .collect();
+    // The second answer has to come from another process than the first.
+    ctx.driver.restart();
     let again = ctx.send_many(&requests)?;
     for ((args, first), second) in earlier.into_iter().zip(again) {
         if first.raw() != second.raw() {
@@ -607,7 +610,7 @@ fn collections(ctx: &mut Ctx<'_>) -> Res<()> {
     }
     let requests: Vec<Request> = names
         .iter()
-        .map(|name| Request::new(name.clone(), Map::new()))
+        .map(|name| Request::new(name.clone(), Map::new()).must_refuse())
         .collect();
     let answers = ctx.send_many(&requests)?;
     for (name, answer) in names.iter().zip(answers) {

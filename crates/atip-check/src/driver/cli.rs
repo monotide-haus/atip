@@ -139,6 +139,7 @@ impl CliDriver {
                 .as_deref()
                 .and_then(|bytes| serde_json::from_slice::<Value>(bytes).ok())
                 .and_then(|probe| probe.get("data").cloned()),
+            server_errors: String::new(),
             sequence: outcome.sequence,
             context: None,
             transport: Transport::Cli(Box::new(outcome)),

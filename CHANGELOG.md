@@ -18,6 +18,21 @@ versions are at the top.
   of the caller's own no longer compiles until it handles the arm. Input types stay closed; where an input differs from the answer type of the
   same name, it is `<Name>Input`.
 
+## Checker atip-check 0.18.0 (unreleased)
+
+- **A deep run over HTTP or MCP starts far fewer servers, so a tool that starts slowly is judged in a fraction of the
+  time (issue #260).** The requests that change nothing, those of a `read` operation and those that must be refused
+  before an effect, now share a server, at most one per job; a request that may write still has a server and a copy of
+  the state of its own. The copy of a shared server is measured before and after every request, and an answer its
+  history could have caused is asked again of a new server. Which checks run and what fails them are unchanged, and the
+  fixture needs no new member.
+- **The report says how many servers the run started and how long they took to be ready:** the new member `data.servers`,
+  `{started, readyMs}`, and a line of the text report. The CLI has neither.
+- **A server that answers its readiness probe with a `5xx` is not ready yet.** It was taken as ready on any status. The
+  checker now asks again until the time limit of the fixture, and the run that never gets another status says which.
+- **A finding about an HTTP or MCP answer that is no envelope shows what came instead:** the first 500 characters of the
+  answer and the last lines of that server's stderr, control characters escaped.
+
 ## The minor 2.0 of the contract (2026-12-23)
 
 - **The 55 specifications of `atip/2` and the grammar ATIP-0000 are `candidate`, and the minor `2.0` is a closed list

@@ -15,7 +15,7 @@ use serde_json::{json, Map, Value};
 use atip::mcp::{Lookup, Refusal, Skills, TaskSettings};
 use atip::{Binding, Catalog, Error};
 
-use crate::{failure, guides, outgoing, run, seeded, Reply, DESCRIBED, TOOL, VERSION};
+use crate::{failure, guides, outgoing, run, seeded, served, Reply, DESCRIBED, TOOL, VERSION};
 
 /// The catalog the MCP binding serves over stdio, where the operations with a `path` argument stay (ATIP-0025 2.1).
 pub static CATALOG: LazyLock<Catalog> =
@@ -64,6 +64,7 @@ fn handle(line: &str) {
     let (Some(method), Some(id)) = (message["method"].as_str(), message.get("id")) else {
         return;
     };
+    served("request");
     let params = &message["params"];
     if !seeded("mcpAnyVersion") {
         if let Some(refusal) = atip::mcp::protocol_error(params) {
