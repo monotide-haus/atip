@@ -1,6 +1,6 @@
 # TypeScript, Effect 4, zod and Effect Schema: one core across CLI, HTTP and MCP
 
-Not normative. How `@monotide/atip` 0.11.0 (`packages/atip`) implements `atip/2` (contract version `2.0`) for
+Not normative. How `@monotide/atip` 0.12.0 (`packages/atip`) implements `atip/2` (contract version `2.0`) for
 TypeScript tools built on Effect 4, with operation schemas in zod 4 or Effect Schema. Normative rules live in
 `spec/core.md` (`core`), `spec/binding-cli.md` (`binding-cli`), `spec/binding-http.md` (`binding-http`),
 `spec/binding-mcp.md` (`binding-mcp`), and the numbered specifications of `spec/`, among them `spec/ATIP-0020-argument-domains.md`
@@ -14,7 +14,7 @@ description (`valueType`, `required`, `default`, `domain`, CLI flags) and once i
 side drifts, callers that trust `schema` construct requests the handler refuses, or the handler accepts values the
 published schema says are invalid.
 
-In `@monotide/atip` 0.11.0, each operation is declared once with `defineOperation(spec, handler)`. Its `input` is a zod
+In `@monotide/atip` 0.12.0, each operation is declared once with `defineOperation(spec, handler)`. Its `input` is a zod
 object (`z.object`) or an Effect Schema struct (`Schema.Struct`), one member per named argument (`ATIP-0019 1.1`); its
 outputs are zod schemas, Effect schemas or JSON Schemas as they stand ([D51](../decisions/D51-schema-libraries.md)). The
 wire shapes of the package itself (`Wire`) are declared in Effect Schema in `src/wire/`, and the files of `schema/` are
@@ -317,6 +317,25 @@ type `authorize` answers); `fetchHandler` accepts only a failure of such a code 
 credential itself is `{ refused }` (`401`), and anything else is a defect (`500` `INTERNAL`, the fixed message, the value to
 `observe`). `authenticate` is called for every request as before, and its answer applies to every route; `requestMeta` and
 `observe` see the answer like any other.
+
+### 2.4 The client generator
+
+`@monotide/atip/generate` and the command `atip-client` make a typed client from what a server serves
+([D69](../decisions/D69-typescript-client.md)). Nothing in it reads a tool's declarations, so a server in Rust gives the
+same client.
+
+- **Reading (`src/generate/index.ts`).** `readCatalog` asks for `openapi.json`, then asks `schema` for the document of
+  each operation it lists, four at a time. The document gives the error codes, which OpenAPI does not name (ATIP-0052);
+  `impliedCodes` adds those of ATIP-0022 5.2. A read that OpenAPI lists under `get` and `query` is one operation.
+- **Printing (`src/generate/print.ts`).** `printSchema` writes a JSON Schema as a type. A shape it does not know is
+  refused by the operation's name and never printed as `Json`. A constraint that no type states, such as `pattern`, is left
+  to the server. Operations, types and members are sorted, so the same catalog gives the same bytes.
+- **The runtime (`src/client/`).** The generated file holds types and one row per operation: method, path, whether a repeat
+  is safe, whether it streams, and its codes. `connect` turns the rows into functions. A request equals the one
+  `renderHttpStep` renders for the same step. The runtime imports no schema library and never parses a URL.
+- **The contract's own types.** `src/client/contract-types.ts` holds `Meta`, the hint and the error object.
+  `scripts/client-types.ts` prints it from `src/contract-schemas.ts` with the same printer. git ignores both files, and
+  `bun run generate` writes them.
 
 ## 3. How protocol exchanges map onto handler results
 

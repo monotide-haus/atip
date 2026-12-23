@@ -273,8 +273,10 @@ bun run build       # dist/: ESM JavaScript and .d.ts
 bun run smoke       # the built package loaded by Node and by Bun
 ```
 
-`packages/atip/src/contract-schemas.ts` holds the ten files of `schema/` as a TypeScript module. It is generated, and git
-ignores it. `bun install` writes it, and `typecheck`, `test` and `build` write it again. The published package holds it.
+`packages/atip/src/contract-schemas.ts` holds the ten files of `schema/` as a TypeScript module, and
+`packages/atip/src/client/contract-types.ts` the types of them that a generated client names. Both are generated, and git
+ignores them. `bun install` writes them, and `typecheck`, `test` and `build` write them again. The published package holds
+both.
 
 The wire shapes are declared in `packages/atip/src/wire/`; [Edit a schema](#edit-a-schema) says how to change one. The
 package's `test/decoder-parity.test.ts` holds the decoder of each shape to the verdict of its file in `schema/`.

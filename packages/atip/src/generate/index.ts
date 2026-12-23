@@ -1,0 +1,508 @@
+/**
+ * `@monotide/atip/generate`: a typed TypeScript client of an atip/2 server, made from what the server serves: its
+ * OpenAPI document (ATIP-0052), and for the error codes, which that document does not name, the document of each
+ * operation, which `schema` answers (ATIP-0022). `readCatalog` reads them and `clientSource` prints the one file; the
+ * same catalog gives the same bytes.
+ */
+import { impliedCodes } from "../catalog.ts";
+import { camel } from "../client/camel.ts";
+import { isJsonObject, type Json, type JsonObject } from "../json.ts";
+import { printSchema, typeName, Unprintable } from "./print.ts";
+
+/** What `readCatalog` reads and a saved file holds. */
+export interface SavedCatalog {
+  readonly openapi: JsonObject;
+  /** The operation documents, one for each operation of `openapi`. */
+  readonly operations: ReadonlyArray<JsonObject>;
+}
+
+/** Why no catalog was read or no client printed. Its message holds no header value. */
+export class CatalogError extends Error {
+  readonly code: "SERVER_UNAVAILABLE" | "CREDENTIAL_REQUIRED" | "CATALOG_INVALID";
+  /** The operation at fault, where one is. */
+  declare readonly operation?: string;
+
+  constructor(code: CatalogError["code"], message: string, operation?: string) {
+    super(operation === undefined ? message : `${operation}: ${message}`);
+    this.name = "CatalogError";
+    this.code = code;
+    if (operation !== undefined) this.operation = operation;
+  }
+}
+
+const invalid = (message: string, operation?: string): CatalogError =>
+  new CatalogError("CATALOG_INVALID", message, operation);
+
+/** The value at `keys` of nested objects; `undefined` where one is missing. */
+const at = (value: unknown, ...keys: ReadonlyArray<string>): Json | undefined => {
+  let node = value;
+  for (const key of keys)
+    node = isJsonObject(node) && Object.hasOwn(node, key) ? node[key] : undefined;
+  return node as Json | undefined;
+};
+
+const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+const COMPONENTS = "#/components/schemas/";
+
+/** `[collection "."] verb`, each a kebab-case word (ATIP-0018 1.1). */
+const OPERATION_ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*(\.[a-z][a-z0-9]*(-[a-z0-9]+)*)?$/;
+
+/** An operation as the OpenAPI document lists it. */
+interface Listed {
+  readonly id: string;
+  /** `GET` for every read, however the document routes it. */
+  readonly method: string;
+  readonly path: string;
+  /** The operation object; of a read with two methods, the one of `query`, which has the body arguments. */
+  readonly object: JsonObject;
+}
+
+/** The operations of an OpenAPI document in id order. */
+const listedOperations = (openapi: unknown): ReadonlyArray<Listed> => {
+  if (at(openapi, "info", "x-atip", "contract") !== "atip/2")
+    throw invalid("the OpenAPI document is not that of an atip/2 catalog");
+  const paths = at(openapi, "paths");
+  if (!isJsonObject(paths) || !isJsonObject(at(openapi, "components", "schemas")))
+    throw invalid("the OpenAPI document has no paths or no components.schemas");
+  const operations = new Map<string, Listed>();
+  for (const [path, item] of Object.entries(paths)) {
+    for (const verb of ["get", "query", "post", "patch", "delete"]) {
+      const object = at(item, verb);
+      if (object === undefined) continue;
+      const id = at(object, "operationId");
+      if (!isJsonObject(object) || typeof id !== "string")
+        throw invalid(`${verb} ${path} has no operationId`);
+      // a read with both methods is one operation, which `schema` knows by the id of its `query` (ATIP-0037 2.1)
+      const queried = verb === "get" ? at(item, "query", "operationId") : undefined;
+      if (typeof queried === "string" && id === `${queried}.get`) continue;
+      if (!OPERATION_ID.test(id)) throw invalid(`${JSON.stringify(id)} is no operation id`);
+      if (operations.has(id)) throw invalid("the OpenAPI document lists it on two routes", id);
+      const method = verb === "get" || verb === "query" ? "GET" : verb.toUpperCase();
+      operations.set(id, { id, method, path, object });
+    }
+  }
+  return [...operations.values()].sort((a, b) => byText(a.id, b.id));
+};
+
+/** A saved catalog checked, with what the check read from it. */
+const checked = (value: unknown) => {
+  const openapi = at(value, "openapi");
+  const operations = at(value, "operations");
+  if (!isJsonObject(openapi) || !Array.isArray(operations))
+    throw invalid('a saved catalog is {"openapi": {…}, "operations": […]}');
+  const listed = listedOperations(openapi);
+  const documents = new Map<string, JsonObject>();
+  for (const document of operations as ReadonlyArray<Json>) {
+    const id = at(document, "operation");
+    if (!isJsonObject(document) || document["kind"] !== "operation" || typeof id !== "string")
+      throw invalid("operations holds a value that is no operation document");
+    const errors = document["errors"] ?? [];
+    if (!Array.isArray(errors) || !errors.every((code) => typeof code === "string"))
+      throw invalid("the errors of its document are no list of codes", id);
+    if (documents.has(id)) throw invalid("it has two operation documents", id);
+    documents.set(id, document);
+  }
+  for (const { id } of listed)
+    if (!documents.has(id))
+      throw invalid("the OpenAPI document lists it, but it has no operation document", id);
+  return {
+    saved: { openapi, operations: operations as ReadonlyArray<JsonObject> },
+    listed,
+    documents,
+    components: at(openapi, "components", "schemas") as JsonObject,
+  };
+};
+
+/** Checks the value of a saved file: an atip/2 OpenAPI document and a document for every operation it lists. */
+export const parseCatalog = (value: unknown): SavedCatalog => checked(value).saved;
+
+/** How many operation documents are asked for at once. */
+const IN_FLIGHT = 4;
+
+/**
+ * Reads the catalog a server serves at `url`, `https://host/base/v1`: `openapi.json`, then the document of each operation
+ * it lists from `schema`. A `fetchHandler` passed as `fetch` reads a tool in memory by the same requests.
+ */
+export const readCatalog = async (options: {
+  readonly url: string;
+  readonly fetch?: (request: Request) => Promise<Response>;
+  /** Headers of every request, such as `authorization`. */
+  readonly headers?: Readonly<Record<string, string>>;
+}): Promise<SavedCatalog> => {
+  const base = options.url.replace(/\/$/, "");
+
+  /** One request: a `GET`, or with `body` a `QUERY`. What was thrown is left out of a failure: it may quote a header. */
+  const ask = async (url: string, body?: JsonObject, operation?: string) => {
+    let status: number;
+    let text: string;
+    try {
+      const headers = new Headers(options.headers);
+      headers.set("accept", "application/json");
+      if (body !== undefined) headers.set("content-type", "application/json");
+      const request = new Request(
+        url,
+        body === undefined ? { headers } : { method: "QUERY", headers, body: JSON.stringify(body) },
+      );
+      const response = await (options.fetch ?? fetch)(request);
+      status = response.status;
+      text = await response.text();
+    } catch {
+      throw new CatalogError("SERVER_UNAVAILABLE", `no answer from ${url}`, operation);
+    }
+    if (status === 401 || status === 403)
+      throw new CatalogError(
+        "CREDENTIAL_REQUIRED",
+        `${url} answered ${status}: the server asks for a credential that may read this`,
+        operation,
+      );
+    // what a gateway answers when the server does not
+    if (status === 429 || status === 502 || status === 503 || status === 504)
+      throw new CatalogError("SERVER_UNAVAILABLE", `${url} answered ${status}`, operation);
+    try {
+      return { status, answer: JSON.parse(text) as unknown };
+    } catch {
+      throw invalid(`${url} answered ${status} with no JSON`, operation);
+    }
+  };
+
+  const described = `${base}/openapi.json`;
+  const served = await ask(described);
+  if (served.status !== 200) throw invalid(`${described} answered ${served.status}`);
+  const listed = listedOperations(served.answer);
+
+  const documentOf = async (id: string): Promise<JsonObject> => {
+    const { status, answer } = await ask(`${base}/schema`, { operation: id }, id);
+    const data = at(answer, "data");
+    if (status !== 200 || at(answer, "ok") !== true) {
+      // only a code: the rest of an error is text of the server's
+      const code = at(answer, "error", "code");
+      const said = typeof code === "string" && /^[A-Z0-9_]{1,63}$/.test(code) ? ` ${code}` : "";
+      throw invalid(
+        `the OpenAPI document lists it, but schema gives no document for it (${status}${said})`,
+        id,
+      );
+    }
+    if (
+      at(answer, "meta", "contract") !== "atip/2" ||
+      !isJsonObject(data) ||
+      data["kind"] !== "operation" ||
+      data["operation"] !== id
+    )
+      throw invalid("schema did not answer with its atip/2 operation document", id);
+    return data;
+  };
+
+  const documents = new Array<JsonObject>(listed.length);
+  let next = 0;
+  // each failure by its place in id order: every one before a failed one was asked for, and is waited for
+  const failures = new Map<number, unknown>();
+  const reader = async () => {
+    while (failures.size === 0 && next < listed.length) {
+      const index = next++;
+      try {
+        documents[index] = await documentOf((listed[index] as Listed).id);
+      } catch (error) {
+        failures.set(index, error);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: IN_FLIGHT }, reader));
+  if (failures.size > 0) throw failures.get(Math.min(...failures.keys()));
+  return { openapi: served.answer as JsonObject, operations: documents };
+};
+
+/** Type names the client file imports or takes from the language, which no type of a catalog may have. */
+const TAKEN = [
+  "Answer",
+  "CallOptions",
+  "Client",
+  "ClientOptions",
+  "Json",
+  "NonNullable",
+  "Promise",
+  "Readonly",
+  "ReadonlyArray",
+  "Record",
+  "Row",
+  "StreamAnswer",
+];
+
+/** The input of an operation as one object schema: its parameters and the members of its body (ATIP-0037 3). */
+const inputOf = ({ id, path, object }: Listed) => {
+  const parameters: Array<readonly [string, Json]> = [];
+  const required: Array<Json> = [];
+  const inPath = new Set<string>();
+  const declared = at(object, "parameters") ?? [];
+  if (!Array.isArray(declared)) throw invalid("its parameters are no list", id);
+  for (const parameter of declared as ReadonlyArray<Json>) {
+    const given = at(parameter, "name");
+    const place = at(parameter, "in");
+    const schema = at(parameter, "schema");
+    const name =
+      place === "path" || place === "query"
+        ? given
+        : place === "header" && given === "Idempotency-Key"
+          ? "idempotencyKey"
+          : undefined;
+    if (typeof name !== "string" || schema === undefined)
+      throw invalid(`its parameter ${JSON.stringify(given)} is not one of atip/2`, id);
+    if (place === "path") inPath.add(name);
+    parameters.push([name, schema]);
+    if (at(parameter, "required") === true) required.push(name);
+  }
+  for (const [, name] of path.matchAll(/\{([^}]*)\}/g))
+    if (!inPath.has(name as string))
+      throw invalid(`its path ${path} has a parameter it does not declare`, id);
+  const body = at(object, "requestBody", "content", "application/json", "schema");
+  if (at(object, "requestBody") !== undefined && !isJsonObject(body))
+    throw invalid("its request body has no JSON schema", id);
+  const members = at(body, "properties") ?? {};
+  const needed = at(body, "required");
+  if (Array.isArray(needed)) required.push(...(needed as ReadonlyArray<Json>));
+  const properties: Record<string, Json> = Object.fromEntries([
+    ...Object.entries(members as JsonObject),
+    ...parameters,
+  ]);
+  return {
+    properties,
+    required,
+    schema: isJsonObject(body) ? body : { additionalProperties: false },
+  };
+};
+
+/** The data of an operation's success answer, or of a stream its events and its end (ATIP-0052 1.1). */
+const answerOf = ({ id, object }: Listed, components: JsonObject) => {
+  const responses = at(object, "responses");
+  const status = isJsonObject(responses)
+    ? Object.keys(responses)
+        .filter((code) => code.startsWith("2"))
+        .sort()[0]
+    : undefined;
+  const content = status === undefined ? undefined : at(responses, status, "content");
+  const stream = at(content, "text/event-stream");
+  if (stream === undefined) {
+    const data = at(content, "application/json", "schema", "properties", "data");
+    if (data === undefined) throw invalid("it has no success answer to type", id);
+    return { data, event: undefined };
+  }
+  const reference = at(stream, "itemSchema", "$ref");
+  const arms =
+    typeof reference === "string" && reference.startsWith(COMPONENTS)
+      ? at(components, reference.slice(COMPONENTS.length), "oneOf")
+      : undefined;
+  const arm = (type: string): Json | undefined =>
+    Array.isArray(arms)
+      ? (arms as ReadonlyArray<Json>).find((one) => at(one, "properties", "type", "const") === type)
+      : undefined;
+  const event = at(arm("event"), "properties", "data");
+  const data = at(arm("end"), "properties", "result", "properties", "data");
+  if (event === undefined || data === undefined)
+    throw invalid("its stream does not say what its events and its end hold", id);
+  return { data, event };
+};
+
+interface Method {
+  readonly id: string;
+  /** The lines of the member, without indentation. */
+  readonly lines: ReadonlyArray<string>;
+}
+
+/**
+ * The text of the client of `catalog`: the types, `interface Client` and `createClient`, which needs only
+ * `@monotide/atip/client`. It refuses a `$ref` that leads nowhere, a schema it cannot print, two operations or two types
+ * of one name, and a root operation `then`.
+ */
+export const clientSource = (catalog: SavedCatalog): string => {
+  const { listed, documents, components } = checked(catalog);
+
+  const claimed = new Map<string, string>(TAKEN.map((name) => [name, "a type of the client"]));
+  const claim = (name: string, what: string, operation: string): void => {
+    if (!/^[A-Z]/.test(name)) throw invalid(`${what} gives no type name`, operation);
+    const other = claimed.get(name);
+    if (other !== undefined)
+      throw invalid(`${what} and ${other} are both the type ${name}`, operation);
+    claimed.set(name, what);
+  };
+
+  // the declarations of each block, by the operation that owns them; "" is what more than one may share
+  const blocks = new Map<string, Array<string>>();
+  const addDeclaration = (owner: string, declaration: string): void => {
+    const block = blocks.get(owner);
+    if (block === undefined) blocks.set(owner, [declaration]);
+    else block.push(declaration);
+  };
+
+  let current = "";
+  let usesJson = false;
+  const named = new Set<string>();
+  const pending: Array<string> = [];
+  const resolve = (reference: string): string => {
+    const name = reference.startsWith(COMPONENTS) ? reference.slice(COMPONENTS.length) : "";
+    if (!Object.hasOwn(components, name))
+      throw new Unprintable(`the $ref ${reference} leads nowhere`);
+    const type = typeName(name);
+    if (!named.has(name)) {
+      claim(type, `the schema ${name}`, current);
+      named.add(name);
+      pending.push(name);
+    }
+    return type;
+  };
+  const print = (schema: Json, where: string) => {
+    try {
+      const printed = printSchema(schema, resolve);
+      usesJson ||= printed.json;
+      return printed;
+    } catch (error) {
+      if (error instanceof Unprintable) throw invalid(`${where}: ${error.message}`, current);
+      throw error;
+    }
+  };
+
+  const ids = new Set(listed.map(({ id }) => id));
+  const members = new Map<string, Method | Map<string, Method>>();
+  const operations = listed.map((operation) => {
+    const { id, method, path, object } = operation;
+    current = id;
+    const document = documents.get(id) as JsonObject;
+
+    const words = id.split(".").map(camel);
+    const [first = "", verb] = words;
+    const held = members.get(first);
+    if (verb === undefined) {
+      if (first === "then")
+        throw invalid("a client with a member then would be taken for a promise", id);
+      if (held !== undefined) {
+        const other = held instanceof Map ? [...held.values()][0] : held;
+        throw invalid(`it and ${other?.id} are both client.${first}`, id);
+      }
+    } else if (held !== undefined && !(held instanceof Map))
+      throw invalid(`it and ${held.id} are both client.${first}`, id);
+    else if (held?.has(verb) === true)
+      throw invalid(`it and ${held.get(verb)?.id} are both client.${first}.${verb}`, id);
+
+    const Name = typeName(id);
+    claim(`${Name}Input`, `the input of ${id}`, id);
+    claim(`${Name}Code`, `the codes of ${id}`, id);
+
+    const input = inputOf(operation);
+    const names = Object.keys(input.properties);
+    // a destructive operation previews without `commit` and is carried out only with the digest of a preview
+    const committed =
+      object["x-atip-effect"] === "destructive" &&
+      names.includes("commit") &&
+      names.includes("planDigest");
+    const { commit: _commit, planDigest, ...others } = input.properties;
+    const properties = committed ? others : input.properties;
+    const required = committed
+      ? input.required.filter((name) => name !== "commit" && name !== "planDigest")
+      : input.required;
+    let inputType = "";
+    if (!committed || Object.keys(properties).length > 0) {
+      const printed = print({ ...input.schema, type: "object", properties, required }, "its input");
+      inputType = committed && printed.level === 0 ? `(${printed.text})` : printed.text;
+    }
+    if (committed) {
+      const digest = print(planDigest as Json, "its planDigest").text;
+      const union = `{ readonly commit?: false; readonly planDigest?: never } | { readonly commit: true; readonly planDigest: ${digest} }`;
+      inputType = inputType === "" ? union : `${inputType} & (${union})`;
+    }
+
+    const answer = answerOf(operation, components);
+    const event = answer.event === undefined ? undefined : print(answer.event, "its events").text;
+    const data = print(answer.data, "its data").text;
+
+    // the implied codes of ATIP-0022 5.2, but for the two that exist only on the CLI
+    const implied = impliedCodes(
+      document,
+      names.map((name) => ({ name })),
+    ).filter((code) => code !== "INPUT_CONFLICT" && code !== "BATCH_INCOMPLETE");
+    const codes = [
+      ...new Set([...((document["errors"] ?? []) as ReadonlyArray<string>), ...implied]),
+    ].sort(byText);
+
+    const summary = at(object, "summary");
+    const result =
+      event === undefined
+        ? `Answer<${data}, ${Name}Code>`
+        : `StreamAnswer<${event}, ${data}, ${Name}Code>`;
+    const signature = `(input${required.length > 0 ? "" : "?"}: ${Name}Input, options?: CallOptions): Promise<${result}>;`;
+    const member: Method = {
+      id,
+      lines: [
+        ...(typeof summary === "string" && summary !== ""
+          ? [`/** ${summary.replace(/[\r\n\u2028\u2029]+/g, " ").replaceAll("*/", "*\\/")} */`]
+          : []),
+        `${verb ?? first}${signature}`,
+      ],
+    };
+    if (verb === undefined) members.set(first, member);
+    else if (held instanceof Map) held.set(verb, member);
+    else members.set(first, new Map([[verb, member]]));
+
+    // the types its schemas refer to, and theirs; each stands with the operation whose id its name starts with
+    for (let name = pending.pop(); name !== undefined; name = pending.pop()) {
+      const { text } = print(components[name] as Json, `the schema ${name}`);
+      const owner = name.slice(0, name.lastIndexOf("."));
+      addDeclaration(ids.has(owner) ? owner : "", `export type ${typeName(name)} = ${text};`);
+    }
+
+    const repeatable =
+      object["x-atip-effect"] === "read" || object["x-atip-idempotency"] === "replay-safe";
+    return {
+      id,
+      inputType: `export type ${Name}Input = ${inputType};`,
+      codeType: `export type ${Name}Code = ${codes.map((code) => JSON.stringify(code)).join(" | ")};`,
+      row: `${JSON.stringify(id)}: [${JSON.stringify(method)}, ${JSON.stringify(path)}, ${repeatable ? 1 : 0}, ${event === undefined ? 0 : 1}`,
+      codes,
+      stream: event !== undefined,
+    };
+  });
+
+  const imports = [
+    ...(operations.some(({ stream }) => !stream) ? ["type Answer"] : []),
+    ...(operations.length > 0 ? ["type CallOptions"] : []),
+    "type ClientOptions",
+    "connect",
+    ...(usesJson ? ["type Json"] : []),
+    "type Row",
+    ...(operations.some(({ stream }) => stream) ? ["type StreamAnswer"] : []),
+  ];
+  // the names of the declarations of a block are distinct, and `export type ` starts each: text order is name order
+  for (const block of blocks.values()) block.sort(byText);
+  for (const { id, inputType, codeType } of operations) {
+    addDeclaration(id, inputType);
+    addDeclaration(id, codeType);
+  }
+
+  const client = [...members.keys()].sort(byText).flatMap((name) => {
+    const entry = members.get(name) as Method | Map<string, Method>;
+    if (!(entry instanceof Map)) return entry.lines.map((line) => `  ${line}`);
+    return [
+      `  readonly ${name}: {`,
+      ...[...entry.keys()]
+        .sort(byText)
+        .flatMap((verb) => (entry.get(verb) as Method).lines.map((line) => `    ${line}`)),
+      "  };",
+    ];
+  });
+  const codeNames = [...new Set(operations.flatMap(({ codes }) => codes))].sort(byText);
+  const indexes = new Map(codeNames.map((code, index) => [code, index]));
+  const rows = operations.map(
+    ({ row, codes }) => `  ${row}, [${codes.map((code) => indexes.get(code)).join(", ")}]],`,
+  );
+
+  return `${[
+    "// Generated by atip-client from an atip/2 catalog. Do not edit: generate it again.",
+    `import { ${imports.join(", ")} } from "@monotide/atip/client";`,
+    ...[...blocks.keys()]
+      .sort(byText)
+      .map((owner) => [`// ${owner === "" ? "shared" : owner}`, ...(blocks.get(owner) ?? [])])
+      .map((lines) => lines.join("\n")),
+    ["export interface Client {", ...client, "}"].join("\n"),
+    ["const ROWS: Readonly<Record<string, Row>> = {", ...rows, "};"].join("\n"),
+    `const NAMES: ReadonlyArray<string> = ${JSON.stringify(codeNames)};`,
+    "export const createClient = (options: ClientOptions): Client =>\n  connect<Client>(options, ROWS, NAMES);",
+  ].join("\n\n")}\n`;
+};

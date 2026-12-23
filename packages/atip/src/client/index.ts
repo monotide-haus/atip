@@ -1,0 +1,355 @@
+/**
+ * The runtime of a generated atip/2 client, `@monotide/atip/client`: it puts each argument where ATIP-0037 3 has it,
+ * sends each call once, and answers the envelope (ATIP-0001) or one failure. No promise of it rejects.
+ *
+ * It uses `fetch`, `encodeURIComponent`, `JSON`, promises and, where present, `TextDecoder`, and builds a URL as text:
+ * not every runtime can parse one. It imports no schema library and nothing of the server's side.
+ */
+import type { Json } from "../json.ts";
+import { camel } from "./camel.ts";
+import type { Meta, WireError } from "./contract-types.ts";
+import { frames, type Reply } from "./sse.ts";
+
+export { camel };
+export type { Json, Meta, WireError };
+
+/** The error of a failure the server answered with one of `Code`, as it sent it (ATIP-0002 1.1). */
+export type OperationError<Code extends string> = Code extends string
+  ? WireError & { readonly code: Code }
+  : never;
+
+interface Said {
+  readonly message: string;
+  /** `true` says that nothing changed (ATIP-0002 1.2). */
+  readonly refused: boolean;
+  /** `true` says that a repeat is safe. */
+  readonly retryable: boolean;
+}
+
+/**
+ * A failure of the client's own, whose code is in small letters: `unsent` (nothing was sent), `network`, `aborted`,
+ * `foreign` (no atip/2 envelope, `status` holds the HTTP status), `cut` (a stream without its `end`, ATIP-0045 1.2),
+ * and `unlisted`: the server answered a code the operation does not list, which `answered` holds (ATIP-0005 1.1).
+ */
+export type ClientError =
+  | (Said & {
+      readonly code: "unsent" | "network" | "aborted" | "foreign" | "cut";
+      readonly status?: number;
+      /** What was thrown, where something was. */
+      readonly cause?: unknown;
+    })
+  | (WireError & { readonly code: "unlisted"; readonly answered: string });
+
+/** A failed answer. */
+export type Failure<Code extends string> =
+  | {
+      readonly ok: false;
+      readonly error: OperationError<Code>;
+      readonly data?: Json;
+      readonly meta: Meta;
+    }
+  | { readonly ok: false; readonly error: ClientError; readonly meta?: Meta };
+
+/** What a call answers. */
+export type Answer<Data, Code extends string> =
+  | { readonly ok: true; readonly data: Data; readonly meta: Meta }
+  | Failure<Code>;
+
+/**
+ * What a stream operation answers: a failure where it refused before it started, else its events as they arrive and,
+ * from `end`, the envelope of its `end` item (ATIP-0045 1).
+ */
+export type StreamAnswer<Event, Data, Code extends string> =
+  | {
+      readonly ok: true;
+      readonly events: AsyncIterable<{ readonly id?: string; readonly data: Event }>;
+      /** Reads what is left and answers how the stream ended. */
+      end(): Promise<Answer<Data, Code>>;
+    }
+  | Failure<Code>;
+
+export interface CallOptions {
+  readonly signal?: AbortSignal;
+  readonly headers?: Readonly<Record<string, string>>;
+}
+
+export interface ClientOptions {
+  /** The address before `/v1`. */
+  readonly baseUrl: string;
+  /** Headers of every request; a function is called before each one. */
+  readonly headers?:
+    | Readonly<Record<string, string>>
+    | (() => Readonly<Record<string, string>> | Promise<Readonly<Record<string, string>>>);
+  /** The transport; by default the `fetch` in scope when the call is made. */
+  readonly fetch?: (
+    url: string,
+    init: {
+      method: string;
+      headers: Record<string, string>;
+      body?: string;
+      signal?: AbortSignal;
+    },
+  ) => Promise<Reply>;
+  /** Told of each failed answer, once. It changes nothing, and what it throws or rejects goes nowhere. */
+  readonly onFailure?: (operation: string, error: OperationError<string> | ClientError) => void;
+}
+
+/**
+ * A route of the generated table. `method` is `GET` for every read, which is sent as `QUERY` when it has body arguments
+ * (ATIP-0037 2.1); `path` is the OpenAPI path template; `repeatable` marks a read or a `replay-safe` operation; `codes`
+ * index into the table's code names.
+ */
+export type Row = readonly [
+  method: string,
+  path: string,
+  repeatable: 0 | 1,
+  stream: 0 | 1,
+  codes: ReadonlyArray<number>,
+];
+
+/** The control arguments, which travel in the query string, in this order (ATIP-0037 Table T2). */
+const CONTROLS = ["commit", "planDigest", "limit", "cursor", "all", "fields"];
+
+type Args = Readonly<Record<string, unknown>>;
+type Result = Answer<Json, string>;
+
+/** A failure of the client's own. */
+const failed = (
+  code: "unsent" | "network" | "aborted" | "foreign" | "cut",
+  message: string,
+  retryable: boolean,
+  more?: { readonly status?: number; readonly cause?: unknown },
+): Failure<never> => ({
+  ok: false,
+  error: { code, message, refused: code === "unsent", retryable, ...more },
+});
+
+const parse = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
+
+/** The answer an envelope gives. Its data is not checked against a schema. */
+const verdict = (
+  envelope: unknown,
+  status: number,
+  listed: ReadonlyArray<number>,
+  names: ReadonlyArray<string>,
+  safe: boolean,
+): Result => {
+  const { ok, data, error, meta } = (envelope ?? {}) as {
+    ok?: unknown;
+    data?: Json;
+    error?: WireError;
+    meta?: Meta;
+  };
+  if (
+    meta?.contract !== "atip/2" ||
+    (ok !== true && (ok !== false || typeof error?.code !== "string"))
+  )
+    return failed("foreign", `the answer (${status}) is no atip/2 envelope`, safe, { status });
+  if (ok === true) return { ok, data: data as Json, meta };
+  const sent = error as WireError;
+  const unlisted = { ...sent, code: "unlisted" as const, answered: sent.code };
+  return {
+    ok: false,
+    error: listed.some((index) => names[index] === sent.code) ? sent : unlisted,
+    ...(data === undefined ? {} : { data }),
+    meta,
+  };
+};
+
+/**
+ * The client of a table of routes, keyed by operation id: `work-items.get` is `client.workItems.get`. `names` holds the
+ * error codes the rows index into.
+ */
+export const connect = <Client>(
+  options: ClientOptions,
+  rows: Readonly<Record<string, Row>>,
+  names: ReadonlyArray<string>,
+): Client => {
+  // a path one of these spells is an action's, so no id or parent may spell it (ATIP-0018 1.3 R2)
+  const paths = Object.values(rows).map((row) => row[1]);
+
+  const report = (operation: string, error: OperationError<string> | ClientError): void => {
+    // inside an executor, a throw of the observer is a rejection too, and both end in the `catch`
+    new Promise((done) => done(options.onFailure?.(operation, error))).catch(() => {});
+  };
+
+  const send = async (
+    operation: string,
+    [method, path, repeatable, stream, codes]: Row,
+    args: Args,
+    per: CallOptions,
+  ): Promise<StreamAnswer<unknown, Json, string> | Result> => {
+    let url: string;
+    let safe: boolean;
+    const init: Parameters<NonNullable<ClientOptions["fetch"]>>[1] = { method, headers: {} };
+    try {
+      const key = args["idempotencyKey"];
+      safe = repeatable === 1 || key !== undefined;
+      // ATIP-0037 4 steps 1 and 2
+      const target = path.replace(/\{(\w+)\}/g, (_, name: string, at: number) => {
+        const value = args[name];
+        if (
+          typeof value !== "string" ||
+          !/^[A-Za-z0-9._~:@-]+$/.test(value) ||
+          value === "." ||
+          value === ".." ||
+          paths.includes(path.slice(0, at) + value)
+        )
+          throw new Error(`${name} cannot travel in a URL path`);
+        return encodeURIComponent(value).replace(/%3A/g, ":").replace(/%40/g, "@");
+      });
+      if (key !== undefined && (typeof key !== "string" || !/^[!-~]{1,255}$/.test(key)))
+        throw new Error("idempotencyKey is 1 to 255 visible ASCII characters");
+      const query: Array<string> = [];
+      for (const name of CONTROLS)
+        if (args[name] !== undefined)
+          query.push(
+            `${name}=${([] as Array<string>)
+              .concat(args[name] as string)
+              .map((piece) => encodeURIComponent(piece))
+              .join(",")}`,
+          );
+      const body: Record<string, unknown> = {};
+      for (const name of Object.keys(args))
+        if (
+          args[name] !== undefined &&
+          name !== "idempotencyKey" &&
+          !CONTROLS.includes(name) &&
+          !path.includes(`{${name}}`)
+        )
+          body[name] = args[name];
+      if (method === "GET" && Object.keys(body).length > 0) init.method = "QUERY";
+      url =
+        options.baseUrl.replace(/\/$/, "") +
+        target +
+        (query.length > 0 ? `?${query.join("&")}` : "");
+      for (const given of [
+        typeof options.headers === "function" ? await options.headers() : options.headers,
+        per.headers,
+      ])
+        for (const [name, value] of Object.entries(given ?? {}))
+          init.headers[name.toLowerCase()] = value;
+      // these two are the client's own, however the caller spells them
+      delete init.headers["content-type"];
+      delete init.headers["idempotency-key"];
+      if (key !== undefined) init.headers["idempotency-key"] = `"${key.replace(/[\\"]/g, "\\$&")}"`;
+      if (init.method !== "GET" && init.method !== "DELETE") {
+        init.headers["content-type"] = "application/json";
+        init.body = JSON.stringify(body);
+      }
+      if (per.signal !== undefined) init.signal = per.signal;
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "the request could not be made";
+      return failed("unsent", message, false, { cause });
+    }
+    // a request or a stream that stopped short: the caller's doing where its signal says so
+    const lost = (code: "network" | "cut", cause?: unknown) =>
+      per.signal?.aborted
+        ? failed("aborted", "the caller aborted the call", false, { cause })
+        : failed(
+            code,
+            code === "cut" ? "the stream stopped before its end" : "no answer arrived",
+            safe,
+            { cause },
+          );
+    const answerOf = (envelope: unknown, status: number) =>
+      verdict(envelope, status, codes, names, safe);
+
+    try {
+      // called without a receiver: the `fetch` of a browser refuses another one
+      const transport: NonNullable<ClientOptions["fetch"]> = options.fetch ?? fetch;
+      const reply = await transport(url, init);
+      // a stream that refuses before it starts answers one envelope (ATIP-0050 1.2)
+      if (stream === 0 || reply.status !== 200)
+        return answerOf(parse(await reply.text()), reply.status);
+
+      let outcome: Result | undefined;
+      // the first outcome stands; with none given, the caller left the stream
+      const settle = (
+        answer: Result = failed("aborted", "the caller left the stream", false),
+      ): Result => {
+        if (outcome === undefined) {
+          outcome = answer;
+          if (!answer.ok) report(operation, answer.error);
+        }
+        return outcome;
+      };
+      const events = (async function* (): AsyncGenerator<
+        { readonly id?: string; readonly data: unknown },
+        void,
+        void
+      > {
+        try {
+          for await (const data of frames(reply)) {
+            const item = parse(data) as
+              | { type?: unknown; id?: string; data?: unknown; result?: unknown }
+              | null
+              | undefined;
+            // no JSON: not a stream of this contract
+            if (!item) return void settle(answerOf(undefined, 200));
+            if (item.type === "end") return void settle(answerOf(item.result, 200));
+            if (item.type === "event")
+              yield item.id === undefined ? { data: item.data } : { id: item.id, data: item.data };
+          }
+          settle(lost("cut"));
+        } catch (cause) {
+          settle(lost("cut", cause));
+        } finally {
+          // there is no outcome here only when the caller left the loop
+          settle();
+        }
+      })();
+      return {
+        ok: true,
+        events,
+        end: async () => {
+          while (!(await events.next()).done) continue;
+          return settle();
+        },
+      };
+    } catch (cause) {
+      return lost("network", cause);
+    }
+  };
+
+  // no prototype: a collection may be named like a member of every object
+  type Members = Record<string, unknown>;
+  const client = Object.create(null) as Members;
+  for (const [operation, row] of Object.entries(rows)) {
+    const words = operation.split(".").map(camel);
+    const verb = words.pop() as string;
+    let home = client;
+    for (const word of words) home = (home[word] ??= Object.create(null)) as Members;
+    home[verb] = async (args: Args = {}, per: CallOptions = {}) => {
+      const answer = await send(operation, row, args, per);
+      if (!answer.ok) report(operation, answer.error);
+      return answer;
+    };
+  }
+  return client as Client;
+};
+
+/**
+ * One answer for each page of a list (ATIP-0028 1): the same arguments with the `nextCursor` of the page before, to
+ * which a cursor is bound. It ends after the page without a cursor, or after the first failure, which it gives.
+ */
+export const pages = async function* <Input extends object, Data, Code extends string>(
+  operation: (input: Input, options?: CallOptions) => Promise<Answer<Data, Code>>,
+  input: Input,
+  options?: CallOptions,
+): AsyncGenerator<Answer<Data, Code>, void, void> {
+  let next = input;
+  for (;;) {
+    const answer = await operation(next, options);
+    yield answer;
+    const cursor = answer.ok ? answer.meta.page?.nextCursor : undefined;
+    if (cursor === undefined) return;
+    next = { ...input, cursor };
+  }
+};

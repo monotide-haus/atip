@@ -17,6 +17,8 @@ import {
 } from "@monotide/atip";
 import * as atipEffect from "@monotide/atip/effect";
 import { reserved as effectReserved } from "@monotide/atip/effect";
+import * as atipClient from "@monotide/atip/client";
+import * as atipGenerate from "@monotide/atip/generate";
 import * as atipValidate from "@monotide/atip/validate";
 import { envelopeProblems, schemaAnswerProblems } from "@monotide/atip/validate";
 import * as atipZod from "@monotide/atip/zod";
@@ -29,6 +31,8 @@ assert.deepEqual(
     "./validate": Object.keys(atipValidate).sort(),
     "./zod": Object.keys(atipZod).sort(),
     "./effect": Object.keys(atipEffect).sort(),
+    "./client": Object.keys(atipClient).sort(),
+    "./generate": Object.keys(atipGenerate).sort(),
   },
   expectedExports,
 );

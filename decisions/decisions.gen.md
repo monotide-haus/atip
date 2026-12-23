@@ -74,3 +74,4 @@
 | <a id="decisions-D66"></a>D66 | 2026-12-05 | 2.0 (draft) | A CLI batch element that is not an object is named: `field` is `"/<index>"` | D66-batch-element-field.md |
 | <a id="decisions-D67"></a>D67 | 2026-12-22 | 2.0 (draft) | MCP tools stay grouped by effect | D67-mcp-tools-stay-by-effect.md |
 | <a id="decisions-D68"></a>D68 | 2026-12-23 | 2.0 (draft) | The published JSON Schemas stay normative and are edited only through their declarations | D68-schemas-from-declarations.md |
+| <a id="decisions-D69"></a>D69 | 2026-12-23 | 2.0 (draft) | A TypeScript client is one generated file, made from what the server serves | D69-typescript-client.md |

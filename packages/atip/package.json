@@ -1,6 +1,6 @@
 {
   "name": "@monotide/atip",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "The atip/2 contract for TypeScript tools on Effect 4, with operations in zod 4 or Effect Schema: defineOperation, defineTool, one transport-free core, and the CLI, HTTP and MCP adapters",
   "keywords": [
     "agents",
@@ -18,6 +18,9 @@
     "type": "git",
     "url": "git+https://github.com/monotide-haus/atip.git",
     "directory": "packages/atip"
+  },
+  "bin": {
+    "atip-client": "./dist/generate/cli.js"
   },
   "files": [
     "dist",
@@ -42,10 +45,18 @@
       "types": "./dist/effect.d.ts",
       "default": "./dist/effect.js"
     },
+    "./client": {
+      "types": "./dist/client/index.d.ts",
+      "default": "./dist/client/index.js"
+    },
+    "./generate": {
+      "types": "./dist/generate/index.d.ts",
+      "default": "./dist/generate/index.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
-    "generate": "bun ../../scripts/schemas.ts --module",
+    "generate": "bun ../../scripts/schemas.ts --module && bun ../../scripts/client-types.ts",
     "build": "bun run generate && rm -rf dist && effect-tsgo tsc -p tsconfig.build.json",
     "typecheck": "bun run generate && effect-tsgo tsc -p tsconfig.json",
     "fmt": "oxfmt --check .",

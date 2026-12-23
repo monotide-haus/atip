@@ -158,7 +158,10 @@ export interface IdempotencyStore {
   settle(scope: string, answer: Envelope): Promise<void>;
   /** The row of `scope` goes: its request refused, so nothing happened. */
   release(scope: string): Promise<void>;
-  /** The row of `scope` becomes `unknown`: its request broke after its work may have started, or a claim found no more. */
+  /**
+   * The row of `scope` becomes `unknown`: its request broke after its work may have started, or a claim found no more. Only an
+   * `in-flight` row changes: a `settle` that threw may still have stored its answer, which this must keep.
+   */
   markUnknown(scope: string): Promise<void>;
 }
 
@@ -205,7 +208,9 @@ export const memoryIdempotencyStore = (): IdempotencyStore => {
     },
     settle: async (scope, answer) => finish(scope, { state: "settled", answer }),
     release: async (scope) => finish(scope, { state: "released" }),
-    markUnknown: async (scope) => finish(scope, { state: "unknown" }),
+    markUnknown: async (scope) => {
+      if (kept.get(scope)?.row.state === "in-flight") finish(scope, { state: "unknown" });
+    },
   };
 };
 

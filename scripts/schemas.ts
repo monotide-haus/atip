@@ -4,7 +4,7 @@
 // published package holds no schema/, and Node, Bun and a worker all load a module the same way.
 //
 //   bun run scripts/schemas.ts               writes every schema file and the module
-//   bun run scripts/schemas.ts --module      writes the module alone (`bun install` and the package's scripts run it)
+//   bun run scripts/schemas.ts --module      writes the module alone (the package's script `generate` runs it)
 //   bun run scripts/schemas.ts --check       writes nothing; fails on a file that differs, is missing or has no
 //                                            declaration, and on a decision index decisions.schema.json's declaration refuses
 //   bun run scripts/schemas.ts --self-test   proves those failures on a copy

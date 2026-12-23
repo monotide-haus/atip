@@ -1,0 +1,26 @@
+{
+  "activity": "plan-review",
+  "actor": {
+    "agent_id": "abyss",
+    "role": "reviewer",
+    "session_id": "01a29db8-3b1d-76b3-9766-4078d0a1a6fe"
+  },
+  "at": "2026-12-22T20:06:25.922001Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "typescript-client",
+  "digest": "sha256:80c64492f2538f94a4b12b028a4ef6f3dd693faeefff70ef84daf8793fcfd467",
+  "kind": "review",
+  "pin": "935fd9cfe06d0c1593b24c9ab9e8ab9991adad50",
+  "plan": {
+    "digest": "sha256:6df671dfea6e07f4af228b8aecdabd8071531254f918655c2973c7391ab6442c",
+    "round": 1,
+    "verdict": "approve"
+  },
+  "project_id": "root",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/typescript-client/brief.md"
+  },
+  "review_id": "01MAFNSGC28FHAHWPGR2K19PZZ",
+  "reviewer": "abyss",
+  "schema": 3
+}
