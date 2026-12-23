@@ -583,9 +583,10 @@ fn step_secrets(ctx: &mut Ctx<'_>, answer: &Answer, seen: &mut BTreeSet<String>)
             continue;
         };
         for (name, value) in arguments {
-            if RESERVED_ARGUMENTS.iter().any(|reserved| {
-                reserved.name == name && !matches!(reserved.name, "id" | "parent")
-            }) || !atip::holds_secret(name, value)
+            if RESERVED_ARGUMENTS
+                .iter()
+                .any(|reserved| reserved.name == name && !matches!(reserved.name, "id" | "parent"))
+                || !atip::holds_secret(name, value)
                 || ctx.arguments(operation).iter().any(|argument| {
                     atip::catalog::name_of(argument) == name
                         && atip::catalog::value_type_of(argument) == "enum"
