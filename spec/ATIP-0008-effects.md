@@ -13,7 +13,7 @@ x-level: L0
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: effects and idempotency classes, moved from the core without a change of rule"}
   - {rev: "2.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D65-four-level-rows.md, summary: "the body is of level L0, since a refusal makes no effect and the effect classes are what every other specification rests on; that an operation declares `effect` and `idempotency` and the catalog rule on `idempotency` say \"At L1\", and the catalog rule on `async` says \"At L2\""}
-  - {rev: "2.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
+  - {rev: "2.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "2.1: reserving an idempotency key that the refusal frees again is no effect (issue #250); candidate"}
 ---
 
 # ATIP-0008: Effects
@@ -37,7 +37,8 @@ At L1, every operation declares its effect.
 2.1. A refusal (`error.refused: true`), a destructive preview (ATIP-0041 1.1), a call with `dryRun: true` (ATIP-0042 1), `schema` (ATIP-0022 1),
 `skills.list` and `skills.get` (ATIP-0046 1), and CLI `--help` or `--version` MUST NOT make any effect (no file, record, cache,
 audit log, telemetry or remote state change), whatever `effectNote` says. Emitting the response on the transport is not
-an effect.
+an effect. Nor is reserving an idempotency key that the refusal frees again (ATIP-0043 1 step 8), even where the file that
+holds the keys then has other bytes: the state holds what it held before.
 
 ## 3. Idempotency classes
 

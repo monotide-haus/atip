@@ -12,6 +12,7 @@ use atip::schema::Shape;
 use super::{Ctx, Known};
 use crate::driver::{Answer, Transport};
 use crate::fixture::Registry;
+use crate::glob;
 use crate::report::Detail;
 
 /// Runs the checks of this module over every answer of the run.
@@ -520,20 +521,34 @@ pub fn no_echo(ctx: &mut Ctx<'_>, answer: &Answer) {
 }
 
 /// `L0.refusal-effects`: a refusal changed nothing in the directory and `HOME`, nor the remote state the probe reports
-/// (ATIP-0024 1.1, ATIP-0008 2).
+/// (ATIP-0024 1.1, ATIP-0008 2). A request that gave an idempotency key reserved it and freed it again, which may leave
+/// other bytes in the files the fixture's `keyStore` lists (ATIP-0043 1 step 8).
 fn refusal_effects(ctx: &mut Ctx<'_>, answer: &Answer) {
     let refused = answer.refused() || answer.signals_refusal();
     if !refused {
         return;
     }
-    if !answer.changes.is_empty() {
+    let keyed = answer.arguments.contains_key("idempotencyKey")
+        || answer
+            .batch
+            .iter()
+            .flatten()
+            .any(|element| element.get("idempotencyKey").is_some());
+    let store = &ctx.fixture.key_store;
+    let changes: Vec<&str> = answer
+        .changes
+        .iter()
+        .filter(|path| !(keyed && store.iter().any(|pattern| glob::matches(pattern, path))))
+        .map(String::as_str)
+        .collect();
+    if !changes.is_empty() {
         ctx.fail_at(
             "L0.refusal-effects",
             answer,
             format!(
                 "the refusal {} changed {}",
                 answer.outcome_words(),
-                answer.changes.join(", ")
+                changes.join(", ")
             ),
         );
     }
