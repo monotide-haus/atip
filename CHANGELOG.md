@@ -3,6 +3,21 @@
 What each version of the contract, the Rust crates and the TypeScript package changed, newest first. Unreleased
 versions are at the top.
 
+## TypeScript 0.13.1 (unreleased)
+
+- **Field selection follows the output that answers (issue #208).** An operation with several report outputs cut every
+  answer by the `fields` of the first output that declared some. Now each answer is cut by the `fields` and `default` of
+  the output its `output` names, and an answer of an output without `fields` is not cut. A requested path that no output
+  selects is refused before the handler runs, with every declared path in `expected`. A path that the answered output does
+  not select, though another does, is refused after the handler on a `read`, a dry run or a preview; after a write or a
+  commit the answer is given whole, without `meta.fields`. Fix, for a tool that relied on one declaration cutting every
+  output: declare `fields` on each output that is to be cut.
+- **More JSON Schema forms state a `create`'s `id` (issue #207).** A record that requires `id` and holds strings, such as
+  `z.record(z.enum(["id"]), z.string())`, is accepted, and so is a root `$ref` into its own `$defs`.
+- **The `$defs` of a JSON Schema output are published as named schemas.** They were left in place while each `$ref` to
+  them was rewritten to a schema that did not exist. `defineTool` now refuses a `$ref` that resolves to nothing, and a
+  `$defs` name that another schema of the operation holds. Fix: name the schema in `spec.schemas`, or rename the entry.
+
 ## TypeScript 0.12.0 (unreleased)
 
 - **A typed TypeScript client for any atip/2 server (issue #195).** `atip-client generate <url> --out <file>` reads the

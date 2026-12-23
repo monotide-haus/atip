@@ -23,7 +23,7 @@ import {
 import type { FieldsDeclaration } from "./fields.ts";
 import { reachable, refName } from "./fields.ts";
 import { type AnyArgument, deriveInput } from "./input.ts";
-import { isJsonObject, type Json, type JsonObject, omitKeys } from "./json.ts";
+import { isJsonObject, type Json, type JsonObject, omitKeys, sameJson } from "./json.ts";
 import {
   type AnyOperation,
   type AnyOutput,
@@ -406,13 +406,24 @@ const isString = (node: JsonObject): boolean =>
   typeof node["const"] === "string" ||
   (Array.isArray(node["enum"]) && node["enum"].every((value) => typeof value === "string"));
 
+/** Whether an object schema gives its member `id` a string: by `properties.id`, or as a record by `additionalProperties`. */
+const statesStringId = (schemas: JsonObject, node: JsonObject): boolean => {
+  const properties = node["properties"];
+  if (isJsonObject(properties) && Object.hasOwn(properties, "id"))
+    return states(schemas, properties["id"], isString);
+  // a key that `patternProperties` takes is not held to `additionalProperties`
+  return (
+    node["patternProperties"] === undefined &&
+    states(schemas, node["additionalProperties"], isString)
+  );
+};
+
 /** Whether the schema named `name` admits only objects with a required string `id`. */
 const carriesId = (schemas: JsonObject, name: string): boolean =>
   [
     (node: JsonObject) => isType(node, "object"),
     (node: JsonObject) => Array.isArray(node["required"]) && node["required"].includes("id"),
-    (node: JsonObject) =>
-      isJsonObject(node["properties"]) && states(schemas, node["properties"]["id"], isString),
+    (node: JsonObject) => statesStringId(schemas, node),
   ].every((fact) => states(schemas, schemas[name], fact));
 
 /**
@@ -521,9 +532,24 @@ const catalogOperation = (definition: AnyOperation, context: Context): CatalogOp
     assertPublishable(schema, `${id}: schema ${schemaName}`);
     schemas[schemaName] = schema;
   }
+  // the names the `$defs` of a written schema take: each has one schema, or a `$ref` to it reads another (ATIP-0022 6.1)
+  const lifted = new Set<string>();
+  const nameTaken = (name: string) =>
+    new Error(
+      `${id}: the $ref #/$defs/${name} cannot be published: the operation's schemas hold another ${name} (ATIP-0022 6.1); name the schema in spec.schemas, under a name of its own, and refer to it as #/schemas/<Name>`,
+    );
   const publish = (outputName: string, schema: AnyOutput["schema"]): void => {
-    const json = outputJson(schema, `${id}: output schema ${outputName}`);
-    Object.assign(schemas, json.named, { [outputName]: json.root });
+    const where = `${id}: output schema ${outputName}`;
+    const json = outputJson(schema, where, spec.schemas ?? {});
+    if (json.written) for (const name of Object.keys(json.named)) lifted.add(name);
+    for (const [name, published] of [
+      ...Object.entries(json.named),
+      [outputName, json.root] as const,
+    ]) {
+      if (lifted.has(name) && Object.hasOwn(schemas, name) && !sameJson(schemas[name], published))
+        throw nameTaken(name);
+      schemas[name] = published;
+    }
   };
   for (const output of outputs) {
     publish(output.name, output.schema);
@@ -603,6 +629,8 @@ const catalogOperation = (definition: AnyOperation, context: Context): CatalogOp
     scope === undefined
       ? {}
       : querySchemas(scope, { where: names.includes("where"), include: names.includes("include") });
+  const taken = [...lifted].find((name) => name === "Input" || Object.hasOwn(layers, name));
+  if (taken !== undefined) throw nameTaken(taken);
   return {
     definition,
     arguments: args,
