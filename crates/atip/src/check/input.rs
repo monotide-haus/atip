@@ -103,14 +103,17 @@ pub(crate) fn constraint_problems(
             _ => {}
         }
     }
-    if has_name("commit")
-        && has_name("planDigest")
-        && given(arguments, document, "commit") != given(arguments, document, "planDigest")
-    {
-        out.push(bad(
-            COMMIT_DIGEST,
-            "commit and planDigest require each other",
-        ));
+    if has_name("commit") && has_name("planDigest") {
+        let commit = given(arguments, document, "commit");
+        // where the plan is remembered, a commit may leave its digest out (ATIP-0041 1.6)
+        if commit != given(arguments, document, "planDigest")
+            && !(commit && operation["planMemory"].is_object())
+        {
+            out.push(bad(
+                COMMIT_DIGEST,
+                "commit and planDigest require each other",
+            ));
+        }
     }
     out
 }

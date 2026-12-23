@@ -1031,6 +1031,13 @@ pub fn check_constraints(spec: &Spec<'_>, given: &Map<String, Value>) -> Result<
 
 // ------------------------------------------------------------------------------------------------- the request
 
+/// Whether the operation of `spec` remembers the plan it showed (`planMemory`, ATIP-0041 1.6).
+fn remembers(spec: &Spec<'_>) -> bool {
+    spec.catalog
+        .operation(spec.operation)
+        .is_some_and(|document| document["planMemory"].is_object())
+}
+
 /// Steps 2–5 for one document: merges `argv` with `document`, fills, validates, checks the constraints and the pairing of
 /// `commit` and `planDigest`.
 fn request_of(
@@ -1049,7 +1056,13 @@ fn request_of(
         .collect();
     check_constraints(spec, &given)?;
     if spec_argument(spec, "commit").is_some() {
-        plan::mode(&given).map_err(|unpaired| unpaired.error(None))?;
+        match plan::mode(&given) {
+            Ok(_) => {}
+            // where the plan is remembered, a commit without its digest may be one of the plan shown (ATIP-0041 1.6):
+            // the tool looks its note up
+            Err(unpaired) if unpaired.missing == "planDigest" && remembers(spec) => {}
+            Err(unpaired) => return Err(unpaired.error(None)),
+        }
     }
     let defaulted = defaulted
         .into_iter()

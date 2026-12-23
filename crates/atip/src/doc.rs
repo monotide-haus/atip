@@ -833,6 +833,15 @@ pub struct InputDoc {
     pub max_items: Option<u64>,
 }
 
+/// `planMemory` of a `destructive` operation (ATIP-0041 1.6, ATIP-0022 5.1): the tool keeps the digest of the plan it
+/// last showed a party, which may then commit without `planDigest`. Contract `2.1`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PlanMemory {
+    /// CLI only, and required there: where the tool keeps what it remembers.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub directory: Option<String>,
+}
+
 /// An `operation` document (ATIP-0022 5.1).
 #[derive(Debug, Clone, PartialEq)]
 pub struct OperationDoc {
@@ -844,6 +853,8 @@ pub struct OperationDoc {
     /// Required for `write` and `destructive`, absent for `read`.
     pub idempotency: Option<Idempotency>,
     pub effect_note: Option<String>,
+    /// Present on a `destructive` operation that remembers the plan it showed.
+    pub plan_memory: Option<PlanMemory>,
     /// `async.monitor`: the read operation that reports the work this operation accepts.
     pub monitor: Option<String>,
     pub arguments: Vec<ArgumentItem>,
@@ -873,6 +884,9 @@ impl Serialize for OperationDoc {
         }
         if let Some(note) = &self.effect_note {
             map.serialize_entry("effectNote", note)?;
+        }
+        if let Some(memory) = &self.plan_memory {
+            map.serialize_entry("planMemory", memory)?;
         }
         if let Some(monitor) = &self.monitor {
             let mut asynchronous = Map::new();
@@ -1085,6 +1099,7 @@ mod tests {
             on: None,
             idempotency: None,
             effect_note: None,
+            plan_memory: None,
             monitor: None,
             arguments: vec![ArgumentItem::Named("id".into())],
             constraints: Vec::new(),
@@ -1624,6 +1639,7 @@ mod tests {
                 on: Some(On::Item),
                 idempotency: Some(Idempotency::Once),
                 effect_note: Some("Its history goes too.".to_string()),
+                plan_memory: None,
                 monitor: Some("jobs.get".to_string()),
                 arguments: vec![ArgumentItem::Named("id".to_string())],
                 constraints: vec![constraint(Rule::AtMostOne, None, true)],
@@ -1641,6 +1657,7 @@ mod tests {
                 on: None,
                 idempotency: None,
                 effect_note: None,
+                plan_memory: None,
                 monitor: None,
                 arguments: Vec::new(),
                 constraints: Vec::new(),

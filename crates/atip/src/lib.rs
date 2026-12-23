@@ -50,6 +50,7 @@
 //!   replay, conflict and the release of a refused request's key.
 //! - [`fields`]: field selection and the two scopes of projection, and the checks of a `fields` declaration (ATIP-0030,
 //!   ATIP-0029 1, ATIP-0032 2).
+//! - [`short`]: the short form of a long identifier and what digits given as an argument name (ATIP-0056).
 //! - `check` (feature `validate`): the rules of the core and the three bindings that JSON Schema cannot state, over
 //!   catalogs, envelopes, streams, input documents and recorded exchanges: what `scripts/check.ts` checks.
 
@@ -79,6 +80,7 @@ pub mod plan;
 pub mod project;
 pub mod query;
 pub mod schema;
+pub mod short;
 pub mod step;
 
 pub use argv::{argv_refusal, argv_wants_json, json_mode, set_json_mode, wants_json};
@@ -99,6 +101,7 @@ pub use idempotency::{MemoryStore, Store};
 pub use input::{Host, Process, Received, Spec};
 pub use outcome::{failure_status, Outcome, EXIT_FAILED, EXIT_REFUSED, EXIT_SUCCESS};
 pub use plan::{Effect, Plan, PlanDigest, Preview};
+pub use short::{match_short, short_form, short_forms, ShortMatch};
 pub use project::{ArgRow, Collection, Op, Problem, Projection, Table};
 pub use schema::{CONTRACT, CONTRACT_VERSION};
 pub use step::{HttpRequest, Step};

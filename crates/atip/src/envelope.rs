@@ -76,8 +76,8 @@ pub struct Warning {
     pub field: Option<String>,
 }
 
-/// The `meta` member of every envelope (ATIP-0001 1.5). `contract` is always `atip/2` and `contractVersion` the minor the
-/// crate implements; the rest is the tool's.
+/// The `meta` member of every envelope (ATIP-0001 1.5). `contract` is always `atip/2`; `contractVersion` is `2.0` until
+/// the tool writes its catalog's ([`crate::Catalog::contract_version`]); the rest is the tool's.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Meta {
@@ -113,7 +113,7 @@ pub struct Meta {
 
 impl Meta {
     /// The `meta` of an answer of `tool` at `tool_version`, whose `data` follows an output schema of `schema_version`
-    /// (`"1.0"` before an operation resolves, the declared minor `"2.0"` on a `schema` answer; ATIP-0001 1.7).
+    /// (`"1.0"` before an operation resolves, the declared contract minor on a `schema` answer; ATIP-0001 1.7).
     pub fn new(
         tool: impl Into<String>,
         tool_version: impl Into<String>,
@@ -338,6 +338,7 @@ pub enum StreamLine<T = Value, E = Value> {
     /// `{type: "start", contract, contractVersion, tool, toolVersion, operation, schemaVersion, output?}`, which agrees
     /// with the `meta` of the end's envelope.
     Start {
+        contract_version: &'static str,
         operation: String,
         tool: String,
         tool_version: String,
@@ -357,6 +358,7 @@ impl<T, E> StreamLine<T, E> {
     /// When `meta` names no operation: a stream starts only once its operation resolved.
     pub fn start(meta: &Meta) -> StreamLine<T, E> {
         StreamLine::Start {
+            contract_version: meta.contract_version,
             operation: meta
                 .operation
                 .clone()
@@ -374,6 +376,7 @@ impl<T: Serialize, E: Serialize> Serialize for StreamLine<T, E> {
         let mut map = serializer.serialize_map(None)?;
         match self {
             StreamLine::Start {
+                contract_version,
                 operation,
                 tool,
                 tool_version,
@@ -382,7 +385,7 @@ impl<T: Serialize, E: Serialize> Serialize for StreamLine<T, E> {
             } => {
                 map.serialize_entry("type", "start")?;
                 map.serialize_entry("contract", CONTRACT)?;
-                map.serialize_entry("contractVersion", CONTRACT_VERSION)?;
+                map.serialize_entry("contractVersion", contract_version)?;
                 map.serialize_entry("tool", tool)?;
                 map.serialize_entry("toolVersion", tool_version)?;
                 map.serialize_entry("operation", operation)?;
@@ -694,6 +697,7 @@ mod tests {
         chooses("Envelope", Shape::Envelope, "", &defs);
 
         let start: StreamLine = StreamLine::Start {
+            contract_version: CONTRACT_VERSION,
             operation: "build".to_string(),
             tool: "acme".to_string(),
             tool_version: "1.0.0".to_string(),
@@ -707,6 +711,7 @@ mod tests {
             (Shape::StreamLine, "/$defs/start"),
             &start,
             &StreamLine::Start {
+                contract_version: "",
                 operation: String::new(),
                 tool: String::new(),
                 tool_version: String::new(),

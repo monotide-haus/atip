@@ -18,9 +18,11 @@ use serde_json::{json, Value};
 
 /// `meta.contract`: the contract every document follows.
 pub const CONTRACT: &str = "atip/2";
-/// `meta.contractVersion`: the minor of the contract this crate implements (ATIP-0004 2.4). One build of a tool declares one
-/// minor; `atip/2` has one, `2.0`.
+/// `meta.contractVersion` of a tool that uses nothing of a later minor (ATIP-0004 2.4). One build of a tool declares one
+/// minor; [`Catalog::contract_version`](crate::Catalog::contract_version) is the one its catalog asks for.
 pub const CONTRACT_VERSION: &str = "2.0";
+/// The minors of `atip/2` this crate knows, in order.
+pub const MINORS: [&str; 2] = [CONTRACT_VERSION, "2.1"];
 /// The base of every `$id` of the contract's schemas.
 pub const ID_BASE: &str = "https://atip.chorok.dev/2/";
 

@@ -24,7 +24,7 @@ use crate::doc::{Binding, ValueType};
 use crate::error::{pointer_tokens, Error};
 use crate::id;
 use crate::outcome::{code_statuses, status_description};
-use crate::schema::{CONTRACT, CONTRACT_VERSION};
+use crate::schema::{CONTRACT, CONTRACT_VERSION, MINORS};
 use crate::step::CONTROL_ARGUMENTS;
 
 /// The largest integer every JSON parser reads exactly, `2^53 − 1` (ATIP-0019 2).
@@ -543,7 +543,7 @@ fn without(object: &Value, keys: &[&str]) -> Value {
 }
 
 /// An operation document as a catalog served by HTTP or MCP holds it: no argument's `cli`, no `input.batch` or
-/// `input.maxItems`, no batch or artifact output (ATIP-0025 2.1).
+/// `input.maxItems`, no batch or artifact output, no `planMemory.directory` (ATIP-0025 2.1).
 pub fn project_operation(operation: &Value) -> Value {
     let mut out = operation.clone();
     if let Some(arguments) = out.get_mut("arguments").and_then(Value::as_array_mut) {
@@ -553,6 +553,9 @@ pub fn project_operation(operation: &Value) -> Value {
     }
     if let Some(input) = out.get_mut("input") {
         *input = without(input, &["batch", "maxItems"]);
+    }
+    if let Some(memory) = out.get_mut("planMemory") {
+        *memory = without(memory, &["directory"]);
     }
     if let Some(outputs) = out.get_mut("outputs").and_then(Value::as_array_mut) {
         outputs
@@ -817,12 +820,27 @@ impl Catalog {
             })
     }
 
+    /// The contract minor the tool of this catalog declares (ATIP-0004 2.4): `2.1` where an operation remembers the plan
+    /// it showed (`planMemory`, ATIP-0041 1.6), else [`CONTRACT_VERSION`]. A tool writes it into each
+    /// [`Meta::contract_version`](crate::Meta).
+    pub fn contract_version(&self) -> &'static str {
+        if self
+            .operations
+            .values()
+            .any(|operation| operation["planMemory"].is_object())
+        {
+            MINORS[1]
+        } else {
+            CONTRACT_VERSION
+        }
+    }
+
     /// The `meta.schemaVersion` of an answer of `operation` (ATIP-0001 1.7): the contract minor for `schema`, else the
     /// `schemaVersion` of the operation's first non-batch output (`1.0` when it has none or the operation is unknown, as
     /// before an operation resolves).
     pub fn schema_version(&self, operation: &str) -> &str {
         if operation == "schema" {
-            return CONTRACT_VERSION;
+            return self.contract_version();
         }
         self.operation(operation)
             .and_then(|document| {
@@ -1571,7 +1589,7 @@ impl Catalog {
                 "title": self.tool,
                 "version": self.tool_version,
                 "description": format!("{} over HTTP: operations under /{surface}. The operation schema describes every collection, operation, argument and error{guides}.", self.tool),
-                "x-atip": {"contract": CONTRACT, "contractVersion": CONTRACT_VERSION, "surface": surface, "level": self.level()},
+                "x-atip": {"contract": CONTRACT, "contractVersion": self.contract_version(), "surface": surface, "level": self.level()},
             },
             "paths": paths,
             "components": {"schemas": components},

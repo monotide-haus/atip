@@ -540,6 +540,7 @@ fn operation(
         on: row.on,
         idempotency: row.idempotency,
         effect_note: row.effect_note.clone(),
+        plan_memory: row.plan_memory.clone(),
         monitor: row.monitor.clone(),
         arguments: items,
         constraints,
