@@ -305,7 +305,7 @@ test("F7: no schema is built in a call, and a suspend thunk only returns a const
 });
 
 /**
- * A process where no code can be built at run time and the globals a phone engine lacks are gone. Effect makes a
+ * A process where no code can be built at run time and the globals a phone engine lacks are gone. Effect uses a
  * TextEncoder and a TextDecoder as it loads, for which an app has a polyfill; no verdict may use either.
  */
 const BARE = `
@@ -318,13 +318,20 @@ Reflect.set(globalThis, "Function", inert);
 Reflect.set(globalThis, "eval", forbidden);
 for (const name of ["URL", "URLSearchParams", "TextEncoder", "TextDecoder"])
   Reflect.deleteProperty(globalThis, name);
-const unused = () => {
-  throw new Error("a text codec was used");
+let loading = true;
+const whileLoading = (codec) => (value) => {
+  if (!loading) throw new Error("a verdict used a text codec");
+  return codec(value);
 };
-globalThis.TextEncoder = class { encode = unused; encodeInto = unused; };
-globalThis.TextDecoder = class { decode = unused; };
+globalThis.TextEncoder = class {
+  encode = whileLoading((ascii) => Uint8Array.from(ascii, (letter) => letter.charCodeAt(0)));
+};
+globalThis.TextDecoder = class {
+  decode = whileLoading((bytes) => String.fromCharCode(...bytes));
+};
 // dynamic: nothing may be loaded before the globals are gone
 const { decode } = await import("./decoders.js");
+loading = false;
 const members = JSON.parse(process.argv[2]).map((value) => decode("shapes.read", "data", value)?.member ?? null);
 process.stdout.write(JSON.stringify(members));
 `;

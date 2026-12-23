@@ -979,8 +979,8 @@ if (!found.ok && found.error.code === "malformed")
   the request, and `end()` answers the failure.
 - **What it costs.** The file imports `effect`, and the schemas of all operations are in the bundle. They are built once,
   when the file loads, and no code is built at run time. Without `decode` the bundle holds no schema.
-- **On a phone engine.** Effect makes a `TextEncoder` and a `TextDecoder` when it loads. An engine without them, such as
-  PrimJS, needs a polyfill of both installed before the decoders are imported. The decoders never call them. The client
+- **On a phone engine.** Effect uses `TextEncoder` and `TextDecoder` when it loads. An engine without them, such as
+  PrimJS, needs a polyfill of both installed before the decoders are imported. No answer is checked with them. The client
   without `decode` needs neither.
 
 A schema that cannot be printed as a decoder is refused with `CATALOG_INVALID` and the name of the operation. A script writes the file with `decoderSource(catalog)` from `@monotide/atip/generate`.
