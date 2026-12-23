@@ -24,9 +24,9 @@ waive:
     reason: "Two additions to the contract, each with its rules, its library surface and its checks."
 ---
 
-# A caller copies no plan digest, and an MCP caller makes up no idempotency key
+# A caller copies no long value: no plan digest, no made-up idempotency key, eight digits for an identifier
 
-Source: spec/ATIP-0041-preview-commit.md#1-preview-and-commit, spec/ATIP-0043-idempotency-keys.md#1-idempotency-keys-idempotencykey, spec/ATIP-0008-effects.md#2-operations-that-make-no-effect, spec/ATIP-0025-binding-projection.md#2-the-catalog-of-a-binding, spec/ATIP-0004-versions.md#2-versions; issue monotide-haus/atip#262.
+Source: spec/ATIP-0041-preview-commit.md#1-preview-and-commit, spec/ATIP-0043-idempotency-keys.md#1-idempotency-keys-idempotencykey, spec/ATIP-0008-effects.md#2-operations-that-make-no-effect, spec/ATIP-0025-binding-projection.md#2-the-catalog-of-a-binding, spec/ATIP-0004-versions.md#2-versions, spec/ATIP-0056-short-forms.md#1-the-short-form; issue monotide-haus/atip#262.
 
 ## Intent
 
@@ -34,7 +34,7 @@ A destructive operation previews, then commits with the preview's `planDigest`, 
 
 ## Desired outcome
 
-==**With contract version 2.1, a tool can commit the plan it last showed a party without being sent the digest, and an MCP server can give the idempotency key itself.**== Both are choices of the tool. An operation or server that uses neither behaves as before and declares 2.0.
+==**With contract version 2.1, a tool can commit the plan it last showed a party without being sent the digest, and an MCP server can give the idempotency key itself.**== Text shows a long identifier in one form of eight digits, and an argument may accept it. All are choices of the tool. An operation or server that uses none behaves as before and declares 2.0.
 
 ## User flow
 
@@ -44,6 +44,7 @@ A destructive operation previews, then commits with the preview's `planDigest`, 
 - **F4:** A CLI caller previews and commits in two processes of one session → the second finds what the first remembered.
 - **F5:** An author turns on key filling for MCP → a caller sees no `idempotencyKey` → each request gets a key of its own.
 - **F6:** An author runs `atip check` → the checker accepts both behaviours and probes the refusals.
+- **F7:** A text shows a long identifier in eight digits → the caller gives them as an argument → the one thing they fit is used, or the request is refused with longer digits.
 
 ## Step detail
 
@@ -90,6 +91,14 @@ The server gives every request it receives a fresh key. Only a host that knows a
 
 For an operation with `planMemory`, `L2.destructive-preview` leaves out changes under `directory`; `L0.refusal-effects` does not. The preview rule lets the commit step leave `planDigest` out, and a step that has one still equals `data.planDigest`. New probes, on the CLI: commit with no preview, commit after a preview, a second commit without a new preview, commit after the state changed, commit after a preview of another session, and commit with the session variable unset. The fixture names that variable. The `directory` must lie inside the run's scratch tree. The catalog rules accept one-way `requires`, and parity accepts the argument missing on a filling MCP server. A redelivery is not probed: only a host knows the identity of a call.
 
+### F7 Short forms
+
+The new `ATIP-0056` defines them, in the minor 2.1. A long identifier is a machine-made value of more than 16 characters that names one thing: an object name, a content digest, a UUID, a ULID, or one after a kind prefix. Its short form is eight lower-case hexadecimal digits: a hash's own first eight, else the first eight of the SHA-256 of its text. Nothing is stored. Where one text shows two alike, both get more digits. JSON keeps the whole value.
+
+An argument that names a stored thing by such a value may accept eight or more digits; the whole value still works and always wins. The tool resolves digits before anything else reads the argument. Digits that fit two things the caller may see are refused before any effect, `INPUT_INVALID`, reason `INVALID_VALUE`, with longer digits for each in `expected`. A short form proves nothing: `planDigest`, signatures, pins and credentials are compared whole.
+
+The libraries, TypeScript and Rust, give the form of one identifier, the forms of several, and the match of digits against candidates.
+
 ## Specifications and the minor
 
 | Specification | Revision | What changes |
@@ -100,8 +109,9 @@ For an operation with `planMemory`, `L2.destructive-preview` leaves out changes 
 | `ATIP-0039` | 2.2 | A server that gives keys takes no `idempotencyKey`. |
 | `ATIP-0041` | 3.2 | 1.1 the commit step, 1.3 the pairing, 1.4 what authorises, 1.6 the remembered plan. |
 | `ATIP-0043` | 5.2 | 1 step 9, a key the MCP server gives. |
+| `ATIP-0056` | 1.0 | New and optional: the short form, where text shows it, how an argument accepts it. |
 
-This is a minor (ATIP-0004 2.1). It adds one OPTIONAL member and a MAY. The sentences of ATIP-0041 and ATIP-0008 that it loosens stay as they were for every operation without that member, and for every server that gives no key. No tool that passes the checks of 2.0 fails them, and nothing changes for a tool that uses neither.
+This is a minor (ATIP-0004 2.1). It adds one OPTIONAL member, a MAY and an optional specification whose MUST rules bind only a tool that declares 2.1. The sentences of ATIP-0041 and ATIP-0008 that it loosens stay as they were for every operation without that member, and for every server that gives no key. No tool that passes the checks of 2.0 fails them, and nothing changes for a tool that uses none of it.
 
 ## Acceptance
 
@@ -112,6 +122,9 @@ This is a minor (ATIP-0004 2.1). It adds one OPTIONAL member and a MAY. The sent
 - A refused or failed preview, and a request with `cursor`, leave the note as it was.
 - On a filling MCP server two requests with the same `id` and arguments run twice. With a host identity of the call, the same call delivered twice runs once. **Fails:** two calls are answered with one answer.
 - A tool that declares neither answers byte for byte as before, `contractVersion` `"2.0"`.
+- A text shows the eight digits of the table of ATIP-0056 1.2, and an argument takes them. **Fails:** another form is shown for a shortened identifier.
+- Digits that fit two things are refused with longer digits in `expected`. **Fails:** one is chosen.
+- The whole value still works, and `planDigest` is compared whole. **Fails:** digits of a digest authorise a commit.
 
 ## Questions and assumptions
 
