@@ -21,6 +21,13 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
 
+## TypeScript 0.17.1 (2026-12-24)
+
+- **The key an MCP server makes from `callIdentity` holds the operation id.** Two operations with equal arguments were
+  given one key when the identity was not of one call, so a handler that passed `idempotencyKey` on could answer the
+  second as a repeat of the first. The store of the package keeps them apart by operation already. A redelivery that
+  spans the upgrade gets another key and runs again.
+
 ## Crate atip 0.14.0 and checker atip-check 0.19.1 (2026-12-24)
 
 - **A tool that declares `2.1` for the keys its MCP server gives is no longer failed over HTTP** (atip-check). With no
