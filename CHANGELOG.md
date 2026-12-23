@@ -10,6 +10,8 @@ versions are at the top.
   claim may now cite the specifications. From here on, a new MUST that a conforming tool can fail needs `atip/3`, and an
   addition needs `2.1`.
 - **The gate of `candidate` asks for a check for every MUST, or the reason why no program can judge it (ATIP-0000 4.1).**
+- **The `Location` of a `201` identifies the created item, whether or not the collection declares a `get` (ATIP-0014 2,
+  issue #248).** Tools already answer so. A caller looks for `get` in the catalog before it reads that URL.
 - The rows of the nine registries are `beta`.
 
 ## TypeScript 0.13.0, crate atip 0.12.0 and checker atip-check 0.16.0 (2026-12-23)

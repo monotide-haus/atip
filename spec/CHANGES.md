@@ -129,7 +129,7 @@
 - 2026-12-23 · ATIP-0011@1.1 · candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it (author atip-COL; reviewer CloseReview; status candidate)
 - 2026-12-23 · ATIP-0012@2.1 · candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it (author atip-COL; reviewer CloseReview; status candidate)
 - 2026-12-23 · ATIP-0013@2.1 · candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it (author atip-COL; reviewer CloseReview; status candidate)
-- 2026-12-23 · ATIP-0014@2.2 · candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it (author atip-COL; reviewer CloseReview; status candidate)
+- 2026-12-23 · ATIP-0014@2.2 · 2: the `Location` of a `201` identifies the item whether or not the collection declares a `get` (issue #248); candidate (author atip-COL; reviewer CloseReview; status candidate)
 - 2026-12-23 · ATIP-0014@2.1 · 2: how the `Location` of a `201` is read when `get` requires an argument besides `id` and `parent` (issue #243) (author atip-COL; reviewer CoverageReview)
 - 2026-12-23 · ATIP-0015@2.2 · candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it (author atip-COL; reviewer CloseReview; status candidate)
 - 2026-12-23 · ATIP-0016@1.1 · candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it (author atip-COL; reviewer CloseReview; status candidate)

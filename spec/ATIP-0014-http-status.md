@@ -15,7 +15,7 @@ revisions:
   - {rev: "1.1", date: "2026-12-05", class: minor, author: atip-COL, reviewer: Pr86Review, summary: "a framing failure row for a request body not complete in time, 408 Request Timeout with Connection: close (ATIP-0038 2.1); note 1 names the reason BODY_TIMEOUT as the 408 of INPUT_INVALID"}
   - {rev: "2.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: BriefReview, summary: "3.2: every `401 Unauthorized` is exempt from `Accept-Query`, whatever its reason, as `ATIP-0037` 2.2 says"}
   - {rev: "2.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CoverageReview, summary: "2: how the `Location` of a `201` is read when `get` requires an argument besides `id` and `parent` (issue #243)"}
-  - {rev: "2.2", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
+  - {rev: "2.2", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "2: the `Location` of a `201` identifies the item whether or not the collection declares a `get` (issue #248); candidate"}
 ---
 
 # ATIP-0014: HTTP status
@@ -35,7 +35,9 @@ has `Content-Type: application/json` and a body consisting of one compact UTF-8 
 - **Creating an item (`create`, `POST /{surface}/c`)**: When a `create` operation creates its item (`ok: true`, and not a
   `dryRun`), it responds with HTTP `201 Created` and sets `Location: {base}/{surface}[/{parent_collection}/{parent}]/c/{data.id}`.
   When invoked with `"dryRun": true` in the body, it creates nothing and responds with HTTP `200 OK` and no `Location`
-  header. The `Location` identifies the item. When the `get` of the collection requires an argument besides `id` and
+  header. The `Location` identifies the item, whether or not the collection declares a `get`: without the header, the
+  `201` would name the collection as what was created (RFC 9110 15.3.2). A collection need not declare a `get` (ATIP-0018
+  1.5), and then a `GET` of that URL is refused as any method the route does not accept (ATIP-0038 1). When the `get` of the collection requires an argument besides `id` and
   `parent`, the item is read at that URL with `QUERY` and the values `meta.context` gave (ATIP-0037 2.2, 3).
 - **Preview and commit (Table T5, ATIP-0041 1)**: Invoking a `destructive` operation (`DELETE /{surface}/c/{id}`,
   `PATCH /{surface}/c/{id}`, or `POST /{surface}/c/.../{verb}`) without `commit=true` in the URL query string computes
