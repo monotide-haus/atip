@@ -738,10 +738,8 @@ impl<'a> Ctx<'a> {
     }
 
     fn record(&mut self, answer: &Rc<Answer>) {
-        if self.tool.is_empty() {
-            if let Some(tool) = answer.meta()["tool"].as_str() {
-                self.tool = tool.to_string();
-            }
+        if self.tool.is_empty() && let Some(tool) = answer.meta()["tool"].as_str() {
+            self.tool = tool.to_string();
         }
         self.answers.push(Rc::clone(answer));
         if let Some(later) = &answer.later {

@@ -679,13 +679,10 @@ pub(crate) fn http_exchange(
         {
             out.push(bad(PROBLEM_TYPE, format!("type is {wanted_type}")));
         }
-        if let Some(entry) = code_entry(catalog, &code) {
-            if body
+        if let Some(entry) = code_entry(catalog, &code) && body
                 .get("title")
-                .is_some_and(|title| *title != entry["meaning"])
-            {
-                out.push(bad(PROBLEM_TITLE, "title is the code's registered meaning"));
-            }
+                .is_some_and(|title| *title != entry["meaning"]) {
+            out.push(bad(PROBLEM_TITLE, "title is the code's registered meaning"));
         }
         if body
             .get("status")
@@ -923,19 +920,17 @@ fn expect_problems(
             ),
         ));
     }
-    if let Some(field) = &expect.field {
-        if error["field"] != field.as_str() {
-            out.push(bad(
-                FIELD_FRAMING,
-                format!(
-                    "a framing failure names field {} (T10), not {}",
-                    Value::from(field.as_str()),
-                    error
-                        .get("field")
-                        .map_or_else(|| "undefined".to_string(), Value::to_string)
-                ),
-            ));
-        }
+    if let Some(field) = &expect.field && error["field"] != field.as_str() {
+        out.push(bad(
+            FIELD_FRAMING,
+            format!(
+                "a framing failure names field {} (T10), not {}",
+                Value::from(field.as_str()),
+                error
+                    .get("field")
+                    .map_or_else(|| "undefined".to_string(), Value::to_string)
+            ),
+        ));
     }
     if response["status"] != expect.status {
         out.push(bad(

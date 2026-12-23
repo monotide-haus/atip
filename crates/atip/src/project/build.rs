@@ -602,14 +602,11 @@ fn declared_collections(table: &Table) -> Result<Vec<(&str, &Collection)>, Probl
                 return Err(table_problem(name, format!("its parent `{parent_name}` has no parent, is no singleton and is not `skills` (ATIP-0018 1.2)")));
             }
         }
-        if let Some(item) = &collection.item {
-            if !table.schemas.contains_key(item)
+        if let Some(item) = &collection.item && !table.schemas.contains_key(item)
                 && !table.operations.iter().any(|(id, row)| {
                     id::split(id).0 == Some(name.as_str()) && row.schemas.contains_key(item)
-                })
-            {
-                return Err(table_problem(name, format!("the item schema `{item}` is in no schema of the table or of the collection's operations (ATIP-0022 4.1)")));
-            }
+                }) {
+            return Err(table_problem(name, format!("the item schema `{item}` is in no schema of the table or of the collection's operations (ATIP-0022 4.1)")));
         }
         order.push((name, collection));
     }
@@ -992,10 +989,8 @@ fn project(table: &Table, root: &Command) -> Result<Projection, Problem> {
         schemas.push(answer);
     }
     for doc in &operations {
-        if let Some(monitor) = &doc.monitor {
-            if rows.get(monitor.as_str()).map(|row| row.effect) != Some(Effect::Read) {
-                return Err(table_problem(&doc.operation, format!("`async.monitor` names `{monitor}`, which is no `read` operation of the tool (ATIP-0008 4 rule 6)")));
-            }
+        if let Some(monitor) = &doc.monitor && rows.get(monitor.as_str()).map(|row| row.effect) != Some(Effect::Read) {
+            return Err(table_problem(&doc.operation, format!("`async.monitor` names `{monitor}`, which is no `read` operation of the tool (ATIP-0008 4 rule 6)")));
         }
     }
     catalog.insert(errors_doc(&table.errors));

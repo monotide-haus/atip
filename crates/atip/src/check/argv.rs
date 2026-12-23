@@ -173,13 +173,10 @@ pub fn parse_argv(catalog: &Catalog, argv: &[String]) -> ParsedArgv {
         return result;
     }
     if let Some((Resolved::Operation(_), refusal)) = argv_refusal(catalog, argv) {
-        if refusal.reason_name() == Some("UNKNOWN_ARGUMENT") {
-            if let Some(name) = refusal
+        if refusal.reason_name() == Some("UNKNOWN_ARGUMENT") && let Some(name) = refusal
                 .field_pointer()
-                .and_then(|field| field.strip_prefix('/'))
-            {
-                result.arguments.insert(name.to_string(), Value::Bool(true));
-            }
+                .and_then(|field| field.strip_prefix('/')) {
+            result.arguments.insert(name.to_string(), Value::Bool(true));
         }
         result
             .problems

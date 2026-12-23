@@ -306,18 +306,15 @@ fn where_limits(root: &Value, limits: &Value, at: &str) -> (u64, Vec<String>) {
                 for (operator, operand) in operators {
                     conditions += 1;
                     if let (true, Some(items)) =
-                        (operator == "$in" || operator == "$nin", operand.as_array())
-                    {
-                        if items.len() as f64 > list_items {
-                            problems.push(bad(
-                                Q_LIST_ITEMS,
-                                format!(
-                                    "{here}/{operator} has {} items, over listItems {}",
-                                    items.len(),
-                                    shown("listItems")
-                                ),
-                            ));
-                        }
+                        (operator == "$in" || operator == "$nin", operand.as_array()) && items.len() as f64 > list_items {
+                        problems.push(bad(
+                            Q_LIST_ITEMS,
+                            format!(
+                                "{here}/{operator} has {} items, over listItems {}",
+                                items.len(),
+                                shown("listItems")
+                            ),
+                        ));
                     }
                 }
             } else {
@@ -782,16 +779,14 @@ pub(crate) fn max_limit_problems(
     };
     let mut out = Vec::new();
     let max_limit = &query["limits"]["maxLimit"];
-    if let (Some(asked), Some(bound)) = (document["limit"].as_f64(), max_limit.as_f64()) {
-        if asked > bound {
-            out.push(bad(
-                Q_MAX_LIMIT,
-                format!(
-                    "/limit {} is over maxLimit {}",
-                    document["limit"], max_limit
-                ),
-            ));
-        }
+    if let (Some(asked), Some(bound)) = (document["limit"].as_f64(), max_limit.as_f64()) && asked > bound {
+        out.push(bad(
+            Q_MAX_LIMIT,
+            format!(
+                "/limit {} is over maxLimit {}",
+                document["limit"], max_limit
+            ),
+        ));
     }
     if let Some(include) = members(&document["include"]) {
         for relation in list(&query["relations"])
@@ -804,18 +799,15 @@ pub(crate) fn max_limit_problems(
                 .filter(|options| options.is_object())
                 .map(|options| &options["limit"]);
             if let (Some(asked), Some(bound)) =
-                (asked.and_then(Value::as_f64), relation["maxLimit"].as_f64())
-            {
-                if asked > bound {
-                    out.push(bad(
-                        Q_MAX_LIMIT,
-                        format!(
-                            "/include/{name}/limit {} is over maxLimit {}",
-                            options.map_or(&Value::Null, |options| &options["limit"]),
-                            relation["maxLimit"]
-                        ),
-                    ));
-                }
+                (asked.and_then(Value::as_f64), relation["maxLimit"].as_f64()) && asked > bound {
+                out.push(bad(
+                    Q_MAX_LIMIT,
+                    format!(
+                        "/include/{name}/limit {} is over maxLimit {}",
+                        options.map_or(&Value::Null, |options| &options["limit"]),
+                        relation["maxLimit"]
+                    ),
+                ));
             }
         }
     }
@@ -851,10 +843,8 @@ pub fn input_problems(
             }
         }
     }
-    if !missing.is_empty() {
-        if let Some(required) = input.get_mut("required").and_then(Value::as_array_mut) {
-            required.retain(|name| !missing.iter().any(|left| *name == left.as_str()));
-        }
+    if !missing.is_empty() && let Some(required) = input.get_mut("required").and_then(Value::as_array_mut) {
+        required.retain(|name| !missing.iter().any(|left| *name == left.as_str()));
     }
     if let Some((class, at, message)) = input_issue(&input, document) {
         let first = at.split('/').nth(1).unwrap_or_default();

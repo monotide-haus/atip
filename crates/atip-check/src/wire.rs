@@ -317,36 +317,34 @@ pub fn send(
     let mut chunk = [0u8; 16 * 1024];
     let mut complete = false;
     loop {
-        if parsed.is_none() {
-            if let Some(found) = head(&raw) {
-                let (status, headers, at) = found?;
-                let value = |name: &str| {
-                    headers
-                        .iter()
-                        .find(|(header, _)| header == name)
-                        .map(|(_, value)| value.to_ascii_lowercase())
-                };
-                let framing = if request.method == "HEAD" {
-                    // The answer to a HEAD carries the headers of a GET and no body (RFC 9110 9.3.2).
-                    Framing::Length(0)
-                } else if value("transfer-encoding")
-                    .is_some_and(|coding| coding.contains("chunked"))
-                {
-                    Framing::Chunked
-                } else if let Some(length) =
-                    value("content-length").and_then(|length| length.trim().parse().ok())
-                {
-                    Framing::Length(length)
-                } else {
-                    Framing::ToClose
-                };
-                parsed = Some(Parsed {
-                    status,
-                    headers,
-                    at,
-                    framing,
-                });
-            }
+        if parsed.is_none() && let Some(found) = head(&raw) {
+            let (status, headers, at) = found?;
+            let value = |name: &str| {
+                headers
+                    .iter()
+                    .find(|(header, _)| header == name)
+                    .map(|(_, value)| value.to_ascii_lowercase())
+            };
+            let framing = if request.method == "HEAD" {
+                // The answer to a HEAD carries the headers of a GET and no body (RFC 9110 9.3.2).
+                Framing::Length(0)
+            } else if value("transfer-encoding")
+                .is_some_and(|coding| coding.contains("chunked"))
+            {
+                Framing::Chunked
+            } else if let Some(length) =
+                value("content-length").and_then(|length| length.trim().parse().ok())
+            {
+                Framing::Length(length)
+            } else {
+                Framing::ToClose
+            };
+            parsed = Some(Parsed {
+                status,
+                headers,
+                at,
+                framing,
+            });
         }
         if let Some(Parsed {
             headers,

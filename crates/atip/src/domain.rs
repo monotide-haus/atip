@@ -218,16 +218,14 @@ fn check_node(value_type: ValueType, node: &Value, at: &str, problems: &mut Vec<
                 "{at}: {keyword} admits only scalar values in a domain (ATIP-0020 2)"
             ));
         }
-        if keyword == "properties" {
-            if let Some(children) = value.as_object() {
-                for (name, child) in children {
-                    check_node(
-                        value_type,
-                        child,
-                        &format!("{at}/properties/{name}"),
-                        problems,
-                    );
-                }
+        if keyword == "properties" && let Some(children) = value.as_object() {
+            for (name, child) in children {
+                check_node(
+                    value_type,
+                    child,
+                    &format!("{at}/properties/{name}"),
+                    problems,
+                );
             }
         }
         if keyword == "items" || (keyword == "additionalProperties" && !value.is_boolean()) {

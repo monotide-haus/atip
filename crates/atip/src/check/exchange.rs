@@ -343,27 +343,23 @@ pub fn exchange_problems(file: &Value, reference: &Reference) -> Vec<String> {
                 None => missing_401 = Some(key),
             }
         }
-        if let Some((operation, request)) = requested_operation(&binding, exchange, &catalog, base)
-        {
-            if FIXED_BY_ARGUMENTS.contains(&operation.as_str())
-                && !refused_before_the_operation(recorded_envelope(&binding, exchange).as_ref())
-            {
-                let key = json!([operation, request]).to_string();
-                let answer = response
-                    .get("result")
-                    .or_else(|| response.get("body"))
-                    .unwrap_or(response)
-                    .clone();
-                match fixed_answers.get(&key) {
-                    None => {
-                        fixed_answers.insert(key, (answer, index));
-                    }
-                    Some((first, first_at)) if !same(first, &answer) => out.push(bad(
-                        SAME_ARGUMENTS,
-                        format!("{at}: the request of exchange {first_at}, answered otherwise: {operation} answers the same arguments the same way"),
-                    )),
-                    Some(_) => {}
+        if let Some((operation, request)) = requested_operation(&binding, exchange, &catalog, base) && FIXED_BY_ARGUMENTS.contains(&operation.as_str())
+                && !refused_before_the_operation(recorded_envelope(&binding, exchange).as_ref()) {
+            let key = json!([operation, request]).to_string();
+            let answer = response
+                .get("result")
+                .or_else(|| response.get("body"))
+                .unwrap_or(response)
+                .clone();
+            match fixed_answers.get(&key) {
+                None => {
+                    fixed_answers.insert(key, (answer, index));
                 }
+                Some((first, first_at)) if !same(first, &answer) => out.push(bad(
+                    SAME_ARGUMENTS,
+                    format!("{at}: the request of exchange {first_at}, answered otherwise: {operation} answers the same arguments the same way"),
+                )),
+                Some(_) => {}
             }
         }
     }
@@ -372,20 +368,18 @@ pub fn exchange_problems(file: &Value, reference: &Reference) -> Vec<String> {
 
 /// Two requests are the same; a CLI `--input=<json>` word is compared as parsed JSON.
 fn same_request(a: &Value, b: &Value) -> bool {
-    if let (Some(a), Some(b)) = (a.as_array(), b.as_array()) {
-        if a.iter().chain(b).all(Value::is_string) {
-            let word = |word: &Value| -> Value {
-                let raw = text(word);
-                match raw
-                    .strip_prefix("--input=")
-                    .and_then(|json| serde_json::from_str::<Value>(json).ok())
-                {
-                    Some(parsed) => json!({ "input": parsed }),
-                    None => Value::from(raw.as_ref()),
-                }
-            };
-            return a.len() == b.len() && a.iter().zip(b).all(|(x, y)| same(&word(x), &word(y)));
-        }
+    if let (Some(a), Some(b)) = (a.as_array(), b.as_array()) && a.iter().chain(b).all(Value::is_string) {
+        let word = |word: &Value| -> Value {
+            let raw = text(word);
+            match raw
+                .strip_prefix("--input=")
+                .and_then(|json| serde_json::from_str::<Value>(json).ok())
+            {
+                Some(parsed) => json!({ "input": parsed }),
+                None => Value::from(raw.as_ref()),
+            }
+        };
+        return a.len() == b.len() && a.iter().zip(b).all(|(x, y)| same(&word(x), &word(y)));
     }
     same(a, b)
 }
@@ -721,18 +715,16 @@ pub fn schema_answer_problems(
         )];
     }
     let error = &envelope["error"];
-    if let Some(field) = wanted_field {
-        if error["field"] != field {
-            return vec![bad(
-                SCHEMA_REFUSAL,
-                format!(
-                    "the schema refusal names field {}, expected {field}",
-                    error
-                        .get("field")
-                        .map_or_else(|| "undefined".to_string(), Value::to_string)
-                ),
-            )];
-        }
+    if let Some(field) = wanted_field && error["field"] != field {
+        return vec![bad(
+            SCHEMA_REFUSAL,
+            format!(
+                "the schema refusal names field {}, expected {field}",
+                error
+                    .get("field")
+                    .map_or_else(|| "undefined".to_string(), Value::to_string)
+            ),
+        )];
     }
     let bare = error.get("expected").is_some()
         && arguments.contains_key("warning")
@@ -1095,20 +1087,17 @@ pub fn substitute(base: &Catalog, data: &Value) -> Catalog {
                     }
                 }
             }
-            if let Some(owner) = id::split(&id).0 {
-                if let Some(operations) = next
+            if let Some(owner) = id::split(&id).0 && let Some(operations) = next
                     .collections
                     .get_mut(owner)
                     .and_then(|collection| collection.get_mut("operations"))
-                    .and_then(Value::as_array_mut)
+                    .and_then(Value::as_array_mut) {
+                match operations
+                    .iter_mut()
+                    .find(|held| held["operation"] == id.as_str())
                 {
-                    match operations
-                        .iter_mut()
-                        .find(|held| held["operation"] == id.as_str())
-                    {
-                        Some(held) => *held = entry,
-                        None => operations.push(entry),
-                    }
+                    Some(held) => *held = entry,
+                    None => operations.push(entry),
                 }
             }
             rederive(&mut next, &[id]);

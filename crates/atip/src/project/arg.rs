@@ -440,12 +440,10 @@ pub fn project(
         }
         Kind::Switch | Kind::Count => false,
     };
-    if let Some((_, last)) = position {
-        if repeatable && !last {
-            return Err(unsupported(
-                "only the last operand takes several words (ATIP-0033 5.2 rule 1)".to_string(),
-            ));
-        }
+    if let Some((_, last)) = position && repeatable && !last {
+        return Err(unsupported(
+            "only the last operand takes several words (ATIP-0033 5.2 rule 1)".to_string(),
+        ));
     }
     let comma_list = match arg.get_value_delimiter() {
         None => false,

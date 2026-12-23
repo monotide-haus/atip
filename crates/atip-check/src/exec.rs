@@ -584,16 +584,14 @@ impl Runner {
             .both(number)
             .map_err(|error| RunError::Scratch(error.to_string()))?;
         outcome.changes = changed(before, &after);
-        if outcome.exit == Exit::Code(2) {
-            if let Some(probe) = &self.probe {
-                outcome.probe_after = self
-                    .execute(
-                        &Call::new(probe.iter().cloned()),
-                        &self.sequence_dir(number),
-                    )
-                    .ok()
-                    .map(|probed| probed.stdout);
-            }
+        if outcome.exit == Exit::Code(2) && let Some(probe) = &self.probe {
+            outcome.probe_after = self
+                .execute(
+                    &Call::new(probe.iter().cloned()),
+                    &self.sequence_dir(number),
+                )
+                .ok()
+                .map(|probed| probed.stdout);
         }
         Ok(())
     }

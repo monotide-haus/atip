@@ -216,14 +216,12 @@ fn envelope(ctx: &mut Ctx<'_>, answer: &Answer) {
             );
         }
     }
-    if let Some(tool) = answer.meta()["tool"].as_str() {
-        if !ctx.tool.is_empty() && tool != ctx.tool {
-            ctx.fail_at(
-                "L0.envelope",
-                answer,
-                format!("meta.tool is {tool}, another tool than {}", ctx.tool),
-            );
-        }
+    if let Some(tool) = answer.meta()["tool"].as_str() && !ctx.tool.is_empty() && tool != ctx.tool {
+        ctx.fail_at(
+            "L0.envelope",
+            answer,
+            format!("meta.tool is {tool}, another tool than {}", ctx.tool),
+        );
     }
 }
 
@@ -294,17 +292,15 @@ fn error_class(ctx: &mut Ctx<'_>, answer: &Answer) {
     let Some(code) = error["code"].as_str() else {
         return;
     };
-    if let Some(refusal) = atip::is_refusal(code) {
-        if error["refused"] != refusal {
-            ctx.fail_at(
-                "L0.error-class",
-                answer,
-                format!(
-                    "{code}: error.refused is {}, its condition makes it {refusal}",
-                    error["refused"]
-                ),
-            );
-        }
+    if let Some(refusal) = atip::is_refusal(code) && error["refused"] != refusal {
+        ctx.fail_at(
+            "L0.error-class",
+            answer,
+            format!(
+                "{code}: error.refused is {}, its condition makes it {refusal}",
+                error["refused"]
+            ),
+        );
     }
     let row = ctx.known.row(code).cloned();
     if let Some(row) = row {
@@ -361,10 +357,8 @@ fn unregistered(known: &Known, answer: &Answer) -> Vec<String> {
             .into_iter()
             .flatten()
         {
-            if let Some(code) = warning["code"].as_str() {
-                if !warnings.iter().any(|known| known == code) {
-                    out.push(format!("the warning {code} is not in the warning registry"));
-                }
+            if let Some(code) = warning["code"].as_str() && !warnings.iter().any(|known| known == code) {
+                out.push(format!("the warning {code} is not in the warning registry"));
             }
         }
     }

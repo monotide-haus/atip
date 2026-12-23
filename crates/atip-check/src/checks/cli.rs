@@ -1026,14 +1026,11 @@ fn compared(ctx: &Ctx<'_>) -> Vec<(String, Map<String, Value>)> {
         for invocation in &entries.ok {
             out.push((id.clone(), invocation.arguments.clone()));
         }
-        if entries.ok.is_empty() && ctx.effect(&id) == "read" {
-            if let Some(example) = ctx
+        if entries.ok.is_empty() && ctx.effect(&id) == "read" && let Some(example) = ctx
                 .op(&id)
                 .and_then(|op| op["examples"].get(0))
-                .and_then(Value::as_object)
-            {
-                out.push((id.clone(), example.clone()));
-            }
+                .and_then(Value::as_object) {
+            out.push((id.clone(), example.clone()));
         }
     }
     out

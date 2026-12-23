@@ -508,18 +508,16 @@ fn schema_answers(ctx: &mut Ctx<'_>) -> Res<()> {
     let mut all: Vec<(Map<String, Value>, std::rc::Rc<crate::driver::Answer>)> =
         ctx.schema_answers.clone();
     for ((args, field), answer) in asked.into_iter().zip(answers) {
-        if let Some(field) = field {
-            if !answer.refused() || answer.field() != Some(field) {
-                ctx.fail_at(
-                    ID,
-                    &answer,
-                    format!(
-                        "schema {} answered {}, not a refusal at {field}",
-                        Value::Object(args.clone()),
-                        answer.outcome_words()
-                    ),
-                );
-            }
+        if let Some(field) = field && (!answer.refused() || answer.field() != Some(field)) {
+            ctx.fail_at(
+                ID,
+                &answer,
+                format!(
+                    "schema {} answered {}, not a refusal at {field}",
+                    Value::Object(args.clone()),
+                    answer.outcome_words()
+                ),
+            );
         }
         all.push((args, answer));
     }

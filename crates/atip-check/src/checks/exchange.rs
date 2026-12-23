@@ -344,10 +344,8 @@ fn fields(ctx: &mut Ctx<'_>) -> Res<()> {
             continue;
         };
         let mut selections = ctx.fixture.entries(&id).fields.clone();
-        if selections.is_empty() {
-            if let Some(path) = declared["paths"].get(0).and_then(Value::as_str) {
-                selections.push(vec![path.to_string()]);
-            }
+        if selections.is_empty() && let Some(path) = declared["paths"].get(0).and_then(Value::as_str) {
+            selections.push(vec![path.to_string()]);
         }
         let whole = ctx.send(&Request::new(id.clone(), base.clone()))?;
         if !ctx.listed_ok(ID, &whole) {

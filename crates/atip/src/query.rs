@@ -171,19 +171,16 @@ fn where_limits(filter: &Value, limits: &Value, root: String, out: &mut Vec<Erro
                 (_, Value::Object(operators)) => {
                     for (operator, operand) in operators {
                         conditions += 1;
-                        if let ("$in" | "$nin", Value::Array(items)) = (operator.as_str(), operand)
-                        {
-                            if exceeds(items.len(), list_items) {
-                                let at = trail.push(here, Token::Key(operator));
-                                out.push(too_complex(
-                                    format!(
-                                        "{operator} has {} items; listItems is {list_items}",
-                                        items.len()
-                                    ),
-                                    trail.pointer(at),
-                                    &limits["listItems"],
-                                ));
-                            }
+                        if let ("$in" | "$nin", Value::Array(items)) = (operator.as_str(), operand) && exceeds(items.len(), list_items) {
+                            let at = trail.push(here, Token::Key(operator));
+                            out.push(too_complex(
+                                format!(
+                                    "{operator} has {} items; listItems is {list_items}",
+                                    items.len()
+                                ),
+                                trail.pointer(at),
+                                &limits["listItems"],
+                            ));
                         }
                     }
                 }

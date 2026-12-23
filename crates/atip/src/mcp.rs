@@ -286,11 +286,8 @@ pub fn monitors(catalog: &Catalog) -> Vec<&str> {
     for id in catalog.operation_ids() {
         if let Some(monitor) = catalog
             .operation(id)
-            .and_then(|operation| operation["async"]["monitor"].as_str())
-        {
-            if !out.contains(&monitor) {
-                out.push(monitor);
-            }
+            .and_then(|operation| operation["async"]["monitor"].as_str()) && !out.contains(&monitor) {
+            out.push(monitor);
         }
     }
     out
