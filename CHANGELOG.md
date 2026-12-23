@@ -18,6 +18,15 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
 
+## Checker atip-check 0.18.2 (2026-12-24)
+
+- **A run that takes long says what it waits for (issue #268).** A deep run printed nothing until its end. `atip check`
+  now writes progress lines to stderr, never to stdout: one when the tool has not answered a request for 10 seconds, with
+  the time of the run, the check, the operation, the binding and how long the wait has lasted, again each time the wait
+  has doubled; and one every 60 seconds with how many operations of the current check are done. A line holds no argument
+  and no variable, so no credential of a fixture.
+- **`atip check --quiet`** writes none of them.
+
 ## Checker atip-check 0.18.1 (2026-12-24)
 
 - **A tool whose plan notes have nowhere to be is no longer failed (issue #265).** Where `planMemory.directory` lies under

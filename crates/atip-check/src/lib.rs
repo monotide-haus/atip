@@ -15,6 +15,7 @@
 //! - [`fixture`]: the fixture file, its requests `{operation, arguments}`.
 //! - [`snapshot`], [`glob`]: the files under a directory, before and after, and the paths a read may change.
 //! - [`report`]: one entry per check, and whether the level is met.
+//! - [`progress`]: the lines on stderr that say what a run waits on.
 //! - [`cli`], [`output`], [`app`]: the command line, what it answers, and the run.
 //! - [`spec`]: `atip schema`, the self-description of `atip` itself, projected from the clap tree of [`cli`].
 //! - [`guides`]: `atip skills list` and `atip skills get <ID>`, the guides built into the binary.
@@ -29,6 +30,7 @@ pub mod glob;
 pub mod guides;
 pub mod output;
 mod platform;
+pub mod progress;
 pub mod report;
 pub mod snapshot;
 pub mod spec;

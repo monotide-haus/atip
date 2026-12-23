@@ -31,7 +31,7 @@ cargo install atip-check --version 0.9.0 --locked   # then: atip check ...
 ```
 
 ```
-atip check --bin <BINARY> --fixture <FILE> [--level <LEVEL>] [--binding <BINDING>] [--deep] [--jobs <JOBS>] [--json]
+atip check --bin <BINARY> --fixture <FILE> [--level <LEVEL>] [--binding <BINDING>] [--deep] [--jobs <JOBS>] [--quiet] [--json]
 atip schema [OPERATION] [--collection <NAME> | --schemas | --errors | --error <CODE> | --warnings | --warning <CODE> | --search <TASK>] [--json]
 atip skills list [--limit <N>] [--cursor <CURSOR>] [--all] [--fields <PATHS>] [--json]
 atip skills get <ID> [--full] [--json]
@@ -45,6 +45,11 @@ atip skills get <ID> [--full] [--json]
 - `--fixture` is the tool's fixture file (§5): the state to build and the requests the stateful checks need.
 - `--deep` runs every check of the level (§3.1). Without it, `atip check` runs only the interface checks.
 - `--jobs` is how many requests of a deep run may run at once (§3.2).
+- While it runs, `atip check` writes progress lines to stderr, the same plain lines to a terminal and to a log
+  (ATIP-0010 2.2): one when the tool has not answered a request for 10 seconds, with the time of the run, the check, the
+  operation, the binding and how long the wait has lasted, again each time the wait has doubled; and one every 60 seconds
+  with how many operations of the current check are done. A line holds ids and durations alone, no argument and no
+  variable. `--quiet` writes none.
 
 There is no `--contract`: `atip/2` has one minor, `2.0`, and `L0.contract` checks that every document declares the
 contract `atip/2` and that minor.

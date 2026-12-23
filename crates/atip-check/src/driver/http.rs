@@ -28,6 +28,7 @@ use super::{Answer, Driver, Request, State, Transport};
 use crate::exec::{Call, RunError, Runner, Setting};
 use crate::fixture::{Fixture, HttpServe};
 use crate::platform;
+use crate::progress;
 use crate::report::Servers;
 use crate::snapshot::changed;
 use crate::wire::{self, Origin, Outgoing, Response, Until};
@@ -402,6 +403,7 @@ impl Context<'_> {
 
     /// Sends `request` to `server` within `limit`, or says why it was not sent.
     fn send_request(&self, server: &Server, request: &Request, until: Until) -> Exchange {
+        let _wait = progress::request(atip::Binding::Http, &request.operation, &request.arguments);
         match self.outgoing(&server.origin, request) {
             Ok(outgoing) => self.exchange(server, outgoing, self.runner.timeout(), until, true),
             Err(why) => Exchange {
@@ -503,15 +505,18 @@ impl Context<'_> {
             None
         };
         let limit = raw.limit.unwrap_or_else(|| self.runner.timeout());
-        let exchange = self.exchange(server, outgoing, limit, Until::End, false);
-        let mut left = Left {
-            answered: answered(&exchange),
-            unchanged: true,
-        };
         let arguments = serde_json::from_slice::<Value>(&raw.body)
             .ok()
             .and_then(|body| body.as_object().cloned())
             .unwrap_or_default();
+        let operation = raw.operation.as_deref().unwrap_or_default();
+        let wait = progress::request(atip::Binding::Http, operation, &arguments);
+        let exchange = self.exchange(server, outgoing, limit, Until::End, false);
+        drop(wait);
+        let mut left = Left {
+            answered: answered(&exchange),
+            unchanged: true,
+        };
         let mut answer = Self::answer(raw.operation.clone(), arguments, exchange, number);
         if let Some(before) = before
             && (answer.refused() || lent)
@@ -543,6 +548,7 @@ impl Host for Context<'_> {
         env: &[(String, String)],
         empty: bool,
     ) -> Result<Server, RunError> {
+        let _wait = progress::server(atip::Binding::Http);
         let serve = self.serve;
         let wants_port = serve
             .url

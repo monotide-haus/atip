@@ -84,6 +84,12 @@ pub fn command() -> Command {
                 .long("jobs")
                 .value_parser(value_parser!(u64).range(1..=MAX_JOBS))
                 .help("How many requests of a deep run may run at once, each in its own copy of the state"),
+        )
+        .arg(
+            Arg::new("quiet")
+                .long("quiet")
+                .action(ArgAction::SetTrue)
+                .help("Write no progress lines on stderr"),
         );
     let root = Command::new(TOOL)
         .about("Drive a built tool from outside and check the atip/2 contract")

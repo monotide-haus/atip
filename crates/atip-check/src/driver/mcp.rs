@@ -28,6 +28,7 @@ use super::{Answer, Driver, Request, State, Transport};
 use crate::exec::{Call, RunError, Runner, Setting};
 use crate::fixture::{Fixture, McpServe};
 use crate::platform;
+use crate::progress;
 use crate::report::Servers;
 use crate::snapshot::changed;
 
@@ -391,6 +392,12 @@ impl Server {
     ) -> Exchange {
         let id = self.ids.fetch_add(1, Ordering::Relaxed) + 1;
         let request = json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params});
+        // A `tools/call` is named by its operation, another request by its method.
+        let call = &request["params"]["arguments"];
+        let operation = call["operation"].as_str().unwrap_or(method);
+        let none = Map::new();
+        let arguments = call["arguments"].as_object().unwrap_or(&none);
+        let _wait = progress::request(atip::Binding::Mcp, operation, arguments);
         let started = Instant::now();
         let (lock, ready) = &*self.inbox;
         let mark = lock

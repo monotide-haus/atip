@@ -1,6 +1,7 @@
 //! One run of `atip`: read the request, run its operation, print, exit (ATIP-0010 2, ATIP-0011 1).
 
 use std::ffi::OsString;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -12,6 +13,7 @@ use crate::cli::{self, Parsed};
 use crate::exec::RunError;
 use crate::output::{self, Answer, TOOL};
 use crate::platform;
+use crate::progress::{self, Pace};
 use crate::report::{Mode, Report};
 
 /// Runs `atip` with `args` (the words after the program name) and returns its exit status: 0, 1 or 2.
@@ -184,9 +186,23 @@ pub fn default_jobs() -> usize {
     std::thread::available_parallelism().map_or(1, |count| (count.get() / 2).clamp(1, 4))
 }
 
+/// Runs the checks the input document `arguments` of `check` asks for, writing the progress lines to `out` at `pace`,
+/// none with `quiet`; the last line is out when this returns.
+///
+/// # Errors
+/// As [`check_binary`].
+pub fn check_reporting(
+    arguments: &Map<String, Value>,
+    pace: Pace,
+    out: impl Write + Send + 'static,
+) -> Result<Report, Error> {
+    let quiet = arguments.get("quiet") == Some(&Value::Bool(true));
+    let _reporter = (!quiet).then(|| progress::start(pace, out));
+    check_binary(&CheckArgs::of(arguments))
+}
+
 fn check(arguments: &Map<String, Value>) -> Answer {
-    let args = CheckArgs::of(arguments);
-    match check_binary(&args) {
+    match check_reporting(arguments, Pace::default(), std::io::stderr()) {
         Ok(report) => {
             let text = report.text();
             let data = serde_json::to_value(&report).expect("a report serializes");

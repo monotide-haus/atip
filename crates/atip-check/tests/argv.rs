@@ -63,7 +63,7 @@ fn an_undeclared_option_is_named_and_lists_the_declared_arguments() {
         let error = refused(args, "INPUT_INVALID", Some("UNKNOWN_ARGUMENT"), Some(field));
         let operation = if args[0] == "check" {
             json!([
-                "bin", "fixture", "level", "binding", "deep", "static", "spec", "jobs"
+                "bin", "fixture", "level", "binding", "deep", "static", "spec", "jobs", "quiet"
             ])
         } else {
             json!(["id", "full"])

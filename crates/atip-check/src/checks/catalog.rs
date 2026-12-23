@@ -10,6 +10,7 @@ use atip::schema::Shape;
 use super::{Ctx, Res, plain, rank};
 use crate::driver::{Request, State};
 use crate::fixture::Registry;
+use crate::progress;
 use crate::report::{CheckResult, Detail};
 
 fn arguments(value: Value) -> Map<String, Value> {
@@ -213,32 +214,33 @@ pub fn load_spec(
 
 /// The checks of this module, in the order of the report.
 pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
+    progress::check("L0.unknown-operation");
     unknown_operation(ctx)?;
-    if ctx.runs("L0.bare") || ctx.runs("L1.bare") {
+    if ctx.begins("L0.bare") || ctx.begins("L1.bare") {
         bare(ctx)?;
     }
-    if ctx.runs("L1.tree") {
+    if ctx.begins("L1.tree") {
         tree(ctx);
     }
-    if ctx.runs("L1.catalog") {
+    if ctx.begins("L1.catalog") {
         catalog(ctx);
     }
-    if ctx.runs("L1.schema-answers") {
+    if ctx.begins("L1.schema-answers") {
         schema_answers(ctx)?;
     }
-    if ctx.runs("L1.no-state") {
+    if ctx.begins("L1.no-state") {
         no_state(ctx)?;
     }
-    if ctx.runs("L1.deterministic") {
+    if ctx.begins("L1.deterministic") {
         deterministic(ctx)?;
     }
-    if ctx.runs("L1.collections") {
+    if ctx.begins("L1.collections") {
         collections(ctx)?;
     }
-    if ctx.runs("L1.examples") {
+    if ctx.begins("L1.examples") {
         examples(ctx)?;
     }
-    if ctx.runs("L1.not-run") {
+    if ctx.begins("L1.not-run") {
         not_run(ctx)?;
     }
     Ok(())

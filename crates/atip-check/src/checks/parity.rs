@@ -15,10 +15,10 @@ use crate::report::Detail;
 
 /// Runs the parity checks of `first` and `second`; the findings go to `first`, whose report they are.
 pub fn run(first: &mut Ctx<'_>, second: &mut Ctx<'_>) -> Res<()> {
-    if first.runs("L1.parity-catalog") {
+    if first.begins("L1.parity-catalog") {
         catalog(first, second);
     }
-    if first.runs("L1.parity-answers") {
+    if first.begins("L1.parity-answers") {
         answers(first, second)?;
     }
     Ok(())
