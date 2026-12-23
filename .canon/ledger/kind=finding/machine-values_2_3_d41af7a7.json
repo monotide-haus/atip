@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "DecoderReview",
+    "role": "reviewer"
+  },
+  "at": "2026-12-23T15:53:14.433225199Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "machine-values",
+  "code_tree": "c667a2fc71ac14b37f07fcbf66125ae23ce31213",
+  "digest": "sha256:a306d53594966d586312fc49ff74f984c73f0e680824095842d6d1f870b42e68",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "An argument that names a stored thing by such a value may accept eight or more digits; the whole value still works and always wins. The tool resolves digits before anything else reads the argument. Digits that fit two things the caller may see are refused before any effect, `INPUT_INVALID`, reason `INVALID_VALUE`, with longer digits for each in `expected`. A short form proves nothing: `planDigest`, signatures, pins and credentials are compared whole.",
+    "prefix": "s. JSON keeps the whole value.\n\n",
+    "suffix": "\n\nThe libraries, TypeScript and "
+  },
+  "file_ref": ".canon/changes/machine-values/brief.md:98",
+  "introduced_by": "b976bdbbed866094e0bce69aaab41c284829ac2d",
+  "kind": "finding",
+  "review_id": "01MAHSPJR2C5R3KAWMMV7AJQHP",
+  "reviewed_sha": "b976bdbbed866094e0bce69aaab41c284829ac2d",
+  "reviewer": "DecoderReview",
+  "round": 2,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "P2: eight digits shown earlier can later fit only another thing (the first is gone or not yet there; 32 bits can be forged by whoever can create things), so a write without preview acts on the wrong one; the brief does not say it. It also does not say how a caller learns an argument takes digits, or that its catalog domain must admit them before input validation. Fix: state the risk (or ask the whole value for writes without preview) and the declaration and domain rule.",
+  "worktree_dirty": true
+}

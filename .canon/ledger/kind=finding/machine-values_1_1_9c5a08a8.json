@@ -1,0 +1,34 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "DecoderReview",
+    "role": "reviewer"
+  },
+  "at": "2026-12-23T15:52:38.322323075Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "machine-values",
+  "code_tree": "7ac15bbdc53549b8b307b2acb1feb9f2e4dff4a3",
+  "digest": "sha256:61bb3e2275ae6284681bfa5e7661dd02db1251c349c324c1b38c7c8f6135d19a",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "The caller is the authenticated caller. On the CLI it is the session identity the tool documents. An HTTP or MCP deployment with no authenticated caller remembers nothing, except an MCP server over stdio, which has one caller.",
+    "prefix": "ares one, ATIP-0043 1 step 7).\n\n",
+    "suffix": "\n\n`commit: true` without `planDi"
+  },
+  "file_ref": ".canon/changes/machine-values/brief.md:60",
+  "introduced_by": "8562b85c193c77a7539ad8d97cc148a14816373e",
+  "kind": "finding",
+  "resolution_code_tree": "3b587f3c50110a10d33d4cd51c34361d68243d0a",
+  "resolution_sha": "481551b72b4b979449f18934186c28f5a749ceb0",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAHSC7GSE7R9CWXZ8J5T4TJF",
+  "reviewed_sha": "8562b85c193c77a7539ad8d97cc148a14816373e",
+  "reviewer": "DecoderReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "stage": "plan",
+  "summary": "P1: a commit without planDigest can run a plan its caller was never shown. The note is one per caller, unlimited in time, never consumed: with one credential shared by agents, a proxy, two sessions or stdio subagents, A previews P1, state changes, B previews P2 (or A's own later cursor page), and A's commit runs P2 where today it is PLAN_STALE; an agent that previewed nothing runs another's preview. Line 108's 'neither can commit a plan that changed' is false; F3, Acceptance 'the new plan runs unseen', ATIP-0041 1.1/1.4 and ATIP-0012 1 (no session state across requests) are broken. Fix: remember only under a session identity finer than the credential (none: remember nothing); a preview whose digest differs from the noted one, or a commit, must leave no digest usable silently (mark it ambiguous and require planDigest); add an acceptance case for preview, change, second preview, commit; state the new 1.4 text.",
+  "worktree_dirty": true
+}

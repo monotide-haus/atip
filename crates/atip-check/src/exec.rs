@@ -429,6 +429,12 @@ impl Runner {
         })
     }
 
+    /// The scratch space of the run: each copy is a directory in it, holding the directory a call runs in (`work`) and its
+    /// `HOME` (`home`).
+    pub fn scratch(&self) -> &Path {
+        self.scratch.path()
+    }
+
     /// The directory of sequence `number`.
     fn sequence_dir(&self, number: usize) -> PathBuf {
         self.scratch.path().join(format!("sequence-{number}"))

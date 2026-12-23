@@ -33,8 +33,8 @@ use serde_json::{Map, Value};
 
 use crate::catalog::Catalog;
 use crate::doc::{
-    Constraint, Effect, Fields, Idempotency, Level, On, OperationDoc, Output, Query, SchemasDoc,
-    TreeDoc, Validator, ValueType,
+    Constraint, Effect, Fields, Idempotency, Level, On, OperationDoc, Output, PlanMemory, Query,
+    SchemasDoc, TreeDoc, Validator, ValueType,
 };
 use crate::error::{CodeInfo, WarningInfo};
 
@@ -158,6 +158,8 @@ pub struct Op {
     pub effect: Effect,
     pub idempotency: Option<Idempotency>,
     pub effect_note: Option<String>,
+    /// `planMemory`: the operation remembers the plan it showed (ATIP-0041 1.6).
+    pub plan_memory: Option<PlanMemory>,
     /// The scope of a custom action on a collection (ATIP-0018 1.5); `None` for a standard verb and a root operation.
     pub on: Option<On>,
     pub monitor: Option<String>,
@@ -190,6 +192,7 @@ impl Op {
             effect,
             idempotency,
             effect_note: None,
+            plan_memory: None,
             on: None,
             monitor: None,
             errors: Vec::new(),
@@ -224,6 +227,16 @@ impl Op {
     #[must_use]
     pub fn note(mut self, note: impl Into<String>) -> Op {
         self.effect_note = Some(note.into());
+        self
+    }
+
+    /// `planMemory` of a `destructive` operation: the tool keeps the digest of the plan it last showed a party, in
+    /// `directory` on the CLI (ATIP-0041 1.6). The tool keeps the notes itself; the catalog then declares contract `2.1`.
+    #[must_use]
+    pub fn remembers(mut self, directory: impl Into<String>) -> Op {
+        self.plan_memory = Some(PlanMemory {
+            directory: Some(directory.into()),
+        });
         self
     }
 

@@ -409,6 +409,7 @@ impl Refusal {
             catalog.tool_version.clone(),
             catalog.schema_version(operation.unwrap_or_default()),
         );
+        meta.contract_version = catalog.contract_version();
         if let Some(operation) = operation {
             meta = meta.operation(operation);
         }
@@ -1093,12 +1094,13 @@ pub fn discovery(
         Target::ErrorEntry(code) => {
             let mut arguments = Map::new();
             arguments.insert("error".into(), json!(code));
-            let meta = Meta::new(
+            let mut meta = Meta::new(
                 catalog.tool.clone(),
                 catalog.tool_version.clone(),
                 catalog.schema_version("schema"),
             )
             .operation("schema");
+            meta.contract_version = catalog.contract_version();
             match catalog.schema_answer(&arguments) {
                 Ok(data) => {
                     let envelope = Envelope::success(data.clone(), meta);

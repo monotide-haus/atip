@@ -76,7 +76,9 @@ The fixture tells the checker what state to build and which requests to send. Ev
 `{operation, arguments}`, the shape of a `meta.next` step; the driver renders it for its binding. The members are
 `prepare` (programs that make the world the tool works in), `setup` (requests that build its state), `env`,
 `timeoutSeconds`, `probe` (a request that needs no state), `notRun` (operations that do not end on their own), the
-`registry` (or `"from-schema"`), `warnings`, `keyStore` (the files that hold the tool's idempotency keys), `search`, `serve` (`serve.http`: the `argv` that start the server, its
+`registry` (or `"from-schema"`), `warnings`, `keyStore` (the files that hold the tool's idempotency keys), `sessionEnv` (the
+variable the tool documents for the party whose plans it remembers: an operation with `planMemory` is probed on the CLI as
+one party and another, and its `directory` must lie in the directory the tool runs in or below its `HOME`), `search`, `serve` (`serve.http`: the `argv` that start the server, its
 `env`, its `url` or the first `http://` URL it prints, its `surface` segment (`v1` by default), a `ready` path, the
 `credentials` headers and the operations `open` without one; `serve.mcp`: the `argv` and `env` that start the MCP
 server over stdio), and per operation in `operations`: the requests that succeed

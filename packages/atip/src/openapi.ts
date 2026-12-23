@@ -399,7 +399,7 @@ export const openApi = (catalog: Catalog): JsonObject => {
       description: `${catalog.tool} over HTTP: operations under /${catalog.surface}. The operation schema describes every collection, operation, argument and error${guides}.`,
       "x-atip": {
         contract: "atip/2",
-        contractVersion: "2.0",
+        contractVersion: catalog.contractVersion,
         surface: catalog.surface,
         level: catalog.level,
       },

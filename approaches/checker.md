@@ -328,7 +328,8 @@ written `~/…`, to `HOME`; `*` matches within one segment, `**` across segments
   these is excepted. A tool that keeps its keys in the database of its data lists that database; the same refusal without a key is
   still compared byte for byte.
 - `schema` changes nothing: `L1.no-state`. `skills.list` and `skills.get` change nothing: `L2.skills`.
-- A **preview** changes nothing: `L2.destructive-preview`. A `dryRun` changes nothing: `L2.dry-run`. `--help` and
+- A **preview** changes nothing: `L2.destructive-preview`, but for the note of `planMemory` under its `directory`
+  (ATIP-0041 1.6). A `dryRun` changes nothing: `L2.dry-run`. `--help` and
   `--version` change nothing, and a successful `read` changes only what its `allowedEffects` lists when its document
   carries an `effectNote`: `L0.effects`.
 
@@ -397,6 +398,7 @@ which the driver renders for its binding:
 | `registry` | `"from-schema"` (the tool's `schema` registries, compared with nothing) or a list of `{code, refused, retryable, reasons?}` the tool's registry must equal. |
 | `warnings` | The warning codes the tool registers, when it answers no warning registry. |
 | `keyStore` | Paths of the files that hold the tool's idempotency keys, in the patterns of §4: a refused request that gave an `idempotencyKey` may change them (`L0.refusal-effects`). |
+| `sessionEnv` | The variable the tool documents for the party whose plans it remembers (`planMemory`, ATIP-0041 1.6). The CLI probes of such an operation name one party and another with it (`L2.destructive-*`); without it they are `unprovided`, as they are where `planMemory.directory` is neither inside the directory the tool runs in nor below its `HOME`. |
 | `operations.<id>.ok` | Requests that succeed in the fixture state. `L2.stream-resume` resumes the first of a stream operation that declares `cursor`. |
 | `operations.<id>.missingValue` | Requests that leave a required value out (`L0.no-prompt`). |
 | `operations.<id>.paged` | Requests that answer `meta.page.nextCursor` in the fixture state (`L1.paging`). |
@@ -521,10 +523,10 @@ only".
 | Id | | Mode | Group | Pass when | Rules |
 |---|---|---|---|---|---|
 | L2.help-guide | M | I | CLI only | the first line of `--help` also names `<tool> skills list` and `<tool> skills get <ID>` | ATIP-0035 1.3 |
-| L2.destructive-preview | M | D | Destructive | a preview answers its plan and changes nothing | ATIP-0041 1.1 |
-| L2.destructive-stale | M | D | Destructive | the commit step with a digest changed by one character is `PLAN_STALE`, leading with the preview | ATIP-0041 1.3 |
-| L2.destructive-half | M | D | Destructive | half a commit (`commit` without `planDigest`, or the reverse) is refused | ATIP-0041 1.3 |
-| L2.destructive-commit | M | D | Destructive | the commit step commits and its effects happen: files change, or the same preview after it answers another plan | ATIP-0041 1.3 |
+| L2.destructive-preview | M | D | Destructive | a preview answers its plan and changes nothing; with `planMemory` it writes under its `directory` alone, its commit step may leave `planDigest` out, and on the CLI the step of a preview for a named party does | ATIP-0041 1.1 |
+| L2.destructive-stale | M | D | Destructive | the commit step with a digest changed by one character is `PLAN_STALE`, leading with the preview; with `planMemory`, on the CLI, a commit without the digest of a plan another party has since changed is `PLAN_STALE` at `/commit` | ATIP-0041 1.3 |
+| L2.destructive-half | M | D | Destructive | half a commit (`commit` without `planDigest`, or the reverse) is refused; with `planMemory`, on the CLI, a commit without the digest is refused before any preview, after another party's, with no party named, and a second time on one preview | ATIP-0041 1.3 |
+| L2.destructive-commit | M | D | Destructive | the commit step commits and its effects happen: files change, or the same preview after it answers another plan; with `planMemory`, on the CLI, the party of a preview commits without the digest | ATIP-0041 1.3 |
 | L2.dry-run | M | D | Destructive | `dryRun: true` succeeds and changes nothing | ATIP-0042 1 |
 | L2.dry-run-key | M | D | Idempotency | for an operation that takes `dryRun` and `idempotencyKey`: the write under the key of a dry run does its work, and a dry run under the key of that write is not `IDEMPOTENCY_KEY_CONFLICT` | ATIP-0043 1 |
 | L2.destructive-key | M | D | Idempotency | for a `destructive` operation that takes `idempotencyKey`: a commit with a key commits after a preview without one and after a preview with the same one; the commit repeated with its key answers the first answer; a commit of another plan under its key is `IDEMPOTENCY_KEY_CONFLICT`; a preview under the key of a commit is not; two commits of one plan with one fresh key at once answer one commit; after a commit refused for a stale digest, the commit with the right digest under the same key commits | ATIP-0043 1; ATIP-0041 1.2 |

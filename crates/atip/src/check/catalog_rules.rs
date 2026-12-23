@@ -1813,6 +1813,40 @@ pub fn catalog_problems(catalog: &Catalog) -> Vec<String> {
                 format!("{at}: commit and planDigest come together"),
             ));
         }
+        let memory = &operation["planMemory"];
+        if memory.is_object() {
+            if effect != "destructive" {
+                out.push(bad(
+                    COMMIT,
+                    format!("{at}: planMemory is declared only by a destructive operation (ATIP-0041 1.6)"),
+                ));
+            }
+            if list(&operation["constraints"]).iter().any(|constraint| {
+                constraint["rule"] == "requires"
+                    && constraint["if"]["name"] == "commit"
+                    && texts(&constraint["require"])
+                        .iter()
+                        .any(|name| name == "planDigest")
+            }) {
+                out.push(bad(
+                    COMMIT,
+                    format!(
+                        "{at}: with planMemory commit does not require planDigest (ATIP-0041 1.3)"
+                    ),
+                ));
+            }
+            match (catalog.binding() == "cli", has(memory, "directory")) {
+                (true, false) => out.push(bad(
+                    COMMIT,
+                    format!("{at}: planMemory on the CLI names its directory (ATIP-0022 5.1)"),
+                )),
+                (false, true) => out.push(bad(
+                    CLI_MEMBER,
+                    format!("{at}: planMemory.directory is a CLI fact (ATIP-0025 2.1)"),
+                )),
+                _ => {}
+            }
+        }
         if has_name("cursor") && !has_name("limit") {
             out.push(bad(CURSOR, format!("{at}: cursor without limit")));
         }

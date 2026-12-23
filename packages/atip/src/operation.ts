@@ -434,6 +434,13 @@ export interface OperationSpec<
   /** Required for `write` and `destructive` (ATIP-0008 3). */
   readonly idempotency?: Idempotency;
   readonly effectNote?: string;
+  /**
+   * The tool keeps the plan it last showed a party, which may then commit without `planDigest` (ATIP-0041 1.6); a
+   * `destructive` operation only, and the tool declares contract `2.1`. `directory` is where a CLI keeps the notes, in
+   * the tool's own state or under a repository's `.git/`; `runCli` needs it. `.git/…` lies in the git directory of the
+   * repository around the working directory; `~` is not expanded and is refused.
+   */
+  readonly planMemory?: { readonly directory?: string };
   /** Accepted work (ATIP-0044 1.1): the monitor and the reason of the step that waits on it. */
   readonly async?: { readonly monitor: string; readonly reason?: string };
   readonly input: I;
@@ -468,6 +475,19 @@ export interface OperationSpec<
     args: ArgumentsOf<I>,
     request: ContextRequest,
   ) => Effect.Effect<JsonObject, FailureOf<E> | CoreFailure>;
+  /**
+   * Gives an argument that takes an identifier's digits (ATIP-0056) its whole value, with `matchShort`. It runs at step 4
+   * of ATIP-0024 1.1, after validation and authentication and before everything else: `authorize`, `context`, the key,
+   * the plan digest, every step and the handler see what it answers. It MUST look only among what `request.caller` may
+   * see, since `authorize` has not yet said whether the caller may act. It answers the arguments; digits that fit several
+   * things are its `INPUT_INVALID`, reason `INVALID_VALUE`, with `expected`, and digits that fit none stay, so that the
+   * handler answers as for an unknown identifier.
+   */
+  readonly resolve?: (
+    args: ArgumentsOf<I>,
+    request: ContextRequest,
+    // an `object`, not `ArgumentsOf<I>`: a spec spread from a base with a looser input must stay assignable
+  ) => Effect.Effect<object, FailureOf<E> | CoreFailure>;
   /**
    * A repeat of a key whose first request ended with an unknown outcome (ATIP-0043 1 step 5). Required of an operation
    * that takes `idempotencyKey` unless it is `replay-safe` (or `read`): such an operation needs no reconciler, because
@@ -595,6 +615,26 @@ export function defineOperation<
     );
   if (spec.batch !== undefined && spec.effect === "destructive")
     throw new Error(`${spec.operation}: a destructive operation takes no batch (ATIP-0047 2.1)`);
+  if (spec.planMemory !== undefined) {
+    if (spec.effect !== "destructive")
+      throw new Error(`${spec.operation}: planMemory is declared only by a destructive operation`);
+    // no shell reads this: `~` would name a directory of that name under the working directory
+    if (spec.planMemory.directory?.startsWith("~") === true)
+      throw new Error(
+        `${spec.operation}: planMemory.directory takes no ~: name a directory under .git/, a relative one or an absolute one`,
+      );
+    if (
+      (spec.constraints ?? []).some(
+        (constraint) =>
+          constraint.rule === "requires" &&
+          constraint.if.name === "commit" &&
+          constraint.require.includes("planDigest"),
+      )
+    )
+      throw new Error(
+        `${spec.operation}: with planMemory commit does not require planDigest (ATIP-0041 1.3)`,
+      );
+  }
   const keyed = names.includes("idempotencyKey");
   if (
     !keyed &&

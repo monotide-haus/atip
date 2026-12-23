@@ -104,8 +104,9 @@ fn null_outside_data(envelope: &Value) -> bool {
 }
 
 /// What breaks the contract markers of a document: `contract` and `contractVersion` of an envelope's `meta` or a start
-/// line, and `meta.schemaVersion` of a `schema` answer (ATIP-0001 1.5, ATIP-0004 2.4).
-fn contract_problems(document: &Value) -> Vec<String> {
+/// line, and `meta.schemaVersion` of a `schema` answer (ATIP-0001 1.5, ATIP-0004 2.4). `minor` is the one the tool
+/// declares, which every answer carries.
+fn contract_problems(document: &Value, minor: &str) -> Vec<String> {
     let (holder, what) = if document["type"] == "start" {
         (document, "the start line")
     } else if document["type"] == "end" {
@@ -123,21 +124,19 @@ fn contract_problems(document: &Value) -> Vec<String> {
             atip::CONTRACT
         ));
     }
-    if holder["contractVersion"] != atip::CONTRACT_VERSION {
+    if holder["contractVersion"] != minor {
         out.push(format!(
-            "{what}.contractVersion is {}, not {}",
-            holder["contractVersion"],
-            atip::CONTRACT_VERSION
+            "{what}.contractVersion is {}, not {minor}",
+            holder["contractVersion"]
         ));
     }
     if document["ok"] == true
         && document["meta"]["operation"] == "schema"
-        && document["meta"]["schemaVersion"] != atip::CONTRACT_VERSION
+        && document["meta"]["schemaVersion"] != minor
     {
         out.push(format!(
-            "meta.schemaVersion of a schema answer is {}, not {}",
-            document["meta"]["schemaVersion"],
-            atip::CONTRACT_VERSION
+            "meta.schemaVersion of a schema answer is {}, not {minor}",
+            document["meta"]["schemaVersion"]
         ));
     }
     out
@@ -196,7 +195,7 @@ fn envelope(ctx: &mut Ctx<'_>, answer: &Answer) {
         if nulls {
             ctx.fail_at("L0.no-null", answer, "a member outside data is null");
         }
-        let markers = contract_problems(document);
+        let markers = contract_problems(document, ctx.minor());
         for problem in &markers {
             ctx.fail_at("L0.contract", answer, problem.clone());
         }

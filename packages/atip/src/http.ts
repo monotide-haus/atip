@@ -166,6 +166,11 @@ export interface FetchHandlerOptions {
    * finite number.
    */
   readonly bodyTimeout?: number;
+  /**
+   * The one party that reads this request's answer, as the embedder names it (ATIP-0041 1.6): finer than the caller,
+   * such as a session claim of its token. With it, a commit may leave out the `planDigest` of a plan shown to that party.
+   */
+  readonly session?: (request: Request) => string | undefined;
 }
 
 /** The default of `bodyTimeout`, in milliseconds. */
@@ -926,9 +931,11 @@ export const fetchHandler = (
     }
     const args: JsonObject = { ...resolved.params, ...document, ...(body as JsonObject) };
     const requestId = scope.extra["x-request-id"];
+    const session = options.session?.(request);
     const context: HostContext = {
       bytes,
       ...(caller === undefined ? {} : { caller }),
+      ...(session === undefined ? {} : { session }),
       ...(typeof requestId === "string" && REQUEST_ID.test(requestId) ? { requestId } : {}),
       defect: (error) => {
         // `observe` will not get this one: there is none, or a client that cancelled a stream had it called already

@@ -93,6 +93,11 @@ impl CliDriver {
         })
     }
 
+    /// The scratch space of the run, which holds every directory and `HOME` a call runs in.
+    pub fn scratch(&self) -> &Path {
+        self.runner.scratch()
+    }
+
     /// The fixture's time limit of one request.
     pub fn timeout(&self) -> Duration {
         self.runner.timeout()

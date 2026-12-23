@@ -771,8 +771,9 @@ pub(crate) fn http_exchange(
             ));
         }
         if let Some(operation) = operation.filter(|_| expect.step >= 6) {
+            // a `schema` answer follows its contract minor
             let version = if is_schema(operation) {
-                "2.0".to_string()
+                text(&envelope["meta"]["contractVersion"]).into_owned()
             } else {
                 list(&operation["outputs"])
                     .iter()

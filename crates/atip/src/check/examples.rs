@@ -168,11 +168,13 @@ pub fn core_file_problems(
         let data = &document["data"];
         let mut problems = entry_problems(catalog, data);
         let version = &document["meta"]["schemaVersion"];
-        if version != "2.0" {
+        let minor = &document["meta"]["contractVersion"];
+        if version != minor {
             problems.push(bad(
                 SCHEMA_VERSION,
                 format!(
-                    "a schema answer's schemaVersion is its contract minor 2.0, not {}",
+                    "a schema answer's schemaVersion is its contract minor {}, not {}",
+                    text(minor),
                     text(version)
                 ),
             ));

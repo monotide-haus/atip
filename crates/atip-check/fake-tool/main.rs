@@ -637,17 +637,23 @@ fn table() -> Table {
                 .schema("CheckReport", object(&["checked"], json!({"checked": {"type": "integer"}})))
                 .example(json!({})),
         )
-        .op(
-            "items.purge",
-            Op::destructive(Idempotency::ReplaySafe)
+        .op("items.purge", {
+            let purge = Op::destructive(Idempotency::ReplaySafe)
                 .on(On::Collection)
                 .report("Preview")
-                .schema("Preview", atip::plan::preview_schema())
-                .constraint(atip::plan::commit_constraints()[0].clone())
+                .schema("Preview", atip::plan::preview_schema());
+            // seeded `remembers`: the plan shown to a party is remembered, and that party commits without its digest
+            // (ATIP-0041 1.6); the tool then declares contract 2.1
+            let purge = if seeded("remembers") {
+                purge.remembers(NOTES)
+            } else {
+                purge.constraint(atip::plan::commit_constraints()[0].clone())
+            };
+            purge
                 .constraint(atip::plan::commit_constraints()[1].clone())
                 .argument("below", ArgRow::new().required(true).domain(json!({"maximum": 100})))
-                .example(json!({"below": 10})),
-        )
+                .example(json!({"below": 10}))
+        })
         .op(
             "jobs.create",
             Op::write(Idempotency::Appends)
@@ -809,7 +815,8 @@ enum Reply {
 
 fn meta(operation: Option<&str>) -> Meta {
     let version = operation.map_or("1.0", |id| DESCRIBED.catalog.schema_version(id));
-    let meta = Meta::new(TOOL, VERSION, version);
+    let mut meta = Meta::new(TOOL, VERSION, version);
+    meta.contract_version = DESCRIBED.catalog.contract_version();
     match operation {
         Some(id) => meta.operation(id),
         None => meta,
@@ -1782,6 +1789,27 @@ fn items_purge(request: &atip::input::Request) -> Reply {
     }
 }
 
+/// Where seeded `remembers` keeps the plan it last showed each party (`planMemory.directory`).
+const NOTES: &str = ".fake-plans";
+
+/// The note of the plan of `below` shown to the party `FAKE_SESSION` names; `None` where nothing is remembered. No server
+/// of the fake tool is told a party.
+fn note_of(below: u64) -> Option<PathBuf> {
+    if !seeded("remembers") {
+        return None;
+    }
+    let party = std::env::var("FAKE_SESSION")
+        .ok()
+        .filter(|party| !party.is_empty())?;
+    // seeded: every named party reads and writes one note
+    let party = if seeded("noteShared") {
+        "any".to_string()
+    } else {
+        party
+    };
+    Some(Path::new(NOTES).join(format!("{party}-{below}")))
+}
+
 fn purge(request: &atip::input::Request) -> Reply {
     const OPERATION: &str = "items.purge";
     let args = &request.arguments;
@@ -1810,11 +1838,40 @@ fn purge(request: &atip::input::Request) -> Reply {
     let (Ok(preview), Ok(digest)) = (plan.preview(), plan.digest()) else {
         return failure(Some(OPERATION), Error::core("INTERNAL", "no digest"));
     };
-    let mode = match atip::plan::mode(args) {
-        Ok(mode) => mode,
-        Err(unpaired) => return failure(Some(OPERATION), unpaired.error(None)),
-    };
     let carried = request.carried();
+    let note = note_of(below);
+    // a commit without its digest is of the plan shown to its party (ATIP-0041 1.6)
+    let remembered = seeded("remembers")
+        && args.get("commit") == Some(&Value::Bool(true))
+        && !args.contains_key("planDigest");
+    let mode = if remembered {
+        let Some(shown) = note
+            .as_deref()
+            .and_then(|note| std::fs::read_to_string(note).ok())
+        else {
+            let preview = atip::plan::preview_step(OPERATION, &carried);
+            return Reply::One(Envelope::failure(
+                Error::core(
+                    "INPUT_INVALID",
+                    "commit without planDigest needs a preview that was shown to you",
+                )
+                .reason("CONSTRAINT")
+                .field("/planDigest")
+                .hint(atip::Hint::from(preview.clone())),
+                meta(Some(OPERATION)).next(preview),
+            ));
+        };
+        atip::plan::Mode::Commit(if seeded("noteUnchecked") {
+            digest.to_string()
+        } else {
+            shown
+        })
+    } else {
+        match atip::plan::mode(args) {
+            Ok(mode) => mode,
+            Err(unpaired) => return failure(Some(OPERATION), unpaired.error(None)),
+        }
+    };
     let commit = match atip::plan::gate(&mode, digest.as_str(), OPERATION, &carried) {
         Ok(commit) => commit,
         Err(_)
@@ -1828,12 +1885,22 @@ fn purge(request: &atip::input::Request) -> Reply {
             for step in stale.next {
                 meta = meta.next(step);
             }
-            return Reply::One(Envelope::failure(stale.error, meta));
+            // a digest from the note has no argument to name (ATIP-0041 1.6)
+            let error = if remembered {
+                stale.error.field("/commit")
+            } else {
+                stale.error
+            };
+            return Reply::One(Envelope::failure(error, meta));
         }
     };
     let data = serde_json::to_value(if commit { preview.committed() } else { preview })
         .unwrap_or_default();
     if commit {
+        // the note is taken as the work begins
+        if let Some(note) = note.as_deref().filter(|_| !seeded("noteKept")) {
+            let _removed = std::fs::remove_file(note);
+        }
         if !seeded("commitNoop") {
             for item in &doomed {
                 let _removed =
@@ -1845,10 +1912,16 @@ fn purge(request: &atip::input::Request) -> Reply {
     if seeded("previewWrites") {
         let _written = std::fs::write("preview.log", "previewed\n");
     }
-    Reply::One(Envelope::success(
-        data,
-        meta(Some(OPERATION)).next(atip::plan::commit_step(OPERATION, &carried, &digest)),
-    ))
+    let mut step = atip::plan::commit_step(OPERATION, &carried, &digest);
+    if let Some(note) = note {
+        let written = std::fs::create_dir_all(NOTES)
+            .and_then(|()| std::fs::write(note, digest.as_str()))
+            .is_ok();
+        if written && !seeded("digestInStep") {
+            step.arguments.remove("planDigest");
+        }
+    }
+    Reply::One(Envelope::success(data, meta(Some(OPERATION)).next(step)))
 }
 
 /// The record of the work `job` in `store`: `jobs` or `backups`.

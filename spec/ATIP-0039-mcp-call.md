@@ -13,6 +13,7 @@ revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how a `tools/call` carries `{operation, arguments}` and the order in which the server resolves it, moved from the MCP binding without a change of rule"}
   - {rev: "2.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Pr86Review, summary: "`NOT_OBJECT` for `arguments` that is no object carries no `received`: the value given is not repeated (ATIP-0006 1.1)"}
   - {rev: "2.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
+  - {rev: "2.2", date: "2026-12-24", class: minor, author: atip-COL, reviewer: SpecTextReview, summary: "2.1: a server that gives idempotency keys takes no `idempotencyKey` (2.2, issue #262)"}
 ---
 
 # ATIP-0039: MCP call
@@ -53,6 +54,7 @@ value that is not a JSON object (an array, a string, a number, `null`) is refuse
 2.2. **Reserved and control arguments.** All arguments, including `id`, `parent`, `where`, `sort`, `include`, the six
 control arguments (`commit`, `planDigest`, `limit`, `cursor`, `all`, `fields`), and the other reserved arguments
 (`dryRun`, `idempotencyKey`, `wait`, `timeout`), are passed as members of the input document, `params.arguments.arguments`.
+A server that gives idempotency keys itself (ATIP-0043 1 step 9) takes no `idempotencyKey` there.
 
 2.3. **`_meta` and credentials.** Besides the protocol fields of ATIP-0012 2, the only field of `params._meta` this binding
 uses is `progressToken` (when the caller requests progress notifications for a stream or a monitor wait through `read`,

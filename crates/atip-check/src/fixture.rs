@@ -221,6 +221,8 @@ struct File {
     #[serde(default)]
     key_store: Vec<String>,
     #[serde(default)]
+    session_env: Option<String>,
+    #[serde(default)]
     operations: BTreeMap<String, Entries>,
     #[serde(default)]
     search: Vec<Search>,
@@ -248,6 +250,9 @@ pub struct Fixture {
     /// Paths of the files that hold the tool's idempotency keys (`crate::glob`): a refused request that gave a key may
     /// change their bytes, since it reserves the key and frees it again (ATIP-0043 1 step 8).
     pub key_store: Vec<String>,
+    /// The variable the tool documents for the party it remembers plans for (`planMemory`, ATIP-0041 1.6): the CLI checks
+    /// set it to name one party and another.
+    pub session_env: Option<String>,
     pub operations: BTreeMap<String, Entries>,
     pub search: Vec<Search>,
     /// How to start the tool as a server, per binding: what the HTTP and MCP drivers need.
@@ -267,6 +272,7 @@ impl Fixture {
             registry: Registry::Absent,
             warnings: None,
             key_store: Vec::new(),
+            session_env: None,
             operations: BTreeMap::new(),
             search: Vec::new(),
             serve: Serve::default(),
@@ -438,6 +444,7 @@ impl Fixture {
             registry,
             warnings: file.warnings,
             key_store: file.key_store,
+            session_env: file.session_env,
             operations: file.operations,
             search: file.search,
             serve: file.serve,

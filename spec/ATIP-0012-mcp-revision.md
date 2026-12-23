@@ -13,6 +13,7 @@ revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: the MCP revision, the protocol fields of every request and `server/discover`, moved from the MCP binding without a change of rule"}
   - {rev: "2.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D65-four-level-rows.md, summary: "an MCP server at L0 maps results and framing failures, answers `tools/call` with the envelope and answers `server/discover`; the `instructions` and `capabilities.tools` of its result, `tools/list` and the umbrella tools are L1"}
   - {rev: "2.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
+  - {rev: "2.2", date: "2026-12-24", class: minor, author: atip-COL, reviewer: SpecTextReview, summary: "2.1: what a tool stores, such as the note of a shown plan or an idempotency key, is its state and no session of the protocol (1.1, issue #262)"}
 ---
 
 # ATIP-0012: MCP revision
@@ -31,7 +32,9 @@ caching hints `ttlMs` and `cacheScope`, JSON-RPC 2.0 errors, and at L2 the MCP T
 (`io.modelcontextprotocol/tasks`, ATIP-0055 2) and the MCP Skills extension (`io.modelcontextprotocol/skills` with `resources`,
 ATIP-0053 1). Transport framing (stdio or Streamable HTTP) and HTTP transport headers belong to the MCP library the server uses.
 An ATIP MCP server keeps no protocol session state across requests: every context or resource handle is passed
-explicitly as a named argument in the input document. Results of `resultType: "input_required"` (multi round-trip
+explicitly as a named argument in the input document. What a tool stores, such as the note of a shown plan
+(ATIP-0041 1.6) or an idempotency key (ATIP-0043 1), is the tool's state and no session of the protocol.
+Results of `resultType: "input_required"` (multi round-trip
 requests), the MCP Events extension, prompts, and requests from the server to the client are not used (ATIP-0039 2.4, ATIP-0053 1.2).
 
 ## 2. Protocol fields of every request
@@ -41,7 +44,8 @@ requests), the MCP Events extension, prompts, and requests from the server to th
 `io.modelcontextprotocol/clientInfo`, which it recommends. A request that lacks a required field is malformed and is
 answered with the JSON-RPC error `-32602` (`Invalid params`). An `initialize` request, which carries none of them, is
 such a request; its error names the supported revision in `error.data` (`{"supported": ["2026-07-28"]}`), as MCP asks
-of a server that supports only per-request metadata. The server keeps nothing from one request for the next.
+of a server that supports only per-request metadata. The server keeps nothing from one request for the next as state of
+the protocol (1.1).
 
 2.2. **Another revision.** A request whose `io.modelcontextprotocol/protocolVersion` is not `2026-07-28` is answered
 with the JSON-RPC error `-32022` (`UnsupportedProtocolVersion`), `error.data` `{"supported": ["2026-07-28"],

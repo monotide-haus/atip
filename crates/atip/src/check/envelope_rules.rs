@@ -1427,9 +1427,12 @@ fn preview_problems(operation: &Value, envelope: &Value, request: Option<&Reques
             } else {
                 &empty
             };
+            // where the plan is remembered for the party, the step leaves its digest out (ATIP-0041 1.6)
+            let digest_left_out =
+                operation["planMemory"].is_object() && !has(step_arguments, "planDigest");
             if step["operation"] != meta["operation"]
                 || step_arguments["commit"] != true
-                || step_arguments["planDigest"] != data["planDigest"]
+                || (!digest_left_out && step_arguments["planDigest"] != data["planDigest"])
             {
                 out.push(bad(PREVIEW_NEXT_WRONG, "a preview's meta.next[0] is its operation with commit: true and the planDigest"));
             }

@@ -14,6 +14,7 @@ revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: effects and idempotency classes, moved from the core without a change of rule"}
   - {rev: "2.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D65-four-level-rows.md, summary: "the body is of level L0, since a refusal makes no effect and the effect classes are what every other specification rests on; that an operation declares `effect` and `idempotency` and the catalog rule on `idempotency` say \"At L1\", and the catalog rule on `async` says \"At L2\""}
   - {rev: "2.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "2.1: reserving an idempotency key that the refusal frees again is no effect (issue #250); the class of an operation that takes a key is that of its work without the key; candidate"}
+  - {rev: "2.2", date: "2026-12-24", class: minor, author: atip-COL, reviewer: SpecTextReview, summary: "2.1: writing and consuming the note of a shown plan are no effect (ATIP-0041 1.6, issue #262); `planMemory` only on a destructive operation"}
 ---
 
 # ATIP-0008: Effects
@@ -38,7 +39,9 @@ At L1, every operation declares its effect.
 `skills.list` and `skills.get` (ATIP-0046 1), and CLI `--help` or `--version` MUST NOT make any effect (no file, record, cache,
 audit log, telemetry or remote state change), whatever `effectNote` says. Emitting the response on the transport is not
 an effect. Nor is reserving an idempotency key that the refusal frees again (ATIP-0043 1 step 8), even where the file that
-holds the keys then has other bytes: the state holds what it held before.
+holds the keys then has other bytes: the state holds what it held before. Nor is writing the note of a shown plan, which
+a successful preview does, or consuming it (ATIP-0041 1.6): the note holds a digest and changes nothing the tool or its
+user owns.
 
 ## 3. Idempotency classes
 
@@ -61,4 +64,5 @@ caller may repeat a `replay-safe` operation without one.
 
 6. **Effect, `idempotency` and `async`.** At L1, `idempotency` is present exactly for `write` and `destructive` operations (and
    for `delete` is never `"appends"`). At L2, `async` is present only on an operation whose `async.monitor` names a `read`
-   operation in the same catalog, one that requires no argument other than `id` (ATIP-0044 1.1).
+   operation in the same catalog, one that requires no argument other than `id` (ATIP-0044 1.1), and `planMemory` only
+   on a `destructive` operation (ATIP-0041 1.6).

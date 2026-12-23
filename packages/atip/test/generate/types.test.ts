@@ -155,6 +155,28 @@ export const stream = async () => {
 };
 `;
 
+test("where the plan is remembered, a commit goes without its digest", async () => {
+  const acme = await readAcme();
+  const remembering = {
+    ...acme,
+    operations: acme.operations.map((operation) =>
+      operation["operation"] === "members.purge" ? { ...operation, planMemory: {} } : operation,
+    ),
+  };
+  const caller = `
+import type { Client } from "./client.ts";
+declare const client: Client;
+
+export const commits = async () => {
+  await client.members.purge({ team: "core", before: "2026-01-01", commit: true });
+  // @ts-expect-error a planDigest only together with commit: true
+  await client.members.purge({ team: "core", before: "2026-01-01", planDigest: "sha256:0" });
+};
+`;
+  const checked = typeCheck({ "client.ts": clientSource(remembering), "caller.ts": caller });
+  expect(checked.errors).toEqual([]);
+}, 60_000);
+
 test("a caller of the reference tool's client is typed by operation", async () => {
   const checked = typeCheck({ "client.ts": clientSource(await readAcme()), "caller.ts": CALLER });
   expect(checked.errors).toEqual([]);

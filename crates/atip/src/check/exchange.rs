@@ -685,10 +685,10 @@ pub fn schema_answer_problems(
                 "the schema answer differs from the catalog's document",
             ));
         }
-        if meta["operation"] != "schema" || meta["schemaVersion"] != "2.0" {
+        if meta["operation"] != "schema" || meta["schemaVersion"] != meta["contractVersion"] {
             out.push(bad(
                 SCHEMA_META,
-                "a schema answer has meta.operation schema and meta.schemaVersion 2.0",
+                "a schema answer has meta.operation schema and its contract minor as meta.schemaVersion",
             ));
         }
         return out;

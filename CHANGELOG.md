@@ -3,6 +3,38 @@
 What each version of the contract, the Rust crates and the TypeScript package changed, newest first. Unreleased
 versions are at the top.
 
+## The minor 2.1 of the contract (unreleased)
+
+A tool that uses nothing below answers byte for byte as before and declares `contractVersion` `"2.0"`; one that
+declares `planMemory` or has its MCP server give idempotency keys declares `"2.1"` on every binding.
+
+- **A caller never copies a `planDigest` (issue #262).** A `destructive` operation may declare `planMemory`: the tool
+  keeps the digest of the plan it last showed a party, and that party commits with `commit: true` alone (ATIP-0041 1.6).
+  The party is named by the program that runs or embeds the tool, never by the request. The commit step of such a preview
+  leaves `planDigest` out; a commit without a plan shown to its party is refused, and one of a plan that changed is
+  `PLAN_STALE` at `/commit`.
+- **A caller never invents an `idempotencyKey`.** An MCP server may give the key itself and take no argument for it
+  (ATIP-0043 1 step 9).
+- **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
+  argument may accept.
+
+## TypeScript 0.16.0 (unreleased)
+
+- **`planMemory` of `defineOperation`, the stores `memoryPlanStore` and `filePlanStore`, and the party of each
+  binding:** `sessionEnv` of `defineTool` on the CLI, the `session` option of `fetchHandler` and `mcpHandler`.
+- **`mcpFillsKeys` of `defineTool`:** the MCP catalog has no `idempotencyKey` and the server gives one;
+  `handle(message, notify, { callIdentity })` makes one call delivered twice run once.
+- **`shortForm`, `shortForms` and `matchShort`,** and `resolve` of `defineOperation`, which gives an argument that takes
+  digits its whole value before anything reads it: the fingerprint, the plan digest, every step and the handler.
+- **The generated client** lets an operation with `planMemory` commit without `planDigest`.
+
+## Crate atip 0.13.0 (unreleased)
+
+- **`planMemory` in the catalog:** `Op::remembers`, `doc::PlanMemory`, `Catalog::contract_version`, and the rules of the
+  checks: a commit may leave `planDigest` out. The crate keeps no plans; a tool that declares it keeps its notes.
+- **`match_short`, `short_form` and `short_forms` (ATIP-0056).**
+- **Breaking:** `OperationDoc` and `Op` gain `plan_memory`, and `StreamLine::Start` gains `contract_version`.
+
 ## TypeScript 0.15.0 (unreleased)
 
 - **The generated client checks every answer when the app asks for it (D71).** `atip-client generate` takes
@@ -20,6 +52,11 @@ versions are at the top.
 
 ## Checker atip-check 0.18.0 (unreleased)
 
+- **It checks the minor 2.1.** A tool declares one minor on every answer; an operation with `planMemory` may commit
+  without `planDigest`, its preview writes under its `directory` alone, and on the CLI the checker commits as the party
+  of a preview, as another one, as none and a second time. The fixture names the variable of the party in the new member
+  `sessionEnv`; without it those probes are `unprovided`. Parity accepts an MCP server that gives idempotency keys and
+  takes no `idempotencyKey`.
 - **A deep run over HTTP or MCP starts far fewer servers, so a tool that starts slowly is judged in a fraction of the
   time (issue #260).** The requests that change nothing, those of a `read` operation and those that must be refused
   before an effect, now share a server, at most one per job; a request that may write still has a server and a copy of

@@ -25,10 +25,21 @@ import {
 } from "./core.ts";
 import type { JsonObject } from "./json.ts";
 import { openApi } from "./openapi.ts";
+import { memoryPlanStore, type PlanStore } from "./plan-memory.ts";
 
 export interface ToolOptions extends ToolSpec {
   /** Where idempotency keys are kept (ATIP-0043 1); required when an operation takes `idempotencyKey`. */
   readonly idempotency?: IdempotencyStore;
+  /**
+   * Where HTTP and MCP keep the plans they showed (ATIP-0041 1.6), for operations that declare `planMemory`; in memory
+   * by default. The CLI keeps them in each operation's `planMemory.directory`.
+   */
+  readonly plans?: PlanStore;
+  /**
+   * The environment variable in which the host names the party that reads the CLI's answers (ATIP-0041 1.6). The tool
+   * documents it. Unset or empty, nothing is remembered and a commit names its `planDigest`.
+   */
+  readonly sessionEnv?: string;
   /**
    * The one place a request is authorized, on every binding and for every operation the tool defines: the core asks it
    * after the input document passed validation (ATIP-0038 Table T10 step 11, ATIP-0024 1.1 steps 2-3) and before any code of the
@@ -54,6 +65,8 @@ export interface Tool {
   readonly name: string;
   readonly version: string;
   readonly core: Core;
+  /** The environment variable that names the CLI's party, when the tool has one. */
+  readonly sessionEnv?: string;
   /** Whether the tool has an `authorize` hook, so that a host can refuse to serve one without it. */
   readonly authorizes: boolean;
   /** The catalog a binding serves (ATIP-0025 2.1); an MCP server over stdio shares the caller's files. */
@@ -102,6 +115,7 @@ export const defineTool = (options: ToolOptions): Tool => {
     catalog,
     registry,
     ...(options.idempotency === undefined ? {} : { idempotency: options.idempotency }),
+    ...(catalog.contractVersion === "2.0" ? {} : { plans: options.plans ?? memoryPlanStore() }),
     ...(options.authorize === undefined
       ? {}
       : {
@@ -182,6 +196,7 @@ export const defineTool = (options: ToolOptions): Tool => {
     name: options.name,
     version: options.version,
     core,
+    ...(options.sessionEnv === undefined ? {} : { sessionEnv: options.sessionEnv }),
     authorizes: options.authorize !== undefined,
     catalog: catalogOf,
     handle: (binding, request, context = {}) =>

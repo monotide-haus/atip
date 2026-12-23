@@ -2,6 +2,7 @@
 //! commit, dry run, idempotency, accepted work, streams, the guide, search and the effects of what changes nothing.
 
 use std::collections::BTreeSet;
+use std::path::{Component, Path};
 use std::rc::Rc;
 
 use serde_json::{json, Map, Value};
@@ -438,7 +439,9 @@ fn fields(ctx: &mut Ctx<'_>) -> Res<()> {
 
 /// `L2.destructive-*`: each preview of a destructive operation answers its plan and changes nothing; its commit step with
 /// a digest changed by one character is `PLAN_STALE` leading with the preview; half a commit is refused; the commit step
-/// commits and the effects happen (ATIP-0041 1).
+/// commits and the effects happen (ATIP-0041 1). Where the operation remembers the plan it showed (`planMemory`,
+/// ATIP-0041 1.6) the step may leave the digest out, a preview writes its note and nothing else, and on the CLI
+/// [`remembered_commits`] probes who may commit without a digest.
 fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
     const IDS: [&str; 4] = [
         "L2.destructive-preview",
@@ -454,6 +457,17 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
         return Ok(());
     }
     for op in ops {
+        let memory = ctx.op(&op).map(|document| &document["planMemory"]);
+        let remembers = memory.is_some_and(Value::is_object);
+        let directory = memory
+            .and_then(|memory| memory["directory"].as_str())
+            .map(str::to_string);
+        let notes = match &directory {
+            Some(directory) if ctx.binding == atip::Binding::Cli => {
+                scratch_directory(directory, ctx.cli().scratch())
+            }
+            _ => None,
+        };
         let previews = ctx.fixture.entries(&op).preview.clone();
         if previews.is_empty() {
             for id in IDS {
@@ -486,17 +500,22 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
                     "a preview answers committed false, a planDigest and its effects",
                 );
             }
-            if !preview.changes.is_empty() {
+            let written = beyond_notes(&preview.changes, notes.as_deref());
+            if !written.is_empty() {
                 ctx.fail_at(
                     IDS[0],
                     &preview,
-                    format!("the preview changed {}", preview.changes.join(", ")),
+                    format!("the preview changed {}", written.join(", ")),
                 );
             }
             let Some(commit) = preview.next(0).filter(|step| {
                 step.operation == op
                     && step.arguments.get("commit") == Some(&Value::Bool(true))
-                    && step.arguments.get("planDigest") == data.get("planDigest")
+                    && match step.arguments.get("planDigest") {
+                        // the party was named by the server's host, and its note holds this plan
+                        None => remembers,
+                        given => given == data.get("planDigest"),
+                    }
             }) else {
                 ctx.fail_at(
                     IDS[0],
@@ -527,9 +546,18 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
                     format!("a digest changed by one character answered {}, not PLAN_STALE at /planDigest leading with the preview", refused.outcome_words()),
                 );
             }
+            let unshown = request.clone().with("commit", json!(true));
             let halves = ctx.send_many(&[
-                request.clone().with("commit", json!(true)).must_refuse(),
-                request.with("planDigest", json!(digest)).must_refuse(),
+                // a server that remembers may hold a note of a preview it answered before: this one needs its own
+                if remembers {
+                    unshown
+                } else {
+                    unshown.must_refuse()
+                },
+                request
+                    .clone()
+                    .with("planDigest", json!(digest))
+                    .must_refuse(),
             ])?;
             for half in halves {
                 let at = half
@@ -556,7 +584,7 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
                         committed.outcome_words()
                     ),
                 );
-            } else if committed.changes.is_empty() {
+            } else if beyond_notes(&committed.changes, notes.as_deref()).is_empty() {
                 // The effects may live where no snapshot reaches (a server's memory, a database): the plan the same
                 // preview answers after the commit is then the evidence that the commit did something.
                 let again = ctx.send_after(
@@ -574,9 +602,166 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
                     );
                 }
             }
+            if remembers && ctx.binding == atip::Binding::Cli {
+                match (
+                    ctx.fixture.session_env.clone(),
+                    &directory,
+                    notes.as_deref(),
+                ) {
+                    (None, ..) => missing(
+                        ctx,
+                        IDS[2],
+                        format!("{op} declares planMemory and the fixture names no sessionEnv"),
+                    ),
+                    (Some(_), Some(directory), None) => missing(
+                        ctx,
+                        IDS[2],
+                        format!(
+                            "{op} keeps its notes in {directory}, outside the run's scratch tree"
+                        ),
+                    ),
+                    (Some(variable), _, notes) => {
+                        remembered_commits(ctx, &request, &variable, notes)?;
+                    }
+                }
+            }
         }
     }
     Ok(())
+}
+
+/// Whether the answer refused a commit that no plan shown to its caller covers (ATIP-0041 1.6).
+fn refused_unshown(ctx: &mut Ctx<'_>, answer: &Answer, what: &str) {
+    if !answer.refused() || answer.field() != Some("/planDigest") {
+        ctx.fail_at(
+            "L2.destructive-half",
+            answer,
+            format!(
+                "a commit without planDigest {what} answered {}, not a refusal at /planDigest",
+                answer.outcome_words()
+            ),
+        );
+    }
+}
+
+/// `planMemory` on the CLI (ATIP-0041 1.6), each party named by `variable`, in one copy: the party a preview was shown to
+/// commits without the digest, once; a party that was shown none, and a caller of no party, cannot; and the commit of a
+/// plan another party has carried out since is stale.
+fn remembered_commits(
+    ctx: &mut Ctx<'_>,
+    request: &Request,
+    variable: &str,
+    notes: Option<&str>,
+) -> Res<()> {
+    // a key would answer the second commit from the first: the probes are of the note alone
+    let mut request = request.clone();
+    request.arguments.remove("idempotencyKey");
+    let of = |party: &str| request.clone().with_env(variable, party).measured();
+    let commits = |request: Request| request.with("commit", json!(true));
+    let first = of("atip-check-1");
+    let second = of("atip-check-2");
+
+    let unshown = ctx.send(&commits(first.clone()))?;
+    refused_unshown(ctx, &unshown, "before any preview");
+    let preview = ctx.send(&first)?;
+    ctx.keep(&preview);
+    if !ctx.listed_ok("L2.destructive-commit", &preview) {
+        return Ok(());
+    }
+    let written = beyond_notes(&preview.changes, notes);
+    if !written.is_empty() {
+        ctx.fail_at(
+            "L2.destructive-preview",
+            &preview,
+            format!("the preview changed {}", written.join(", ")),
+        );
+    }
+    if preview
+        .next(0)
+        .is_none_or(|step| step.arguments.contains_key("planDigest"))
+    {
+        ctx.fail_at(
+            "L2.destructive-preview",
+            &preview,
+            "the commit step of a preview shown to a named party leaves planDigest out (ATIP-0041 1.6)",
+        );
+    }
+    for (caller, what) in [
+        (second.clone(), "by another party than the preview's"),
+        (request.clone().measured(), "by a caller of no party"),
+    ] {
+        let answer = ctx.send_after(&preview, &commits(caller))?;
+        refused_unshown(ctx, &answer, what);
+    }
+    let shown = ctx.send_after(&preview, &second)?;
+    if !ctx.listed_ok("L2.destructive-commit", &shown) {
+        return Ok(());
+    }
+    let committed = ctx.send_after(&preview, &commits(second.clone()))?;
+    if !has_committed(&committed) {
+        ctx.fail_at(
+            "L2.destructive-commit",
+            &committed,
+            format!(
+                "a commit without planDigest after its party's preview answered {}, not committed: true",
+                committed.outcome_words()
+            ),
+        );
+        return Ok(());
+    }
+    let again = ctx.send_after(&preview, &commits(second))?;
+    refused_unshown(ctx, &again, "a second time on one preview");
+    // the first party was shown the plan before that commit: stale, where the commit changed it
+    let now = ctx.send_after(&preview, &of("atip-check-3"))?;
+    if now.data().is_some() && plan_digest(&now) != plan_digest(&preview) {
+        let stale = ctx.send_after(&preview, &commits(first))?;
+        if stale.code() != Some("PLAN_STALE") || stale.field() != Some("/commit") {
+            ctx.fail_at(
+                "L2.destructive-stale",
+                &stale,
+                format!(
+                    "a commit without planDigest of a plan that is gone answered {}, not PLAN_STALE at /commit",
+                    stale.outcome_words()
+                ),
+            );
+        }
+    }
+    Ok(())
+}
+
+/// `planMemory.directory` as the changes of a run spell what lies in it: under `./` where it is relative to the directory
+/// the tool runs in, under `~/` where it is below the `HOME` of a copy in `scratch` (a tool that keeps its own state there
+/// names it absolutely, ATIP-0022 5.1), and `None` where it lies outside the run's scratch tree.
+fn scratch_directory(directory: &str, scratch: &Path) -> Option<String> {
+    let path = Path::new(directory);
+    let (root, inside) = if path.is_absolute() {
+        // the `HOME` of the copy that answered `schema`: `<scratch>/<copy>/home`
+        let mut within = path.strip_prefix(scratch).ok()?.components();
+        within.next()?;
+        if within.next()?.as_os_str() != "home" {
+            return None;
+        }
+        ("~", within.as_path())
+    } else {
+        (".", path.strip_prefix("./").unwrap_or(path))
+    };
+    let names = inside
+        .components()
+        .map(|component| match component {
+            Component::Normal(name) => name.to_str(),
+            _ => None,
+        })
+        .collect::<Option<Vec<_>>>()?;
+    (!names.is_empty()).then(|| format!("{root}/{}/", names.join("/")))
+}
+
+/// `changes` without what lies in the directory of a CLI's plan notes, the one thing a preview writes (ATIP-0041 1.6).
+fn beyond_notes<'c>(changes: &'c [String], notes: Option<&str>) -> Vec<&'c str> {
+    changes
+        .iter()
+        .map(String::as_str)
+        .filter(|path| !notes.is_some_and(|notes| path.starts_with(notes)))
+        .collect()
 }
 
 /// `digest` with its last character changed: the digest of a plan that is gone.

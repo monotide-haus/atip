@@ -570,7 +570,17 @@ const operation = Schema.toType(
     idempotency: Schema.optionalKey(idempotency),
     effectNote: Schema.optionalKey(text()).annotateKey({
       description:
-        "Effects of a successful run the effect class does not say. Never permits a refusal or preview to write.",
+        "Effects of a successful run the effect class does not say. Never permits a refusal or preview to write; the note of `planMemory` is the one thing a preview writes.",
+    }),
+    planMemory: Schema.optionalKey(
+      extensible({
+        directory: Schema.optionalKey(text()).annotateKey({
+          description: "CLI only, and required there: where the tool keeps what it remembers.",
+        }),
+      }),
+    ).annotateKey({
+      description:
+        "The operation keeps the digest of the plan it last showed a party, so that the party may commit without `planDigest` (ATIP-0041 1.6). On a `destructive` operation only. Contract 2.1.",
     }),
     async: Schema.optionalKey(extensible({ monitor: operationId })).annotateKey({
       description:
