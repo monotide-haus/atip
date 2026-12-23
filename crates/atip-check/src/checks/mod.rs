@@ -681,6 +681,16 @@ impl<'a> Ctx<'a> {
         self.fail(id, detail);
     }
 
+    /// Whether the tool has a value for `argument` when a request leaves it out: the fixture's environment holds its
+    /// `cli.env` (ATIP-0034 3.2 step 4).
+    pub fn fills(&self, argument: &Value) -> bool {
+        let variable = &argument["cli"]["env"];
+        self.fixture
+            .env
+            .iter()
+            .any(|(name, _)| *variable == name.as_str())
+    }
+
     /// A missing fixture entry, or a listed request refused for want of state, for `id`.
     pub fn unprovided(&mut self, id: &'static str, detail: Detail) {
         let verdict = self.verdict(id);

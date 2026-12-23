@@ -976,9 +976,16 @@ fn preprocess(args: &mut Vec<String>) {
     {
         args.push("--plan-digest=forced".to_string());
     }
-    if seeded("switchValueAccepted") {
+    if seeded("switchValueAccepted") && words == "items check" {
         for arg in args.iter_mut().filter(|arg| *arg == "--json=true") {
             *arg = "--json".to_string();
+        }
+    }
+    if seeded("emptyPieceDropped") && words == "items list" {
+        for arg in args.iter_mut().filter(|arg| arg.starts_with("--tag=")) {
+            if arg.ends_with(',') {
+                arg.pop();
+            }
         }
     }
 }
@@ -1004,6 +1011,7 @@ fn answer(mut args: Vec<String>) -> Reply {
         );
     }
     if seeded("inputReadFirst")
+        && words == ["items", "check"]
         && args.iter().any(|arg| arg == "--input=./missing-xyz.json")
         && args.iter().any(|arg| arg == "--bogus-xyz")
     {
@@ -1059,7 +1067,10 @@ fn answer(mut args: Vec<String>) -> Reply {
     let received = match atip::input::read(&spec, leaf.command, leaf.matches, &Process) {
         Ok(received) => received,
         Err(mut error) => {
-            if seeded("conflictAsInvalid") && error.code() == "INPUT_CONFLICT" {
+            if seeded("conflictAsInvalid")
+                && error.code() == "INPUT_CONFLICT"
+                && operation == "items.get"
+            {
                 error = Error::core("INPUT_INVALID", error.message().to_string())
                     .field(error.field_pointer().unwrap_or_default());
             }
@@ -1068,7 +1079,10 @@ fn answer(mut args: Vec<String>) -> Reply {
                     .reason("UNKNOWN_ARGUMENT")
                     .field(error.field_pointer().unwrap_or_default());
             }
-            if seeded("notJsonUnreadable") && error.reason_name() == Some("NOT_JSON") {
+            if seeded("notJsonUnreadable")
+                && error.reason_name() == Some("NOT_JSON")
+                && operation == "items.create"
+            {
                 error = Error::core("INPUT_INVALID", error.message().to_string())
                     .reason("UNREADABLE")
                     .field("");
@@ -2301,14 +2315,10 @@ fn main() -> ExitCode {
         }
         return ExitCode::SUCCESS;
     }
-    let prompting = seeded("prompts")
-        && std::io::stdin().is_terminal()
-        && args.first().map(String::as_str) == Some("items")
-        && args.get(1).map(String::as_str) == Some("get")
-        && !args.iter().skip(2).any(|arg| !arg.starts_with('-'))
-        && !args.iter().any(|arg| arg.starts_with("--input"));
+    let prompting =
+        seeded("prompts") && std::io::stdin().is_terminal() && args == ["jobs", "create", "--json"];
     if prompting {
-        print!("id? ");
+        print!("name? ");
         let _flushed = std::io::stdout().flush();
         let mut line = String::new();
         let _read = std::io::stdin().read_line(&mut line);
