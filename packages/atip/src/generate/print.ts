@@ -32,11 +32,10 @@ export interface Scope {
   /** The type name of what a `$ref` refers to. It throws when the reference leads nowhere. */
   readonly resolve: (reference: string) => string;
   readonly components: JsonObject;
-  /**
-   * Whether the type is of an answer, where a union selected by a member also has the arm of a value unknown here. An
-   * input has no such arm, and a member it may leave out also takes `undefined`, which the client sends as nothing.
-   */
+  /** Whether the type is of an answer. A member an input may leave out also takes `undefined`, sent as nothing. */
   readonly answer: boolean;
+  /** Whether a union selected by a member also has the arm of a value unknown here. */
+  readonly unlisted: boolean;
   /** Told of each member that may be left out. */
   readonly optional: () => void;
   /** Told of each union selected by a member. */
@@ -300,7 +299,7 @@ export const printSchema = (schema: Json, scope: Scope): Printed => {
     select: (arms, { member }) => {
       scope.selected();
       const parts = arms.map((arm) => walk(arm, target));
-      if (scope.answer) parts.push(object([`readonly ${propertyKey(member)}: Unlisted`], false));
+      if (scope.unlisted) parts.push(object([`readonly ${propertyKey(member)}: Unlisted`], false));
       return union(parts);
     },
     branch: (part) => part,

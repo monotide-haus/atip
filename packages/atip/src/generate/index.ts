@@ -352,6 +352,7 @@ export const clientSource = (catalog: SavedCatalog): string => {
   const scopeOf = (answer: boolean): Scope => ({
     components,
     answer,
+    unlisted: answer,
     resolve: (reference) => {
       const name = reference.startsWith(COMPONENTS) ? reference.slice(COMPONENTS.length) : "";
       if (!Object.hasOwn(components, name))
