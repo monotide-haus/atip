@@ -583,7 +583,10 @@ fn a_destructive_operation_that_pages_is_asked_with_its_listed_preview() {
     let (check, _) = check_with(&["purgePages"], |_| {}, "L1.paging");
     assert_eq!(check["result"], "pass", "{check}");
     let nothing = "items.purge: lists 1 item(s) in the fixture state, nothing to page";
-    assert!(skipped(&check).iter().any(|line| line == nothing), "{check}");
+    assert!(
+        skipped(&check).iter().any(|line| line == nothing),
+        "{check}"
+    );
 }
 
 /// Notes under `.git/` lie in a repository (ATIP-0041 1.6). Where the fixture makes none, nothing can be remembered and
