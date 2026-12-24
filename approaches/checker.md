@@ -406,7 +406,7 @@ which the driver renders for its binding:
 | `sessionEnv` | The variable the tool documents for the party whose plans it remembers (`planMemory`, ATIP-0041 1.6). The CLI probes of such an operation name one party and another with it (`L2.destructive-*`); without it they are `unprovided`, as they are where `planMemory.directory` is neither inside the directory the tool runs in nor below its `HOME`, or lies under `.git/` and the fixture makes no repository (`prepare`). |
 | `operations.<id>.ok` | Requests that succeed in the fixture state. `L2.stream-resume` resumes the first of a stream operation that declares `cursor`. |
 | `operations.<id>.missingValue` | Requests that leave a required value out (`L0.no-prompt`). |
-| `operations.<id>.paged` | Requests that answer `meta.page.nextCursor` in the fixture state (`L1.paging`). |
+| `operations.<id>.paged` | Requests that answer `meta.page.nextCursor` in the fixture state (`L1.paging`). Without one the checker asks with no argument, or, where the operation needs one, with those of each `ok` request; a list of at most one item leaves nothing to page. |
 | `operations.<id>.fields` | Field selections, each given as `fields` to the first `ok` request (`L1.fields`). |
 | `operations.<id>.domainRejects` | Per argument, values outside a pattern or another domain the checker cannot generate a witness for (`L1.domains`). |
 | `operations.<id>.preview` | Preview requests of a destructive operation (`L2.destructive-*`); `L2.destructive-key` sends the first. |

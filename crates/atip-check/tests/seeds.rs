@@ -460,6 +460,78 @@ fn a_refused_schema_request_is_held_to_a_2_1_declared_without_plan_memory() {
     assert_eq!(judged(&["fillsKeys", "schemaEarlierMinor"]), ["fail"; 3]);
 }
 
+/// The check `id` of a deep L2 CLI run of the fake with `seeds`, its fixture as `change` leaves it.
+fn check_with(seeds: &[&str], change: impl FnOnce(&mut Value), id: &str) -> Value {
+    let dir = scratch();
+    let bin = seeded_fake(dir.path(), seeds);
+    let text = std::fs::read_to_string(fixture()).expect("the fixture of the fake tool");
+    let mut made: Value = serde_json::from_str(&text).expect("a fixture is JSON");
+    change(&mut made);
+    let path = dir.path().join("fixture.json");
+    std::fs::write(&path, made.to_string()).expect("write the fixture");
+    check_deep_with(dir.path(), &bin, &path, "L2", "cli").check(id)
+}
+
+/// An argument may belong to one kind alone, forbidden with the others (ATIP-0023 1.1): its domain is probed in a request
+/// that keeps the constraints, and where no request of the operation does, the probe is named and not sent.
+#[test]
+fn a_domain_is_probed_in_a_request_that_keeps_the_constraints() {
+    let judged = |seeds: &[&str]| {
+        let change = |made: &mut Value| {
+            made["operations"]["items.check"]["ok"] =
+                json!([{"operation": "items.check", "arguments": {"kind": "project"}}]);
+        };
+        let check = check_with(seeds, change, "L1.domains");
+        let skipped: Vec<String> = check["skipped"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|line| line.as_str().map(str::to_string))
+            .collect();
+        (check["result"].clone(), skipped)
+    };
+    assert_eq!(judged(&["kinds"]), (json!("pass"), vec![]));
+    assert_eq!(judged(&["kinds", "kindsUnbounded"]).0, "fail");
+    let (result, skipped) = judged(&["kinds", "kindsNoExample"]);
+    assert_eq!(result, "pass", "{skipped:?}");
+    assert_eq!(
+        skipped,
+        ["a value outside the domain:", "a bound of the domain:"].map(|what| format!(
+            "{what} items.check revision: every request with it breaks a constraint, the first items.check constraint 2"
+        ))
+    );
+}
+
+/// A list that needs an argument is asked for with those of its `ok` requests: one item leaves nothing to page, a longer
+/// list in any of them has to page, whatever `limit` the request gives, and with no `ok` request the fixture has to name
+/// a paged one (ATIP-0028 1).
+#[test]
+fn a_list_that_needs_an_argument_is_paged_through_its_ok_requests() {
+    let paging = |seeds: &[&str], ok: Value| {
+        let change = |made: &mut Value| {
+            // `beta` carries both tags, so that one of them lists two items
+            made["setup"][1]["arguments"]["tag"] = json!(["blue", "red"]);
+            made["operations"]["items.list"] = json!({"ok": ok});
+        };
+        check_with(seeds, change, "L1.paging")
+    };
+    let list = |arguments: Value| json!({"operation": "items.list", "arguments": arguments});
+    let one = list(json!({"tag": ["blue"]}));
+    let check = paging(&["tagRequired"], json!([one]));
+    assert_eq!(check["result"], "pass", "{check}");
+    assert!(
+        check["skipped"].as_array().is_some_and(|skipped| skipped.contains(&json!(
+            "items.list: lists 1 item(s) in the fixture state, nothing to page"
+        ))),
+        "{check}"
+    );
+    let two = list(json!({"tag": ["red"], "limit": 1}));
+    let check = paging(&["tagRequired", "noNextCursor"], json!([one, two]));
+    assert_eq!(check["result"], "fail", "{check}");
+    let check = paging(&["tagRequired"], json!([]));
+    assert_eq!(check["result"], "unprovided", "{check}");
+}
+
 /// Notes under `.git/` lie in a repository (ATIP-0041 1.6). Where the fixture makes none, nothing can be remembered and
 /// the probes of the memory are `unprovided`; where it makes one, the tool is held to what it remembers.
 #[test]

@@ -400,6 +400,59 @@ fn reserved(name: &'static str) -> Arg {
     }
 }
 
+/// Seeded `kinds`, `items check` takes a kind, and each of these arguments with one kind alone.
+const KINDS: [(&str, &str); 3] = [("project", "slot"), ("scene", "take"), ("asset", "revision")];
+
+fn check_command() -> Command {
+    let check = Command::new("check")
+        .about("Check that items carry their data")
+        .arg(string("tag", "Check only the items with this tag"));
+    if !seeded("kinds") {
+        return check;
+    }
+    let mut check = check.arg(
+        string("kind", "What the items belong to")
+            .value_parser(KINDS.map(|(kind, _)| kind)),
+    );
+    for (_, argument) in KINDS {
+        check = check.arg(
+            string(argument, "A number of one kind")
+                .value_parser(value_parser!(u64)),
+        );
+    }
+    check
+}
+
+/// `items.check`, with the constraints and examples of its kinds when seeded `kinds` (ATIP-0023 1.1): each argument of
+/// [`KINDS`] is forbidden with the other kinds, and has an example of its own, which `kindsNoExample` drops for the last.
+fn check_op() -> Op {
+    let mut check = Op::read()
+        .on(On::Collection)
+        .errors(["UNVERIFIABLE"])
+        .report("CheckReport")
+        .schema(
+            "CheckReport",
+            object(&["checked"], json!({"checked": {"type": "integer"}})),
+        );
+    if !seeded("kinds") {
+        return check.example(json!({}));
+    }
+    for (kind, argument) in KINDS {
+        let others = KINDS
+            .iter()
+            .filter(|(other, _)| *other != kind)
+            .map(|(other, _)| json!(other))
+            .collect();
+        check = check
+            .constraint(Constraint::forbids("kind", others, [argument]))
+            .argument(argument, ArgRow::new().domain(json!({"minimum": 0})));
+        if !(seeded("kindsNoExample") && argument == "revision") {
+            check = check.example(json!({"kind": kind, argument: 0}));
+        }
+    }
+    check
+}
+
 fn command() -> Command {
     let items = Command::new("items")
         .about("Items: list, get, create, purge")
@@ -444,11 +497,7 @@ fn command() -> Command {
                 .arg(reserved("dry_run"))
                 .arg(reserved("idempotency_key")),
         )
-        .subcommand(
-            Command::new("check")
-                .about("Check that items carry their data")
-                .arg(string("tag", "Check only the items with this tag")),
-        )
+        .subcommand(check_command())
         .subcommand(
             Command::new("purge")
                 .about("Delete the items below a size, after a preview")
@@ -603,15 +652,16 @@ fn table() -> Table {
                 .schema("Status", object(&["items"], json!({"items": {"type": "integer"}})))
                 .example(json!({})),
         )
-        .op(
-            "items.list",
-            Op::read()
+        .op("items.list", {
+            // `tagRequired`: the list needs an argument, so it cannot be asked for with none
+            let required = seeded("tagRequired");
+            let list = Op::read()
                 .report_with_fields("ItemList", item_fields())
                 .schema("ItemList", object(&["items"], json!({"items": {"type": "array", "items": {"$ref": "#/schemas/Item"}}})))
-                .argument("tag", ArgRow::new().domain(tag_domain.clone()))
-                .example(json!({}))
-                .example(list_example),
-        )
+                .argument("tag", ArgRow::new().domain(tag_domain.clone()).required(required));
+            let list = if required { list } else { list.example(json!({})) };
+            list.example(list_example)
+        })
         .op(
             "items.get",
             Op::read()
@@ -639,15 +689,7 @@ fn table() -> Table {
                 .argument("tag", ArgRow::new().domain(tag_domain))
                 .example(json!({"name": "gamma", "size": 3})),
         )
-        .op(
-            "items.check",
-            Op::read()
-                .on(On::Collection)
-                .errors(["UNVERIFIABLE"])
-                .report("CheckReport")
-                .schema("CheckReport", object(&["checked"], json!({"checked": {"type": "integer"}})))
-                .example(json!({})),
-        )
+        .op("items.check", check_op())
         .op("items.purge", {
             let purge = Op::destructive(Idempotency::ReplaySafe)
                 .on(On::Collection)
@@ -1014,6 +1056,19 @@ fn preprocess(args: &mut Vec<String>) {
         && !args.iter().any(|arg| arg.starts_with("--plan-digest"))
     {
         args.push("--plan-digest=forced".to_string());
+    }
+    // `kindsUnbounded`: the kind that takes `revision` takes one below its minimum too
+    if seeded("kindsUnbounded") && words == "items check" {
+        rewrite_input(args, |document| {
+            if document.get("kind") == Some(&json!("asset"))
+                && document
+                    .get("revision")
+                    .and_then(Value::as_i64)
+                    .is_some_and(|revision| revision < 0)
+            {
+                document.insert("revision".into(), json!(0));
+            }
+        });
     }
     if seeded("switchValueAccepted") && words == "items check" {
         for arg in args.iter_mut().filter(|arg| *arg == "--json=true") {
@@ -1555,7 +1610,8 @@ fn items_list(request: &atip::input::Request) -> Reply {
     let mut data = json!({"items": page});
     let mut meta = meta(Some(OPERATION));
     let mut next_cursor = None;
-    if offset + page_len(&data) < total {
+    // `noNextCursor`: a page that is not the last says nothing of the next one
+    if offset + page_len(&data) < total && !seeded("noNextCursor") {
         let position = (offset + page_len(&data)).to_string();
         let cursor = if seeded("cursorIgnoresArgs") {
             format!("o{position}")
