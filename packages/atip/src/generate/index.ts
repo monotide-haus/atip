@@ -314,8 +314,9 @@ interface Method {
  * `@monotide/atip/client`. It refuses a `$ref` that leads nowhere, a schema it cannot print, two operations or two types
  * of one name, and a root operation `then`.
  *
- * A named type that holds a union selected by a member, itself or through a type it names, is open in an answer. Where an
- * input uses it too, the input has a closed type of its own, `<Name>Input`.
+ * A named type that holds a union selected by a member or a member that may be left out, itself or through a type it
+ * names, is not in an answer what it is in an input: the answer's union is open, and the input's member also takes
+ * `undefined`. Where an input uses it too, the input has a type of its own, `<Name>Input`.
  */
 export const clientSource = (catalog: SavedCatalog): string => {
   const { listed, documents, components } = checked(catalog);
@@ -343,10 +344,10 @@ export const clientSource = (catalog: SavedCatalog): string => {
   const declared = new Map<string, string>();
   const pending: Array<readonly [name: string, type: string]> = [];
   // the component whose declaration is being printed, the components each one names in an answer, and those of them
-  // that are open in an answer, and so are not the type an input has
+  // whose type in an answer is not the one an input has
   let within: string | undefined;
   const names = new Map<string, Array<string>>();
-  const open = new Set<string>();
+  const apart = new Set<string>();
 
   const scopeOf = (answer: boolean): Scope => ({
     components,
@@ -356,14 +357,10 @@ export const clientSource = (catalog: SavedCatalog): string => {
       if (!Object.hasOwn(components, name))
         throw new Unprintable(`the $ref ${reference} leads nowhere`);
       if (answer && within !== undefined) names.get(within)?.push(name);
-      const closed = !answer && open.has(name);
-      const type = closed ? `${typeName(name)}Input` : typeName(name);
+      const own = !answer && apart.has(name);
+      const type = own ? `${typeName(name)}Input` : typeName(name);
       if (declared.get(type) !== name) {
-        claim(
-          type,
-          closed ? `the input form of the schema ${name}` : `the schema ${name}`,
-          current,
-        );
+        claim(type, own ? `the input form of the schema ${name}` : `the schema ${name}`, current);
         declared.set(type, name);
         pending.push([name, type]);
       }
@@ -372,7 +369,10 @@ export const clientSource = (catalog: SavedCatalog): string => {
     selected: () => {
       if (!answer) return;
       usesUnlisted = true;
-      if (within !== undefined) open.add(within);
+      if (within !== undefined) apart.add(within);
+    },
+    optional: () => {
+      if (answer && within !== undefined) apart.add(within);
     },
   });
   const answers = scopeOf(true);
@@ -440,12 +440,12 @@ export const clientSource = (catalog: SavedCatalog): string => {
     return { operation, Name, name: verb ?? first, member, event, data };
   });
 
-  // a type that names an open one is open too
+  // a type that names one with a form of its own has one too
   for (let grew = true; grew;) {
     grew = false;
     for (const [name, named] of names)
-      if (!open.has(name) && named.some((other) => open.has(other))) {
-        open.add(name);
+      if (!apart.has(name) && named.some((other) => apart.has(other))) {
+        apart.add(name);
         grew = true;
       }
   }
@@ -476,8 +476,9 @@ export const clientSource = (catalog: SavedCatalog): string => {
     if (committed) {
       const digest = print(planDigest as Json, "its planDigest", inputs).text;
       // an operation that remembers the plan it showed takes a commit without the digest (ATIP-0041 1.6)
-      const optional = document["planMemory"] === undefined ? "" : "?";
-      const union = `{ readonly commit?: false; readonly planDigest?: never } | { readonly commit: true; readonly planDigest${optional}: ${digest} }`;
+      const given =
+        document["planMemory"] === undefined ? `: ${digest}` : `?: ${digest} | undefined`;
+      const union = `{ readonly commit?: false | undefined; readonly planDigest?: undefined } | { readonly commit: true; readonly planDigest${given} }`;
       inputType = inputType === "" ? union : `${inputType} & (${union})`;
     }
     declareNamed(inputs);

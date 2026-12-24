@@ -32,8 +32,13 @@ export interface Scope {
   /** The type name of what a `$ref` refers to. It throws when the reference leads nowhere. */
   readonly resolve: (reference: string) => string;
   readonly components: JsonObject;
-  /** Whether the type is of an answer, where a union selected by a member also has the arm of a value unknown here. */
+  /**
+   * Whether the type is of an answer, where a union selected by a member also has the arm of a value unknown here. An
+   * input has no such arm, and a member it may leave out also takes `undefined`, which the client sends as nothing.
+   */
   readonly answer: boolean;
+  /** Told of each member that may be left out. */
+  readonly optional: () => void;
   /** Told of each union selected by a member. */
   readonly selected: () => void;
 }
@@ -204,7 +209,7 @@ export const map = (schema: JsonObject, keyword: string): JsonObject => {
   return value;
 };
 
-const objectType = (schema: JsonObject, target: Target<Printed>): Printed => {
+const objectType = (schema: JsonObject, target: Target<Printed>, scope: Scope): Printed => {
   const properties = map(schema, "properties");
   const required = new Set(list(schema, "required") as ReadonlyArray<string> | undefined);
   const extra = schema["additionalProperties"];
@@ -224,10 +229,12 @@ const objectType = (schema: JsonObject, target: Target<Printed>): Printed => {
       name,
       type: Object.hasOwn(properties, name) ? walk(properties[name] as Json, target) : additional,
     }));
-  const members = fields.map(
-    ({ name, type }) =>
-      `readonly ${propertyKey(name)}${required.has(name) ? "" : "?"}: ${type.text}`,
-  );
+  const members = fields.map(({ name, type }) => {
+    const key = `readonly ${propertyKey(name)}`;
+    if (required.has(name)) return `${key}: ${type.text}`;
+    scope.optional();
+    return `${key}?: ${type.text}${scope.answer ? "" : " | undefined"}`;
+  });
   let json = fields.some((field) => field.type.json);
   // an open object with named members is typed by those: TypeScript lets a value hold more
   if (matched.length > 0 || isJsonObject(extra) || (extra !== false && fields.length === 0)) {
@@ -286,7 +293,7 @@ export const printSchema = (schema: Json, scope: Scope): Printed => {
       scope.resolve(reference);
     },
     scalar: (type) => atom(type === "integer" ? "number" : type),
-    object: (node) => objectType(node, target),
+    object: (node) => objectType(node, target, scope),
     array: (node) => arrayType(node, target),
     values: (values) => union(values.map(literal)),
     union,

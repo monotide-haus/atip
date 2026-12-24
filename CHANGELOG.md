@@ -21,6 +21,13 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
 
+## TypeScript 0.17.2 (2026-12-24)
+
+- **A generated client takes `undefined` for an argument that may be left out**, at any depth, so a caller under
+  `exactOptionalPropertyTypes` that holds `string | undefined` passes it as it is. The client sends nothing for it, as
+  before. Answer types stay exact. A named type that answers and inputs share, and that has such a member, now has an
+  input form, `<Name>Input`. Generate the client again: `--check` reports the old file.
+
 ## TypeScript 0.17.1 (2026-12-24)
 
 - **The key an MCP server makes from `callIdentity` holds the operation id.** Two operations with equal arguments were
