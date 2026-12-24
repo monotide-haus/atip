@@ -401,7 +401,11 @@ fn reserved(name: &'static str) -> Arg {
 }
 
 /// Seeded `kinds`, `items check` takes a kind, and each of these arguments with one kind alone.
-const KINDS: [(&str, &str); 3] = [("project", "slot"), ("scene", "take"), ("asset", "revision")];
+const KINDS: [(&str, &str); 3] = [
+    ("project", "slot"),
+    ("scene", "take"),
+    ("asset", "revision"),
+];
 
 fn check_command() -> Command {
     let check = Command::new("check")
@@ -410,15 +414,11 @@ fn check_command() -> Command {
     if !seeded("kinds") {
         return check;
     }
-    let mut check = check.arg(
-        string("kind", "What the items belong to")
-            .value_parser(KINDS.map(|(kind, _)| kind)),
-    );
+    let mut check = check
+        .arg(string("kind", "What the items belong to").value_parser(KINDS.map(|(kind, _)| kind)));
     for (_, argument) in KINDS {
-        check = check.arg(
-            string(argument, "A number of one kind")
-                .value_parser(value_parser!(u64)),
-        );
+        check =
+            check.arg(string(argument, "A number of one kind").value_parser(value_parser!(u64)));
     }
     check
 }
@@ -507,7 +507,8 @@ fn command() -> Command {
                 )
                 .arg(reserved("commit"))
                 .arg(reserved("plan_digest"))
-                .arg(reserved("idempotency_key")),
+                .arg(reserved("idempotency_key"))
+                .args(seeded("reasonNeedsCommit").then(|| string("reason", "Why"))),
         );
     let jobs = Command::new("jobs")
         .about("Jobs: create, get")
@@ -633,6 +634,18 @@ fn table() -> Table {
     } else {
         json!({"tag": ["red"]})
     };
+    // `noteBarsSize`: `size` is not taken with a `note`, and the declared example is one no fixture lists
+    let (create_constraint, create_example) = if seeded("noteBarsSize") {
+        (
+            Constraint::forbids("note", Vec::new(), ["size"]),
+            json!({"name": "unlisted", "size": 3}),
+        )
+    } else {
+        (
+            Constraint::at_most_one(["note", "quiet"]),
+            json!({"name": "gamma", "size": 3}),
+        )
+    };
     Table::new(TOOL, VERSION, Level::L2)
         .errors(ERRORS)
         .warnings(WARNINGS)
@@ -679,7 +692,7 @@ fn table() -> Table {
                 .batch_report("CreateBatch", "--input holds a batch")
                 .schema("CreateBatch", json!({"allOf": [{"$ref": format!("{}batch-report.schema.json", atip::schema::ID_BASE)}, {"type": "object", "properties": {"items": {"type": "array", "items": {"type": "object", "properties": {"data": {"$ref": "#/schemas/CreateReport"}}}}}}]}))
                 .batch(5)
-                .constraint(Constraint::at_most_one(["note", "quiet"]))
+                .constraint(create_constraint)
                 .validator(
                     Validator { arguments: vec!["name".into()], code: "NAME_INVALID".into(), description: "The name is not reserved".into(), extensions: Default::default() },
                     vec![json!({"name": "reserved"})],
@@ -687,7 +700,7 @@ fn table() -> Table {
                 .argument("name", ArgRow::new().required(true).domain(name_domain.clone()))
                 .argument("size", ArgRow::new().domain(json!({"minimum": 0, "maximum": 100})))
                 .argument("tag", ArgRow::new().domain(tag_domain))
-                .example(json!({"name": "gamma", "size": 3})),
+                .example(create_example),
         )
         .op("items.check", check_op())
         .op("items.purge", {
@@ -702,10 +715,18 @@ fn table() -> Table {
             } else {
                 purge.constraint(atip::plan::commit_constraints()[0].clone())
             };
-            purge
+            let purge = purge
                 .constraint(atip::plan::commit_constraints()[1].clone())
                 .argument("below", ArgRow::new().required(true).domain(json!({"maximum": 100})))
-                .example(json!({"below": 10}))
+                .example(json!({"below": 10}));
+            // `reasonNeedsCommit`: a reason is taken by a commit alone
+            if seeded("reasonNeedsCommit") {
+                purge
+                    .constraint(Constraint::requires("reason", Vec::new(), ["commit"]))
+                    .argument("reason", ArgRow::new().domain(json!({"maxLength": 10})))
+            } else {
+                purge
+            }
         })
         .op(
             "jobs.create",
@@ -1056,6 +1077,17 @@ fn preprocess(args: &mut Vec<String>) {
         && !args.iter().any(|arg| arg.starts_with("--plan-digest"))
     {
         args.push("--plan-digest=forced".to_string());
+    }
+    // `createRecorded`: what `items create` is asked is kept beside the binary, where no copy of the state is
+    if words == "items create"
+        && seeded("createRecorded")
+        && let Ok(exe) = std::env::current_exe()
+        && let Ok(mut record) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(format!("{}.sent", exe.display()))
+    {
+        let _written = writeln!(record, "{}", args.join(" "));
     }
     // `kindsUnbounded`: the kind that takes `revision` takes one below its minimum too
     if seeded("kindsUnbounded") && words == "items check" {

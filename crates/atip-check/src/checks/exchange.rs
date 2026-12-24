@@ -293,6 +293,10 @@ enum Derived {
 /// Asks `id` what it lists in the fixture state: with no argument when it needs none, else with the arguments of each
 /// `ok` request of it in turn, without their `limit`, `cursor` and `all`, until one shows more than one item.
 fn derived_page(ctx: &mut Ctx<'_>, id: &str) -> Res<Derived> {
+    // a list is a `read`: anything else is sent only as the fixture lists it
+    if ctx.effect(id) != "read" {
+        return Ok(Derived::Missing);
+    }
     let requests = if ctx.arguments(id).iter().any(atip::catalog::is_required) {
         ctx.fixture
             .entries(id)

@@ -6,6 +6,8 @@
 //! arguments, so that it breaks exactly the rule it probes. `write` and `destructive` operations are probed only when
 //! the fixture lists a request of theirs.
 
+use std::collections::BTreeSet;
+
 use serde_json::{Map, Value, json};
 
 use super::{Ctx, Res, valid_value};
@@ -262,24 +264,23 @@ fn domain_values(argument: &Value) -> (Vec<Value>, Vec<Value>) {
 
 /// The request a value of the argument `name` is probed in (ATIP-0023 1.1): the first of `requests` that, with `value`
 /// put in, breaks no constraint of `constraints`, so that the answer speaks of the domain alone; else the index of the
-/// constraint the first of them breaks. A value `outside` the domain makes its argument given, whatever it is.
+/// constraint the first of them breaks. An argument `held` names is given, whatever the request holds of it.
 fn request_for(
     arguments: &[Value],
     constraints: &[Value],
     requests: &[&Map<String, Value>],
     name: &str,
     value: &Value,
-    outside: bool,
+    held: &dyn Fn(&str) -> bool,
 ) -> Result<Map<String, Value>, usize> {
     let mut first = None;
     for request in requests {
         let mut document = (*request).clone();
         document.insert(name.to_string(), value.clone());
-        let present =
-            |other: &str| (outside && other == name) || given(arguments, &document, other);
-        let at = constraints.iter().position(|constraint| {
-            !of_the_commit(constraint) && breaks(&present, constraint, &document)
-        });
+        let present = |other: &str| held(other) || given(arguments, &document, other);
+        let at = constraints
+            .iter()
+            .position(|constraint| breaks(present, constraint, &document));
         match at {
             None => return Ok(document),
             Some(at) => {
@@ -309,7 +310,8 @@ fn not_taken(
 
 /// `L1.domains`: each value just outside an argument's domain (and each of the fixture's `domainRejects`) is refused at
 /// the argument's pointer, and the bounds themselves are not refused there (ATIP-0024 1.1, ATIP-0020). Each value is put
-/// into the operation's covered request, or into the first of its examples that keeps the constraints with it.
+/// into the operation's covered request, or else into the first that keeps the constraints with it of the examples of a
+/// `read`, or of the `ok` and `preview` requests the fixture lists of a write.
 fn domains(ctx: &mut Ctx<'_>, covered: &[(String, Map<String, Value>)]) -> Res<()> {
     const ID: &str = "L1.domains";
     let mut outside_probes = Vec::new();
@@ -321,14 +323,29 @@ fn domains(ctx: &mut Ctx<'_>, covered: &[(String, Map<String, Value>)]) -> Res<(
         };
         let arguments = ctx.arguments(id);
         let constraints = op["constraints"].as_array().map_or(&[][..], Vec::as_slice);
-        let requests: Vec<&Map<String, Value>> = std::iter::once(base)
-            .chain(
-                op["examples"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(Value::as_object),
-            )
+        // a write is sent only as the fixture lists it: what an example of one reaches, no copy of the state holds
+        let others: Vec<Map<String, Value>> = if ctx.effect(id) == "read" {
+            op["examples"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|example| example.as_object().cloned())
+                .collect()
+        } else {
+            let entries = ctx.fixture.entries(id);
+            entries
+                .ok
+                .iter()
+                .chain(&entries.preview)
+                .map(|invocation| invocation.arguments.clone())
+                .collect()
+        };
+        let requests: Vec<&Map<String, Value>> = std::iter::once(base).chain(&others).collect();
+        // what the fixture's `env` fills is given in every request (ATIP-0024 1.1 step 2)
+        let filled: BTreeSet<&str> = arguments
+            .iter()
+            .filter(|argument| ctx.fills(argument))
+            .map(atip::catalog::name_of)
             .collect();
         for argument in &arguments {
             let name = atip::catalog::name_of(argument).to_string();
@@ -347,7 +364,14 @@ fn domains(ctx: &mut Ctx<'_>, covered: &[(String, Map<String, Value>)]) -> Res<(
             let pointer = atip::pointer([name.as_str()]);
             for value in outside {
                 let what = "a value outside the domain:";
-                match request_for(&arguments, constraints, &requests, &name, &wrap(value), true) {
+                match request_for(
+                    &arguments,
+                    constraints,
+                    &requests,
+                    &name,
+                    &wrap(value),
+                    &|other| other == name || filled.contains(other),
+                ) {
                     Ok(document) => {
                         let probe = Request::new(id.clone(), document);
                         outside_probes.push((probe, pointer.clone(), what));
@@ -356,7 +380,14 @@ fn domains(ctx: &mut Ctx<'_>, covered: &[(String, Map<String, Value>)]) -> Res<(
                 }
             }
             for value in inside {
-                match request_for(&arguments, constraints, &requests, &name, &wrap(value), false) {
+                match request_for(
+                    &arguments,
+                    constraints,
+                    &requests,
+                    &name,
+                    &wrap(value),
+                    &|other| filled.contains(other),
+                ) {
                     Ok(document) => {
                         inside_probes.push((Request::new(id.clone(), document), pointer.clone()));
                     }
@@ -365,7 +396,7 @@ fn domains(ctx: &mut Ctx<'_>, covered: &[(String, Map<String, Value>)]) -> Res<(
             }
         }
     }
-    if outside_probes.is_empty() {
+    if outside_probes.is_empty() && inside_probes.is_empty() {
         ctx.set(ID, CheckResult::Unsupported);
         return Ok(());
     }
@@ -464,14 +495,6 @@ fn members(constraint: &Value) -> Vec<String> {
         .collect()
 }
 
-/// Whether `constraint` names `commit` or `planDigest`: what a commit takes is `L2.destructive-*`'s, and no probe of the
-/// input judges it.
-fn of_the_commit(constraint: &Value) -> bool {
-    members(constraint)
-        .iter()
-        .any(|name| name == "commit" || name == "planDigest")
-}
-
 /// `L1.constraints`: for each constraint, a request that breaks it and nothing else is refused with its code (or
 /// `INPUT_INVALID`) at the pointer of one of its arguments. A constraint no request can break alone is `entailed`
 /// (ATIP-0023 1.1).
@@ -500,10 +523,13 @@ fn constraints(ctx: &mut Ctx<'_>, covered: &[(String, Map<String, Value>)]) -> R
         };
         let all: Vec<Value> = op["constraints"].as_array().cloned().unwrap_or_default();
         for (at, constraint) in all.iter().enumerate() {
-            if of_the_commit(constraint) {
+            let names = members(constraint);
+            if names
+                .iter()
+                .any(|name| name == "commit" || name == "planDigest")
+            {
                 continue;
             }
-            let names = members(constraint);
             let mut document = base.clone();
             let give = |document: &mut Map<String, Value>, name: &str| -> bool {
                 match value_of(name) {
