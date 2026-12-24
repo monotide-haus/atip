@@ -508,7 +508,9 @@ fn command() -> Command {
                 .arg(reserved("commit"))
                 .arg(reserved("plan_digest"))
                 .arg(reserved("idempotency_key"))
-                .args(seeded("reasonNeedsCommit").then(|| string("reason", "Why"))),
+                .args(seeded("reasonNeedsCommit").then(|| string("reason", "Why")))
+                .args(seeded("purgePages").then(|| reserved("limit")))
+                .args(seeded("purgePages").then(|| reserved("cursor"))),
         );
     let jobs = Command::new("jobs")
         .about("Jobs: create, get")
@@ -2064,7 +2066,16 @@ fn purge(request: &atip::input::Request) -> Reply {
             }
         }
     }
-    Reply::One(Envelope::success(data, meta(Some(OPERATION)).next(step)))
+    let mut meta = meta(Some(OPERATION)).next(step);
+    // `purgePages`: a preview says how many items its page holds (ATIP-0028 1.1)
+    if seeded("purgePages") {
+        meta = meta.page(atip::Page {
+            returned: doomed.len() as u64,
+            next_cursor: None,
+            total: None,
+        });
+    }
+    Reply::One(Envelope::success(data, meta))
 }
 
 /// The record of the work `job` in `store`: `jobs` or `backups`.

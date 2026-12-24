@@ -31,7 +31,8 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
   sent, and `skipped` names the operation, the argument and the constraint.
 - **A list that needs an argument and holds one item asks for no `paged` entry (issue #275).** `L1.paging` asks it with
   the arguments of the fixture's `ok` requests, without their `limit`, `cursor` and `all`. A list of at most one item
-  leaves nothing to page; a longer one has to page.
+  leaves nothing to page; a longer one has to page. An operation that pages and is no `read` is asked with its `ok` and
+  `preview` requests alone.
 
 ## TypeScript 0.17.2 (2026-12-24)
 

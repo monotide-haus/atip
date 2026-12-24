@@ -6,8 +6,6 @@
 //! arguments, so that it breaks exactly the rule it probes. `write` and `destructive` operations are probed only when
 //! the fixture lists a request of theirs.
 
-use std::collections::BTreeSet;
-
 use serde_json::{Map, Value, json};
 
 use super::{Ctx, Res, valid_value};
@@ -264,20 +262,22 @@ fn domain_values(argument: &Value) -> (Vec<Value>, Vec<Value>) {
 
 /// The request a value of the argument `name` is probed in (ATIP-0023 1.1): the first of `requests` that, with `value`
 /// put in, breaks no constraint of `constraints`, so that the answer speaks of the domain alone; else the index of the
-/// constraint the first of them breaks. An argument `held` names is given, whatever the request holds of it.
+/// constraint the first of them breaks. A value `outside` the domain makes its argument given, whatever it is. What the
+/// fixture's `env` fills is not given (ATIP-0034 3.2 step 4), so a request is judged by what it holds.
 fn request_for(
     arguments: &[Value],
     constraints: &[Value],
     requests: &[&Map<String, Value>],
     name: &str,
     value: &Value,
-    held: &dyn Fn(&str) -> bool,
+    outside: bool,
 ) -> Result<Map<String, Value>, usize> {
     let mut first = None;
     for request in requests {
         let mut document = (*request).clone();
         document.insert(name.to_string(), value.clone());
-        let present = |other: &str| held(other) || given(arguments, &document, other);
+        let present =
+            |other: &str| (outside && other == name) || given(arguments, &document, other);
         let at = constraints
             .iter()
             .position(|constraint| breaks(present, constraint, &document));
@@ -341,12 +341,6 @@ fn domains(ctx: &mut Ctx<'_>, covered: &[(String, Map<String, Value>)]) -> Res<(
                 .collect()
         };
         let requests: Vec<&Map<String, Value>> = std::iter::once(base).chain(&others).collect();
-        // what the fixture's `env` fills is given in every request (ATIP-0024 1.1 step 2)
-        let filled: BTreeSet<&str> = arguments
-            .iter()
-            .filter(|argument| ctx.fills(argument))
-            .map(atip::catalog::name_of)
-            .collect();
         for argument in &arguments {
             let name = atip::catalog::name_of(argument).to_string();
             if name == "fields" || name == "cursor" || name == "planDigest" || name == "commit" {
@@ -370,7 +364,7 @@ fn domains(ctx: &mut Ctx<'_>, covered: &[(String, Map<String, Value>)]) -> Res<(
                     &requests,
                     &name,
                     &wrap(value),
-                    &|other| other == name || filled.contains(other),
+                    true,
                 ) {
                     Ok(document) => {
                         let probe = Request::new(id.clone(), document);
@@ -386,7 +380,7 @@ fn domains(ctx: &mut Ctx<'_>, covered: &[(String, Map<String, Value>)]) -> Res<(
                     &requests,
                     &name,
                     &wrap(value),
-                    &|other| filled.contains(other),
+                    false,
                 ) {
                     Ok(document) => {
                         inside_probes.push((Request::new(id.clone(), document), pointer.clone()));

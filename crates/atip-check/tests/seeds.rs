@@ -576,6 +576,16 @@ fn a_list_that_needs_an_argument_is_paged_through_its_ok_requests() {
     assert_eq!(check["result"], "unprovided", "{check}");
 }
 
+/// What is no `read` is asked for its page with the requests the fixture lists of it: a preview of one item leaves
+/// nothing to page.
+#[test]
+fn a_destructive_operation_that_pages_is_asked_with_its_listed_preview() {
+    let (check, _) = check_with(&["purgePages"], |_| {}, "L1.paging");
+    assert_eq!(check["result"], "pass", "{check}");
+    let nothing = "items.purge: lists 1 item(s) in the fixture state, nothing to page";
+    assert!(skipped(&check).iter().any(|line| line == nothing), "{check}");
+}
+
 /// Notes under `.git/` lie in a repository (ATIP-0041 1.6). Where the fixture makes none, nothing can be remembered and
 /// the probes of the memory are `unprovided`; where it makes one, the tool is held to what it remembers.
 #[test]

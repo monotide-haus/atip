@@ -290,18 +290,20 @@ enum Derived {
     Missing,
 }
 
-/// Asks `id` what it lists in the fixture state: with no argument when it needs none, else with the arguments of each
-/// `ok` request of it in turn, without their `limit`, `cursor` and `all`, until one shows more than one item.
+/// Asks `id` what it lists in the fixture state: a `read` that needs no argument with none, anything else with the
+/// arguments of each `ok` and `preview` request of it in turn, without their `limit`, `cursor` and `all`, until one shows
+/// more than one item. So what is no `read` is sent only as the fixture lists it.
 fn derived_page(ctx: &mut Ctx<'_>, id: &str) -> Res<Derived> {
-    // a list is a `read`: anything else is sent only as the fixture lists it
-    if ctx.effect(id) != "read" {
-        return Ok(Derived::Missing);
-    }
-    let requests = if ctx.arguments(id).iter().any(atip::catalog::is_required) {
-        ctx.fixture
-            .entries(id)
+    let bare =
+        ctx.effect(id) == "read" && !ctx.arguments(id).iter().any(atip::catalog::is_required);
+    let requests = if bare {
+        vec![Map::new()]
+    } else {
+        let entries = ctx.fixture.entries(id);
+        entries
             .ok
             .iter()
+            .chain(&entries.preview)
             .map(|invocation| {
                 let mut arguments = invocation.arguments.clone();
                 for paging in ["limit", "cursor", "all"] {
@@ -310,8 +312,6 @@ fn derived_page(ctx: &mut Ctx<'_>, id: &str) -> Res<Derived> {
                 arguments
             })
             .collect()
-    } else {
-        vec![Map::new()]
     };
     let mut most = None;
     for arguments in requests {
