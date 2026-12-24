@@ -57,7 +57,14 @@ const nameOf = (ref: ContractRef): string => {
 }
 
 /** The contract's own unions are closed: their unknown values are the client's to read (ATIP-0005 1.1). */
-const scopeOf = (home: string): Scope => ({ resolve: resolveIn(home), components: {}, answer: false, selected: () => {} })
+const scopeOf = (home: string): Scope => ({
+  resolve: resolveIn(home),
+  components: {},
+  answer: true,
+  unlisted: false,
+  optional: () => {},
+  selected: () => {},
+})
 
 /** A `$ref` of the file `home`: `#/$defs/<name>`, or a published `$id`. A scalar stands where it is used. */
 function resolveIn(home: string): (reference: string) => string {

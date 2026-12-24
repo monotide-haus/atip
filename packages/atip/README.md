@@ -8,7 +8,7 @@ registries and the OpenAPI 3.2.1 document from those declarations, and serves th
 the CLI (`runCli`, `acme members list`), HTTP (`fetchHandler`, `GET /v1/members`) and MCP (`mcpHandler`, three tools
 named by effect: `read`, `write`, `destructive`) bindings.
 
-Version 0.17.1 is the current release. Version 0.3.0 cut over from `atip/1` to `atip/2`; no `atip/1` API remains in the
+Version 0.17.2 is the current release. Version 0.3.0 cut over from `atip/1` to `atip/2`; no `atip/1` API remains in the
 package. Tools on `atip/1` stay on `@monotide/atip` 0.1.
 
 ## Install
@@ -875,7 +875,8 @@ else
 
 - **Names.** The operation id with each kebab-case word in camel case: `work-items.get` is `client.workItems.get`. The
   arguments are one object with the names of the input document, and the client puts each into the path, the query string,
-  a header or the body (ATIP-0037 3).
+  a header or the body (ATIP-0037 3). An argument that may be left out also takes `undefined`, at any depth, and is then
+  not sent. Answer types stay exact: a member they may lack is never `undefined`.
 - **Failures.** A call never rejects. `error.code` is a code of the operation or a core code, in capitals, or one of the
   client's own, in small letters:
 

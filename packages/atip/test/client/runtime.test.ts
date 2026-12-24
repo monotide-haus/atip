@@ -61,6 +61,46 @@ describe("paths", () => {
   });
 });
 
+test("a member that is undefined is in no query, header or body", async () => {
+  const { calls, fetch } = recorder();
+  const client = clientOf({ fetch });
+  await client.members.update({
+    id: "7",
+    name: undefined,
+    idempotencyKey: undefined,
+    fields: undefined,
+    items: [{ role: "a", note: undefined }],
+  });
+  await client.members.purge({
+    team: "core",
+    commit: undefined,
+    planDigest: undefined,
+    limit: undefined,
+    cursor: undefined,
+    all: undefined,
+  });
+  // a read with no body member left is no QUERY
+  await client.members.get({ id: "7", team: undefined });
+  expect(calls).toEqual([
+    {
+      url: "https://acme.example/api/v1/members/7",
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: '{"items":[{"role":"a"}]}',
+    },
+    {
+      url: "https://acme.example/api/v1/members/purge",
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: '{"team":"core"}',
+    },
+    { url: "https://acme.example/api/v1/members/7", method: "GET", headers: {} },
+  ]);
+  // without a key a repeat of a write is not safe
+  const answer = await clientOf({ fetch: down }).members.create({ idempotencyKey: undefined });
+  expect(answer.error.retryable).toBe(false);
+});
+
 describe("headers", () => {
   test("a function is called before each request, so a renewed token is used", async () => {
     const { calls, fetch } = recorder();

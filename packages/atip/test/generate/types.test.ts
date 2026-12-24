@@ -140,6 +140,7 @@ export const previewThenCommit = async () => {
   if (plan.ok && plan.data.planDigest !== undefined)
     await client.members.purge({ ...purge, commit: true, planDigest: plan.data.planDigest });
   await client.members.purge({ ...purge, commit: false });
+  await client.members.purge({ ...purge, commit: undefined, planDigest: undefined });
   // @ts-expect-error commit: true only together with a planDigest
   await client.members.purge({ team: "core", before: "2026-01-01", commit: true });
   // @ts-expect-error a planDigest only together with commit: true
@@ -166,9 +167,11 @@ test("where the plan is remembered, a commit goes without its digest", async () 
   const caller = `
 import type { Client } from "./client.ts";
 declare const client: Client;
+declare const digest: string | undefined;
 
 export const commits = async () => {
   await client.members.purge({ team: "core", before: "2026-01-01", commit: true });
+  await client.members.purge({ team: "core", before: "2026-01-01", commit: true, planDigest: digest });
   // @ts-expect-error a planDigest only together with commit: true
   await client.members.purge({ team: "core", before: "2026-01-01", planDigest: "sha256:0" });
 };
@@ -297,7 +300,7 @@ const SHAPES = catalogOf(
 
 const READER = `
 import type { Json } from "@monotide/atip/client";
-import { createClient, type ShapesReadShapes } from "./client.ts";
+import { createClient, type ShapesReadNode, type ShapesReadShapes } from "./client.ts";
 
 export const read = (shapes: ShapesReadShapes) => {
   shapes.origin satisfies { readonly kind: "gold" } | { readonly kind: "silver"; readonly since: 2024 };
@@ -333,16 +336,80 @@ export const read = (shapes: ShapesReadShapes) => {
 
 const client = createClient({ baseUrl: "https://written.test" });
 
+declare const maybe: string | undefined;
+
 export const optionalMember = async () => {
   await client.shapes.read();
   await client.shapes.read({ note: "a" });
-  // @ts-expect-error an optional member is left out, not given as undefined
-  await client.shapes.read({ note: undefined });
+  await client.shapes.read({ note: maybe });
 };
+
+// @ts-expect-error an answer's optional member is left out, never undefined
+export const answered: ShapesReadNode = { name: "a", children: undefined };
 `;
 
 test("each shape of the served schemas has its type", () => {
   const checked = typeCheck({ "client.ts": clientSource(SHAPES), "reader.ts": READER });
+  expect(checked.errors).toEqual([]);
+  expect(checked.exit).toBe(0);
+}, 60_000);
+
+const thing = (name: string) => ({ $ref: `#/components/schemas/things.put.${name}` });
+
+/** `Item` is of an input and an answer, `Box` names it and `Label` is of an input alone. */
+const THINGS = catalogOf(
+  {
+    "things.put": {
+      input: {
+        type: "object",
+        additionalProperties: false,
+        required: ["items"],
+        properties: {
+          items: { type: "array", items: thing("Item") },
+          box: thing("Box"),
+          label: thing("Label"),
+        },
+      },
+      data: {
+        type: "object",
+        required: ["box", "item"],
+        properties: { box: thing("Box"), item: thing("Item") },
+      },
+    },
+  },
+  {
+    "things.put.Item": {
+      type: "object",
+      required: ["name"],
+      properties: { name: { type: "string" }, note: { type: "string" } },
+    },
+    "things.put.Box": { type: "object", required: ["item"], properties: { item: thing("Item") } },
+    "things.put.Label": { type: "object", properties: { text: { type: "string" } } },
+  },
+);
+
+const PUTTER = `
+import { createClient, type ThingsPutItem } from "./client.ts";
+
+const client = createClient({ baseUrl: "https://written.test" });
+declare const maybe: string | undefined;
+
+export const put = async () => {
+  await client.things.put({ items: [{ name: "a", note: maybe }], label: { text: maybe } });
+  await client.things.put({ items: [], box: { item: { name: "a", note: maybe } }, label: undefined });
+  const answer = await client.things.put({ items: [] });
+  // what was answered is given back as it came
+  if (answer.ok) await client.things.put({ items: [answer.data.item], box: answer.data.box });
+  // @ts-expect-error a required member takes no undefined
+  await client.things.put({ items: undefined });
+};
+
+// @ts-expect-error an answer's optional member is left out, never undefined
+export const answered: ThingsPutItem = { name: "a", note: undefined };
+`;
+
+test("an input takes undefined for a member it may leave out, at any depth, and an answer does not", () => {
+  const checked = typeCheck({ "client.ts": clientSource(THINGS), "putter.ts": PUTTER });
   expect(checked.errors).toEqual([]);
   expect(checked.exit).toBe(0);
 }, 60_000);
