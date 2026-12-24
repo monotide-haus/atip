@@ -400,6 +400,59 @@ fn reserved(name: &'static str) -> Arg {
     }
 }
 
+/// Seeded `kinds`, `items check` takes a kind, and each of these arguments with one kind alone.
+const KINDS: [(&str, &str); 3] = [
+    ("project", "slot"),
+    ("scene", "take"),
+    ("asset", "revision"),
+];
+
+fn check_command() -> Command {
+    let check = Command::new("check")
+        .about("Check that items carry their data")
+        .arg(string("tag", "Check only the items with this tag"));
+    if !seeded("kinds") {
+        return check;
+    }
+    let mut check = check
+        .arg(string("kind", "What the items belong to").value_parser(KINDS.map(|(kind, _)| kind)));
+    for (_, argument) in KINDS {
+        check =
+            check.arg(string(argument, "A number of one kind").value_parser(value_parser!(u64)));
+    }
+    check
+}
+
+/// `items.check`, with the constraints and examples of its kinds when seeded `kinds` (ATIP-0023 1.1): each argument of
+/// [`KINDS`] is forbidden with the other kinds, and has an example of its own, which `kindsNoExample` drops for the last.
+fn check_op() -> Op {
+    let mut check = Op::read()
+        .on(On::Collection)
+        .errors(["UNVERIFIABLE"])
+        .report("CheckReport")
+        .schema(
+            "CheckReport",
+            object(&["checked"], json!({"checked": {"type": "integer"}})),
+        );
+    if !seeded("kinds") {
+        return check.example(json!({}));
+    }
+    for (kind, argument) in KINDS {
+        let others = KINDS
+            .iter()
+            .filter(|(other, _)| *other != kind)
+            .map(|(other, _)| json!(other))
+            .collect();
+        check = check
+            .constraint(Constraint::forbids("kind", others, [argument]))
+            .argument(argument, ArgRow::new().domain(json!({"minimum": 0})));
+        if !(seeded("kindsNoExample") && argument == "revision") {
+            check = check.example(json!({"kind": kind, argument: 0}));
+        }
+    }
+    check
+}
+
 fn command() -> Command {
     let items = Command::new("items")
         .about("Items: list, get, create, purge")
@@ -444,11 +497,7 @@ fn command() -> Command {
                 .arg(reserved("dry_run"))
                 .arg(reserved("idempotency_key")),
         )
-        .subcommand(
-            Command::new("check")
-                .about("Check that items carry their data")
-                .arg(string("tag", "Check only the items with this tag")),
-        )
+        .subcommand(check_command())
         .subcommand(
             Command::new("purge")
                 .about("Delete the items below a size, after a preview")
@@ -458,7 +507,10 @@ fn command() -> Command {
                 )
                 .arg(reserved("commit"))
                 .arg(reserved("plan_digest"))
-                .arg(reserved("idempotency_key")),
+                .arg(reserved("idempotency_key"))
+                .args(seeded("reasonNeedsCommit").then(|| string("reason", "Why")))
+                .args(seeded("purgePages").then(|| reserved("limit")))
+                .args(seeded("purgePages").then(|| reserved("cursor"))),
         );
     let jobs = Command::new("jobs")
         .about("Jobs: create, get")
@@ -584,6 +636,18 @@ fn table() -> Table {
     } else {
         json!({"tag": ["red"]})
     };
+    // `noteBarsSize`: `size` is not taken with a `note`, and the declared example is one no fixture lists
+    let (create_constraint, create_example) = if seeded("noteBarsSize") {
+        (
+            Constraint::forbids("note", Vec::new(), ["size"]),
+            json!({"name": "unlisted", "size": 3}),
+        )
+    } else {
+        (
+            Constraint::at_most_one(["note", "quiet"]),
+            json!({"name": "gamma", "size": 3}),
+        )
+    };
     Table::new(TOOL, VERSION, Level::L2)
         .errors(ERRORS)
         .warnings(WARNINGS)
@@ -603,15 +667,16 @@ fn table() -> Table {
                 .schema("Status", object(&["items"], json!({"items": {"type": "integer"}})))
                 .example(json!({})),
         )
-        .op(
-            "items.list",
-            Op::read()
+        .op("items.list", {
+            // `tagRequired`: the list needs an argument, so it cannot be asked for with none
+            let required = seeded("tagRequired");
+            let list = Op::read()
                 .report_with_fields("ItemList", item_fields())
                 .schema("ItemList", object(&["items"], json!({"items": {"type": "array", "items": {"$ref": "#/schemas/Item"}}})))
-                .argument("tag", ArgRow::new().domain(tag_domain.clone()))
-                .example(json!({}))
-                .example(list_example),
-        )
+                .argument("tag", ArgRow::new().domain(tag_domain.clone()).required(required));
+            let list = if required { list } else { list.example(json!({})) };
+            list.example(list_example)
+        })
         .op(
             "items.get",
             Op::read()
@@ -629,7 +694,7 @@ fn table() -> Table {
                 .batch_report("CreateBatch", "--input holds a batch")
                 .schema("CreateBatch", json!({"allOf": [{"$ref": format!("{}batch-report.schema.json", atip::schema::ID_BASE)}, {"type": "object", "properties": {"items": {"type": "array", "items": {"type": "object", "properties": {"data": {"$ref": "#/schemas/CreateReport"}}}}}}]}))
                 .batch(5)
-                .constraint(Constraint::at_most_one(["note", "quiet"]))
+                .constraint(create_constraint)
                 .validator(
                     Validator { arguments: vec!["name".into()], code: "NAME_INVALID".into(), description: "The name is not reserved".into(), extensions: Default::default() },
                     vec![json!({"name": "reserved"})],
@@ -637,17 +702,9 @@ fn table() -> Table {
                 .argument("name", ArgRow::new().required(true).domain(name_domain.clone()))
                 .argument("size", ArgRow::new().domain(json!({"minimum": 0, "maximum": 100})))
                 .argument("tag", ArgRow::new().domain(tag_domain))
-                .example(json!({"name": "gamma", "size": 3})),
+                .example(create_example),
         )
-        .op(
-            "items.check",
-            Op::read()
-                .on(On::Collection)
-                .errors(["UNVERIFIABLE"])
-                .report("CheckReport")
-                .schema("CheckReport", object(&["checked"], json!({"checked": {"type": "integer"}})))
-                .example(json!({})),
-        )
+        .op("items.check", check_op())
         .op("items.purge", {
             let purge = Op::destructive(Idempotency::ReplaySafe)
                 .on(On::Collection)
@@ -660,10 +717,18 @@ fn table() -> Table {
             } else {
                 purge.constraint(atip::plan::commit_constraints()[0].clone())
             };
-            purge
+            let purge = purge
                 .constraint(atip::plan::commit_constraints()[1].clone())
                 .argument("below", ArgRow::new().required(true).domain(json!({"maximum": 100})))
-                .example(json!({"below": 10}))
+                .example(json!({"below": 10}));
+            // `reasonNeedsCommit`: a reason is taken by a commit alone
+            if seeded("reasonNeedsCommit") {
+                purge
+                    .constraint(Constraint::requires("reason", Vec::new(), ["commit"]))
+                    .argument("reason", ArgRow::new().domain(json!({"maxLength": 10})))
+            } else {
+                purge
+            }
         })
         .op(
             "jobs.create",
@@ -1014,6 +1079,30 @@ fn preprocess(args: &mut Vec<String>) {
         && !args.iter().any(|arg| arg.starts_with("--plan-digest"))
     {
         args.push("--plan-digest=forced".to_string());
+    }
+    // `createRecorded`: what `items create` is asked is kept beside the binary, where no copy of the state is
+    if words == "items create"
+        && seeded("createRecorded")
+        && let Ok(exe) = std::env::current_exe()
+        && let Ok(mut record) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(format!("{}.sent", exe.display()))
+    {
+        let _written = writeln!(record, "{}", args.join(" "));
+    }
+    // `kindsUnbounded`: the kind that takes `revision` takes one below its minimum too
+    if seeded("kindsUnbounded") && words == "items check" {
+        rewrite_input(args, |document| {
+            if document.get("kind") == Some(&json!("asset"))
+                && document
+                    .get("revision")
+                    .and_then(Value::as_i64)
+                    .is_some_and(|revision| revision < 0)
+            {
+                document.insert("revision".into(), json!(0));
+            }
+        });
     }
     if seeded("switchValueAccepted") && words == "items check" {
         for arg in args.iter_mut().filter(|arg| *arg == "--json=true") {
@@ -1555,7 +1644,8 @@ fn items_list(request: &atip::input::Request) -> Reply {
     let mut data = json!({"items": page});
     let mut meta = meta(Some(OPERATION));
     let mut next_cursor = None;
-    if offset + page_len(&data) < total {
+    // `noNextCursor`: a page that is not the last says nothing of the next one
+    if offset + page_len(&data) < total && !seeded("noNextCursor") {
         let position = (offset + page_len(&data)).to_string();
         let cursor = if seeded("cursorIgnoresArgs") {
             format!("o{position}")
@@ -1976,7 +2066,16 @@ fn purge(request: &atip::input::Request) -> Reply {
             }
         }
     }
-    Reply::One(Envelope::success(data, meta(Some(OPERATION)).next(step)))
+    let mut meta = meta(Some(OPERATION)).next(step);
+    // `purgePages`: a preview says how many items its page holds (ATIP-0028 1.1)
+    if seeded("purgePages") {
+        meta = meta.page(atip::Page {
+            returned: doomed.len() as u64,
+            next_cursor: None,
+            total: None,
+        });
+    }
+    Reply::One(Envelope::success(data, meta))
 }
 
 /// The record of the work `job` in `store`: `jobs` or `backups`.

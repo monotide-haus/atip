@@ -170,8 +170,8 @@ fn changed(arguments: &[Value], given: &Map<String, Value>) -> Option<(String, V
 
 /// `L1.paging`: a paged request with `limit: 1` returns at most one item and a next-page step that returns the next one,
 /// and its cursor with other arguments is refused with `CURSOR_INVALID` at `/cursor` (ATIP-0028 1). An operation the
-/// fixture lists no paged request of, and that needs no argument, is asked with none: what it lists then pages unless
-/// it is at most one item, which leaves nothing to page in the fixture state.
+/// fixture lists no paged request of is asked for its list ([`derived_page`]): what it lists then pages unless it is at
+/// most one item, which leaves nothing to page in the fixture state.
 fn paging(ctx: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L1.paging";
     let paged = operations_where(ctx, |_, arguments| takes(arguments, "cursor"));
@@ -282,29 +282,50 @@ fn paging(ctx: &mut Ctx<'_>) -> Res<()> {
 
 /// What a paged operation without a fixture entry gives the paging check.
 enum Derived {
-    /// The request with no argument, which lists more than one item.
+    /// The arguments of a request that lists more than one item, or has a next page.
     Request(Map<String, Value>),
-    /// The request with no argument lists this many items: nothing to page.
+    /// No request asked lists more than this many items, and none has a next page: nothing to page.
     Nothing(u64),
-    /// The operation needs an argument, or its answer shows nothing: the fixture has to name a request.
+    /// No request to ask, or none answered a page: the fixture has to name a paged request.
     Missing,
 }
 
-/// Asks `id` with no argument when it needs none, to page what it lists in the fixture state.
+/// Asks `id` what it lists in the fixture state: a `read` that needs no argument with none, anything else with the
+/// arguments of each `ok` and `preview` request of it in turn, without their `limit`, `cursor` and `all`, until one shows
+/// more than one item. So what is no `read` is sent only as the fixture lists it.
 fn derived_page(ctx: &mut Ctx<'_>, id: &str) -> Res<Derived> {
-    if ctx.arguments(id).iter().any(atip::catalog::is_required) {
-        return Ok(Derived::Missing);
-    }
-    let listed = ctx.send(&Request::new(id.to_string(), Map::new()))?;
-    let page = &listed.meta()["page"];
-    let Some(returned) = page["returned"].as_u64().filter(|_| listed.succeeded()) else {
-        return Ok(Derived::Missing);
-    };
-    Ok(if page["nextCursor"].is_string() || returned > 1 {
-        Derived::Request(Map::new())
+    let bare =
+        ctx.effect(id) == "read" && !ctx.arguments(id).iter().any(atip::catalog::is_required);
+    let requests = if bare {
+        vec![Map::new()]
     } else {
-        Derived::Nothing(returned)
-    })
+        let entries = ctx.fixture.entries(id);
+        entries
+            .ok
+            .iter()
+            .chain(&entries.preview)
+            .map(|invocation| {
+                let mut arguments = invocation.arguments.clone();
+                for paging in ["limit", "cursor", "all"] {
+                    arguments.remove(paging);
+                }
+                arguments
+            })
+            .collect()
+    };
+    let mut most = None;
+    for arguments in requests {
+        let listed = ctx.send(&Request::new(id.to_string(), arguments.clone()))?;
+        let page = &listed.meta()["page"];
+        let Some(returned) = page["returned"].as_u64().filter(|_| listed.succeeded()) else {
+            continue;
+        };
+        if page["nextCursor"].is_string() || returned > 1 {
+            return Ok(Derived::Request(arguments));
+        }
+        most = most.max(Some(returned));
+    }
+    Ok(most.map_or(Derived::Missing, Derived::Nothing))
 }
 
 /// `L1.fields`: a selection keeps its paths and the declared `keep` (`meta.fields`), every selected member the

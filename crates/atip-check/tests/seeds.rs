@@ -460,6 +460,135 @@ fn a_refused_schema_request_is_held_to_a_2_1_declared_without_plan_memory() {
     assert_eq!(judged(&["fillsKeys", "schemaEarlierMinor"]), ["fail"; 3]);
 }
 
+/// The check `id` of a deep L2 CLI run of the fake with `seeds`, its fixture as `change` leaves it, and what the fake
+/// kept beside its binary (`createRecorded`).
+fn check_with(seeds: &[&str], change: impl FnOnce(&mut Value), id: &str) -> (Value, String) {
+    let dir = scratch();
+    let bin = seeded_fake(dir.path(), seeds);
+    let text = std::fs::read_to_string(fixture()).expect("the fixture of the fake tool");
+    let mut made: Value = serde_json::from_str(&text).expect("a fixture is JSON");
+    change(&mut made);
+    let path = dir.path().join("fixture.json");
+    std::fs::write(&path, made.to_string()).expect("write the fixture");
+    let check = check_deep_with(dir.path(), &bin, &path, "L2", "cli").check(id);
+    let sent = std::fs::read_to_string(format!("{}.sent", bin.display())).unwrap_or_default();
+    (check, sent)
+}
+
+/// The probes a check names as not sent.
+fn skipped(check: &Value) -> Vec<String> {
+    check["skipped"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|line| line.as_str().map(str::to_string))
+        .collect()
+}
+
+/// A write is sent only as the fixture lists it: where the listed request breaks a constraint with a probed argument,
+/// the declared example, which does not, is not sent, and the probe is named.
+#[test]
+fn a_write_is_never_sent_as_an_example_the_fixture_does_not_list() {
+    let change = |made: &mut Value| {
+        made["operations"]["items.create"] = json!({"ok": [{
+            "operation": "items.create",
+            "arguments": {"name": "gamma", "tag": ["red"], "note": "kept"}
+        }]});
+    };
+    let (check, sent) = check_with(&["noteBarsSize", "createRecorded"], change, "L1.domains");
+    assert!(sent.contains("gamma"), "{sent}");
+    assert!(!sent.contains("unlisted"), "{sent}");
+    assert_eq!(check["result"], "pass", "{check}");
+    assert_eq!(
+        skipped(&check),
+        ["a value outside the domain:", "a bound of the domain:"].map(|what| format!(
+            "{what} items.create size: every request with it breaks a constraint, the first items.create constraint 0"
+        ))
+    );
+}
+
+/// A constraint on `commit` counts too when a probe is made: what a commit alone takes is not put into a preview.
+#[test]
+fn a_domain_probe_keeps_a_constraint_on_commit() {
+    let (check, _) = check_with(&["reasonNeedsCommit"], |_| {}, "L1.domains");
+    assert_eq!(check["result"], "pass", "{check}");
+    assert_eq!(
+        skipped(&check),
+        [
+            "a value outside the domain: items.purge reason: every request with it breaks a constraint, the first items.purge constraint 2"
+        ]
+    );
+}
+
+/// An argument may belong to one kind alone, forbidden with the others (ATIP-0023 1.1): its domain is probed in a request
+/// that keeps the constraints, and where no request of the operation does, the probe is named and not sent.
+#[test]
+fn a_domain_is_probed_in_a_request_that_keeps_the_constraints() {
+    let judged = |seeds: &[&str]| {
+        let change = |made: &mut Value| {
+            made["operations"]["items.check"]["ok"] =
+                json!([{"operation": "items.check", "arguments": {"kind": "project"}}]);
+        };
+        let (check, _) = check_with(seeds, change, "L1.domains");
+        (check["result"].clone(), skipped(&check))
+    };
+    assert_eq!(judged(&["kinds"]), (json!("pass"), vec![]));
+    assert_eq!(judged(&["kinds", "kindsUnbounded"]).0, "fail");
+    let (result, skipped) = judged(&["kinds", "kindsNoExample"]);
+    assert_eq!(result, "pass", "{skipped:?}");
+    assert_eq!(
+        skipped,
+        ["a value outside the domain:", "a bound of the domain:"].map(|what| format!(
+            "{what} items.check revision: every request with it breaks a constraint, the first items.check constraint 2"
+        ))
+    );
+}
+
+/// A list that needs an argument is asked for with those of its `ok` requests: one item leaves nothing to page, a longer
+/// list in any of them has to page, whatever `limit` the request gives, and with no `ok` request the fixture has to name
+/// a paged one (ATIP-0028 1).
+#[test]
+fn a_list_that_needs_an_argument_is_paged_through_its_ok_requests() {
+    let paging = |seeds: &[&str], ok: Value| {
+        let change = |made: &mut Value| {
+            // `beta` carries both tags, so that one of them lists two items
+            made["setup"][1]["arguments"]["tag"] = json!(["blue", "red"]);
+            made["operations"]["items.list"] = json!({"ok": ok});
+        };
+        check_with(seeds, change, "L1.paging").0
+    };
+    let list = |arguments: Value| json!({"operation": "items.list", "arguments": arguments});
+    let one = list(json!({"tag": ["blue"]}));
+    let check = paging(&["tagRequired"], json!([one]));
+    assert_eq!(check["result"], "pass", "{check}");
+    assert!(
+        check["skipped"]
+            .as_array()
+            .is_some_and(|skipped| skipped.contains(&json!(
+                "items.list: lists 1 item(s) in the fixture state, nothing to page"
+            ))),
+        "{check}"
+    );
+    let two = list(json!({"tag": ["red"], "limit": 1}));
+    let check = paging(&["tagRequired", "noNextCursor"], json!([one, two]));
+    assert_eq!(check["result"], "fail", "{check}");
+    let check = paging(&["tagRequired"], json!([]));
+    assert_eq!(check["result"], "unprovided", "{check}");
+}
+
+/// What is no `read` is asked for its page with the requests the fixture lists of it: a preview of one item leaves
+/// nothing to page.
+#[test]
+fn a_destructive_operation_that_pages_is_asked_with_its_listed_preview() {
+    let (check, _) = check_with(&["purgePages"], |_| {}, "L1.paging");
+    assert_eq!(check["result"], "pass", "{check}");
+    let nothing = "items.purge: lists 1 item(s) in the fixture state, nothing to page";
+    assert!(
+        skipped(&check).iter().any(|line| line == nothing),
+        "{check}"
+    );
+}
+
 /// Notes under `.git/` lie in a repository (ATIP-0041 1.6). Where the fixture makes none, nothing can be remembered and
 /// the probes of the memory are `unprovided`; where it makes one, the tool is held to what it remembers.
 #[test]

@@ -87,7 +87,9 @@ one party and another, and its `directory` must lie in the directory the tool ru
 server over stdio), and per operation in `operations`: the requests that succeed
 (`ok`), page (`paged`), preview (`preview`) or leave a required value out (`missingValue`), field selections
 (`fields`), values outside a pattern (`domainRejects`), `allowedEffects`, `batchFailsAt`, `async`, the requests of a
-check whose scope holds nothing (`emptyScope`) and the batches of keyed documents sent twice (`keyedBatches`). An
+check whose scope holds nothing (`emptyScope`) and the batches of keyed documents sent twice (`keyedBatches`). A
+`paged` entry is needed only where the checker finds no page itself: it asks a `read` that needs no argument with none,
+and anything else with those of its `ok` and `preview` requests. An
 operation that takes `idempotencyKey` lists a second `ok` request when every argument has a `pattern`:
 `L2.idempotency-key` sends it with the key of the first. A tool that keeps its keys in a database file lists that file in
 `keyStore`: a request refused after its key was reserved frees the key again, which may change the file's bytes, and

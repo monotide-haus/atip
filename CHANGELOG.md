@@ -21,6 +21,19 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
 
+## Checker atip-check 0.19.2 (2026-12-24)
+
+- **A value probed against its domain no longer breaks a constraint (issue #274).** `L1.domains` put it into one request,
+  so an argument the constraints forbid there failed a tool that answered `CONSTRAINT`, and a value outside the domain
+  passed a tool that only held the constraint. The value now goes into the covered request, or else into the first that
+  keeps the constraints with it, those on `commit` and `planDigest` included: an example of a `read`, or an `ok` or
+  `preview` request the fixture lists of a write. A write is never sent as an example. Where none does, the value is not
+  sent, and `skipped` names the operation, the argument and the constraint.
+- **A list that needs an argument and holds one item asks for no `paged` entry (issue #275).** `L1.paging` asks it with
+  the arguments of the fixture's `ok` requests, without their `limit`, `cursor` and `all`. A list of at most one item
+  leaves nothing to page; a longer one has to page. An operation that pages and is no `read` is asked with its `ok` and
+  `preview` requests alone.
+
 ## TypeScript 0.17.2 (2026-12-24)
 
 - **A generated client takes `undefined` for an argument that may be left out**, at any depth, so a caller under

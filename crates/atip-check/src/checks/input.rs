@@ -260,23 +260,96 @@ fn domain_values(argument: &Value) -> (Vec<Value>, Vec<Value>) {
     (outside, inside)
 }
 
+/// The request a value of the argument `name` is probed in (ATIP-0023 1.1): the first of `requests` that, with `value`
+/// put in, breaks no constraint of `constraints`, so that the answer speaks of the domain alone; else the index of the
+/// constraint the first of them breaks. A value `outside` the domain makes its argument given, whatever it is. What the
+/// fixture's `env` fills is not given (ATIP-0034 3.2 step 4), so a request is judged by what it holds.
+fn request_for(
+    arguments: &[Value],
+    constraints: &[Value],
+    requests: &[&Map<String, Value>],
+    name: &str,
+    value: &Value,
+    outside: bool,
+) -> Result<Map<String, Value>, usize> {
+    let mut first = None;
+    for request in requests {
+        let mut document = (*request).clone();
+        document.insert(name.to_string(), value.clone());
+        let present =
+            |other: &str| (outside && other == name) || given(arguments, &document, other);
+        let at = constraints
+            .iter()
+            .position(|constraint| breaks(present, constraint, &document));
+        match at {
+            None => return Ok(document),
+            Some(at) => {
+                first.get_or_insert(at);
+            }
+        }
+    }
+    Err(first.unwrap_or_default())
+}
+
+/// Notes under `id` a probe `what` of the argument `name` that no request takes without breaking a constraint.
+fn not_taken(
+    ctx: &mut Ctx<'_>,
+    id: &'static str,
+    what: &str,
+    operation: &str,
+    name: &str,
+    at: usize,
+) {
+    ctx.skip(
+        id,
+        format!(
+            "{what} {operation} {name}: every request with it breaks a constraint, the first {operation} constraint {at}"
+        ),
+    );
+}
+
 /// `L1.domains`: each value just outside an argument's domain (and each of the fixture's `domainRejects`) is refused at
-/// the argument's pointer, and the bounds themselves are not refused there (ATIP-0024 1.1, ATIP-0020).
+/// the argument's pointer, and the bounds themselves are not refused there (ATIP-0024 1.1, ATIP-0020). Each value is put
+/// into the operation's covered request, or else into the first that keeps the constraints with it of the examples of a
+/// `read`, or of the `ok` and `preview` requests the fixture lists of a write.
 fn domains(ctx: &mut Ctx<'_>, covered: &[(String, Map<String, Value>)]) -> Res<()> {
     const ID: &str = "L1.domains";
     let mut outside_probes = Vec::new();
     let mut inside_probes = Vec::new();
     for (id, base) in covered {
         let rejects = ctx.fixture.entries(id).domain_rejects.clone();
-        for argument in ctx.arguments(id) {
-            let name = atip::catalog::name_of(&argument).to_string();
+        let Some(op) = ctx.op(id).cloned() else {
+            continue;
+        };
+        let arguments = ctx.arguments(id);
+        let constraints = op["constraints"].as_array().map_or(&[][..], Vec::as_slice);
+        // a write is sent only as the fixture lists it: what an example of one reaches, no copy of the state holds
+        let others: Vec<Map<String, Value>> = if ctx.effect(id) == "read" {
+            op["examples"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|example| example.as_object().cloned())
+                .collect()
+        } else {
+            let entries = ctx.fixture.entries(id);
+            entries
+                .ok
+                .iter()
+                .chain(&entries.preview)
+                .map(|invocation| invocation.arguments.clone())
+                .collect()
+        };
+        let requests: Vec<&Map<String, Value>> = std::iter::once(base).chain(&others).collect();
+        for argument in &arguments {
+            let name = atip::catalog::name_of(argument).to_string();
             if name == "fields" || name == "cursor" || name == "planDigest" || name == "commit" {
                 continue;
             }
-            let (mut outside, inside) = domain_values(&argument);
+            let (mut outside, inside) = domain_values(argument);
             outside.extend(rejects.get(&name).cloned().unwrap_or_default());
             let wrap = |value: Value| {
-                if atip::catalog::is_repeatable(&argument) {
+                if atip::catalog::is_repeatable(argument) {
                     json!([value])
                 } else {
                     value
@@ -284,21 +357,40 @@ fn domains(ctx: &mut Ctx<'_>, covered: &[(String, Map<String, Value>)]) -> Res<(
             };
             let pointer = atip::pointer([name.as_str()]);
             for value in outside {
-                outside_probes.push((
-                    Request::new(id.clone(), base.clone()).with(&name, wrap(value)),
-                    pointer.clone(),
-                    "a value outside the domain:",
-                ));
+                let what = "a value outside the domain:";
+                match request_for(
+                    &arguments,
+                    constraints,
+                    &requests,
+                    &name,
+                    &wrap(value),
+                    true,
+                ) {
+                    Ok(document) => {
+                        let probe = Request::new(id.clone(), document);
+                        outside_probes.push((probe, pointer.clone(), what));
+                    }
+                    Err(at) => not_taken(ctx, ID, what, id, &name, at),
+                }
             }
             for value in inside {
-                inside_probes.push((
-                    Request::new(id.clone(), base.clone()).with(&name, wrap(value)),
-                    pointer.clone(),
-                ));
+                match request_for(
+                    &arguments,
+                    constraints,
+                    &requests,
+                    &name,
+                    &wrap(value),
+                    false,
+                ) {
+                    Ok(document) => {
+                        inside_probes.push((Request::new(id.clone(), document), pointer.clone()));
+                    }
+                    Err(at) => not_taken(ctx, ID, "a bound of the domain:", id, &name, at),
+                }
             }
         }
     }
-    if outside_probes.is_empty() {
+    if outside_probes.is_empty() && inside_probes.is_empty() {
         ctx.set(ID, CheckResult::Unsupported);
         return Ok(());
     }
@@ -353,6 +445,11 @@ fn named<'a>(constraint: &'a Value, key: &str) -> impl Iterator<Item = &'a str> 
 /// operation's full argument set, which say what an argument's default is.
 pub fn broken(arguments: &[Value], constraint: &Value, document: &Map<String, Value>) -> bool {
     let given = |name: &str| given(arguments, document, name);
+    breaks(given, constraint, document)
+}
+
+/// [`broken`] where `given` says which arguments `document` gives.
+fn breaks(given: impl Fn(&str) -> bool, constraint: &Value, document: &Map<String, Value>) -> bool {
     let count = named(constraint, "names")
         .filter(|name| given(name))
         .count();
