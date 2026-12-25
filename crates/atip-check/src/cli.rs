@@ -11,6 +11,7 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
+use clap::builder::{NonEmptyStringValueParser, PossibleValuesParser};
 use clap::error::{ContextKind, ContextValue, ErrorKind};
 use clap::{Arg, ArgAction, Command, value_parser};
 use serde_json::{Map, Value};
@@ -80,6 +81,29 @@ pub fn command() -> Command {
                 .help("Read the tool's checked-in schema spec (<tool>.cli.json) instead of spawning the binary (requires --static)"),
         )
         .arg(
+            Arg::new("check")
+                .long("check")
+                .value_name("CHECK")
+                .value_parser(PossibleValuesParser::new(
+                    crate::checks::CHECKS.iter().map(|def| def.id),
+                ))
+                .action(ArgAction::Append)
+                .value_delimiter(',')
+                .hide_possible_values(true)
+                .requires("deep")
+                .help("Run only this check, whatever its level (L2.destructive-stale); several, comma-separated or given again (requires --deep)"),
+        )
+        .arg(
+            Arg::new("tool-operation")
+                .long("tool-operation")
+                .value_name("OPERATION")
+                .value_parser(NonEmptyStringValueParser::new())
+                .action(ArgAction::Append)
+                .value_delimiter(',')
+                .requires("deep")
+                .help("Probe only this operation of the tool (items.delete); several, comma-separated or given again (requires --deep)"),
+        )
+        .arg(
             Arg::new("jobs")
                 .long("jobs")
                 .value_parser(value_parser!(u64).range(1..=MAX_JOBS))
@@ -123,6 +147,7 @@ const CHECK_AFTER_HELP: &str = "Modes:
   default  The interface checks of the level: the envelope, the exit status, the error codes and the registry, the schema tree, one document in JSON mode, no prompt. A few requests on one shared copy of the fixture state; the verdict reads `interface checks passed`, never that the level is met
   --deep   Every check of the level, in fresh copies of the state
   --static Fixture coverage checks against the tool's schema without running operation requests
+  --deep with --check or --tool-operation  Those checks, or the checks of the level on those operations, alone; the verdict reads `selected checks passed`, never that the level is met. A named check brings the checks whose requests it rests on
 Every MUST check passing exits 0, a failed level exits 1 (LEVEL_FAILED), a refusal exits 2.";
 
 /// What the command line asks for.

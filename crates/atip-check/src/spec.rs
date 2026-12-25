@@ -2,7 +2,7 @@
 //! and the table below by `atip::project`, and the input processing each of its operations runs (ATIP-0024 1.1).
 //!
 //! The table holds what clap cannot say: the effect and note of `check`, its codes, its output (the report's JSON Schema,
-//! written by schemars), its example, which arguments are required, and the bounds of `jobs`. The crate adds `schema`
+//! written by schemars), its example, which arguments are required, and the bounds of `jobs` and `toolOperation`. The crate adds `schema`
 //! and the `skills` collection with their documents. `docs/atip.cli.json` holds every `schema` answer as `atip` gives
 //! it; a test keeps it equal (`tests/cli_spec.rs`).
 
@@ -10,7 +10,7 @@ use std::sync::LazyLock;
 
 use serde_json::{Map, Value, json};
 
-use atip::doc::{Argument, Constraint, InputDoc, Level, OperationDoc};
+use atip::doc::{Argument, Constraint, InputDoc, Level, OperationDoc, ValueType};
 use atip::project::add_schema;
 use atip::{ArgRow, Catalog, Error, Op, Projection, Table};
 
@@ -49,6 +49,8 @@ fn table() -> Table {
         .argument("fixture", ArgRow::new().required(true))
         .constraint(Constraint::exactly_one(["bin", "spec"]))
         .constraint(Constraint::requires("spec", Vec::new(), ["static"]))
+        .constraint(Constraint::requires("check", Vec::new(), ["deep"]))
+        .constraint(Constraint::requires("toolOperation", Vec::new(), ["deep"]))
         .argument(
             "level",
             ArgRow::new().default_note(
@@ -60,6 +62,12 @@ fn table() -> Table {
             ArgRow::new().default_note(
                 "cli; two different bindings run the parity checks of the pair instead of the checks of one",
             ),
+        )
+        .argument(
+            "toolOperation",
+            ArgRow::new()
+                .value_type(ValueType::String)
+                .domain(json!({"minLength": 1})),
         )
         .argument(
             "jobs",

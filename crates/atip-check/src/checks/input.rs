@@ -10,16 +10,21 @@ use serde_json::{Map, Value, json};
 
 use super::{Ctx, Res, valid_value};
 use crate::driver::{Answer, Request, State};
-use crate::progress;
 use crate::report::{CheckResult, Detail};
 
 /// Runs the checks of this module.
 pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
-    if !ctx.deep || ctx.level < 1 || ctx.catalog.is_none() {
+    if !ctx.deep || ctx.catalog.is_none() {
         return Ok(());
     }
     let covered = ctx.covered();
     let unlisted = ctx.unlisted_writes();
+    let missing_requests: Vec<String> = ctx
+        .asked_operations()
+        .iter()
+        .filter(|asked| !covered.iter().any(|(id, _)| id == *asked))
+        .cloned()
+        .collect();
     for id in [
         "L1.input-unknown",
         "L1.input-type",
@@ -37,21 +42,37 @@ pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
                 ),
             );
         }
+        for operation in &missing_requests {
+            ctx.unprovided(
+                id,
+                Detail::new(
+                    "missing-fixture-entry",
+                    format!("the run is asked for {operation}, and the fixture lists no request of it to change"),
+                ),
+            );
+        }
     }
-    progress::check("L1.input-unknown");
-    unknown(ctx, &covered)?;
-    progress::check("L1.input-type");
-    types(ctx, &covered)?;
-    progress::check("L1.input-missing");
-    missing(ctx, &covered)?;
-    progress::check("L1.domains");
-    domains(ctx, &covered)?;
-    progress::check("L1.constraints");
-    constraints(ctx, &covered)?;
-    progress::check("L1.validators");
-    validators(ctx, &covered)?;
-    progress::check("L1.check-order");
-    check_order(ctx, &covered)?;
+    if ctx.begins("L1.input-unknown") {
+        unknown(ctx, &covered)?;
+    }
+    if ctx.begins("L1.input-type") {
+        types(ctx, &covered)?;
+    }
+    if ctx.begins("L1.input-missing") {
+        missing(ctx, &covered)?;
+    }
+    if ctx.begins("L1.domains") {
+        domains(ctx, &covered)?;
+    }
+    if ctx.begins("L1.constraints") {
+        constraints(ctx, &covered)?;
+    }
+    if ctx.begins("L1.validators") {
+        validators(ctx, &covered)?;
+    }
+    if ctx.begins("L1.check-order") {
+        check_order(ctx, &covered)?;
+    }
     Ok(())
 }
 

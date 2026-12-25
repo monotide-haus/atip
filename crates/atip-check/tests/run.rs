@@ -68,6 +68,132 @@ fn the_interface_mode_judges_its_checks_and_names_the_deep_ones() {
     );
 }
 
+/// `--check` and `--tool-operation`: only what is named runs, whatever its level, and nothing is said of the level; what
+/// would judge nothing is refused.
+#[test]
+fn a_run_of_named_checks_and_operations_judges_those_alone() {
+    let dir = scratch();
+    let bin = seeded_fake(dir.path(), &["digestUnbound"]);
+    let run = |more: &[&str]| {
+        let file = fixture();
+        let mut words = vec![
+            "check",
+            "--bin",
+            bin.to_str().expect("a UTF-8 path"),
+            "--fixture",
+            file.to_str().expect("a UTF-8 path"),
+            "--level",
+            "L1",
+            "--deep",
+            "--json",
+        ];
+        words.extend(more);
+        check(dir.path(), &words)
+    };
+    let ids = |output: &support::Output| {
+        output
+            .results()
+            .into_iter()
+            .map(|(id, _, result)| format!("{id} {result}"))
+            .collect::<Vec<_>>()
+    };
+    let two = run(&[
+        "--check=L2.destructive-stale,L1.input-unknown",
+        "--tool-operation",
+        "items.purge",
+    ]);
+    assert_eq!(two.code, Some(0), "{}", two.stdout);
+    assert_eq!(
+        ids(&two),
+        // the stale commit is made from what the preview answered, so the preview is judged with it
+        [
+            "L1.input-unknown pass",
+            "L2.destructive-preview pass",
+            "L2.destructive-stale pass",
+        ]
+    );
+    let data = &two.envelope()["data"];
+    assert_eq!(
+        data["only"],
+        json!({"checks": ["L2.destructive-stale", "L1.input-unknown"], "operations": ["items.purge"]})
+    );
+    // the seed's own check, beyond the level the run claims
+    let seeded = run(&["--check", "L2.destructive-key"]);
+    assert_eq!(seeded.code, Some(1), "{}", seeded.stdout);
+    assert_eq!(ids(&seeded), ["L2.destructive-key fail"]);
+    // a check that judges every answer has the answers of its whole level to judge, on a run of a lower level too
+    for (seed, level, id) in [
+        ("refusalEchoes", "L1", "L0.no-echo"),
+        ("missingFieldWrong", "L0", "L1.error-field"),
+    ] {
+        let wrong = seeded_fake(dir.path(), &[seed]);
+        let file = fixture();
+        let judged = check(
+            dir.path(),
+            &[
+                "check",
+                "--bin",
+                wrong.to_str().expect("a UTF-8 path"),
+                "--fixture",
+                file.to_str().expect("a UTF-8 path"),
+                "--level",
+                level,
+                "--deep",
+                "--json",
+                "--check",
+                id,
+            ],
+        );
+        assert_eq!(ids(&judged), [format!("{id} fail")], "{}", judged.stdout);
+    }
+    // an operation the run is asked for and never answers is not passed for the answers of another
+    let mut lacking: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(fixture()).expect("the fixture"))
+            .expect("json");
+    lacking["operations"]
+        .as_object_mut()
+        .expect("operations")
+        .remove("items.purge");
+    let without = dir.path().join("without-purge.json");
+    std::fs::write(&without, lacking.to_string()).expect("write the fixture");
+    let unanswered = check(
+        dir.path(),
+        &[
+            "check",
+            "--bin",
+            bin.to_str().expect("a UTF-8 path"),
+            "--fixture",
+            without.to_str().expect("a UTF-8 path"),
+            "--level",
+            "L1",
+            "--deep",
+            "--json",
+            "--check=L1.output-data",
+            "--tool-operation=items.get,items.purge",
+        ],
+    );
+    assert_eq!(
+        ids(&unanswered),
+        ["L1.output-data unprovided"],
+        "{}",
+        unanswered.stdout
+    );
+    for (more, field) in [
+        (["--check", "L0.http-order"], "/check"),
+        (["--check", "L1.nosuch"], "/check"),
+        (["--tool-operation", "items.nosuch"], "/toolOperation"),
+    ] {
+        let refused = run(&more);
+        assert_eq!(refused.code, Some(2), "{more:?}: {}", refused.stdout);
+        let error = &refused.envelope()["error"];
+        assert_eq!(
+            (error["code"].as_str(), error["field"].as_str()),
+            (Some("INPUT_INVALID"), Some(field)),
+            "{more:?}"
+        );
+    }
+}
+
 #[test]
 fn a_failed_level_exits_1_with_the_report() {
     let dir = scratch();

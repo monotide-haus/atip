@@ -158,6 +158,14 @@ The exit is judged by ATIP-0011 Table T3: 0 for `ok: true`, 2 for a refusal, 1 f
 
 ### 3.2 Modes
 
+- **`--deep` with `--check <ID>` or `--tool-operation <ID>`: a part of a deep run.** Each may be given several times.
+  `--check` runs the named checks alone, whatever their level, so that a tool of L1 can hold its destructive operations to
+  `L2.destructive-stale`; `--tool-operation` probes the named operations alone. The report repeats the choice in `only`,
+  and its verdict is "selected checks passed", never that the level is met: a run that leaves something out is evidence
+  for no claim. A check that judges what another asked for brings that one along (`L2.destructive-preview` with
+  `L2.destructive-stale`), and one that judges every answer (`L0.envelope`, `L0.no-echo`) makes the requests of the whole
+  level, so that nothing passes unjudged. An operation the fixture has no request of leaves the input checks
+  `unprovided`. A check that the binding never runs, and an operation the tool's catalog lacks, are refused.
 - **Default: interface mode.** The checks that judge the documents of a few ordinary requests, all in **one shared copy**
   of the fixture state: `--version`; an unknown operation in JSON and in text mode; a bare request; the tree and the
   registries; the probe, with an unknown option before and after `--json` and after `--`; `--help` (and `schema --json`

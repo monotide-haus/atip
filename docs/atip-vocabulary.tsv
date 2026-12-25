@@ -1,6 +1,7 @@
 name	value-name	concept
 bin	BINARY	the binary under test: a path, or the name of a program on PATH
 binding	BINDING	the binding of atip/2 the checks drive the tool through
+check	CHECK	the id of a check of atip
 collection	COLLECTION	a collection of atip's catalog
 cursor	CURSOR	where the last page of a listing ended
 error	CODE	a code of atip's error registry
@@ -13,4 +14,5 @@ limit	LIMIT	the most items of a listing in one page
 operation	OPERATION	an operation or collection id of atip's catalog
 search	TASK	a task to rank atip's operations for
 spec	FILE	a checked-in schema spec file (<tool>.cli.json) of the tool under test
+toolOperation	OPERATION	an operation id of the catalog of the tool under test
 warning	CODE	a code of atip's warning registry

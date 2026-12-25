@@ -210,6 +210,9 @@ pub enum RunError {
     Prepare(String),
     /// The fixture does not fit the tool's documents (a `notRun` command the tool does not have): known only after the tool was asked.
     Fixture(String),
+    /// The run was asked for a check or an operation (the argument's pointer) that the tool's catalog does not allow: known
+    /// only after the tool was asked.
+    Only(&'static str, String),
     /// The checker's own scratch space failed.
     Scratch(String),
 }

@@ -33,7 +33,12 @@ pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
     if ctx.begins("L1.fields") {
         fields(ctx)?;
     }
-    if ctx.begins("L2.destructive-preview") {
+    if ctx.begins_any(&[
+        "L2.destructive-preview",
+        "L2.destructive-stale",
+        "L2.destructive-half",
+        "L2.destructive-commit",
+    ]) {
         destructive(ctx)?;
     }
     if ctx.begins(DESTRUCTIVE_KEY) {
@@ -60,7 +65,7 @@ pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
     if ctx.begins("L2.stream-resume") {
         stream_resume(ctx)?;
     }
-    if ctx.begins("L2.skills") {
+    if ctx.begins_any(&["L2.skills", "L2.guide-commands"]) {
         skills(ctx)?;
     }
     if ctx.begins("L1.search") {

@@ -292,7 +292,7 @@ pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
         return Ok(());
     };
     let mut singles = Singles::default();
-    if ctx.begins("L0.http-method") || ctx.begins("L1.http-method") {
+    if ctx.begins_any(&["L0.http-method", "L1.http-method"]) {
         singles.method = method(ctx, &probe)?;
     }
     if ctx.begins("L0.http-media-type") {
@@ -304,7 +304,7 @@ pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
     if ctx.begins("L0.http-body") {
         singles.not_json = body(ctx, &probe)?;
     }
-    if ctx.begins("L0.http-authentication") || ctx.begins("L1.http-authentication") {
+    if ctx.begins_any(&["L0.http-authentication", "L1.http-authentication"]) {
         (singles.credential, singles.caller) = authentication(ctx, &probe)?;
     }
     let max = ctx
@@ -430,7 +430,7 @@ fn method(ctx: &mut Ctx<'_>, probe: &Probe) -> Res<bool> {
     if ctx.runs(TREE) {
         expect(ctx, TREE, &answer, link_problems);
     }
-    if ctx.level >= 1 {
+    if ctx.runs(TREE) {
         let surface = ctx.http().surface().to_string();
         let openapi = Raw::new("POST", format!("/{surface}/openapi.json"), None).json(&b"{}"[..]);
         let answer = send(ctx, &openapi)?;
@@ -671,8 +671,9 @@ fn links_next(answer: &Answer) -> bool {
 fn query_links(ctx: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L1.http-method";
     let fixture = ctx.fixture;
+    let probed = ctx.operation_ids();
     for (id, entries) in &fixture.operations {
-        if fixture.is_not_run(id) {
+        if fixture.is_not_run(id) || !probed.contains(id) {
             continue;
         }
         for invocation in &entries.paged {
@@ -781,7 +782,7 @@ fn authentication(ctx: &mut Ctx<'_>, probe: &Probe) -> Res<(bool, bool)> {
             );
         }
     }
-    let closed = !probe_open || ctx.operation_ids().iter().any(|id| !open.contains(id));
+    let closed = !probe_open || ctx.catalog_ids().iter().any(|id| !open.contains(id));
     let mut unknown = Raw::new("GET", format!("/{surface}/{UNKNOWN}"), None);
     unknown.credential = Credential::Absent;
     let answer = send(ctx, &unknown)?;
@@ -794,10 +795,7 @@ fn authentication(ctx: &mut Ctx<'_>, probe: &Probe) -> Res<(bool, bool)> {
     // A closed operation answers a request without a credential as an unknown route does, so that the answer tells
     // nothing of which routes exist (ATIP-0017 2.1).
     let closed_raw = if probe_open {
-        let closed_id = ctx
-            .operation_ids()
-            .into_iter()
-            .find(|id| !open.contains(id));
+        let closed_id = ctx.catalog_ids().into_iter().find(|id| !open.contains(id));
         closed_id.and_then(|id| rendered_raw(ctx, &id).map(|raw| (id, raw)))
     } else {
         Some((probe.operation.clone(), probe.get()))

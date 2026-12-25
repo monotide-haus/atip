@@ -46,7 +46,7 @@ pub fn run(ctx: &mut Ctx<'_>) {
         if ctx.runs("L0.step-secrets") {
             step_secrets(ctx, answer, &mut secrets);
         }
-        if ctx.runs("L0.answers") || ctx.runs("L1.answers") {
+        if ctx.deep || ctx.runs("L0.answers") {
             rules(ctx, answer);
         }
     }
@@ -66,6 +66,26 @@ pub fn run(ctx: &mut Ctx<'_>) {
             Detail::new(
                 "missing-fixture-entry",
                 "no request of an operation other than schema succeeded with data",
+            ),
+        );
+    }
+    let unanswered: Vec<String> = ctx
+        .asked_operations()
+        .iter()
+        .filter(|asked| {
+            // the operation the answer names, not the one the request did
+            !answers
+                .iter()
+                .any(|answer| answer.succeeded() && answer.meta()["operation"] == asked.as_str())
+        })
+        .cloned()
+        .collect();
+    for operation in unanswered {
+        ctx.unprovided(
+            "L1.output-data",
+            Detail::new(
+                "missing-fixture-entry",
+                format!("the run is asked for {operation}, and no request of it succeeded"),
             ),
         );
     }
@@ -710,7 +730,12 @@ fn rules(ctx: &mut Ctx<'_>, answer: &Answer) {
         let Some(owner) = route(&line) else {
             continue;
         };
-        let owner = if ctx.runs(owner) { owner } else { "L1.answers" };
+        // a finding of a check the run was not asked for stays with that check, which the report leaves out
+        let owner = if ctx.runs(owner) || ctx.in_level(owner) {
+            owner
+        } else {
+            "L1.answers"
+        };
         ctx.fail_at(owner, answer, line);
     }
     if answer.succeeded() && answer.operation.as_deref().is_some_and(|id| id != "schema") {
