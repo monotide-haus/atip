@@ -1106,7 +1106,8 @@ impl Catalog {
     pub fn search(&self, task: &str) -> Value {
         let words: Vec<String> = task
             .split(|c: char| !c.is_alphanumeric())
-            .filter(|word| word.chars().count() > 2)
+            // Three ASCII letters tell a word from a particle; in another script two do.
+            .filter(|word| word.chars().count() > if word.is_ascii() { 2 } else { 1 })
             .map(str::to_lowercase)
             .collect();
         let mut ranked: Vec<(usize, usize, &Value)> = self
@@ -1996,6 +1997,29 @@ mod tests {
             json!({"$ref": "#/schemas/Where0"})
         );
         assert_eq!(layers["Where"], json!({"$ref": "#/schemas/Where1"}));
+    }
+
+    #[test]
+    fn a_search_meets_a_summary_in_its_own_language_whatever_the_script() {
+        let catalog = Catalog {
+            tree: json!({"kind": "tree", "operations": [
+                {"operation": "mail.search", "summary": "메일에서 답장을 찾는다"},
+                {"operation": "mail.list", "summary": "Lire les messages reçus"}]}),
+            ..Catalog::default()
+        };
+        let found = |task: &str| -> Vec<String> {
+            catalog.search(task)["operations"]
+                .as_array()
+                .expect("a list")
+                .iter()
+                .map(|entry| entry["operation"].as_str().expect("an id").to_owned())
+                .collect()
+        };
+        assert_eq!(found("답장"), ["mail.search"]);
+        assert_eq!(found("reçus"), ["mail.list"]);
+        assert!(found("달력").is_empty());
+        // Two ASCII letters are no word to look for.
+        assert!(found("re").is_empty());
     }
 
     #[test]

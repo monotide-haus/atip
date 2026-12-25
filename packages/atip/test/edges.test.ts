@@ -670,6 +670,44 @@ describe("the package's own search ranking (ATIP-0026 1.1: the ranking is the to
     expect(await search("notes")).toEqual(["notes.create", "notes.delete", "notes.list"]);
     expect(await search("deploy")).toEqual([]);
   });
+
+  test("a task and a summary in one language meet whatever its script (#288)", async () => {
+    const mail = (id: string, summary: string) =>
+      defineOperation(
+        {
+          operation: id,
+          summary,
+          effect: "read",
+          input: z.object({}),
+          outputs: [report("Done", z.object({}))],
+          examples: [{}],
+        },
+        () => Effect.succeed({}),
+      );
+    const tool = defineTool({
+      name: "post",
+      version: "1.0.0",
+      level: "L1",
+      surface: "v1",
+      collections: [defineCollection({ collection: "mail", summary: "Mail" })],
+      operations: [
+        mail("mail.search", "메일에서 답장을 찾는다"),
+        mail("mail.list", "Lire les messages reçus"),
+      ],
+    });
+    const found = async (query: string) => {
+      const answered = await tool.handle("cli", {
+        operation: "schema",
+        arguments: { search: query },
+      });
+      const data = (answered.kind === "envelope" ? answered.envelope["data"] : {}) as JsonObject;
+      return (data["operations"] as ReadonlyArray<JsonObject>).map((entry) => entry["operation"]);
+    };
+    expect(await found("답장")).toEqual(["mail.search"]);
+    expect(await found("메일 답장")).toEqual(["mail.search"]);
+    expect(await found("reçus")).toEqual(["mail.list"]);
+    expect(await found("달력")).toEqual([]);
+  });
 });
 
 test("a step that lacks the id or parent its path needs is not rendered (ATIP-0037 4 step 1)", () => {
