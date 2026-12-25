@@ -812,23 +812,24 @@ fn not_run(ctx: &mut Ctx<'_>) -> Res<()> {
         return Ok(());
     }
     for id in ctx.fixture.not_run.clone() {
-        let entries = ctx.fixture.entries(&id);
-        let arguments = entries
+        let arguments = ctx
+            .fixture
+            .entries(&id)
             .ok
             .first()
             .map(|invocation| invocation.arguments.clone())
-            .or_else(|| {
-                ctx.op(&id)
-                    .and_then(|op| op["examples"].get(0))
-                    .and_then(Value::as_object)
-                    .cloned()
-            });
+            .or_else(|| ctx.read_example(&id).cloned());
         let Some(arguments) = arguments else {
+            let wanted = if ctx.effect(&id) == "read" {
+                "ok request or example"
+            } else {
+                "ok request"
+            };
             ctx.unprovided(
                 ID,
                 Detail::new(
                     "missing-fixture-entry",
-                    format!("{id} is notRun and has no ok request or example"),
+                    format!("{id} is notRun and has no {wanted}"),
                 ),
             );
             continue;

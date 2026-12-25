@@ -507,6 +507,16 @@ fn a_refused_schema_request_is_held_to_a_2_1_declared_without_plan_memory() {
 /// The check `id` of a deep L2 CLI run of the fake with `seeds`, its fixture as `change` leaves it, and what the fake
 /// kept beside its binary (`createRecorded`).
 fn check_with(seeds: &[&str], change: impl FnOnce(&mut Value), id: &str) -> (Value, String) {
+    check_on("cli", seeds, change, id)
+}
+
+/// [`check_with`] on `binding`.
+fn check_on(
+    binding: &str,
+    seeds: &[&str],
+    change: impl FnOnce(&mut Value),
+    id: &str,
+) -> (Value, String) {
     let dir = scratch();
     let bin = seeded_fake(dir.path(), seeds);
     let text = std::fs::read_to_string(fixture()).expect("the fixture of the fake tool");
@@ -514,7 +524,7 @@ fn check_with(seeds: &[&str], change: impl FnOnce(&mut Value), id: &str) -> (Val
     change(&mut made);
     let path = dir.path().join("fixture.json");
     std::fs::write(&path, made.to_string()).expect("write the fixture");
-    let check = check_deep_with(dir.path(), &bin, &path, "L2", "cli").check(id);
+    let check = check_deep_with(dir.path(), &bin, &path, "L2", binding).check(id);
     let sent = std::fs::read_to_string(format!("{}.sent", bin.display())).unwrap_or_default();
     (check, sent)
 }
@@ -548,6 +558,58 @@ fn a_write_is_never_sent_as_an_example_the_fixture_does_not_list() {
         ["a value outside the domain:", "a bound of the domain:"].map(|what| format!(
             "{what} items.create size: every request with it breaks a constraint, the first items.create constraint 0"
         ))
+    );
+}
+
+/// An open write is sent without a credential only as the fixture lists it (issue #277): with no listed request it is left
+/// out and named, with one it is sent. The fake keeps `items.create` closed, so a run that sends it says so.
+#[test]
+fn an_open_write_is_sent_without_a_credential_only_as_the_fixture_lists_it() {
+    let judged = |listed: bool| {
+        let change = |made: &mut Value| {
+            made["serve"]["http"]["open"]
+                .as_array_mut()
+                .expect("open")
+                .push(json!("items.create"));
+            if !listed {
+                made["operations"]
+                    .as_object_mut()
+                    .expect("operations")
+                    .remove("items.create");
+            }
+        };
+        check_on("http", &[], change, "L0.http-authentication").0
+    };
+    let unlisted = judged(false);
+    assert_eq!(unlisted["result"], "pass", "{unlisted}");
+    assert_eq!(
+        skipped(&unlisted),
+        ["items.create: open: the fixture lists no request of this write"]
+    );
+    let listed = judged(true);
+    assert_eq!(listed["result"], "fail", "{listed}");
+    assert!(
+        listed["findings"][0]["message"]
+            .as_str()
+            .is_some_and(|message| message.starts_with("items.create is open")),
+        "{listed}"
+    );
+}
+
+/// A `notRun` write with no `ok` request is unprovided: its declared example is not run (issue #277).
+#[test]
+fn a_not_run_write_with_no_ok_request_is_unprovided() {
+    let change = |made: &mut Value| {
+        made["notRun"]
+            .as_array_mut()
+            .expect("notRun")
+            .push(json!("jobs.create"));
+    };
+    let (check, _) = check_with(&[], change, "L1.not-run");
+    assert_eq!(check["result"], "unprovided", "{check}");
+    assert_eq!(
+        check["findings"][0]["message"],
+        "jobs.create is notRun and has no ok request"
     );
 }
 

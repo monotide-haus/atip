@@ -340,7 +340,9 @@ The level is the one claimed, else the lower of the two trees'. The report reads
 The checker snapshots the request's directory and `HOME` (path, size, SHA-256 of every file) before and after it, and
 asks the fixture's `probe` request for remote state when there is one. A file of a copy is not read again when it has
 the template's size and modification time and neither it nor a directory above it changed since the copy was made.
-Snapshots count files only. An `allowedEffects` or `keyStore` pattern is a path relative to the directory (a leading `./` allowed) or,
+Snapshots count files only. A file `<name>-shm` beside `<name>` is not compared: SQLite keeps locks and the index of
+the write-ahead log there and no record, rebuilds it from `-wal`, and moves a mark in it on a read; a change in the
+database or in `-wal` counts, and so does a `-shm` file with no database beside it. An `allowedEffects` or `keyStore` pattern is a path relative to the directory (a leading `./` allowed) or,
 written `~/…`, to `HOME`; `*` matches within one segment, `**` across segments, `?` one character other than `/`.
 
 - A **refusal** changes nothing: `L0.refusal-effects`, from L0 (ATIP-0024 1.1, ATIP-0008 2). The one exception is a request
@@ -473,7 +475,7 @@ only".
 | L0.http-method | M | I | HTTP only | a method no operation of the route takes is `405` with `Allow`, `INPUT_INVALID` `SYNTAX` at `""`; `OPTIONS` is `204` with `Allow` and, where the route takes `QUERY`, `Accept-Query` | ATIP-0038 1 step 4 |
 | L0.http-media-type | M | I | HTTP only | a body of `text/plain` is `415` with `Accept-Query: application/json` (on `QUERY`) or `Accept: application/json`, a body without `Content-Type` is `400`, and a `GET` with a body is `400`, each `INPUT_INVALID` `SYNTAX` at `""` | ATIP-0038 1 step 6 |
 | L0.http-query | M | I | HTTP only | a query parameter that is no control argument is `400`, `INPUT_INVALID` `SYNTAX` at `""` | ATIP-0038 1 step 7 |
-| L0.http-authentication | M | I | HTTP only | an invalid credential (the fixture's with `-invalid` added) is `401` `AUTHENTICATION_REQUIRED` `INVALID`, `EXPIRED` or `REPLAYED`; without one, an operation that is not open is `401` `MISSING`, an open one answers, an unknown route is `401` where any operation requires a caller; every `401` carries `WWW-Authenticate`, a `Bearer` one by RFC 6750 (never bare, no `error` for `MISSING`, `error="invalid_token"` for `INVALID`, `EXPIRED` and `REPLAYED`); the `MISSING` answers for an unknown route and for a closed operation are the same answer | ATIP-0017 1.1, 2.1, 2.2; ATIP-0038 1 steps 1, 3 and 5; ATIP-0038 1.3 |
+| L0.http-authentication | M | I | HTTP only | an invalid credential (the fixture's with `-invalid` added) is `401` `AUTHENTICATION_REQUIRED` `INVALID`, `EXPIRED` or `REPLAYED`; without one, an operation that is not open is `401` `MISSING`, an open one answers (a write is tried only with the request the fixture lists, else named in `skipped`), an unknown route is `401` where any operation requires a caller; every `401` carries `WWW-Authenticate`, a `Bearer` one by RFC 6750 (never bare, no `error` for `MISSING`, `error="invalid_token"` for `INVALID`, `EXPIRED` and `REPLAYED`); the `MISSING` answers for an unknown route and for a closed operation are the same answer | ATIP-0017 1.1, 2.1, 2.2; ATIP-0038 1 steps 1, 3 and 5; ATIP-0038 1.3 |
 | L0.http-too-large | M | D | HTTP only | a body of the bound plus one byte (the bound is `input.maxBytes` of the operation document, or the fixture's `serve.http.maxBytes` where the tool answers none) with `Content-Length` or chunked is `413` `INPUT_TOO_LARGE` `TOO_MANY_BYTES` at `""` with `Connection: close`, and so is a `Content-Length` that says so, answered within 5 s with no body sent | ATIP-0019 6.1; ATIP-0038 1 step 9, ATIP-0038 2 |
 | L0.http-body | M | I | HTTP only | a body that is not JSON is `400` `NOT_JSON`, one that is not an object `400` `NOT_OBJECT`, at `""` | ATIP-0038 1 step 10 |
 | L0.mcp-result | M | I | MCP only | every call of an umbrella tool answers a result (`-32603` aside) of `resultType` `"complete"` whose `structuredContent` is the envelope and whose `content` is one text block holding the same JSON; no `nextCursor`; stdout holds JSON-RPC messages only | ATIP-0013 1, 2, 3.1 |
@@ -509,7 +511,7 @@ only".
 | L1.error-field | M | D | Input | `error.field` names an argument to add on a constraint refusal, a declared argument the document lacks on `MISSING_ARGUMENT`, and `/operation` on `WRONG_TOOL` | ATIP-0023 1.1; ATIP-0024 1.1 |
 | L1.output-data | M | D | Catalog | the `data` of a success validates against its operation's declared output | ATIP-0022 5.3 |
 | L1.examples | M | D | Catalog | every example of a `read` operation runs without a refusal of the stateless checks | ATIP-0022 5.1 |
-| L1.not-run | M | D | Catalog | each `notRun` operation answers an envelope as its first document | ATIP-0009 1.4, ATIP-0022 5.1 |
+| L1.not-run | M | D | Catalog | each `notRun` operation answers an envelope as its first document; a write is run only with its `ok` request, else `unprovided` | ATIP-0009 1.4, ATIP-0022 5.1 |
 | L1.input-unknown | M | D | Input | a key that is no argument is `INPUT_INVALID` at its pointer; on HTTP not for a `delete`, whose request cannot carry it | ATIP-0024 1.1 |
 | L1.input-type | M | D | Input | a value of another JSON type is refused at its pointer | ATIP-0019 1.1, ATIP-0024 1.1 |
 | L1.input-missing | M | D | Input | each required argument left out is refused at its pointer | ATIP-0024 1.1 |

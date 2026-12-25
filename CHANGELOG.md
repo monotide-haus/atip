@@ -33,6 +33,13 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **atip-check takes a short or a whole MCP tree.** It completes a short one from the collection documents and judges it
   as before. A tree that leaves out only some entries of a collection, or anything on the CLI or HTTP, fails
   `L1.schema-answers` in a deep run.
+- **`atip check` sends a write only as the fixture lists it (#277).** An open write with no listed request was sent over
+  HTTP without a credential with its declared example, and a `notRun` write with no `ok` request was run with it, so the
+  write could be carried out. Such an open write is now left out and named in `skipped`, and such a `notRun` write is
+  `unprovided` in `L1.not-run`: list an `ok` request for it.
+- **SQLite's `-shm` file is not an effect (#278).** A read of a database in WAL mode moves a mark in it, and
+  `L0.refusal-effects` and `L1.idempotency` reported a request that wrote nothing. A `-shm` file beside its database is
+  no longer compared; the database and `-wal` still are.
 - **`schema` with `search` finds words of any script (#288).** The TypeScript package split a task on everything but
   `a-z0-9`, so a task written in Korean, Japanese, Russian or accented Latin matched nothing. Words are now runs of
   letters and digits of any script, and outside ASCII two letters make a word, in the Rust crate too. A task in one

@@ -840,7 +840,8 @@ impl<'a> Ctx<'a> {
         }
     }
 
-    /// A run of a `notRun` operation that `id` did not make.
+    /// A run that `id` did not make: of a `notRun` operation, of a write the fixture lists no request of, or of a probe no
+    /// request takes.
     pub fn skip(&mut self, id: &'static str, what: impl Into<String>) {
         let what = what.into();
         let verdict = self.verdict(id);
@@ -1009,6 +1010,27 @@ impl<'a> Ctx<'a> {
             .to_string()
     }
 
+    /// The arguments of the first request the fixture lists of the operation `id`: its first `ok`, else its first `preview`,
+    /// else the start of its accepted work. A write is sent only as the fixture lists it.
+    pub fn listed(&self, id: &str) -> Option<Map<String, Value>> {
+        let entries = self.fixture.entries(id);
+        entries
+            .ok
+            .first()
+            .or_else(|| entries.preview.first())
+            .or_else(|| entries.asynchronous.as_ref().map(|a| &a.start))
+            .map(|invocation| invocation.arguments.clone())
+    }
+
+    /// The first declared example of the operation `id` when it is a `read`: what a check may send without the fixture
+    /// listing it. A write has none: the copied state does not hold all that its example may reach.
+    pub fn read_example(&self, id: &str) -> Option<&Map<String, Value>> {
+        if self.effect(id) != "read" {
+            return None;
+        }
+        self.op(id)?["examples"].get(0)?.as_object()
+    }
+
     /// The operations the generated requests may run, each with a complete input document to change: every `read`
     /// operation (with the arguments of its first fixture request, else its first example) and every other operation the
     /// fixture lists a request of. A `notRun` operation, which does not end, is left out.
@@ -1018,24 +1040,7 @@ impl<'a> Ctx<'a> {
             if self.fixture.is_not_run(&id) {
                 continue;
             }
-            let entries = self.fixture.entries(&id);
-            let listed = entries
-                .ok
-                .first()
-                .or_else(|| entries.preview.first())
-                .or_else(|| entries.asynchronous.as_ref().map(|a| &a.start))
-                .map(|invocation| invocation.arguments.clone());
-            let example = || {
-                self.op(&id)
-                    .and_then(|op| op["examples"].get(0))
-                    .and_then(Value::as_object)
-                    .cloned()
-            };
-            let base = if self.effect(&id) == "read" {
-                listed.or_else(example)
-            } else {
-                listed
-            };
+            let base = self.listed(&id).or_else(|| self.read_example(&id).cloned());
             if let Some(base) = base {
                 out.push((id, base));
             }
