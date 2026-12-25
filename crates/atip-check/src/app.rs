@@ -14,7 +14,7 @@ use crate::exec::RunError;
 use crate::output::{self, Answer, TOOL};
 use crate::platform;
 use crate::progress::{self, Pace};
-use crate::report::{Mode, Report};
+use crate::report::{Mode, Only, Report};
 
 /// Runs `atip` with `args` (the words after the program name) and returns its exit status: 0, 1 or 2.
 pub fn main(args: &[OsString]) -> ExitCode {
@@ -137,6 +137,8 @@ pub struct CheckArgs {
     pub bindings: Vec<atip::Binding>,
     pub mode: Mode,
     pub jobs: usize,
+    /// The checks and the operations to run alone, when any is named.
+    pub only: Only,
 }
 
 impl CheckArgs {
@@ -147,6 +149,12 @@ impl CheckArgs {
                 .get(name)
                 .and_then(Value::as_str)
                 .map(str::to_string)
+        };
+        let listed = |name: &str| -> Vec<String> {
+            atip::catalog::list(arguments.get(name).unwrap_or(&Value::Null))
+                .iter()
+                .filter_map(|item| item.as_str().map(str::to_string))
+                .collect()
         };
         Self {
             bin: text("bin").unwrap_or_default(),
@@ -173,6 +181,10 @@ impl CheckArgs {
                 .map_or_else(default_jobs, |jobs| {
                     usize::try_from(jobs).unwrap_or(usize::MAX)
                 }),
+            only: Only {
+                checks: listed("check"),
+                operations: listed("toolOperation"),
+            },
         }
     }
 }
@@ -278,6 +290,7 @@ pub fn check_binary(args: &CheckArgs) -> Result<Report, Error> {
             args.level.as_deref(),
             args.mode,
             args.jobs,
+            &args.only,
         ),
         [one, two] if one != two => {
             if args.mode == Mode::Static {
@@ -295,6 +308,7 @@ pub fn check_binary(args: &CheckArgs) -> Result<Report, Error> {
                 args.level.as_deref(),
                 args.mode,
                 args.jobs,
+                &args.only,
             )
         }
         _ => Err(output::error(
@@ -325,6 +339,9 @@ pub fn run_failure(error: RunError, stage: Stage) -> Error {
         RunError::Setup(reason) => output::fixture_invalid("SETUP_FAILED", reason),
         RunError::Prepare(reason) => output::fixture_invalid("PREPARE_FAILED", reason),
         RunError::Fixture(reason) => output::fixture_invalid("WRONG_SHAPE", reason),
+        RunError::Only(field, reason) => output::error("INPUT_INVALID", reason)
+            .reason("INVALID_VALUE")
+            .field(field),
         RunError::Scratch(reason) => {
             let code = match stage {
                 Stage::Preparing => "SCRATCH_UNAVAILABLE",

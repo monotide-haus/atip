@@ -106,6 +106,131 @@
             "valueType": "path"
           },
           {
+            "cli": {
+              "commaList": true
+            },
+            "help": "Run only this check, whatever its level (L2.destructive-stale); several, comma-separated or given again (requires --deep)",
+            "name": "check",
+            "possibleValues": [
+              "L0.envelope",
+              "L0.no-null",
+              "L0.compact",
+              "L0.contract",
+              "L0.outcome",
+              "L0.error-class",
+              "L0.registry",
+              "L0.refusal-effects",
+              "L0.no-echo",
+              "L0.unknown-operation",
+              "L0.unverifiable",
+              "L0.step-secrets",
+              "L1.unknown-operation",
+              "L0.bare",
+              "L1.bare",
+              "L1.unknown-argument",
+              "L1.version",
+              "L1.version-format",
+              "L0.text-refusal",
+              "L0.json-mode",
+              "L0.one-document",
+              "L0.stderr",
+              "L0.stderr-quiet",
+              "L0.no-prompt",
+              "L0.no-env-switch",
+              "L1.tree",
+              "L1.catalog",
+              "L1.schema-answers",
+              "L1.no-state",
+              "L1.deterministic",
+              "L1.collections",
+              "L0.answers",
+              "L1.answers",
+              "L0.error-field",
+              "L1.error-field",
+              "L1.output-data",
+              "L1.examples",
+              "L1.not-run",
+              "L1.input-unknown",
+              "L1.input-type",
+              "L1.input-missing",
+              "L1.domains",
+              "L1.constraints",
+              "L1.validators",
+              "L1.check-order",
+              "L1.steps",
+              "L1.paging",
+              "L1.fields",
+              "L0.help-schema",
+              "L1.help-line",
+              "L1.help-json",
+              "L1.flag-form",
+              "L1.input-conflict",
+              "L1.control-in-document",
+              "L1.input-framing",
+              "L1.argv-grammar",
+              "L1.malformed-argv",
+              "L1.argv-order",
+              "L2.help-guide",
+              "L2.destructive-preview",
+              "L2.destructive-stale",
+              "L2.destructive-half",
+              "L2.destructive-commit",
+              "L2.destructive-key",
+              "L2.dry-run",
+              "L2.dry-run-key",
+              "L1.idempotency",
+              "L2.idempotency-key",
+              "L2.work",
+              "L2.stream",
+              "L2.stream-resume",
+              "L2.batch",
+              "L2.skills",
+              "L2.guide-commands",
+              "L1.search",
+              "L0.effects",
+              "L0.http-status",
+              "L0.http-content-type",
+              "L0.http-method",
+              "L1.http-method",
+              "L0.http-media-type",
+              "L0.http-query",
+              "L0.http-authentication",
+              "L1.http-authentication",
+              "L0.http-too-large",
+              "L0.http-body",
+              "L0.http-order",
+              "L1.http-request",
+              "L1.http-openapi",
+              "L1.generator-schemas",
+              "L2.http-accepted",
+              "L2.http-sse",
+              "L1.mcp-tools-list",
+              "L0.mcp-result",
+              "L1.mcp-unknown-tool",
+              "L0.mcp-no-prompt",
+              "L0.mcp-revision",
+              "L0.mcp-discover",
+              "L1.mcp-discover",
+              "L1.mcp-resolution",
+              "L2.mcp-progress",
+              "L2.mcp-tasks",
+              "L2.mcp-skills",
+              "L1.parity-catalog",
+              "L1.parity-answers"
+            ],
+            "repeatable": true,
+            "valueType": "enum"
+          },
+          {
+            "cli": {
+              "commaList": true,
+              "valueName": "OPERATION"
+            },
+            "help": "Probe only this operation of the tool (items.delete); several, comma-separated or given again (requires --deep)",
+            "name": "toolOperation",
+            "repeatable": true
+          },
+          {
             "defaultNote": "half the processors atip may use, at most 4 and at least 1",
             "domain": {
               "maximum": 9007199254740991,
@@ -142,6 +267,24 @@
             },
             "require": [
               "static"
+            ],
+            "rule": "requires"
+          },
+          {
+            "if": {
+              "name": "check"
+            },
+            "require": [
+              "deep"
+            ],
+            "rule": "requires"
+          },
+          {
+            "if": {
+              "name": "toolOperation"
+            },
+            "require": [
+              "deep"
             ],
             "rule": "requires"
           }
@@ -347,6 +490,120 @@
                 },
                 "type": "array"
               },
+              "check": {
+                "description": "Run only this check, whatever its level (L2.destructive-stale); several, comma-separated or given again (requires --deep)",
+                "items": {
+                  "enum": [
+                    "L0.envelope",
+                    "L0.no-null",
+                    "L0.compact",
+                    "L0.contract",
+                    "L0.outcome",
+                    "L0.error-class",
+                    "L0.registry",
+                    "L0.refusal-effects",
+                    "L0.no-echo",
+                    "L0.unknown-operation",
+                    "L0.unverifiable",
+                    "L0.step-secrets",
+                    "L1.unknown-operation",
+                    "L0.bare",
+                    "L1.bare",
+                    "L1.unknown-argument",
+                    "L1.version",
+                    "L1.version-format",
+                    "L0.text-refusal",
+                    "L0.json-mode",
+                    "L0.one-document",
+                    "L0.stderr",
+                    "L0.stderr-quiet",
+                    "L0.no-prompt",
+                    "L0.no-env-switch",
+                    "L1.tree",
+                    "L1.catalog",
+                    "L1.schema-answers",
+                    "L1.no-state",
+                    "L1.deterministic",
+                    "L1.collections",
+                    "L0.answers",
+                    "L1.answers",
+                    "L0.error-field",
+                    "L1.error-field",
+                    "L1.output-data",
+                    "L1.examples",
+                    "L1.not-run",
+                    "L1.input-unknown",
+                    "L1.input-type",
+                    "L1.input-missing",
+                    "L1.domains",
+                    "L1.constraints",
+                    "L1.validators",
+                    "L1.check-order",
+                    "L1.steps",
+                    "L1.paging",
+                    "L1.fields",
+                    "L0.help-schema",
+                    "L1.help-line",
+                    "L1.help-json",
+                    "L1.flag-form",
+                    "L1.input-conflict",
+                    "L1.control-in-document",
+                    "L1.input-framing",
+                    "L1.argv-grammar",
+                    "L1.malformed-argv",
+                    "L1.argv-order",
+                    "L2.help-guide",
+                    "L2.destructive-preview",
+                    "L2.destructive-stale",
+                    "L2.destructive-half",
+                    "L2.destructive-commit",
+                    "L2.destructive-key",
+                    "L2.dry-run",
+                    "L2.dry-run-key",
+                    "L1.idempotency",
+                    "L2.idempotency-key",
+                    "L2.work",
+                    "L2.stream",
+                    "L2.stream-resume",
+                    "L2.batch",
+                    "L2.skills",
+                    "L2.guide-commands",
+                    "L1.search",
+                    "L0.effects",
+                    "L0.http-status",
+                    "L0.http-content-type",
+                    "L0.http-method",
+                    "L1.http-method",
+                    "L0.http-media-type",
+                    "L0.http-query",
+                    "L0.http-authentication",
+                    "L1.http-authentication",
+                    "L0.http-too-large",
+                    "L0.http-body",
+                    "L0.http-order",
+                    "L1.http-request",
+                    "L1.http-openapi",
+                    "L1.generator-schemas",
+                    "L2.http-accepted",
+                    "L2.http-sse",
+                    "L1.mcp-tools-list",
+                    "L0.mcp-result",
+                    "L1.mcp-unknown-tool",
+                    "L0.mcp-no-prompt",
+                    "L0.mcp-revision",
+                    "L0.mcp-discover",
+                    "L1.mcp-discover",
+                    "L1.mcp-resolution",
+                    "L2.mcp-progress",
+                    "L2.mcp-tasks",
+                    "L2.mcp-skills",
+                    "L1.parity-catalog",
+                    "L1.parity-answers"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "deep": {
                 "description": "Run every check of the level, not only the interface checks",
                 "type": "boolean"
@@ -381,6 +638,13 @@
               "static": {
                 "description": "Check fixture coverage against the tool's schema without running requests",
                 "type": "boolean"
+              },
+              "toolOperation": {
+                "description": "Probe only this operation of the tool (items.delete); several, comma-separated or given again (requires --deep)",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               }
             },
             "required": [
@@ -396,6 +660,26 @@
               "static"
             ],
             "type": "string"
+          },
+          "Only": {
+            "description": "What a run was asked for, alone (`--check`, `--tool-operation`).",
+            "properties": {
+              "checks": {
+                "description": "The checks to run, whatever their level.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "operations": {
+                "description": "The operations of the tool to probe.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
           },
           "Report": {
             "description": "The run: the claimed level, the binding, the mode, whether it is passed, and every check.",
@@ -429,8 +713,12 @@
                 "$ref": "#/schemas/Mode",
                 "description": "`interface` (the default), `deep` (`--deep`) or `static` (`--static`)."
               },
+              "only": {
+                "$ref": "#/schemas/Only",
+                "description": "What the run was asked for alone; absent when it ran everything of its mode."
+              },
               "passed": {
-                "description": "Whether no MUST check of the checks run failed or is unprovided. In interface or static mode that is a verdict on\nthose checks only, not on the level.",
+                "description": "Whether no MUST check of the checks run failed or is unprovided. In interface or static mode, and with `only`, that\nis a verdict on those checks only, not on the level.",
                 "type": "boolean"
               },
               "prepare": {

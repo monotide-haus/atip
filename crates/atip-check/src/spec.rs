@@ -49,6 +49,8 @@ fn table() -> Table {
         .argument("fixture", ArgRow::new().required(true))
         .constraint(Constraint::exactly_one(["bin", "spec"]))
         .constraint(Constraint::requires("spec", Vec::new(), ["static"]))
+        .constraint(Constraint::requires("check", Vec::new(), ["deep"]))
+        .constraint(Constraint::requires("toolOperation", Vec::new(), ["deep"]))
         .argument(
             "level",
             ArgRow::new().default_note(

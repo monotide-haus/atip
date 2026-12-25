@@ -292,26 +292,28 @@ pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
         return Ok(());
     };
     let mut singles = Singles::default();
-    if ctx.begins("L0.http-method") || ctx.begins("L1.http-method") {
+    // the order is judged by what each fault answered alone, so a run of `L0.http-order` sends those requests too
+    let order_runs = ctx.runs("L0.http-order");
+    if ctx.begins_any(&["L0.http-method", "L1.http-method"]) || order_runs {
         singles.method = method(ctx, &probe)?;
     }
-    if ctx.begins("L0.http-media-type") {
+    if ctx.begins("L0.http-media-type") || order_runs {
         singles.media = media_type(ctx, &probe)?;
     }
-    if ctx.begins("L0.http-query") {
+    if ctx.begins("L0.http-query") || order_runs {
         singles.query = query(ctx, &probe)?;
     }
-    if ctx.begins("L0.http-body") {
+    if ctx.begins("L0.http-body") || order_runs {
         singles.not_json = body(ctx, &probe)?;
     }
-    if ctx.begins("L0.http-authentication") || ctx.begins("L1.http-authentication") {
+    if ctx.begins_any(&["L0.http-authentication", "L1.http-authentication"]) || order_runs {
         (singles.credential, singles.caller) = authentication(ctx, &probe)?;
     }
     let max = ctx
         .op(&probe.body_operation)
         .and_then(|op| op["input"]["maxBytes"].as_u64())
         .or_else(|| ctx.http().max_bytes());
-    if ctx.begins("L0.http-too-large") {
+    if ctx.begins("L0.http-too-large") || order_runs {
         singles.size = too_large(ctx, &probe, max)?;
     }
     if ctx.begins("L0.http-order") {
@@ -781,7 +783,7 @@ fn authentication(ctx: &mut Ctx<'_>, probe: &Probe) -> Res<(bool, bool)> {
             );
         }
     }
-    let closed = !probe_open || ctx.operation_ids().iter().any(|id| !open.contains(id));
+    let closed = !probe_open || ctx.catalog_ids().iter().any(|id| !open.contains(id));
     let mut unknown = Raw::new("GET", format!("/{surface}/{UNKNOWN}"), None);
     unknown.credential = Credential::Absent;
     let answer = send(ctx, &unknown)?;
@@ -794,10 +796,7 @@ fn authentication(ctx: &mut Ctx<'_>, probe: &Probe) -> Res<(bool, bool)> {
     // A closed operation answers a request without a credential as an unknown route does, so that the answer tells
     // nothing of which routes exist (ATIP-0017 2.1).
     let closed_raw = if probe_open {
-        let closed_id = ctx
-            .operation_ids()
-            .into_iter()
-            .find(|id| !open.contains(id));
+        let closed_id = ctx.catalog_ids().into_iter().find(|id| !open.contains(id));
         closed_id.and_then(|id| rendered_raw(ctx, &id).map(|raw| (id, raw)))
     } else {
         Some((probe.operation.clone(), probe.get()))

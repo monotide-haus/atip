@@ -68,6 +68,70 @@ fn the_interface_mode_judges_its_checks_and_names_the_deep_ones() {
     );
 }
 
+/// `--check` and `--tool-operation`: only what is named runs, whatever its level, and nothing is said of the level; what
+/// would judge nothing is refused.
+#[test]
+fn a_run_of_named_checks_and_operations_judges_those_alone() {
+    let dir = scratch();
+    let bin = seeded_fake(dir.path(), &["digestUnbound"]);
+    let run = |more: &[&str]| {
+        let file = fixture();
+        let mut words = vec![
+            "check",
+            "--bin",
+            bin.to_str().expect("a UTF-8 path"),
+            "--fixture",
+            file.to_str().expect("a UTF-8 path"),
+            "--level",
+            "L1",
+            "--deep",
+            "--json",
+        ];
+        words.extend(more);
+        check(dir.path(), &words)
+    };
+    let ids = |output: &support::Output| {
+        output
+            .results()
+            .into_iter()
+            .map(|(id, _, result)| format!("{id} {result}"))
+            .collect::<Vec<_>>()
+    };
+    let two = run(&[
+        "--check=L2.destructive-stale,L1.input-unknown",
+        "--tool-operation",
+        "items.purge",
+    ]);
+    assert_eq!(two.code, Some(0), "{}", two.stdout);
+    assert_eq!(
+        ids(&two),
+        ["L1.input-unknown pass", "L2.destructive-stale pass"]
+    );
+    let data = &two.envelope()["data"];
+    assert_eq!(
+        data["only"],
+        json!({"checks": ["L2.destructive-stale", "L1.input-unknown"], "operations": ["items.purge"]})
+    );
+    // the seed's own check, beyond the level the run claims
+    let seeded = run(&["--check", "L2.destructive-key"]);
+    assert_eq!(seeded.code, Some(1), "{}", seeded.stdout);
+    assert_eq!(ids(&seeded), ["L2.destructive-key fail"]);
+    for (more, field) in [
+        (["--check", "L0.http-order"], "/check"),
+        (["--check", "L1.nosuch"], "/check"),
+        (["--tool-operation", "items.nosuch"], "/toolOperation"),
+    ] {
+        let refused = run(&more);
+        assert_eq!(refused.code, Some(2), "{more:?}: {}", refused.stdout);
+        let error = &refused.envelope()["error"];
+        assert_eq!(
+            (error["code"].as_str(), error["field"].as_str()),
+            (Some("INPUT_INVALID"), Some(field)),
+            "{more:?}"
+        );
+    }
+}
+
 #[test]
 fn a_failed_level_exits_1_with_the_report() {
     let dir = scratch();

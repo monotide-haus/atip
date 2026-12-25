@@ -194,6 +194,30 @@ pub struct Servers {
     pub ready_ms: u64,
 }
 
+/// What a run was asked for, alone (`--check`, `--tool-operation`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Only {
+    /// The checks to run, whatever their level.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub checks: Vec<String>,
+    /// The operations of the tool to probe.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub operations: Vec<String>,
+}
+
+impl Only {
+    /// Whether nothing is named, so that everything runs.
+    pub fn is_empty(&self) -> bool {
+        self.checks.is_empty() && self.operations.is_empty()
+    }
+
+    /// Whether the check `id` is named.
+    pub fn names(&self, id: &str) -> bool {
+        self.checks.iter().any(|named| named == id)
+    }
+}
+
 /// The run: the claimed level, the binding, the mode, whether it is passed, and every check.
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -207,9 +231,12 @@ pub struct Report {
     pub contract_version: &'static str,
     /// `interface` (the default), `deep` (`--deep`) or `static` (`--static`).
     pub mode: Mode,
-    /// Whether no MUST check of the checks run failed or is unprovided. In interface or static mode that is a verdict on
-    /// those checks only, not on the level.
+    /// Whether no MUST check of the checks run failed or is unprovided. In interface or static mode, and with `only`, that
+    /// is a verdict on those checks only, not on the level.
     pub passed: bool,
+    /// What the run was asked for alone; absent when it ran everything of its mode.
+    #[serde(default, skip_serializing_if = "Only::is_empty")]
+    pub only: Only,
     /// The programs the fixture's `prepare` ran before `setup`, each as its argv: what was made outside the tool.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub prepare: Vec<Vec<String>>,
@@ -239,6 +266,7 @@ impl Report {
             contract_version: atip::CONTRACT_VERSION,
             mode,
             passed,
+            only: Only::default(),
             prepare: Vec::new(),
             servers: None,
             deep_checks,
@@ -257,6 +285,13 @@ impl Report {
     #[must_use]
     pub fn with_servers(mut self, servers: Option<Servers>) -> Self {
         self.servers = servers;
+        self
+    }
+
+    /// The same report saying which checks and operations the run was asked for alone.
+    #[must_use]
+    pub fn with_only(mut self, only: Only) -> Self {
+        self.only = only;
         self
     }
 
@@ -303,8 +338,8 @@ impl Report {
         lines.join("\n")
     }
 
-    /// The summary line. An interface run says what it judged and never that the level is met, which only a deep run
-    /// shows.
+    /// The summary line. An interface run, and one of some checks or operations, says what it judged and never that the
+    /// level is met, which only a whole deep run shows.
     pub fn summary(&self) -> String {
         let must = |result| self.count(Strength::Must, result);
         let not_applicable = self
@@ -313,6 +348,10 @@ impl Report {
             .filter(|check| check.result == CheckResult::Unsupported)
             .count();
         let verdict = match (self.mode, self.passed) {
+            (_, true) if !self.only.is_empty() => {
+                "selected checks passed (the level is not judged)"
+            }
+            (_, false) if !self.only.is_empty() => "selected checks failed",
             (Mode::Deep, true) => "met",
             (Mode::Deep, false) => "not met",
             (Mode::Interface, true) => "interface checks passed (--deep for the rest)",
@@ -341,7 +380,7 @@ impl Report {
 
 #[cfg(test)]
 mod tests {
-    use super::{Check, CheckResult, Mode, Report, Strength};
+    use super::{Check, CheckResult, Mode, Only, Report, Strength};
 
     fn check(id: &'static str, strength: Strength, result: CheckResult) -> Check {
         Check {
@@ -437,5 +476,30 @@ mod tests {
             document["deepChecks"],
             serde_json::json!(["L1.catalog", "L1.paging"])
         );
+    }
+
+    #[test]
+    fn a_report_of_selected_checks_never_says_the_level_is_met() {
+        let report = Report::new(
+            "L1",
+            "mcp",
+            Mode::Deep,
+            vec![check("L2.work", Strength::Must, CheckResult::Pass)],
+            Vec::new(),
+        );
+        assert!(report.summary().contains("L1 met"));
+        let document = serde_json::to_value(&report).expect("json");
+        assert!(document.get("only").is_none());
+        let selected = report.with_only(Only {
+            checks: vec!["L2.work".to_string()],
+            operations: Vec::new(),
+        });
+        let summary = selected.summary();
+        assert!(
+            summary.contains("L1 selected checks passed (the level is not judged)"),
+            "{summary}"
+        );
+        let document = serde_json::to_value(&selected).expect("json");
+        assert_eq!(document["only"], serde_json::json!({"checks": ["L2.work"]}));
     }
 }

@@ -31,7 +31,7 @@ use crate::driver::{Answer, CliDriver, Driver, HttpDriver, McpDriver, Request, S
 use crate::exec::RunError;
 use crate::fixture::Fixture;
 use crate::progress;
-use crate::report::{Check, CheckResult, Detail, Mode, Report, Servers, Strength};
+use crate::report::{Check, CheckResult, Detail, Mode, Only, Report, Servers, Strength};
 
 /// The bindings a check runs on: every one (the core checks, through the driver), one alone, every one but one (a core
 /// rule whose form on that binding another check owns), or two at once (parity).
@@ -621,6 +621,8 @@ pub struct Ctx<'a> {
     pub fixture: &'a Fixture,
     pub level: u8,
     pub deep: bool,
+    /// The checks and the operations the run was asked for; nothing when it is asked for all of the level.
+    only: Only,
     /// The catalog of the tool's `schema` answers (from L1; a partial one in interface mode).
     pub catalog: Option<Catalog>,
     pub known: Known,
@@ -647,11 +649,16 @@ impl std::fmt::Debug for Ctx<'_> {
 type Res<T> = Result<T, RunError>;
 
 impl<'a> Ctx<'a> {
-    /// Whether the run runs the check `id`: on the run's binding, at the claimed level or below, and in interface mode
-    /// only an interface check.
+    /// Whether the run runs the check `id` on its binding: one it was asked for, whatever its level; else one at the claimed
+    /// level or below, and in interface mode only an interface check.
     pub fn runs(&self, id: &str) -> bool {
         let def = find(id);
-        def.runs_in(self.on) && def.level <= self.level && (self.deep || def.interface)
+        def.runs_in(self.on)
+            && if self.only.checks.is_empty() {
+                def.level <= self.level && (self.deep || def.interface)
+            } else {
+                self.only.names(def.id)
+            }
     }
 
     /// The contract minor the tool declares (ATIP-0004 2.4): the `meta.contractVersion` of its tree where that is a minor
@@ -675,6 +682,11 @@ impl<'a> Ctx<'a> {
             progress::check(id);
         }
         runs
+    }
+
+    /// [`Ctx::begins`] for checks that share their requests: whether the run runs any of `ids`.
+    pub(crate) fn begins_any(&self, ids: &[&'static str]) -> bool {
+        ids.iter().copied().any(|id| self.begins(id))
     }
 
     fn verdict(&mut self, id: &'static str) -> &mut Verdict {
@@ -879,8 +891,17 @@ impl<'a> Ctx<'a> {
         }
     }
 
-    /// The operation ids of the catalog, in tree order.
+    /// The operation ids the run probes, in tree order: those it was asked for, else every one of the catalog.
     pub fn operation_ids(&self) -> Vec<String> {
+        let mut ids = self.catalog_ids();
+        if !self.only.operations.is_empty() {
+            ids.retain(|id| self.only.operations.contains(id));
+        }
+        ids
+    }
+
+    /// The operation ids of the catalog, in tree order.
+    pub fn catalog_ids(&self) -> Vec<String> {
         self.catalog.as_ref().map_or_default(|catalog| {
             catalog
                 .operation_ids()
@@ -1201,6 +1222,7 @@ fn context<'a>(
         fixture,
         level: level.map_or(0, rank),
         deep: mode == Mode::Deep,
+        only: Only::default(),
         catalog: None,
         known: Known::default(),
         answers: Vec::new(),
@@ -1216,8 +1238,10 @@ fn context<'a>(
 /// Runs every check of `level` (the tool's own when `None`) in `mode` against `bin` with `fixture`, through the driver of
 /// `binding`.
 ///
+/// With `only`, runs the checks and probes the operations it names alone, and says nothing of the level.
+///
 /// # Errors
-/// A refusal of the fixture or the scratch space, or a binary that cannot be started.
+/// A refusal of the fixture, the scratch space or `only`, or a binary that cannot be started.
 pub fn run(
     bin: &Path,
     fixture: &Fixture,
@@ -1225,7 +1249,9 @@ pub fn run(
     level: Option<&str>,
     mode: Mode,
     jobs: usize,
+    only: &Only,
 ) -> Result<Report, Error> {
+    refuse_unrun(only, On::One(binding))?;
     progress::check("setup");
     let driver = driver(bin, fixture, binding, mode, jobs)?;
     let mut ctx = context(
@@ -1241,6 +1267,7 @@ pub fn run(
             mode
         },
     );
+    ctx.only = only.clone();
     progress::check("discovery");
     let checked = (|| -> Res<()> {
         if mode == Mode::Static {
@@ -1254,6 +1281,7 @@ pub fn run(
         }
         catalog::discover(&mut ctx, level.is_none())?;
         validate_fixture(&ctx).map_err(RunError::Fixture)?;
+        validate_only(&ctx)?;
         catalog::run(&mut ctx)?;
         match ctx.binding {
             atip::Binding::Cli => cli::run(&mut ctx)?,
@@ -1288,7 +1316,9 @@ pub fn run_parity(
     level: Option<&str>,
     mode: Mode,
     jobs: usize,
+    only: &Only,
 ) -> Result<Report, Error> {
+    refuse_unrun(only, On::Two)?;
     let [one, two] = bindings;
     progress::check("setup");
     let drivers = [
@@ -1299,6 +1329,8 @@ pub fn run_parity(
     // The catalogs are read whole in either mode: the documents are what the catalog check compares, and `schema` reads.
     let mut first = context(first, one, On::Two, bin, fixture, level, Mode::Deep);
     let mut second = context(second, two, On::Two, bin, fixture, level, Mode::Deep);
+    first.only = only.clone();
+    second.only = only.clone();
     progress::check("discovery");
     let checked = (|| -> Res<()> {
         catalog::discover(&mut first, level.is_none())?;
@@ -1309,6 +1341,7 @@ pub fn run_parity(
         first.deep = mode == Mode::Deep;
         validate_fixture(&first).map_err(RunError::Fixture)?;
         validate_fixture(&second).map_err(RunError::Fixture)?;
+        validate_only(&first)?;
         parity::run(&mut first, &mut second)
     })();
     checked.map_err(|error| run_failure(error, Stage::Checking))?;
@@ -1334,6 +1367,42 @@ pub fn run_parity(
             ready_ms: one.ready_ms + two.ready_ms,
         });
     Ok(report)
+}
+
+/// The refusal of a check `only` names that a run of `on` never runs: it would pass with nothing judged.
+fn refuse_unrun(only: &Only, on: On) -> Result<(), Error> {
+    let Some(id) = only.checks.iter().find(|id| !find(id).runs_in(on)) else {
+        return Ok(());
+    };
+    let what = match on {
+        On::One(binding) => format!("a run of {}", binding.as_str()),
+        On::Two => "a run of two bindings".to_string(),
+    };
+    Err(crate::output::error(
+        "INPUT_INVALID",
+        format!("{what} does not run {id}: give the binding it belongs to"),
+    )
+    .reason("INVALID_VALUE")
+    .field("/check"))
+}
+
+/// What `only` names that the tool cannot be asked for, known only once its catalog was read.
+fn validate_only(ctx: &Ctx<'_>) -> Result<(), RunError> {
+    let ids = ctx.catalog_ids();
+    if let Some(id) = ctx.only.operations.iter().find(|id| !ids.contains(id)) {
+        return Err(RunError::Only(
+            "/toolOperation",
+            format!("the tool's catalog does not have {id}"),
+        ));
+    }
+    let beyond = ctx.only.checks.iter().find(|id| find(id).level > 0);
+    match beyond {
+        Some(id) if ctx.catalog.is_none() => Err(RunError::Only(
+            "/check",
+            format!("{id} reads the tool's catalog, and the tool answers no schema"),
+        )),
+        _ => Ok(()),
+    }
 }
 
 /// What the fixture names that the tool's catalog does not have: a fixture error, known only once the tool was asked.
@@ -1403,7 +1472,12 @@ fn report(mut ctx: Ctx<'_>, mode: Mode, binding: &'static str) -> Report {
     let mut checks = Vec::new();
     let mut deep_checks = Vec::new();
     for def in &CHECKS {
-        if def.level > level || !def.runs_in(ctx.on) {
+        let asked = if ctx.only.checks.is_empty() {
+            def.level <= level
+        } else {
+            ctx.only.names(def.id)
+        };
+        if !asked || !def.runs_in(ctx.on) {
             continue;
         }
         const STATIC_IDS: &[&str] = &[
@@ -1475,6 +1549,7 @@ fn report(mut ctx: Ctx<'_>, mode: Mode, binding: &'static str) -> Report {
     Report::new(level_name, binding, mode, checks, deep_checks)
         .with_prepare(ctx.fixture.prepare.clone())
         .with_servers(ctx.driver.servers())
+        .with_only(ctx.only)
 }
 
 /// A request in the state the run's mode gives the read-only requests: the shared copy in interface mode.
