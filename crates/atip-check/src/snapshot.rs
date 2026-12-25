@@ -4,8 +4,8 @@
 //! root, by size and SHA-256, and every symlink by its target. A bare
 //! directory is not an entry: a directory made to hold an allowed file is
 //! not an effect (checker.md 1.3.1 section 4). Two snapshots differ in
-//! exactly the paths that were created, removed or changed (ATIP-0002 1.2: a
-//! refusal changes nothing).
+//! the paths that were created, removed or changed (ATIP-0002 1.2: a refusal
+//! changes nothing), but for SQLite's `-shm` file beside its database.
 //!
 //! A copy of the template is measured without reading every file of it again. A file of the copy still holds what the
 //! template's file at the same path holds when its size and modification time are that file's, and neither it nor any
@@ -194,7 +194,9 @@ fn read(path: &Path) -> io::Result<Entry> {
     })
 }
 
-/// The paths created, removed or changed between `before` and `after`, in path order.
+/// The paths created, removed or changed between `before` and `after`, in path order. A file `<name>-shm` beside `<name>`
+/// is not among them: SQLite keeps locks and the index of the write-ahead log there, no record, rebuilds it from `-wal`,
+/// and moves a mark in it on a read.
 pub fn changed(before: &Snapshot, after: &Snapshot) -> Vec<String> {
     let mut paths: Vec<&String> = before.keys().chain(after.keys()).collect();
     paths.sort();
@@ -202,6 +204,11 @@ pub fn changed(before: &Snapshot, after: &Snapshot) -> Vec<String> {
     paths
         .into_iter()
         .filter(|path| before.get(*path) != after.get(*path))
+        .filter(|path| {
+            path.strip_suffix("-shm").is_none_or(|database| {
+                !before.contains_key(database) && !after.contains_key(database)
+            })
+        })
         .map(|path| path.trim_start_matches('/').to_string())
         .collect()
 }
@@ -302,6 +309,39 @@ mod tests {
         let after = plain(dir.path());
         assert_eq!(changed(&before, &after), ["edited", "gone", "made/inside"]);
         assert!(changed(&after, &after).is_empty());
+    }
+
+    #[test]
+    fn atip_check_30_the_shm_file_beside_its_database_is_no_change() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        for name in ["data.sqlite", "data.sqlite-wal", "data.sqlite-shm"] {
+            fs::write(dir.path().join(name), "a").expect("write");
+        }
+        let before = plain(dir.path());
+        fs::write(dir.path().join("data.sqlite-shm"), "b").expect("write");
+        assert!(changed(&before, &plain(dir.path())).is_empty());
+        fs::remove_file(dir.path().join("data.sqlite-shm")).expect("remove");
+        assert!(changed(&before, &plain(dir.path())).is_empty());
+    }
+
+    #[test]
+    fn atip_check_30_the_database_its_wal_and_a_lone_shm_file_still_change() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        fs::create_dir(dir.path().join("sub")).expect("mkdir");
+        // `data.sqlite-shm` has no database in its own folder, only in the one below.
+        let names = [
+            "data.sqlite-shm",
+            "sub/data.sqlite",
+            "sub/data.sqlite-wal",
+        ];
+        for name in names {
+            fs::write(dir.path().join(name), "a").expect("write");
+        }
+        let before = plain(dir.path());
+        for name in names {
+            fs::write(dir.path().join(name), "b").expect("write");
+        }
+        assert_eq!(changed(&before, &plain(dir.path())), names);
     }
 
     #[test]
