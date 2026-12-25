@@ -918,7 +918,8 @@ fn keyed_commit(ctx: &mut Ctx<'_>, previewed: &Request, keyed: &Request, how: &s
         return Ok(());
     }
     let repeat = ctx.send_after(&preview, &commit.measured())?;
-    if !repeat.succeeded() || identity(&repeat) != identity(&committed) {
+    let catalog = ctx.catalog.clone().unwrap_or_default();
+    if !repeat.succeeded() || !returns_first(&catalog, &keyed.operation, &committed, &repeat) {
         ctx.fail_at(
             DESTRUCTIVE_KEY,
             &repeat,
@@ -973,7 +974,9 @@ fn commits_at_once(ctx: &mut Ctx<'_>, plain: &Request) -> Res<()> {
         .with("idempotencyKey", json!("atip-check-key-5"));
     let commit = commit_of(&keyed, plan_digest(&preview));
     let pair = ctx.send_together(Some(&preview), &[commit.clone(), commit])?;
-    if pair.iter().any(|answer| !has_committed(answer)) || identity(&pair[0]) != identity(&pair[1])
+    let catalog = ctx.catalog.clone().unwrap_or_default();
+    if pair.iter().any(|answer| !has_committed(answer))
+        || !answer_one(&catalog, &plain.operation, &pair[0], &pair[1])
     {
         ctx.fail_at(
             DESTRUCTIVE_KEY,
@@ -1403,10 +1406,24 @@ fn identity(answer: &Answer) -> Value {
     }
 }
 
-/// Whether `repeat` returns the answer of `first`, but for a secret the tool shows once and does not keep: an optional
-/// member of `data` that is a string of `format: "password"`, or holds one, may be missing (ATIP-0043 1 step 3).
+/// Whether `repeat` returns the answer of `first`, but for a secret the tool shows once ([`repeats_data`]).
 fn returns_first(catalog: &atip::Catalog, op: &str, first: &Answer, repeat: &Answer) -> bool {
-    let (first, repeat) = (identity(first), identity(repeat));
+    repeats_data(catalog, op, &identity(first), &identity(repeat))
+}
+
+/// Whether one of two answers sent at once returns the other, since either may have been the first.
+fn answer_one(catalog: &atip::Catalog, op: &str, one: &Answer, other: &Answer) -> bool {
+    returns_first(catalog, op, one, other) || returns_first(catalog, op, other, one)
+}
+
+/// Whether `repeat` is `first`, the `data` of an answer of `op`, but for a secret the tool shows once and does not keep: an
+/// optional member that is a string of `format: "password"`, or holds one, may be missing (ATIP-0043 1 step 3).
+pub(super) fn repeats_data(
+    catalog: &atip::Catalog,
+    op: &str,
+    first: &Value,
+    repeat: &Value,
+) -> bool {
     if first == repeat {
         return true;
     }
@@ -1421,7 +1438,7 @@ fn returns_first(catalog: &atip::Catalog, op: &str, first: &Answer, repeat: &Ans
         .iter()
         .filter_map(|output| schemas.get(atip::catalog::name_of_ref(output["schemaRef"].as_str()?)))
         .collect();
-    repeats(schemas, &outputs, &first, &repeat)
+    repeats(schemas, &outputs, first, repeat)
 }
 
 /// Whether `repeat` is `first`, a value of one of the schemas `nodes`, without a member that may be left out.
@@ -1542,8 +1559,8 @@ enum OtherPayload {
     Made(Map<String, Value>),
 }
 
-/// Whether `answer` refuses the request for what it holds or names, not for its key: the tool never came to compare it.
-fn refused_before_the_key(answer: &Answer) -> bool {
+/// Whether `answer` may refuse the request for what it holds or names, before the tool came to compare the key.
+fn refused_for_the_input(answer: &Answer) -> bool {
     answer.refused()
         && answer.field() != Some("/idempotencyKey")
         && answer
@@ -1557,20 +1574,23 @@ fn refused_before_the_key(answer: &Answer) -> bool {
             })
 }
 
-/// `text` with its last letter or digit replaced by another of its kind, so that a code, a UUID or a hexadecimal digest
-/// keeps its form.
-fn beside(text: &str) -> Option<String> {
-    let at = text.rfind(|c: char| c.is_ascii_alphanumeric())?;
-    let other = match text.as_bytes()[at] {
-        first @ (b'0' | b'a' | b'A') => first + 1,
-        byte => byte - 1,
-    };
-    Some(format!(
-        "{}{}{}",
-        &text[..at],
-        char::from(other),
-        &text[at + 1..]
-    ))
+/// `text` with the letters and digits at the end of its last word, `most` of them, replaced by others of their kind, so that a
+/// code, a UUID or a hexadecimal digest keeps its form and an id its prefix.
+fn beside(text: &str, most: usize) -> Option<String> {
+    let mut bytes = text.as_bytes().to_vec();
+    let word = bytes
+        .iter_mut()
+        .rev()
+        .skip_while(|it| !it.is_ascii_alphanumeric())
+        .take_while(|it| it.is_ascii_alphanumeric());
+    for byte in word.take(most) {
+        *byte = match *byte {
+            digit @ b'0'..=b'9' => b'9' - (digit - b'0'),
+            first @ (b'a' | b'A') => first + 1,
+            other => other - 1,
+        };
+    }
+    String::from_utf8(bytes).ok().filter(|other| other != text)
 }
 
 /// Another value than `value` that `argument` accepts, as far as its domain tells.
@@ -1587,7 +1607,7 @@ fn value_beside(argument: &Value, value: &Value) -> Option<Value> {
         Value::String(text) => {
             let mut shorter = text.clone();
             shorter.pop();
-            let mut made: Vec<Value> = beside(text).into_iter().map(Value::String).collect();
+            let mut made: Vec<Value> = beside(text, 1).into_iter().map(Value::String).collect();
             made.extend([json!(format!("{text}z")), json!(shorter)]);
             made
         }
@@ -1646,10 +1666,8 @@ fn idempotency_key(ctx: &mut Ctx<'_>) -> Res<()> {
         }
         let twice = [keyed("atip-check-key-2"), keyed("atip-check-key-2")];
         let pair = ctx.send_together(None, &twice)?;
-        // either of the two may have been the first
         if pair.iter().any(|answer| !answer.succeeded())
-            || !(returns_first(&catalog, &op, &pair[0], &pair[1])
-                || returns_first(&catalog, &op, &pair[1], &pair[0]))
+            || !answer_one(&catalog, &op, &pair[0], &pair[1])
         {
             ctx.fail_at(
                 ID,
@@ -1660,19 +1678,24 @@ fn idempotency_key(ctx: &mut Ctx<'_>) -> Res<()> {
         let ok = ctx.fixture.entries(&op).ok.clone();
         let listed: Vec<_> = ok.iter().map(|ok| &ok.arguments).collect();
         let mut judged = false;
-        for payload in other_payloads(&ctx.arguments(&op), &request.arguments, &listed) {
+        for (at, payload) in other_payloads(&ctx.arguments(&op), &request.arguments, &listed)
+            .into_iter()
+            .enumerate()
+        {
             let (arguments, made) = match payload {
                 OtherPayload::Listed(arguments) => (arguments, false),
                 OtherPayload::Made(arguments) => (arguments, true),
             };
             let mut other = request.clone();
             other.arguments = arguments;
-            let other = ctx.send_after(
-                &first,
-                &other.with("idempotencyKey", json!("atip-check-key-1")),
-            )?;
-            if made && refused_before_the_key(&other) {
-                continue;
+            let under = |key: String| other.clone().with("idempotencyKey", json!(key));
+            let other = ctx.send_after(&first, &under("atip-check-key-1".to_string()))?;
+            if made && refused_for_the_input(&other) {
+                // refused the same under a key of its own, the payload is what the tool does not take
+                let fresh = ctx.send_after(&first, &under(format!("atip-check-key-3-{at}")))?;
+                if fresh.code() == other.code() && fresh.field() == other.field() {
+                    continue;
+                }
             }
             judged = true;
             if other.code() != Some("IDEMPOTENCY_KEY_CONFLICT")
@@ -1819,9 +1842,14 @@ fn work(ctx: &mut Ctx<'_>) -> Res<()> {
                         .with(work_id, json!(id))
                 };
                 let mut unknown = ctx.send(&named("nosuch-xyz"))?;
-                // a tool whose ids have a form refuses another form as input: then an id of the form it gave
+                // a tool whose ids have a form refuses another form as input: then an id of the form it gave, with
+                // enough of it changed to be no neighbour of a counted one
                 if unknown.code() == Some("INPUT_INVALID")
-                    && let Some(id) = step.arguments[work_id].as_str().and_then(beside)
+                    && let Some(id) = step
+                        .arguments
+                        .get(work_id)
+                        .and_then(Value::as_str)
+                        .and_then(|id| beside(id, 8))
                 {
                     unknown = ctx.send(&named(&id))?;
                 }
@@ -2520,7 +2548,7 @@ mod tests {
             other(json!({"channel": "ch_0001", "note": "a"}), json!([])),
             [
                 json!({"channel": "ch_0001", "note": "b"}),
-                json!({"channel": "ch_0000", "note": "a"})
+                json!({"channel": "ch_0008", "note": "a"})
             ]
         );
         assert_eq!(
@@ -2554,18 +2582,19 @@ mod tests {
 
     #[test]
     fn a_value_beside_another_keeps_its_form() {
-        for (given, other) in [
-            ("WDJB-MJHT", "WDJB-MJHS"),
+        for (given, most, other) in [
+            ("WDJB-MJHT", 1, "WDJB-MJHS"),
             (
                 "app_0193a1c0-7a12-7000-8000-00000000000f",
-                "app_0193a1c0-7a12-7000-8000-00000000000e",
+                8,
+                "app_0193a1c0-7a12-7000-8000-00009999999e",
             ),
-            ("w-0", "w-1"),
-            ("é a)", "é b)"),
+            ("w-0", 8, "w-9"),
+            ("é a)", 1, "é b)"),
         ] {
-            assert_eq!(beside(given).as_deref(), Some(other));
+            assert_eq!(beside(given, most).as_deref(), Some(other));
         }
-        assert_eq!(beside("é"), None);
+        assert_eq!(beside("é", 1), None);
     }
 
     #[test]

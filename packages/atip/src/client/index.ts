@@ -262,6 +262,9 @@ export const connect = <Client>(
         )
           body[name] = args[name];
       if (method === "GET" && Object.keys(body).length > 0) init.method = "QUERY";
+      const [left] = Object.keys(body);
+      if (method === "DELETE" && left !== undefined)
+        throw new Error(`${left} has no place in a DELETE request`);
       url =
         options.baseUrl.replace(/\/$/, "") +
         target +

@@ -1213,7 +1213,7 @@ const main = () => {
     console.error(`scripts/specs.ts: the base ${ref} is not a commit of this repository`)
     process.exit(2)
   }
-  if (ref !== undefined) console.log(`base  ${ref} (${sha})`)
+  if (ref !== undefined) console.log(`base  ${ref} (${sha.slice(0, 8)})`)
   const { problems, notes, counts } = check(head, ref === undefined ? undefined : gitRoot(repo, ref), head, slugsOf(head))
   for (const p of problems) console.log(`FAIL  ${p}`)
   for (const n of notes) console.log(`note  ${n}`)

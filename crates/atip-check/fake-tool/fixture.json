@@ -51,9 +51,6 @@
     "backups.create": {
       "async": {"start": {"operation": "backups.create", "arguments": {"name": "nightly"}}, "worker": "FAKE_WORKER", "outcomes": ["done", "failed", "timeout"]}
     },
-    "backups.get": {
-      "domainRejects": {"id": ["b-1", "w-xyz"]}
-    },
     "tail": {
       "ok": [{"operation": "tail", "arguments": {"count": 4}}],
       "paged": [{"operation": "tail", "arguments": {"limit": 1}}]

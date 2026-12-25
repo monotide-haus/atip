@@ -784,12 +784,16 @@ fn table() -> Table {
                 .errors(["JOB_FAILED", "JOB_NOT_FOUND", "JOB_TIMEOUT"])
                 .report("JobStatus")
                 // the ids have a form, so that another form is refused before the job is looked up
-                .argument(
-                    "id",
-                    ArgRow::new()
-                        .required(true)
-                        .domain(json!({"pattern": "^w-[0-9a-f]{1,32}$"})),
+                .validator(
+                    Validator {
+                        arguments: vec!["id".into()],
+                        code: "INPUT_INVALID".into(),
+                        description: "A backup id starts with w-".into(),
+                        extensions: Default::default(),
+                    },
+                    vec![json!({"id": "b-1"})],
                 )
+                .argument("id", ArgRow::new().required(true))
                 .example(json!({"id": "w-0"})),
         )
         .op(
@@ -1347,7 +1351,7 @@ fn now() -> String {
 fn work_id() -> String {
     // seeded: every piece of work has one id, so that a job's and a backup's meet
     if seeded("workIdShared") {
-        return "w-5a".to_string();
+        return "w-shared".to_string();
     }
     static COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let nanos = SystemTime::now()
@@ -1775,7 +1779,15 @@ fn create(args: &Map<String, Value>, flags_only: bool) -> Result<Value, Error> {
         first = Some(result);
         answer
     });
-    first.unwrap_or(replayed)
+    first.unwrap_or_else(|| match replayed {
+        // seeded: the conflict of the key is answered as if the name were wrong
+        Err(_) if seeded("keyConflictAsInput") => {
+            Err(Error::core("INPUT_INVALID", "the name is wrong")
+                .reason("INVALID_VALUE")
+                .field("/name"))
+        }
+        replayed => replayed,
+    })
 }
 
 fn create_one(args: &Map<String, Value>, flags_only: bool) -> Result<Value, Error> {
@@ -2269,6 +2281,12 @@ fn jobs_get(operation: &str, store: &str, request: &atip::input::Request) -> Rep
         .and_then(Value::as_str)
         .unwrap_or_default()
         .to_string();
+    if operation == "backups.get" && !job.starts_with("w-") {
+        let error = Error::core("INPUT_INVALID", "a backup id starts with w-")
+            .reason("INVALID_VALUE")
+            .field("/id");
+        return failure(Some(operation), error);
+    }
     let Some(stored) = stored(store, &job) else {
         let field = if seeded("jobFieldWrong") {
             "/idx"

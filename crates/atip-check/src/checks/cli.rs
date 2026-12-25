@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use serde_json::{Map, Value, json};
 
+use super::exchange::repeats_data;
 use super::{Ctx, Res, plain, valid_value};
 use crate::driver::cli::render;
 use crate::driver::{Answer, Request};
@@ -1669,11 +1670,13 @@ fn keyed_batches(ctx: &mut Ctx<'_>) -> Res<()> {
             ctx.keep(&first);
             let again = ctx.cli().run_after(&first, &call.measured())?;
             ctx.seen(&again);
+            let catalog = ctx.catalog.clone().unwrap_or_default();
             let (reported, repeated) = (report_items(&first), report_items(&again));
             if !again.succeeded()
                 || reported.len() != repeated.len()
                 || reported.iter().zip(repeated).any(|(one, other)| {
-                    one["status"] != other["status"] || one.get("data") != other.get("data")
+                    one["status"] != other["status"]
+                        || !repeats_data(&catalog, &id, &one["data"], &other["data"])
                 })
             {
                 ctx.fail_at(

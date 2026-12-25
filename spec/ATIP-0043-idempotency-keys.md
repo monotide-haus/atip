@@ -42,7 +42,7 @@ reserved argument `idempotencyKey` (ATIP-0019 4.1); when `idempotencyKey` is giv
    answer (including an accepted async answer with the same `meta.work.id` while the work runs).
    A secret that the tool shows once and does not keep, such as an invitation code, cannot be returned again. The
    output schema declares its string with `format: "password"` (OpenAPI Format Registry), and a repeat MAY leave out an
-   OPTIONAL member of `data` that is or holds such a string. The rest of the answer is the first one's.
+   OPTIONAL member, at any depth of `data`, that is or holds such a string. The rest of the answer is the first one's.
 4. **Conflict.** A repeat with the same key and a different payload is refused with `IDEMPOTENCY_KEY_CONFLICT`, `field`
    `"/idempotencyKey"`; its `message` names no key (ATIP-0006 1.1).
 5. **Reconciliation.** If the outcome of the first request is unknown when a repeat arrives, the tool MUST attempt to
