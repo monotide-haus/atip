@@ -693,7 +693,7 @@ describe("the package's own search ranking (ATIP-0026 1.1: the ranking is the to
       collections: [defineCollection({ collection: "mail", summary: "Mail" })],
       operations: [
         mail("mail.search", "메일에서 답장을 찾는다"),
-        mail("mail.list", "Lire les messages reçus"),
+        mail("mail.inbox", "Lire les messages reçus"),
       ],
     });
     const found = async (query: string) => {
@@ -706,7 +706,7 @@ describe("the package's own search ranking (ATIP-0026 1.1: the ranking is the to
     };
     expect(await found("답장")).toEqual(["mail.search"]);
     expect(await found("메일 답장")).toEqual(["mail.search"]);
-    expect(await found("reçus")).toEqual(["mail.list"]);
+    expect(await found("reçus")).toEqual(["mail.inbox"]);
     expect(await found("달력")).toEqual([]);
   });
 });
