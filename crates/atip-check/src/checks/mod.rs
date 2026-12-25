@@ -701,14 +701,19 @@ impl<'a> Ctx<'a> {
     /// Whether the run runs the check `id` on its binding: one it was asked for, whatever its level; else one at the claimed
     /// level or below, and in interface mode only an interface check.
     pub fn runs(&self, id: &str) -> bool {
+        if self.only.checks.is_empty() {
+            return self.in_level(id);
+        }
         let def = find(id);
-        let every = self.only.checks.is_empty()
-            || self
-                .only
-                .checks
-                .iter()
-                .any(|named| JUDGES_EVERY_ANSWER.contains(&named.as_str()));
-        (every && self.in_level(id)) || (def.runs_in(self.on) && self.names(id))
+        // a named check that judges every answer has those of its own level to judge, on a run of a lower one too
+        let every = self
+            .only
+            .checks
+            .iter()
+            .filter(|named| JUDGES_EVERY_ANSWER.contains(&named.as_str()))
+            .map(|named| find(named).level.max(self.level))
+            .max();
+        def.runs_in(self.on) && (self.names(id) || every.is_some_and(|level| def.level <= level))
     }
 
     /// Whether a run asked for everything runs the check `id`.

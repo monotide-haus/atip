@@ -69,6 +69,26 @@ pub fn run(ctx: &mut Ctx<'_>) {
             ),
         );
     }
+    let unanswered: Vec<String> = ctx
+        .asked_operations()
+        .iter()
+        .filter(|asked| {
+            // the operation the answer names, not the one the request did
+            !answers
+                .iter()
+                .any(|answer| answer.succeeded() && answer.meta()["operation"] == asked.as_str())
+        })
+        .cloned()
+        .collect();
+    for operation in unanswered {
+        ctx.unprovided(
+            "L1.output-data",
+            Detail::new(
+                "missing-fixture-entry",
+                format!("the run is asked for {operation}, and no request of it succeeded"),
+            ),
+        );
+    }
 }
 
 /// Whether `answer` is a run of `L0.no-env-switch` under one of its variables or with stdout on a terminal.

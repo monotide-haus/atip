@@ -121,26 +121,63 @@ fn a_run_of_named_checks_and_operations_judges_those_alone() {
     let seeded = run(&["--check", "L2.destructive-key"]);
     assert_eq!(seeded.code, Some(1), "{}", seeded.stdout);
     assert_eq!(ids(&seeded), ["L2.destructive-key fail"]);
-    // a check that judges every answer has the answers of the whole level to judge
-    let echoing = seeded_fake(dir.path(), &["refusalEchoes"]);
-    let file = fixture();
-    let echo = check(
+    // a check that judges every answer has the answers of its whole level to judge, on a run of a lower level too
+    for (seed, level, id) in [
+        ("refusalEchoes", "L1", "L0.no-echo"),
+        ("missingFieldWrong", "L0", "L1.error-field"),
+    ] {
+        let wrong = seeded_fake(dir.path(), &[seed]);
+        let file = fixture();
+        let judged = check(
+            dir.path(),
+            &[
+                "check",
+                "--bin",
+                wrong.to_str().expect("a UTF-8 path"),
+                "--fixture",
+                file.to_str().expect("a UTF-8 path"),
+                "--level",
+                level,
+                "--deep",
+                "--json",
+                "--check",
+                id,
+            ],
+        );
+        assert_eq!(ids(&judged), [format!("{id} fail")], "{}", judged.stdout);
+    }
+    // an operation the run is asked for and never answers is not passed for the answers of another
+    let mut lacking: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(fixture()).expect("the fixture"))
+            .expect("json");
+    lacking["operations"]
+        .as_object_mut()
+        .expect("operations")
+        .remove("items.purge");
+    let without = dir.path().join("without-purge.json");
+    std::fs::write(&without, lacking.to_string()).expect("write the fixture");
+    let unanswered = check(
         dir.path(),
         &[
             "check",
             "--bin",
-            echoing.to_str().expect("a UTF-8 path"),
+            bin.to_str().expect("a UTF-8 path"),
             "--fixture",
-            file.to_str().expect("a UTF-8 path"),
+            without.to_str().expect("a UTF-8 path"),
             "--level",
             "L1",
             "--deep",
             "--json",
-            "--check",
-            "L0.no-echo",
+            "--check=L1.output-data",
+            "--tool-operation=items.get,items.purge",
         ],
     );
-    assert_eq!(ids(&echo), ["L0.no-echo fail"], "{}", echo.stdout);
+    assert_eq!(
+        ids(&unanswered),
+        ["L1.output-data unprovided"],
+        "{}",
+        unanswered.stdout
+    );
     for (more, field) in [
         (["--check", "L0.http-order"], "/check"),
         (["--check", "L1.nosuch"], "/check"),
