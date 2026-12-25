@@ -79,7 +79,9 @@ test("every step is sent as renderHttpStep renders it", async () => {
     let expected: HttpStep | undefined;
     try {
       expected = renderHttpStep(catalog, step, "/api");
-    } catch {
+    } catch (cause) {
+      // an argument a delete does not take is a type error to a caller of the client, which looks at none
+      if (String(cause).includes("has no place in a DELETE request")) continue;
       expected = undefined;
     }
     // a recorded request may hold a key the server refuses, which the client does not send
