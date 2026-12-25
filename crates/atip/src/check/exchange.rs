@@ -673,7 +673,11 @@ pub fn schema_answer_problems(
             )];
         };
         let mut out = Vec::new();
-        if !same(&envelope["data"], &data) {
+        // an MCP tree may also be whole (ATIP-0022 3.1)
+        let whole = data["kind"] == "tree"
+            && data.get("query").is_none()
+            && same(&envelope["data"], &catalog.tree);
+        if !whole && !same(&envelope["data"], &data) {
             out.push(bad(
                 SCHEMA_ANSWER,
                 "the schema answer differs from the catalog's document",

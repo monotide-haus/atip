@@ -131,7 +131,8 @@ let root = point_help_at_schema(root, "acme", Level::L2);
 ```
 
 `Projection` holds the typed documents (`tree`, `collections`, `operations`, `schemas`) and the `Catalog` built from them:
-`catalog.schema_answer(&arguments)` is every `schema` answer, `catalog.project(Binding::Http, false).openapi()` the
+`catalog.schema_answer(&arguments)` is every `schema` answer (in an MCP catalog the tree without arguments leaves out
+the operations of collections, ATIP-0022 3.1, and `catalog.schema_step(&data)` is the step its `meta.next` holds), `catalog.project(Binding::Http, false).openapi()` the
 OpenAPI 3.2.1 document of `GET {base}/{surface}/openapi.json`. The crate supplies `schema`, `skills list` (`skills.list`)
 and `skills get` (`skills.get`) with their documents, so a tool writes no row for them. A tool test compares its
 checked-in catalog with the projection, as canon's `cli_spec.rs` does.

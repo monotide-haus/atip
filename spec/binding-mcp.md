@@ -144,7 +144,7 @@ core checks (`spec/core.md` 3.6) through the MCP driver (rendering steps by ATIP
 - equality of `tools/list` with the list of ATIP-0040 4: the entries of the effects that have an operation, in the order `read`,
   `write`, `destructive`, with their `description`, `inputSchema` (including `"x-mcp-header": "Operation"`), the minimal
   `outputSchema`, and ATIP-0040 Table T3b `annotations`, with no `openWorldHint`, `title` or `execution`, and each `operation`
-  an `enum` of exactly the operation ids of that effect in the order of the catalog's `tree.operations`;
+  an `enum` of exactly the operation ids of that effect in the order of the catalog's `tree.operations`, nothing left out (ATIP-0022 3.1);
 - the `server/discover` result of ATIP-0012 3.1, ATIP-0053 2.1 and ATIP-0055 3.1 (including `resources` and `io.modelcontextprotocol/skills` at L2, and
   `io.modelcontextprotocol/tasks` when an `async` operation exists), and the first-line pointer to `read` with
   `{"operation":"schema"}` (and `skills.list` / `skills.get` at L2) in its `instructions` (ATIP-0040 3.1);

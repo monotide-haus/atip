@@ -21,8 +21,19 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
 
-## Unreleased
+## TypeScript 0.18.0, crate atip 0.16.0 and checker atip-check 0.22.0 (2026-12-26)
 
+- **Over MCP, `schema` without arguments no longer lists the operations of collections (ATIP-0022 3.1).** `tools/list`
+  names every operation already, so the answer keeps the root operations and the collections, and its `meta.next` holds
+  the step to the first collection's operations, `{"operation":"schema","arguments":{"collection":"<name>"}}`. The CLI,
+  HTTP, `search` and collection documents answer as before. The TypeScript package and `Catalog::schema_answer` of an MCP
+  catalog answer so; a tool built on the crate adds `Catalog::schema_step` to `meta.next`.
+- **A tool's `description` says how to reach a collection's operations (ATIP-0040 4.1).** atip-check 0.22.0 holds
+  `tools/list` to the new text, so a tool built on an earlier library fails `L1.mcp-tools-list` until it is rebuilt. The
+  server's `instructions` say that the call finds operations, no longer that it lists every one.
+- **atip-check takes a short or a whole MCP tree.** It completes a short one from the collection documents and judges it
+  as before. A tree that leaves out some of the entries of collections' operations and not all of them, or anything on
+  the CLI or HTTP, fails `L1.schema-answers` in a deep run.
 - **`atip check` sends a write only as the fixture lists it (#277).** An open write with no listed request was sent over
   HTTP without a credential with its declared example, and a `notRun` write with no `ok` request was run with it, so the
   write could be carried out. Such an open write is now left out and named in `skipped`, and such a `notRun` write is

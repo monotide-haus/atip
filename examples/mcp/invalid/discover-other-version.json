@@ -37,7 +37,7 @@
               "io.modelcontextprotocol/tasks": {}
             }
           },
-          "instructions": "acme: call the tool `read` with {\"operation\":\"schema\"} to learn every operation, argument and error; the guides are `read` with {\"operation\":\"skills.list\"} and {\"operation\":\"skills.get\"}. Every answer is one envelope in structuredContent.",
+          "instructions": "acme: call the tool `read` with {\"operation\":\"schema\"} to find operations, their arguments and errors; the guides are `read` with {\"operation\":\"skills.list\"} and {\"operation\":\"skills.get\"}. Every answer is one envelope in structuredContent.",
           "ttlMs": 60000,
           "cacheScope": "public",
           "_meta": {

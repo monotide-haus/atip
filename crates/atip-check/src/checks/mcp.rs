@@ -8,6 +8,7 @@
 //!
 //! [`McpDriver`]: crate::driver::McpDriver
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
@@ -247,10 +248,21 @@ fn tools_list(ctx: &mut Ctx<'_>) -> Res<()> {
             continue;
         };
         for member in ["description", "inputSchema", "outputSchema", "annotations"] {
-            if let Some(at) = differences(&tool[member], &expected[member]).first() {
+            let (given, wanted) = if member == "inputSchema" && ctx.completed_tree {
+                (
+                    Cow::Owned(by_collection(tool[member].clone())),
+                    Cow::Owned(by_collection(expected[member].clone())),
+                )
+            } else {
+                (
+                    Cow::Borrowed(&tool[member]),
+                    Cow::Borrowed(&expected[member]),
+                )
+            };
+            if let Some(at) = differences(&given, &wanted).first() {
                 problems.push(format!(
                     "{name}.{member} is not the one ATIP-0040 4.1 gives ({})",
-                    show(&tool[member], &expected[member], at)
+                    show(&given, &wanted, at)
                 ));
             }
         }
@@ -286,6 +298,22 @@ fn tools_list(ctx: &mut Ctx<'_>) -> Res<()> {
     }
     ctx.judged(ID);
     Ok(())
+}
+
+/// `inputSchema` with the `enum` of `operation` grouped by collection, the order within each group kept. A short tree and
+/// its collection documents (ATIP-0022 3.1) give the order of the root operations and of each collection's, but not how
+/// they interleave in the tool's declared order, so with such a tree that order across them is not judged.
+fn by_collection(mut schema: Value) -> Value {
+    fn collection(id: &Value) -> Option<&str> {
+        id.as_str().and_then(|id| atip::id::split(id).0)
+    }
+    if let Some(ids) = schema
+        .pointer_mut("/properties/operation/enum")
+        .and_then(Value::as_array_mut)
+    {
+        ids.sort_by(|a, b| collection(a).cmp(&collection(b)));
+    }
+    schema
 }
 
 /// `L1.mcp-unknown-tool`: a `tools/call` of a name that is none of the three tools, an operation id among them, is the

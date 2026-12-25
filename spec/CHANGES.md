@@ -4,6 +4,8 @@
 
 ## Major changes
 
+- 2026-12-26 · ATIP-0022@2.0 · 3.1: on MCP the answer to `schema` without arguments MAY leave out of `operations` the entries of the operations of collections, all of them, and SHOULD then name the step to a collection (author atip-COL; reviewer McpShortTreeReview; migration: A reader of an MCP tree takes a collection with no entry in `operations` as listed by its collection document (4.1), and takes the effect of a step from the `enum` of `tools/list` (ATIP-0040 2). A tool that answers the whole tree changes nothing.)
+- 2026-12-26 · ATIP-0040@4.0 · 4.1: `tools/list` is derived from the operations the caller may see, not from the short `schema` answer of ATIP-0022 3.1; a tool's `description` says how to reach a collection's operations; 2: the `effect` of a step is read from the `enum` (author atip-COL; reviewer McpShortTreeReview; migration: A tool takes the new `description` text of 4.1 item 2 and derives `tools/list` from every operation the caller may see. A caller names the tool whose `enum` holds the operation of a step.)
 - 2026-12-24 · ATIP-0056@1.0 · first draft: one eight-digit form in which text shows long identifiers, and arguments that accept it (author atip-COL; reviewer SpecTextReview; status candidate)
 - 2026-12-23 · ATIP-0000@2.0 · 3.8 to 3.10: a dependency is told from a mention; specifications that depend on each other are a group with one status; a dependency names a revision that was reached and, from `candidate` on, the current MAJOR; R3 refuses a group of mixed statuses and such a revision (author atip-COL; reviewer BriefReview)
 - 2026-12-23 · ATIP-0001@3.0 · 1.7: a failure without `data` carries the version of the first output declared unless another specification selects one; the sentence on a batch moved to `ATIP-0047` 2.4 (author atip-COL; reviewer BriefReview)
@@ -115,6 +117,8 @@
 
 ## Minor changes
 
+- 2026-12-26 · ATIP-0025@1.5 · 2.1: the built-in operations are entries of the tree with nothing left out, so the short MCP answer of ATIP-0022 3.1 may leave out those of `skills` (author atip-COL; reviewer McpShortTreeReview)
+- 2026-12-26 · ATIP-0026@1.2 · 1.1: a `search` answer's entries are those of the tree with nothing left out (ATIP-0022 3.1), on MCP too (author atip-COL; reviewer McpShortTreeReview)
 - 2026-12-25 · ATIP-0023@1.2 · 1.1: the pairing of `commit` and `planDigest`, which the two arguments imply (ATIP-0041 1.3), need not be declared (author atip-COL; reviewer ReplayTextReview)
 - 2026-12-25 · ATIP-0037@4.2 · 4 step 5: a step of a `delete` with an argument that a `DELETE` request cannot carry does not render (author atip-COL; reviewer ReplayTextReview)
 - 2026-12-25 · ATIP-0041@3.4 · 1.3: the two arguments imply that each requires the other, so the operation document need not list the relation in `constraints` (author atip-COL; reviewer ReplayTextReview)

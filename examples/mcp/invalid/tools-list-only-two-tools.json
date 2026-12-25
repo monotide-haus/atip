@@ -28,7 +28,7 @@
           "tools": [
             {
               "name": "read",
-              "description": "read: run an operation that only reads. For the arguments of an operation, call read with {\"operation\":\"schema\",\"arguments\":{\"operation\":\"<id>\"}}. Only when no name fits, call read with {\"operation\":\"schema\"}.",
+              "description": "read: run an operation that only reads. For the arguments of an operation, call read with {\"operation\":\"schema\",\"arguments\":{\"operation\":\"<id>\"}}. Only when no name fits, call read with {\"operation\":\"schema\"} for the collections, then {\"operation\":\"schema\",\"arguments\":{\"collection\":\"<name>\"}} for the operations of one.",
               "inputSchema": {
                 "type": "object",
                 "required": [
@@ -82,7 +82,7 @@
             },
             {
               "name": "write",
-              "description": "write: run an operation that writes. For the arguments of an operation, call read with {\"operation\":\"schema\",\"arguments\":{\"operation\":\"<id>\"}}. Only when no name fits, call read with {\"operation\":\"schema\"}.",
+              "description": "write: run an operation that writes. For the arguments of an operation, call read with {\"operation\":\"schema\",\"arguments\":{\"operation\":\"<id>\"}}. Only when no name fits, call read with {\"operation\":\"schema\"} for the collections, then {\"operation\":\"schema\",\"arguments\":{\"collection\":\"<name>\"}} for the operations of one.",
               "inputSchema": {
                 "type": "object",
                 "required": [

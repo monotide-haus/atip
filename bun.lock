@@ -16,7 +16,7 @@
     },
     "packages/atip": {
       "name": "@monotide/atip",
-      "version": "0.17.4",
+      "version": "0.18.0",
       "bin": {
         "atip-client": "./dist/generate/cli.js",
       },

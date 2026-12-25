@@ -25,7 +25,7 @@ use crate::error::{Error, pointer_tokens};
 use crate::id;
 use crate::outcome::{code_statuses, status_description};
 use crate::schema::{CONTRACT, CONTRACT_VERSION, MINORS};
-use crate::step::CONTROL_ARGUMENTS;
+use crate::step::{CONTROL_ARGUMENTS, Step};
 
 /// The largest integer every JSON parser reads exactly, `2^53 − 1` (ATIP-0019 2).
 pub const SAFE_INTEGER: i64 = 9_007_199_254_740_991;
@@ -1142,7 +1142,9 @@ impl Catalog {
 
     /// What the `schema` operation answers for `arguments` (ATIP-0022 1): the `data` of its answer, or the refusal when
     /// they name nothing the catalog has (`INPUT_INVALID` on `/error`, `/warning` or `/schemas`; `OPERATION_NOT_FOUND` on
-    /// `/operation` or `/collection`). A selector at its default (`false`) is not given.
+    /// `/operation` or `/collection`). A selector at its default (`false`) is not given. No arguments answer the tree,
+    /// and in an MCP catalog the tree without the entries of collections' operations, which `tools/list` names already
+    /// (ATIP-0022 3.1); [`Catalog::schema_step`] is the step that goes with it.
     ///
     /// # Errors
     /// The refusal, as above.
@@ -1205,7 +1207,36 @@ impl Catalog {
                 None => refuse("OPERATION_NOT_FOUND", "/operation"),
             };
         }
-        Ok(self.tree.clone())
+        let mut tree = self.tree.clone();
+        if self.binding() == Binding::Mcp.as_str()
+            && let Some(entries) = tree.get_mut("operations").and_then(Value::as_array_mut)
+        {
+            entries.retain(|entry| {
+                id::split(entry["operation"].as_str().unwrap_or_default())
+                    .0
+                    .is_none()
+            });
+        }
+        Ok(tree)
+    }
+
+    /// The step `meta.next` of the answer holding `data`, a `data` of [`Catalog::schema_answer`], SHOULD hold
+    /// (ATIP-0022 3.1): when `data` is a tree that leaves entries out, the one that lists the first collection's
+    /// operations. `None` for every other answer.
+    pub fn schema_step(&self, data: &Value) -> Option<Step> {
+        if data["kind"] != "tree"
+            || data.get("query").is_some()
+            || list(&data["operations"]).len() == self.entries().len()
+        {
+            return None;
+        }
+        let first = *self.collection_names().first()?;
+        let mut arguments = Map::new();
+        arguments.insert("collection".to_string(), json!(first));
+        Some(
+            Step::new("schema", arguments)
+                .reason("a collection's operations are listed by its name"),
+        )
     }
 
     /// The URL path segments of an operation's route after `{base}` (ATIP-0037 1.2, 4 step 2): the surface, then

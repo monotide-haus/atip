@@ -15,6 +15,7 @@ revisions:
   - {rev: "1.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CoverageReview, summary: "5.2: a finer code registered in place of `INPUT_INVALID` MAY be listed, as both implementations accept"}
   - {rev: "1.2", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
   - {rev: "1.3", date: "2026-12-24", class: minor, author: atip-COL, reviewer: SpecTextReview, summary: "2.1: the OPTIONAL operation member `planMemory` (5.1, ATIP-0041 1.6, issue #262)"}
+  - {rev: "2.0", date: "2026-12-26", class: major, author: atip-COL, reviewer: McpShortTreeReview, summary: "3.1: on MCP the answer to `schema` without arguments MAY leave out of `operations` the entries of the operations of collections, all of them, and SHOULD then name the step to a collection", migration: "A reader of an MCP tree takes a collection with no entry in `operations` as listed by its collection document (4.1), and takes the effect of a step from the `enum` of `tools/list` (ATIP-0040 2). A tool that answers the whole tree changes nothing."}
 ---
 
 # ATIP-0022: Catalog
@@ -33,7 +34,7 @@ eight `data.kind` documents:
 
 | `schema` arguments | `data.kind` | Contents |
 |---|---|---|
-| `{}` (no arguments) | `"tree"` | The catalog tree (3.1) |
+| `{}` (no arguments) | `"tree"` | The catalog tree (3.1), on MCP possibly without the entries of collections |
 | `{"operation": "<id>"}` (an operation id) | `"operation"` | One operation document (5.1) |
 | `{"collection": "<name>"}` (or `{"operation": "<collection>"}`) | `"collection"` | One collection document, its `query` registry, and its operations (4.1) |
 | `{"operation": "<id>", "schemas": true}` | `"schemas"` | JSON Schemas for the operation's outputs, `Input` (and `Where`/`Include`), and `rejects` (6.1) |
@@ -89,6 +90,17 @@ such as a request identifier.
   them, the same in every answer that is not a `search` answer; a `search` answer ranks them best first (ATIP-0026 1.1).
   `effect` (`"read"`, `"write"`, `"destructive"`) is required on every entry. `on` (`"collection"` or `"item"`) is
   required on every custom action of a collection (ATIP-0018 1.5) and omitted on the five standard verbs and on root operations.
+
+On MCP the answer to `schema` without arguments MAY leave out of `operations` the entries of the operations that belong
+to a collection, because `tools/list` names every operation already (ATIP-0040 4.1). An answer that leaves one of them
+out MUST leave out all of them and MUST keep every root operation (`schema` among them, so the array is never empty) and
+every collection summary in `collections`. No member says that entries are left out: a collection of `collections` has
+no entry in `operations`, and the reader takes its operations from the collection document (4.1). When entries are left
+out, the success envelope's `meta.next` SHOULD hold one step, `{"operation":"schema","arguments":{"collection":"<name>"},
+"reason":"…"}`, where `<name>` is the first collection of `collections` and `reason` says in a few words that a
+collection's operations are listed by its name (ATIP-0021 1.1). No other answer leaves them out: CLI and HTTP answers,
+`search` answers and collection documents are as this section and section 4 give them. Where this contract speaks of the
+tree's `operations` (`tree.operations`) elsewhere, it means them with nothing left out.
 
 ## 4. `collection`
 

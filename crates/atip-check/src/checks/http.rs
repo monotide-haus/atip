@@ -1043,7 +1043,10 @@ fn order(ctx: &mut Ctx<'_>, probe: &Probe, max: Option<u64>, singles: &Singles) 
 /// its `GET` answers (ATIP-0037 2.1, 3.3).
 fn request(ctx: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L1.http-request";
-    let tree = ctx.catalog.as_ref().map(|catalog| catalog.tree.clone());
+    let tree = ctx
+        .schema_answers
+        .first()
+        .and_then(|(_, answer)| answer.newest().data().cloned());
     let surface = ctx.http().surface().to_string();
     let schema = || Raw::new("QUERY", format!("/{surface}/schema"), Some("schema"));
     let empty = schema().json(Vec::new());

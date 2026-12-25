@@ -531,7 +531,7 @@ const tree = Schema.toType(
     }),
     operations: Schema.Array(treeEntry).annotateKey({
       description:
-        "Every operation once, in a stable order, `schema` included (and `skills.list` and `skills.get` at L2). Without `query` at least one.",
+        "Every operation once, in a stable order, `schema` included (and `skills.list` and `skills.get` at L2). Without `query` at least one. On MCP without arguments those of collections may be left out, all of them or none (ATIP-0022 3.1).",
     }),
   }),
 );
