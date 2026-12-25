@@ -1,7 +1,7 @@
 schema: agent-packs/1
 packs:
   stack-standard:
-    version: 6.0.3
+    version: 8.5.1
     config:
       stackPolicy:
         waivers:
@@ -12,7 +12,7 @@ packs:
             observed: "stack-single-schema|package.json|devDependencies|zod|second-schema-tool; stack-single-schema|packages/atip/package.json|dependencies|zod|second-schema-tool"
             rawFailures: 2
   docs:
-    version: 8.2.1
+    version: 12.1.4
     config:
       include:
         - docs/**/*.json
@@ -30,7 +30,7 @@ packs:
         - decisions/D12-revision-2-questions.md
         - decisions/D16-revision-3-questions.md
   writing:
-    version: 2.4.0
+    version: 2.4.6
     config:
       exclude:
         # One changelog for three products (the TypeScript package, the crate and the checker), each with its own version

@@ -30,7 +30,7 @@ name: CI
 # msrv`; docs/rust-coding-rules.md). A fifth job checks the TypeScript package `@monotide/atip` (packages/atip): its
 # frozen lockfile, `tsc --noEmit` over the sources and the type tests, `bun test` against the repository's
 # examples/, the build of dist/, and that build loaded by Node and by Bun (`bun run smoke`). A sixth job runs the
-# `stack-standard` pack check .agent-packs.yaml declares, with the program monotide-haus/ci commits beside its action.
+# checks of the packs .agent-packs.yaml declares, with the programs monotide-haus/ci commits beside its action.
 #
 # The Rust toolchain is the one `rust-toolchain.toml` pins, installed with rustup (never a floating `stable`); the job fails
 # when `rustc` is not that version. It runs on ubuntu and macOS: the checker needs a pseudo-terminal and process groups, and the
@@ -60,9 +60,17 @@ jobs:
         with:
           bun-version-file: packages/atip/package.json
 
-      - uses: monotide-haus/ci/actions/pack-check@dacfe1cae4104aed452011065d35dd5d510669f7 # main
+      - uses: monotide-haus/ci/actions/pack-check@bb19b516c6ab9bb2ccb1bbe26233f5bc8aeacfc1 # v1.7.0
         with:
           pack: stack-standard
+
+      - uses: monotide-haus/ci/actions/pack-check@bb19b516c6ab9bb2ccb1bbe26233f5bc8aeacfc1 # v1.7.0
+        with:
+          pack: writing
+
+      - uses: monotide-haus/ci/actions/pack-check@bb19b516c6ab9bb2ccb1bbe26233f5bc8aeacfc1 # v1.7.0
+        with:
+          pack: docs
 
   ci:
     name: validate, lint, test (${{ matrix.os }})
