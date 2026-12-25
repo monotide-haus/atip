@@ -89,11 +89,22 @@ fn a_run_has_few_servers_at_once_however_many_requests_are_continued() {
             let first = paged[0].clone();
             *paged = Value::Array(vec![first; 20]);
         });
-        assert_eq!(output.envelope()["ok"], true, "{binding}: {}", output.stdout);
+        assert_eq!(
+            output.envelope()["ok"],
+            true,
+            "{binding}: {}",
+            output.stdout
+        );
         let log = std::fs::read_to_string(format!("{}.running", bin.display())).expect("the log");
-        let most = log.lines().filter_map(|line| line.parse::<usize>().ok()).max();
+        let most = log
+            .lines()
+            .filter_map(|line| line.parse::<usize>().ok())
+            .max();
         // With 2 jobs: 2 that share copies of the state, 2 of the empty one, 2 of a request each, and the kept one.
-        assert!(most.is_some_and(|most| most <= 7), "{binding}: {most:?} at once");
+        assert!(
+            most.is_some_and(|most| most <= 7),
+            "{binding}: {most:?} at once"
+        );
     }
 }
 
