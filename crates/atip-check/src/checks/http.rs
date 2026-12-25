@@ -614,15 +614,15 @@ fn challenge_problems(answer: &Answer, challenge: Option<&str>) -> Vec<String> {
     }
 }
 
-/// The raw request of operation `id` with its first example (or no arguments), as ATIP-0037 Table T9 renders it; `None` when it
-/// does not render.
+/// The raw request of operation `id`, as ATIP-0037 Table T9 renders it: a `read` with its first example (or no
+/// arguments), a write as the fixture lists it ([`Ctx::listed`]). `None` for a write with no listed request, and for a
+/// request that does not render.
 fn rendered_raw(ctx: &mut Ctx<'_>, id: &str) -> Option<Raw> {
-    let arguments = ctx
-        .op(id)
-        .and_then(|op| op["examples"].get(0))
-        .and_then(Value::as_object)
-        .cloned()
-        .unwrap_or_default();
+    let arguments = if ctx.effect(id) == "read" {
+        ctx.read_example(id).cloned().unwrap_or_default()
+    } else {
+        ctx.listed(id)?
+    };
     let request = Request::new(id, arguments.clone());
     let (method, target) = ctx.http().route(&request).ok()?;
     let raw = Raw::new(&method, target, Some(id));
@@ -767,6 +767,12 @@ fn authentication(ctx: &mut Ctx<'_>, probe: &Probe) -> Res<(bool, bool)> {
             continue;
         }
         let Some(mut raw) = rendered_raw(ctx, id) else {
+            if ctx.effect(id) != "read" && ctx.listed(id).is_none() {
+                ctx.skip(
+                    ID,
+                    format!("{id}: open: the fixture lists no request of this write"),
+                );
+            }
             continue;
         };
         raw.credential = Credential::Absent;
@@ -795,11 +801,19 @@ fn authentication(ctx: &mut Ctx<'_>, probe: &Probe) -> Res<(bool, bool)> {
     // A closed operation answers a request without a credential as an unknown route does, so that the answer tells
     // nothing of which routes exist (ATIP-0017 2.1).
     let closed_raw = if probe_open {
-        let closed_id = ctx.catalog_ids().into_iter().find(|id| !open.contains(id));
-        closed_id.and_then(|id| rendered_raw(ctx, &id).map(|raw| (id, raw)))
+        ctx.catalog_ids()
+            .into_iter()
+            .filter(|id| !open.contains(id))
+            .find_map(|id| rendered_raw(ctx, &id).map(|raw| (id, raw)))
     } else {
         Some((probe.operation.clone(), probe.get()))
     };
+    if closed && closed_raw.is_none() {
+        ctx.skip(
+            ID,
+            "the 401 of a closed operation: no closed read and no listed write renders to a request",
+        );
+    }
     if let Some((id, mut raw)) = closed_raw.filter(|_| closed) {
         raw.credential = Credential::Absent;
         let refused = send(ctx, &raw)?;

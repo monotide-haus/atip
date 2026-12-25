@@ -147,7 +147,7 @@ pub struct Check {
     /// left out and why.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
-    /// The operations the fixture names under `notRun` whose runs this check skipped, each `<operation>: <what>`.
+    /// The runs this check did not make, each naming its operation and why: the operation is under `notRun`, it is a write the fixture lists no request of, or no request takes the probe.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub skipped: Vec<String>,
 }

@@ -93,7 +93,10 @@ and anything else with those of its `ok` and `preview` requests. An
 operation that takes `idempotencyKey` lists a second `ok` request when every argument has a `pattern`:
 `L2.idempotency-key` sends it with the key of the first. A tool that keeps its keys in a database file lists that file in
 `keyStore`: a request refused after its key was reserved frees the key again, which may change the file's bytes, and
-`L0.refusal-effects` then accepts it. A fixture can name what to run, never declare a feature absent:
+`L0.refusal-effects` then accepts it. A write is sent only as
+the fixture lists it: an operation in `open` that writes needs a listed request to be tried without a credential, else it
+is named in `skipped`, and a `notRun` write needs an `ok` request. A fixture can name what to run, never declare a
+feature absent:
 a check whose entry is missing is `unprovided`, which fails the level (`L0.unverifiable`, which no catalog can ask for,
 is `unsupported` without `emptyScope`).
 

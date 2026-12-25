@@ -375,7 +375,7 @@
                 "type": "array"
               },
               "skipped": {
-                "description": "The operations the fixture names under `notRun` whose runs this check skipped, each `<operation>: <what>`.",
+                "description": "The runs this check did not make, each naming its operation and why: the operation is under `notRun`, it is a write the fixture lists no request of, or no request takes the probe.",
                 "items": {
                   "type": "string"
                 },
