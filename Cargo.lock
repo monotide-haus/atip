@@ -97,7 +97,7 @@ dependencies = [
 
 [[package]]
 name = "atip-check"
-version = "0.19.2"
+version = "0.19.3"
 dependencies = [
  "atip",
  "atip-check",

@@ -79,6 +79,25 @@ fn a_slow_starting_server_is_started_far_less_often_than_it_is_asked() {
 }
 
 #[test]
+fn a_run_has_few_servers_at_once_however_many_requests_are_continued() {
+    for binding in ["http", "mcp"] {
+        let dir = scratch();
+        let bin = seeded_fake(dir.path(), &["slowStart"]);
+        // `L1.paging` continues each of these.
+        let output = check_given(dir.path(), &bin, "L1", binding, |fixture| {
+            let paged = &mut fixture["operations"]["items.list"]["paged"];
+            let first = paged[0].clone();
+            *paged = Value::Array(vec![first; 20]);
+        });
+        assert_eq!(output.envelope()["ok"], true, "{binding}: {}", output.stdout);
+        let log = std::fs::read_to_string(format!("{}.running", bin.display())).expect("the log");
+        let most = log.lines().filter_map(|line| line.parse::<usize>().ok()).max();
+        // With 2 jobs: 2 that share copies of the state, 2 of the empty one, 2 of a request each, and the kept one.
+        assert!(most.is_some_and(|most| most <= 7), "{binding}: {most:?} at once");
+    }
+}
+
+#[test]
 fn a_read_or_a_refusal_that_writes_is_caught_on_a_shared_server() {
     for binding in ["http", "mcp"] {
         let dir = scratch();
@@ -150,7 +169,7 @@ fn servers_of_one_address_run_one_at_a_time() {
         .and_then(|listener| listener.local_addr())
         .expect("a free port")
         .port();
-    // At L0 no check keeps a server for a later request: a kept one holds the address until the run ends.
+    // At L0 no check keeps a server for a later request: a kept one holds the address until another is kept.
     let output = check_given(dir.path(), &bin, "L0", "http", |fixture| {
         let http = &mut fixture["serve"]["http"];
         http["env"]["FAKE_LISTEN"] = json!(format!("127.0.0.1:{port}"));
