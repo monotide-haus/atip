@@ -102,7 +102,7 @@ fn a_run_has_few_servers_at_once_however_many_requests_are_continued() {
             .max();
         // With 2 jobs: 2 that share copies of the state, 2 of the empty one, 2 of a request each, and the kept one.
         assert!(
-            most.is_some_and(|most| most <= 7),
+            most.is_some_and(|most| (1..=7).contains(&most)),
             "{binding}: {most:?} at once"
         );
     }
