@@ -10,6 +10,7 @@
 //! send requests the rendering never makes (another method, another media type, a query string, a body that is not
 //! JSON, a `Content-Length` with no body, a missing or invalid credential) through [`HttpDriver::send_raw`].
 
+use std::collections::BTreeSet;
 use std::io::Read;
 use std::net::TcpListener;
 use std::path::Path;
@@ -819,19 +820,16 @@ impl HttpDriver {
                 .filter(|envelope| envelope["ok"] == true)
                 .map(|envelope| {
                     let mut catalog = Catalog::from_answers([envelope]);
-                    // A tree that leaves a collection's operations out breaks ATIP-0022 3.1 over HTTP, which is the
-                    // check's to find: the setup requests are then routed from the collection documents.
-                    let left_out: Vec<String> = catalog
-                        .collection_names()
-                        .into_iter()
-                        .filter(|name| {
-                            !catalog
-                                .operation_ids()
-                                .iter()
-                                .any(|id| atip::id::split(id).0 == Some(name))
-                        })
-                        .map(str::to_string)
-                        .collect();
+                    // A tree that leaves operations out breaks ATIP-0022 3.1 over HTTP, which is the check's to find: a
+                    // setup request it does not list is then routed from the document of its collection.
+                    let left_out: BTreeSet<&str> = {
+                        let listed = catalog.operation_ids();
+                        let setup = fixture.setup.iter().map(|asked| asked.operation.as_str());
+                        setup
+                            .filter(|id| !listed.contains(id))
+                            .filter_map(|id| atip::id::split(id).0)
+                            .collect()
+                    };
                     for name in left_out {
                         let arguments = Map::from_iter([("collection".to_string(), name.into())]);
                         if let Some(document) = schema(arguments).envelope() {

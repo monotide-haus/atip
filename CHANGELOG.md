@@ -29,10 +29,11 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
   HTTP, `search` and collection documents answer as before. The TypeScript package and `Catalog::schema_answer` of an MCP
   catalog answer so; a tool built on the crate adds `Catalog::schema_step` to `meta.next`.
 - **A tool's `description` says how to reach a collection's operations (ATIP-0040 4.1).** atip-check 0.22.0 holds
-  `tools/list` to the new text, so a tool built on an earlier library fails `L1.mcp-tools-list` until it is rebuilt.
+  `tools/list` to the new text, so a tool built on an earlier library fails `L1.mcp-tools-list` until it is rebuilt. The
+  server's `instructions` say that the call finds operations, no longer that it lists every one.
 - **atip-check takes a short or a whole MCP tree.** It completes a short one from the collection documents and judges it
-  as before. A tree that leaves out only some entries of a collection, or anything on the CLI or HTTP, fails
-  `L1.schema-answers` in a deep run.
+  as before. A tree that leaves out some of the entries of collections' operations and not all of them, or anything on
+  the CLI or HTTP, fails `L1.schema-answers` in a deep run.
 - **`atip check` sends a write only as the fixture lists it (#277).** An open write with no listed request was sent over
   HTTP without a credential with its declared example, and a `notRun` write with no `ok` request was run with it, so the
   write could be carried out. Such an open write is now left out and named in `skipped`, and such a `notRun` write is
