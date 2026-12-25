@@ -89,6 +89,30 @@ describe("frames", () => {
       Reflect.set(globalThis, "TextDecoder", real);
     }
   });
+
+  test("a reply of Lynx is read whole where it does not stream, and as it arrives where it does", async () => {
+    // as lynx-core's BodyMixin has it: the getter marks the body read, and a read body's text() is undefined
+    let read = false;
+    const whole = {
+      status: 200,
+      lynxExtension: {},
+      get body() {
+        read = true;
+        return null;
+      },
+      text: () => Promise.resolve(read ? (undefined as unknown as string) : wire),
+    };
+    expect(await build(whole)).toEqual(expected);
+
+    const { answer } = streamed([bytes(wire)]);
+    const arriving = {
+      status: 200,
+      body: answer.body ?? null,
+      lynxExtension: { streamingId: "1" },
+      text: () => Promise.reject(new Error("the body is a stream")),
+    };
+    expect(await build(arriving)).toEqual(expected);
+  });
 });
 
 describe("outcome", () => {

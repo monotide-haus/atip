@@ -13,14 +13,22 @@ export interface Reply {
       cancel(): Promise<unknown>;
     };
   } | null;
+  /** Only a reply of Lynx's `fetch` has it, and in it a `streamingId` only where the body arrives as a stream. */
+  readonly lynxExtension?: { readonly streamingId?: unknown };
 }
 
 /**
  * The `data` of each frame of `reply`, as its bytes arrive; the whole text at once where there is no `TextDecoder` or
  * no readable body. Leaving the loop cancels the body. A frame without its blank line is never given.
+ *
+ * Reading `body` of a Lynx reply that does not stream gives null and counts as having read it: `text()` then answers
+ * undefined. So `body` of such a reply is not touched.
  */
 export const frames = async function* (reply: Reply): AsyncGenerator<string, void, void> {
-  const reader = typeof TextDecoder === "undefined" ? undefined : reply.body?.getReader?.();
+  const lynx = reply.lynxExtension;
+  const whole =
+    typeof TextDecoder === "undefined" || (lynx !== undefined && lynx.streamingId === undefined);
+  const reader = whole ? undefined : reply.body?.getReader?.();
   const decoder = reader && new TextDecoder();
   let held = "";
   // whether the text so far ends in a CR, whose LF may open the next chunk

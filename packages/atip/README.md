@@ -8,7 +8,7 @@ registries and the OpenAPI 3.2.1 document from those declarations, and serves th
 the CLI (`runCli`, `acme members list`), HTTP (`fetchHandler`, `GET /v1/members`) and MCP (`mcpHandler`, three tools
 named by effect: `read`, `write`, `destructive`) bindings.
 
-Version 0.17.2 is the current release. Version 0.3.0 cut over from `atip/1` to `atip/2`; no `atip/1` API remains in the
+Version 0.17.3 is the current release. Version 0.3.0 cut over from `atip/1` to `atip/2`; no `atip/1` API remains in the
 package. Tools on `atip/1` stay on `@monotide/atip` 0.1.
 
 ## Install
@@ -915,7 +915,8 @@ else
   ```
 
 - **Other runtimes.** The client runs in browsers, Node, Bun and on a Lynx background thread. Pass `fetch` to set your own
-  rules, such as a deadline or a fixed origin.
+  rules, such as a deadline or a fixed origin. On Lynx a stream's events arrive together at its end, unless the page
+  or your `fetch` turns on Lynx's streaming.
 
 Without decoders the client does not check the data against its schema ([Checked answers](#checked-answers) has how to ask
 for that). It imports neither `effect` nor `zod` either way. In an app on Effect, keep one wrapper for all calls:
