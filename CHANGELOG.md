@@ -21,6 +21,24 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
 
+## TypeScript 0.17.4, crate atip 0.15.0 and checker atip-check 0.20.0 (2026-12-25)
+
+- **A secret shown once need not be shown again (ATIP-0043 1 step 3).** A tool that keeps no invitation code or one-time
+  link could not answer a repeated `idempotencyKey` with its first answer. It now declares the string with
+  `format: "password"` in an optional member of the output, and a repeat may leave that member out.
+- **The pairing of `commit` and `planDigest` need not be declared (ATIP-0041 1.3).** The text asked for two `requires`
+  constraints that the two arguments already imply. `L1.constraints` failed a tool built with the TypeScript package, which
+  refuses such a request and declares nothing.
+- **A step of a `delete` is not sent without one of its arguments (ATIP-0037 4 step 5).** `Step::to_http` and
+  `renderHttpStep` dropped an argument that a `DELETE` cannot carry. They now refuse, the crate with the new
+  `RenderError::BodyArgument`. `L1.input-unknown` and `L1.check-order` had asked a `delete` over HTTP to refuse an argument
+  that never reached it.
+- **`L2.idempotency-key` tries more than one other payload.** It sent one, and failed the tool when that value named
+  nothing or was refused as input before the key was compared. It now goes on to the next value, keeps the form of a code or an id, and
+  notes an operation that takes none of them. It also makes a value for a string with a `pattern`, so more operations
+  are judged.
+- **`L2.work` asks for an unknown id of the tool's own form** when `nosuch-xyz` is refused as input.
+
 ## Checker atip-check 0.19.3 (2026-12-25)
 
 - **A deep run over HTTP or MCP no longer keeps a server per request it continues (issue #282).** The server of a page and

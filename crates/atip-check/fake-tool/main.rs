@@ -783,7 +783,13 @@ fn table() -> Table {
             Op::read()
                 .errors(["JOB_FAILED", "JOB_NOT_FOUND", "JOB_TIMEOUT"])
                 .report("JobStatus")
-                .argument("id", ArgRow::new().required(true))
+                // the ids have a form, so that another form is refused before the job is looked up
+                .argument(
+                    "id",
+                    ArgRow::new()
+                        .required(true)
+                        .domain(json!({"pattern": "^w-[0-9a-f]{1,32}$"})),
+                )
                 .example(json!({"id": "w-0"})),
         )
         .op(
@@ -1341,7 +1347,7 @@ fn now() -> String {
 fn work_id() -> String {
     // seeded: every piece of work has one id, so that a job's and a backup's meet
     if seeded("workIdShared") {
-        return "w-shared".to_string();
+        return "w-5a".to_string();
     }
     static COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let nanos = SystemTime::now()

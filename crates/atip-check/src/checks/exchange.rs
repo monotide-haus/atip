@@ -1403,15 +1403,97 @@ fn identity(answer: &Answer) -> Value {
     }
 }
 
-/// Another payload than `arguments` that the operation's `Input` accepts, because a tool validates its input before it
-/// compares the key (ATIP-0024 1.1): the first of the requests `listed` that differs, else `arguments` with one value
-/// changed inside its domain. An argument without a domain goes first, and `id` and `parent` last: an object that does
-/// not exist is refused before the key is compared.
-fn other_payload(
+/// Whether `repeat` returns the answer of `first`, but for a secret the tool shows once and does not keep: an optional
+/// member of `data` that is a string of `format: "password"`, or holds one, may be missing (ATIP-0043 1 step 3).
+fn returns_first(catalog: &atip::Catalog, op: &str, first: &Answer, repeat: &Answer) -> bool {
+    let (first, repeat) = (identity(first), identity(repeat));
+    if first == repeat {
+        return true;
+    }
+    let Some(operation) = catalog.operation(op) else {
+        return false;
+    };
+    let schemas = catalog.schemas.get(op).map(|answer| &answer["schemas"]);
+    let Some(schemas) = schemas.and_then(Value::as_object) else {
+        return false;
+    };
+    let outputs: Vec<&Value> = atip::catalog::list(&operation["outputs"])
+        .iter()
+        .filter_map(|output| schemas.get(atip::catalog::name_of_ref(output["schemaRef"].as_str()?)))
+        .collect();
+    repeats(schemas, &outputs, &first, &repeat)
+}
+
+/// Whether `repeat` is `first`, a value of one of the schemas `nodes`, without a member that may be left out.
+fn repeats(
+    schemas: &Map<String, Value>,
+    nodes: &[&Value],
+    first: &Value,
+    repeat: &Value,
+) -> bool {
+    let (Some(whole), Some(part)) = (first.as_object(), repeat.as_object()) else {
+        return first == repeat;
+    };
+    let shapes = shapes(schemas, nodes);
+    part.keys().all(|name| whole.contains_key(name))
+        && whole.iter().all(|(name, value)| {
+            let holding = || shapes.iter().filter(|it| !it["properties"][name].is_null());
+            let members: Vec<&Value> = holding().map(|it| &it["properties"][name]).collect();
+            match part.get(name) {
+                Some(other) => repeats(schemas, &members, value, other),
+                None => {
+                    let required = holding().any(|it| {
+                        atip::catalog::list(&it["required"])
+                            .iter()
+                            .any(|it| it == name)
+                    });
+                    !required && members.iter().any(|it| holds_secret(schemas, it))
+                }
+            }
+        })
+}
+
+/// The schemas `nodes` stand for: each itself, what its `$ref` names and the arms of its unions and intersections.
+fn shapes<'s>(schemas: &'s Map<String, Value>, nodes: &[&'s Value]) -> Vec<&'s Value> {
+    let mut todo = nodes.to_vec();
+    let mut seen: Vec<&Value> = Vec::new();
+    while let Some(node) = todo.pop() {
+        if seen.iter().any(|it| std::ptr::eq(*it, node)) {
+            continue;
+        }
+        seen.push(node);
+        if let Some(name) = node["$ref"].as_str() {
+            todo.extend(schemas.get(atip::catalog::name_of_ref(name)));
+        }
+        for arms in ["anyOf", "oneOf", "allOf"] {
+            todo.extend(atip::catalog::list(&node[arms]));
+        }
+    }
+    seen
+}
+
+/// Whether `node`, or a schema it reaches, is a string of `format: "password"`.
+fn holds_secret(schemas: &Map<String, Value>, node: &Value) -> bool {
+    let mut found = false;
+    let reached = atip::catalog::reach(schemas, &atip::catalog::schema_refs(node));
+    for schema in std::iter::once(node).chain(reached.iter().filter_map(|name| schemas.get(name))) {
+        atip::catalog::walk_schemas(schema, &mut |it| {
+            found |= it.get("format").is_some_and(|format| format == "password");
+        });
+    }
+    found
+}
+
+/// The payloads other than `arguments` to send with its key, best first, because a tool validates its input and may look
+/// up what it names before it compares the key (ATIP-0024 1.1). The first of the requests `listed` that differs is
+/// alone, since the fixture says the tool accepts it. Else each is `arguments` with one value changed inside its domain:
+/// an argument without a domain goes first, then one whose domain gives no form, then a string of a given form, which
+/// may name an object, and `id` and `parent` last.
+fn other_payloads(
     declared: &[Value],
     arguments: &Map<String, Value>,
     listed: &[&Map<String, Value>],
-) -> Option<Map<String, Value>> {
+) -> Vec<OtherPayload> {
     let argument = |name: &str| {
         declared
             .iter()
@@ -1430,27 +1512,73 @@ fn other_payload(
     };
     let given = payload(arguments);
     if let Some(other) = listed.iter().find(|other| payload(other) != given) {
-        return Some((*other).clone());
+        return vec![OtherPayload::Listed((*other).clone())];
     }
     let mut values: Vec<_> = given
         .iter()
         .filter_map(|(name, value)| {
             let argument = argument(name)?;
+            let domain = &argument["domain"];
             let rank = match name.as_str() {
-                "id" | "parent" => 2,
-                _ => u8::from(!argument["domain"].is_null()),
+                "id" | "parent" => 3,
+                _ if !domain["pattern"].is_null() || !domain["format"].is_null() => 2,
+                _ => u8::from(!domain.is_null()),
             };
             Some((rank, name, value_beside(argument, value)?))
         })
         .collect();
     values.sort_by_key(|(rank, ..)| *rank);
-    let (_, name, value) = values.into_iter().next()?;
-    let mut other = arguments.clone();
-    other.insert(name.clone(), value);
-    Some(other)
+    values
+        .into_iter()
+        .map(|(_, name, value)| {
+            let mut other = arguments.clone();
+            other.insert(name.clone(), value);
+            OtherPayload::Made(other)
+        })
+        .collect()
 }
 
-/// Another value than `value` that `argument` accepts, none for a string whose domain has a `pattern` or a `format`.
+/// A payload to send with a key that is bound to another.
+#[derive(Debug, Clone, PartialEq)]
+enum OtherPayload {
+    /// A request the fixture lists as accepted.
+    Listed(Map<String, Value>),
+    /// One the checker made, which the tool may refuse for a value before it compares the key.
+    Made(Map<String, Value>),
+}
+
+/// Whether `answer` refuses the request for what it holds or names, not for its key: the tool never came to compare it.
+fn refused_before_the_key(answer: &Answer) -> bool {
+    answer.refused()
+        && answer.field() != Some("/idempotencyKey")
+        && answer
+            .code()
+            .and_then(atip::condition_of)
+            .is_some_and(|condition| {
+                matches!(
+                    condition,
+                    atip::Condition::Invalid | atip::Condition::Denied | atip::Condition::NotFound
+                )
+            })
+}
+
+/// `text` with its last letter or digit replaced by another of its kind, so that a code, a UUID or a hexadecimal digest
+/// keeps its form.
+fn beside(text: &str) -> Option<String> {
+    let at = text.rfind(|c: char| c.is_ascii_alphanumeric())?;
+    let other = match text.as_bytes()[at] {
+        first @ (b'0' | b'a' | b'A') => first + 1,
+        byte => byte - 1,
+    };
+    Some(format!(
+        "{}{}{}",
+        &text[..at],
+        char::from(other),
+        &text[at + 1..]
+    ))
+}
+
+/// Another value than `value` that `argument` accepts, as far as its domain tells.
 fn value_beside(argument: &Value, value: &Value) -> Option<Value> {
     let domain = &argument["domain"];
     let made = match value {
@@ -1461,10 +1589,12 @@ fn value_beside(argument: &Value, value: &Value) -> Option<Value> {
                 .cloned()
                 .collect()
         }
-        Value::String(text) if domain["pattern"].is_null() && domain["format"].is_null() => {
+        Value::String(text) => {
             let mut shorter = text.clone();
             shorter.pop();
-            vec![json!(format!("{text}z")), json!(shorter)]
+            let mut made: Vec<Value> = beside(text).into_iter().map(Value::String).collect();
+            made.extend([json!(format!("{text}z")), json!(shorter)]);
+            made
         }
         Value::Number(number) => {
             let number = number.as_i64()?;
@@ -1486,6 +1616,7 @@ fn idempotency_key(ctx: &mut Ctx<'_>) -> Res<()> {
         ctx.set(ID, CheckResult::Unsupported);
         return Ok(());
     }
+    let catalog = ctx.catalog.clone().unwrap_or_default();
     for op in ops {
         let Some(request) = listed_request(ctx, &op) else {
             missing(
@@ -1502,7 +1633,7 @@ fn idempotency_key(ctx: &mut Ctx<'_>) -> Res<()> {
             continue;
         }
         let repeat = ctx.send_after(&first, &keyed("atip-check-key-1").measured())?;
-        if !repeat.succeeded() || identity(&repeat) != identity(&first) {
+        if !repeat.succeeded() || !returns_first(&catalog, &op, &first, &repeat) {
             ctx.fail_at(
                 ID,
                 &repeat,
@@ -1520,7 +1651,10 @@ fn idempotency_key(ctx: &mut Ctx<'_>) -> Res<()> {
         }
         let twice = [keyed("atip-check-key-2"), keyed("atip-check-key-2")];
         let pair = ctx.send_together(None, &twice)?;
-        if pair.iter().any(|answer| !answer.succeeded()) || identity(&pair[0]) != identity(&pair[1])
+        // either of the two may have been the first
+        if pair.iter().any(|answer| !answer.succeeded())
+            || !(returns_first(&catalog, &op, &pair[0], &pair[1])
+                || returns_first(&catalog, &op, &pair[1], &pair[0]))
         {
             ctx.fail_at(
                 ID,
@@ -1530,26 +1664,37 @@ fn idempotency_key(ctx: &mut Ctx<'_>) -> Res<()> {
         }
         let ok = ctx.fixture.entries(&op).ok.clone();
         let listed: Vec<_> = ok.iter().map(|ok| &ok.arguments).collect();
-        let Some(payload) = other_payload(&ctx.arguments(&op), &request.arguments, &listed) else {
+        let mut judged = false;
+        for payload in other_payloads(&ctx.arguments(&op), &request.arguments, &listed) {
+            let (arguments, made) = match payload {
+                OtherPayload::Listed(arguments) => (arguments, false),
+                OtherPayload::Made(arguments) => (arguments, true),
+            };
+            let mut other = request.clone();
+            other.arguments = arguments;
+            let other = ctx.send_after(
+                &first,
+                &other.with("idempotencyKey", json!("atip-check-key-1")),
+            )?;
+            if made && refused_before_the_key(&other) {
+                continue;
+            }
+            judged = true;
+            if other.code() != Some("IDEMPOTENCY_KEY_CONFLICT")
+                || other.field() != Some("/idempotencyKey")
+            {
+                ctx.fail_at(
+                    ID,
+                    &other,
+                    format!("the key with another payload answered {}, not IDEMPOTENCY_KEY_CONFLICT at /idempotencyKey", other.outcome_words()),
+                );
+            }
+            break;
+        }
+        if !judged {
             ctx.note(
                 ID,
-                format!("{op}: the key with another payload was not sent: no argument has another value the checker can make, and the fixture lists no second ok request"),
-            );
-            continue;
-        };
-        let mut other = request.clone();
-        other.arguments = payload;
-        let other = ctx.send_after(
-            &first,
-            &other.with("idempotencyKey", json!("atip-check-key-1")),
-        )?;
-        if other.code() != Some("IDEMPOTENCY_KEY_CONFLICT")
-            || other.field() != Some("/idempotencyKey")
-        {
-            ctx.fail_at(
-                ID,
-                &other,
-                format!("the key with another payload answered {}, not IDEMPOTENCY_KEY_CONFLICT at /idempotencyKey", other.outcome_words()),
+                format!("{op}: the key was not judged with another payload: the operation accepts none the checker can make, and the fixture lists no second ok request"),
             );
         }
     }
@@ -1673,11 +1818,18 @@ fn work(ctx: &mut Ctx<'_>) -> Res<()> {
                 .map(|argument| atip::catalog::name_of(argument).to_string())
                 .collect();
             if let [work_id] = required.as_slice() {
-                let unknown = ctx.send(
-                    &Request::step(&step)
+                let named = |id: &str| {
+                    Request::step(&step)
                         .without("wait")
-                        .with(work_id, json!("nosuch-xyz")),
-                )?;
+                        .with(work_id, json!(id))
+                };
+                let mut unknown = ctx.send(&named("nosuch-xyz"))?;
+                // a tool whose ids have a form refuses another form as input: then an id of the form it gave
+                if unknown.code() == Some("INPUT_INVALID")
+                    && let Some(id) = step.arguments[work_id].as_str().and_then(beside)
+                {
+                    unknown = ctx.send(&named(&id))?;
+                }
                 let not_found = unknown
                     .code()
                     .and_then(atip::condition_of)
@@ -2338,7 +2490,9 @@ fn effects(ctx: &mut Ctx<'_>) -> Res<()> {
 mod tests {
     use serde_json::json;
 
-    use super::{changed, fenced_lines, filled, other_payload, step_problems};
+    use super::{
+        OtherPayload, beside, changed, fenced_lines, filled, other_payloads, repeats, step_problems,
+    };
 
     #[test]
     fn another_payload_is_one_the_input_accepts() {
@@ -2357,36 +2511,41 @@ mod tests {
                 .iter()
                 .filter_map(|it| it.as_object())
                 .collect();
-            other_payload(&declared, given.as_object().unwrap(), &listed)
-                .map(serde_json::Value::Object)
+            other_payloads(&declared, given.as_object().unwrap(), &listed)
+                .into_iter()
+                .map(|payload| match payload {
+                    OtherPayload::Listed(it) | OtherPayload::Made(it) => {
+                        serde_json::Value::Object(it)
+                    }
+                })
+                .collect::<Vec<_>>()
         };
-        // a pattern sorts first and is left alone
+        // a value of a given form, which may name an object, goes after the others
         assert_eq!(
             other(json!({"channel": "ch_0001", "note": "a"}), json!([])),
-            Some(json!({"channel": "ch_0001", "note": "az"}))
+            [
+                json!({"channel": "ch_0001", "note": "b"}),
+                json!({"channel": "ch_0000", "note": "a"})
+            ]
         );
-        assert_eq!(other(json!({"channel": "ch_0001"}), json!([])), None);
         assert_eq!(
             other(json!({"mode": "fast"}), json!([])),
-            Some(json!({"mode": "slow"}))
+            [json!({"mode": "slow"})]
         );
         // an integer at its maximum and a string at its greatest length
+        assert_eq!(other(json!({"size": 9}), json!([])), [json!({"size": 8})]);
         assert_eq!(
-            other(json!({"size": 9}), json!([])),
-            Some(json!({"size": 8}))
-        );
-        assert_eq!(
-            other(json!({"code": "abc"}), json!([])),
-            Some(json!({"code": "ab"}))
+            other(json!({"code": "---"}), json!([])),
+            [json!({"code": "--"})]
         );
         // no domain before a domain, and an id after both
         assert_eq!(
             other(json!({"id": "alpha", "note": "a", "size": 3}), json!([])),
-            Some(json!({"id": "alpha", "note": "az", "size": 3}))
-        );
-        assert_eq!(
-            other(json!({"id": "alpha", "size": 3}), json!([])),
-            Some(json!({"id": "alpha", "size": 4}))
+            [
+                json!({"id": "alpha", "note": "b", "size": 3}),
+                json!({"id": "alpha", "note": "a", "size": 4}),
+                json!({"id": "alphb", "note": "a", "size": 3})
+            ]
         );
         // the fixture's own second request, not one that differs only in its key
         assert_eq!(
@@ -2394,8 +2553,53 @@ mod tests {
                 json!({"channel": "ch_0001"}),
                 json!([{"channel": "ch_0001", "idempotencyKey": "k"}, {"channel": "ch_0002"}])
             ),
-            Some(json!({"channel": "ch_0002"}))
+            [json!({"channel": "ch_0002"})]
         );
+    }
+
+    #[test]
+    fn a_value_beside_another_keeps_its_form() {
+        for (given, other) in [
+            ("WDJB-MJHT", "WDJB-MJHS"),
+            ("app_0193a1c0-7a12-7000-8000-00000000000f", "app_0193a1c0-7a12-7000-8000-00000000000e"),
+            ("w-0", "w-1"),
+            ("이름 a)", "이름 b)"),
+        ] {
+            assert_eq!(beside(given).as_deref(), Some(other));
+        }
+        assert_eq!(beside("이름"), None);
+    }
+
+    #[test]
+    fn a_repeat_may_lack_only_an_optional_member_that_holds_a_secret() {
+        let schemas = json!({
+            "Invite": {"type": "object", "required": ["id", "pin"], "properties": {
+                "id": {"type": "string"},
+                "note": {"type": "string"},
+                "pin": {"type": "string", "format": "password"},
+                "code": {"type": "string", "format": "password"},
+                "signIn": {"anyOf": [{"$ref": "#/schemas/SignIn"}, {"type": "null"}]},
+            }},
+            "SignIn": {"type": "object", "properties": {"url": {"type": "string", "format": "password"}}},
+        });
+        let schemas = schemas.as_object().unwrap();
+        let first = json!({"id": "i-1", "note": "n", "pin": "1", "code": "c", "signIn": {"url": "u"}});
+        let same = |change: &dyn Fn(&mut serde_json::Map<String, serde_json::Value>)| {
+            let mut repeat = first.clone();
+            change(repeat.as_object_mut().unwrap());
+            repeats(schemas, &[&schemas["Invite"]], &first, &repeat)
+        };
+        assert!(same(&|_| ()));
+        assert!(same(&|it| {
+            it.remove("code");
+            it.remove("signIn");
+        }));
+        assert!(same(&|it| it["signIn"] = json!({})));
+        // no secret, a required one, another value, a member the first lacked
+        assert!(!same(&|it| drop(it.remove("note"))));
+        assert!(!same(&|it| drop(it.remove("pin"))));
+        assert!(!same(&|it| it["code"] = json!("d")));
+        assert!(!same(&|it| drop(it.insert("more".to_string(), json!(1)))));
     }
 
     #[test]

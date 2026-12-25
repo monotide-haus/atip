@@ -18,6 +18,7 @@ revisions:
   - {rev: "5.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: CoverageReview, summary: "1 step 5: that no new key starts the same work while the outcome is unknown binds the caller; a tool cannot tell that two keys mean the same work"}
   - {rev: "5.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
   - {rev: "5.2", date: "2026-12-24", class: minor, author: atip-COL, reviewer: SpecTextReview, summary: "2.1: an MCP server MAY give the key itself: a fresh one for each request, or one made from the payload and a call identity its embedder knows (1 step 9); a commit of a later remembered plan needs a new key (1 step 1, issue #262)"}
+  - {rev: "5.3", date: "2026-12-25", class: minor, author: atip-COL, reviewer: ReplayTextReview, summary: "1 step 3: a repeat may leave out a secret that the tool shows once and does not keep: an OPTIONAL member of `data` whose schema has a string of `format: \"password\"`"}
 ---
 
 # ATIP-0043: Idempotency keys
@@ -39,6 +40,9 @@ reserved argument `idempotencyKey` (ATIP-0019 4.1); when `idempotencyKey` is giv
    with the same key and payload start the work only once.
 3. **Replay.** A repeat with the same key and the same payload makes no new effect and returns the first request's
    answer (including an accepted async answer with the same `meta.work.id` while the work runs).
+   A secret that the tool shows once and does not keep, such as an invitation code, cannot be returned again. The
+   output schema declares its string with `format: "password"` (OpenAPI Format Registry), and a repeat MAY leave out an
+   OPTIONAL member of `data` that is or holds such a string. The rest of the answer is the first one's.
 4. **Conflict.** A repeat with the same key and a different payload is refused with `IDEMPOTENCY_KEY_CONFLICT`, `field`
    `"/idempotencyKey"`; its `message` names no key (ATIP-0006 1.1).
 5. **Reconciliation.** If the outcome of the first request is unknown when a repeat arrives, the tool MUST attempt to

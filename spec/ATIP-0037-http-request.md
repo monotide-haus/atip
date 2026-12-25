@@ -15,6 +15,7 @@ revisions:
   - {rev: "3.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D63-level-is-per-sentence.md, summary: "the rule that a secret never travels in a URL or an `Idempotency-Key` header, and is never an item `id`, a `parent` id, a `cursor` or a `planDigest`, is stated at L0"}
   - {rev: "4.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Pr86Review, summary: "every `401 Unauthorized` (`AUTHENTICATION_REQUIRED`, any reason) is exempt from `Accept-Query`, no longer only the reason `MISSING`: ATIP-0038 1 answers a `401` at step 1 before the route resolves, and the methods of a route would leak its shape"}
   - {rev: "4.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
+  - {rev: "4.2", date: "2026-12-25", class: minor, author: atip-COL, reviewer: ReplayTextReview, summary: "4 step 5: a step of a `delete` with an argument that a `DELETE` request cannot carry does not render"}
 ---
 
 # ATIP-0037: HTTP request
@@ -193,7 +194,8 @@ A caller renders a core step `{operation, arguments}` into an HTTP request using
      `Content-Type: application/json` and `bodyArgs` (`{}` when empty) as the JSON body.
    - If the verb is `update`: the method is `PATCH`, with `Content-Type: application/json` and `bodyArgs` (`{}` when
      empty) as the JSON body.
-   - If the verb is `delete`: the method is `DELETE` with no request body.
+   - If the verb is `delete`: the method is `DELETE` with no request body. Refuse to render if `bodyArgs` has any key: no
+     part of the request carries it, and a `delete` takes no such argument (ATIP-0018 1.5).
 
 ## 5. URLs and secrets
 
