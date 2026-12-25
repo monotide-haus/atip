@@ -12,7 +12,7 @@
 //! the effects check must see.
 
 use std::fs::File;
-use std::io::{PipeWriter, Read};
+use std::io::{PipeReader, PipeWriter, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -898,7 +898,7 @@ impl Runner {
         let stdout_terminal = if call.pty {
             let pty = platform::raw_terminal()?;
             let kept = pty.slave.try_clone()?;
-            let (wake, ring) = std::io::pipe()?;
+            let (wake, ring) = pipe()?;
             ended = Some(ring);
             command.stdout(Stdio::from(pty.slave));
             Some((std::fs::File::from(pty.master), kept, wake))
@@ -1084,7 +1084,7 @@ impl Runner {
         command.stdout(Stdio::from(pty.slave));
         let master = std::fs::File::from(pty.master);
         let mut writer = master.try_clone()?;
-        let (wake, ring) = std::io::pipe()?;
+        let (wake, ring) = pipe()?;
         let mut child = spawn(&mut command)?;
         let mut events = Events::watch(&child);
         drop(command);
@@ -1223,6 +1223,20 @@ fn reader<R: Read + Send + 'static>(mut source: R) -> JoinHandle<Vec<u8>> {
     })
 }
 
+/// Held while a pipe is made and while a process is started. macOS makes a pipe first and marks it close-on-exec after:
+/// a process that another thread started in between would hold the pipe's end, and whoever reads the pipe to its end
+/// would wait for that process too, for good when it is a server the run keeps.
+fn one_at_a_time() -> MutexGuard<'static, ()> {
+    static STARTING: Mutex<()> = Mutex::new(());
+    STARTING.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// A pipe that no process started meanwhile holds.
+fn pipe() -> std::io::Result<(PipeReader, PipeWriter)> {
+    let _alone = one_at_a_time();
+    std::io::pipe()
+}
+
 /// Starts `command`, trying again while the kernel says the executable is busy. On Linux an exec fails with ETXTBSY ("Text file busy") while any
 /// process holds the file open for writing, and a process that forked while another thread was writing the file (a build, a test that copies the
 /// binary, `cp` itself) holds its copy of that descriptor until it execs, a moment later. The condition ends by itself; a binary that stays busy is
@@ -1230,7 +1244,11 @@ fn reader<R: Read + Send + 'static>(mut source: R) -> JoinHandle<Vec<u8>> {
 pub fn spawn(command: &mut Command) -> std::io::Result<Child> {
     let mut tries = 0;
     loop {
-        match command.spawn() {
+        let started = {
+            let _alone = one_at_a_time();
+            command.spawn()
+        };
+        match started {
             Err(error) if error.kind() == std::io::ErrorKind::ExecutableFileBusy && tries < 50 => {
                 tries += 1;
                 thread::sleep(Duration::from_millis(20));
