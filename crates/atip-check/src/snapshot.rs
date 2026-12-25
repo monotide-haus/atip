@@ -329,11 +329,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("tempdir");
         fs::create_dir(dir.path().join("sub")).expect("mkdir");
         // `data.sqlite-shm` has no database in its own folder, only in the one below.
-        let names = [
-            "data.sqlite-shm",
-            "sub/data.sqlite",
-            "sub/data.sqlite-wal",
-        ];
+        let names = ["data.sqlite-shm", "sub/data.sqlite", "sub/data.sqlite-wal"];
         for name in names {
             fs::write(dir.path().join(name), "a").expect("write");
         }
