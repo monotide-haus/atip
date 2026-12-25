@@ -84,7 +84,10 @@ impl std::fmt::Display for RenderError {
                 "{name} cannot be a path segment: it is missing, breaks ^[A-Za-z0-9._~:@-]+$, is . or .., or is the verb of a collection action"
             ),
             RenderError::BodyArgument(name) => {
-                write!(f, "{name} has no place in a DELETE request, which has no body")
+                write!(
+                    f,
+                    "{name} has no place in a DELETE request, which has no body"
+                )
             }
         }
     }

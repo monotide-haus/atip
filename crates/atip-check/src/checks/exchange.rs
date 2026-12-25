@@ -1425,12 +1425,7 @@ fn returns_first(catalog: &atip::Catalog, op: &str, first: &Answer, repeat: &Ans
 }
 
 /// Whether `repeat` is `first`, a value of one of the schemas `nodes`, without a member that may be left out.
-fn repeats(
-    schemas: &Map<String, Value>,
-    nodes: &[&Value],
-    first: &Value,
-    repeat: &Value,
-) -> bool {
+fn repeats(schemas: &Map<String, Value>, nodes: &[&Value], first: &Value, repeat: &Value) -> bool {
     let (Some(whole), Some(part)) = (first.as_object(), repeat.as_object()) else {
         return first == repeat;
     };
@@ -2561,13 +2556,16 @@ mod tests {
     fn a_value_beside_another_keeps_its_form() {
         for (given, other) in [
             ("WDJB-MJHT", "WDJB-MJHS"),
-            ("app_0193a1c0-7a12-7000-8000-00000000000f", "app_0193a1c0-7a12-7000-8000-00000000000e"),
+            (
+                "app_0193a1c0-7a12-7000-8000-00000000000f",
+                "app_0193a1c0-7a12-7000-8000-00000000000e",
+            ),
             ("w-0", "w-1"),
-            ("이름 a)", "이름 b)"),
+            ("é a)", "é b)"),
         ] {
             assert_eq!(beside(given).as_deref(), Some(other));
         }
-        assert_eq!(beside("이름"), None);
+        assert_eq!(beside("é"), None);
     }
 
     #[test]
@@ -2583,7 +2581,8 @@ mod tests {
             "SignIn": {"type": "object", "properties": {"url": {"type": "string", "format": "password"}}},
         });
         let schemas = schemas.as_object().unwrap();
-        let first = json!({"id": "i-1", "note": "n", "pin": "1", "code": "c", "signIn": {"url": "u"}});
+        let first =
+            json!({"id": "i-1", "note": "n", "pin": "1", "code": "c", "signIn": {"url": "u"}});
         let same = |change: &dyn Fn(&mut serde_json::Map<String, serde_json::Value>)| {
             let mut repeat = first.clone();
             change(repeat.as_object_mut().unwrap());
