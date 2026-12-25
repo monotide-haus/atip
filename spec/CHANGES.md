@@ -115,6 +115,10 @@
 
 ## Minor changes
 
+- 2026-12-25 · ATIP-0023@1.2 · 1.1: the pairing of `commit` and `planDigest`, which the two arguments imply (ATIP-0041 1.3), need not be declared (author atip-COL; reviewer ReplayTextReview)
+- 2026-12-25 · ATIP-0037@4.2 · 4 step 5: a step of a `delete` with an argument that a `DELETE` request cannot carry does not render (author atip-COL; reviewer ReplayTextReview)
+- 2026-12-25 · ATIP-0041@3.4 · 1.3: the two arguments imply that each requires the other, so the operation document need not list the relation in `constraints` (author atip-COL; reviewer ReplayTextReview)
+- 2026-12-25 · ATIP-0043@5.3 · 1 step 3: a repeat may leave out a secret that the tool shows once and does not keep: an OPTIONAL member of `data` whose schema has a string of `format: "password"` (author atip-COL; reviewer ReplayTextReview)
 - 2026-12-24 · ATIP-0008@2.2 · 2.1: writing and consuming the note of a shown plan are no effect (ATIP-0041 1.6, issue #262); `planMemory` only on a destructive operation (author atip-COL; reviewer SpecTextReview)
 - 2026-12-24 · ATIP-0012@2.2 · 2.1: what a tool stores, such as the note of a shown plan or an idempotency key, is its state and no session of the protocol (1.1, issue #262) (author atip-COL; reviewer SpecTextReview)
 - 2026-12-24 · ATIP-0022@1.3 · 2.1: the OPTIONAL operation member `planMemory` (5.1, ATIP-0041 1.6, issue #262) (author atip-COL; reviewer SpecTextReview)

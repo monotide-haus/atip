@@ -99,7 +99,14 @@ export const renderHttpStep = (catalog: Catalog, step: StepLike, base = ""): Htt
     return Object.keys(body).length === 0
       ? { method: "GET", path, headers }
       : { method: "QUERY", path, headers: json, body };
-  if (verb === "delete") return { method: "DELETE", path, headers };
+  if (verb === "delete") {
+    const [left] = Object.keys(body);
+    if (left !== undefined)
+      throw new Error(
+        `${step.operation}: ${left} has no place in a DELETE request, which has no body (ATIP-0037 4 step 5)`,
+      );
+    return { method: "DELETE", path, headers };
+  }
   return { method: verb === "update" ? "PATCH" : "POST", path, headers: json, body };
 };
 

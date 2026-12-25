@@ -30,7 +30,7 @@ The working list of each wire contract's open minor, generated from the headers 
 | `ATIP-0020` | 1.1 | candidate | Argument domains |
 | `ATIP-0021` | 1.2 | candidate | Steps |
 | `ATIP-0022` | 1.3 | candidate | Catalog |
-| `ATIP-0023` | 1.1 | candidate | Argument constraints |
+| `ATIP-0023` | 1.2 | candidate | Argument constraints |
 | `ATIP-0024` | 2.1 | candidate | Request processing |
 | `ATIP-0025` | 1.4 | candidate | Binding projection |
 | `ATIP-0026` | 1.1 | candidate | Catalog search |
@@ -44,13 +44,13 @@ The working list of each wire contract's open minor, generated from the headers 
 | `ATIP-0034` | 3.1 | candidate | CLI input document |
 | `ATIP-0035` | 3.1 | candidate | CLI help and discovery |
 | `ATIP-0036` | 1.1 | candidate | CLI artifacts |
-| `ATIP-0037` | 4.1 | candidate | HTTP request |
+| `ATIP-0037` | 4.2 | candidate | HTTP request |
 | `ATIP-0038` | 3.4 | candidate | HTTP request order |
 | `ATIP-0039` | 2.2 | candidate | MCP call |
 | `ATIP-0040` | 3.1 | candidate | MCP tools |
-| `ATIP-0041` | 3.3 | candidate | Preview and commit |
+| `ATIP-0041` | 3.4 | candidate | Preview and commit |
 | `ATIP-0042` | 1.1 | candidate | Dry run |
-| `ATIP-0043` | 5.2 | candidate | Idempotency keys |
+| `ATIP-0043` | 5.3 | candidate | Idempotency keys |
 | `ATIP-0044` | 1.1 | candidate | Accepted work |
 | `ATIP-0045` | 1.3 | candidate | Streams |
 | `ATIP-0046` | 1.1 | candidate | Guides |

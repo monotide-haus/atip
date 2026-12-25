@@ -17,6 +17,7 @@ revisions:
   - {rev: "3.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
   - {rev: "3.2", date: "2026-12-24", class: minor, author: atip-COL, reviewer: SpecTextReview, summary: "2.1: an operation that declares `planMemory` remembers the plan it last showed a party, and that party may commit without `planDigest` (1.6); what authorises is `commit: true` with the matching digest (1.4) (issue #262)"}
   - {rev: "3.3", date: "2026-12-24", class: minor, author: atip-COL, reviewer: SpecTextReview, summary: "2.1: an MCP server MAY leave `planDigest` out of what it shows a connection whose party it knows, for the operations that declare `planMemory` (1.7, issue #267)"}
+  - {rev: "3.4", date: "2026-12-25", class: minor, author: atip-COL, reviewer: ReplayTextReview, summary: "1.3: the two arguments imply that each requires the other, so the operation document need not list the relation in `constraints`"}
 ---
 
 # ATIP-0041: Preview and commit
@@ -46,8 +47,9 @@ Canonicalization Scheme (JCS) representation. When a remote backend computes the
 digest through.
 
 1.3. **Commit.** `planDigest` requires `commit`, and `commit` requires `planDigest` unless the operation remembers its
-plan (1.6). Each is declared as a `requires` constraint in the operation document; supplying an argument without the one
-it requires is refused with `INPUT_INVALID` or the constraint's code. When `commit: true` is given and a `planDigest`
+plan (1.6). The two reserved arguments imply both relations: the operation document need not list them in `constraints`,
+and MAY, to give one a `code` or a `help`. Supplying an argument without the one it requires is refused with
+`INPUT_INVALID`, reason `CONSTRAINT`, or the constraint's code. When `commit: true` is given and a `planDigest`
 is given or remembered, the operation recomputes the plan:
 
 - If the recomputed digest differs from `planDigest`, the operation refuses with `PLAN_STALE`, `field` `"/planDigest"`

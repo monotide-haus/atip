@@ -290,6 +290,15 @@ describe("paths are taken as the Request holds them (ATIP-0037 1.3)", () => {
         `/v1/members/${id}`,
       );
   });
+
+  test("a step of a delete drops no argument its request cannot carry (ATIP-0037 4 step 5)", () => {
+    expect(() =>
+      renderHttpStep(acme().catalog("http"), {
+        operation: "members.delete",
+        arguments: { id: "7", why: "left" },
+      }),
+    ).toThrow("members.delete: why has no place in a DELETE request");
+  });
 });
 
 describe("a dry run of an operation that accepts work accepts none: 200, not 202 (ATIP-0014 Table T3)", () => {

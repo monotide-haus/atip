@@ -60,7 +60,7 @@ pub struct HttpRequest {
     pub body: Option<Value>,
 }
 
-/// Why a step does not render to an HTTP request (ATIP-0037 4 step 1).
+/// Why a step does not render to an HTTP request (ATIP-0037 4 steps 1 and 5).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RenderError {
     /// The operation is not in the catalog.
@@ -68,6 +68,9 @@ pub enum RenderError {
     /// `id` or `parent` is missing, is no string, breaks `^[A-Za-z0-9._~:@-]+$`, is `.` or `..`, or is the verb of an
     /// action on its collection (ATIP-0018 1.3 R2, 1.4): the argument's name.
     PathArgument(&'static str),
+    /// A `delete` has an argument that neither its path, its query string nor its headers carry, and a `DELETE` has no body
+    /// (ATIP-0018 1.5, ATIP-0037 4 step 5): the argument's name.
+    BodyArgument(String),
 }
 
 impl std::fmt::Display for RenderError {
@@ -80,6 +83,12 @@ impl std::fmt::Display for RenderError {
                 f,
                 "{name} cannot be a path segment: it is missing, breaks ^[A-Za-z0-9._~:@-]+$, is . or .., or is the verb of a collection action"
             ),
+            RenderError::BodyArgument(name) => {
+                write!(
+                    f,
+                    "{name} has no place in a DELETE request, which has no body"
+                )
+            }
         }
     }
 }
@@ -276,6 +285,11 @@ impl Step {
                 _ => "POST",
             }
         };
+        if method == "DELETE"
+            && let Some(name) = body.keys().next()
+        {
+            return Err(RenderError::BodyArgument(name.clone()));
+        }
         Ok(HttpRequest {
             method,
             path,
@@ -516,6 +530,16 @@ mod tests {
         step(json!({"operation": "members.get", "arguments": {}}))
             .to_http(&catalog, "")
             .unwrap_err();
+    }
+
+    #[test]
+    fn a_delete_drops_no_argument_its_request_cannot_carry() {
+        let delete =
+            step(json!({"operation": "members.delete", "arguments": {"id": "41", "why": "left"}}));
+        assert_eq!(
+            delete.to_http(&catalog(), ""),
+            Err(RenderError::BodyArgument("why".to_string()))
+        );
     }
 
     #[test]
