@@ -21,6 +21,15 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
 
+## Unreleased
+
+- **`schema` with `search` finds words of any script (#288).** The TypeScript package split a task on everything but
+  `a-z0-9`, so a task written in Korean, Japanese, Russian or accented Latin matched nothing. Words are now runs of
+  letters and digits of any script, and outside ASCII two letters make a word, in the Rust crate too. A task in one
+  language still does not find a summary in another.
+- **A deep run over HTTP or MCP no longer hangs on macOS.** Two servers started at once could each hold the other's output
+  open, and the run waited for a server that it kept itself. The checker now starts one process at a time.
+
 ## Checker atip-check 0.21.0 (2026-12-25)
 
 - **A deep run can take a part of the checks (`--check`) or of the tool's operations (`--tool-operation`).** A named

@@ -1111,25 +1111,31 @@ export const expectedAt = (catalog: Catalog, named?: string): ReadonlyArray<stri
 
 // ---------------------------------------------------------------------------------------------------- searching
 
+/** The words of `text`: runs of letters and digits of any script. A combining mark belongs to its letter. */
+const wordsOf = (text: string): ReadonlyArray<string> =>
+  text
+    .normalize("NFC")
+    .toLowerCase()
+    .split(/[^\p{L}\p{M}\p{N}]+/u);
+
+/** The letters a word needs to be told from a particle: three in ASCII, two in another script (`메일`, `会議`). */
+const lettersNeeded = (word: string) => (/^[a-z0-9]*$/.test(word) ? 3 : 2);
+
 /**
  * `schema` with `search` (ATIP-0026 1.1): the operations whose words best cover the task's. Each word of the task counts
  * once for the summary and once for the id; the answer is the group with the best score, in declared order, so that it
  * stays shorter than the tree. No match is an empty answer.
  */
 export const search = (catalog: Catalog, query: string): ReadonlyArray<JsonObject> => {
-  const words = [
-    ...new Set(
-      query
-        .toLowerCase()
-        .split(/[^a-z0-9]+/)
-        .filter((word) => word.length > 2),
-    ),
-  ];
+  const words = [...new Set(wordsOf(query).filter((word) => word.length >= lettersNeeded(word)))];
   const matches = (text: string) => {
-    const vocabulary = text.toLowerCase().split(/[^a-z0-9]+/);
+    const vocabulary = wordsOf(text);
     return words.filter((word) =>
       vocabulary.some(
-        (term) => term.startsWith(word) || (word.startsWith(term) && term.length > 3),
+        (term) =>
+          term.startsWith(word) ||
+          // A task's `notes` holds `note`, and `메일에서` holds `메일`.
+          (word.startsWith(term) && term.length > (lettersNeeded(term) === 3 ? 3 : 1)),
       ),
     ).length;
   };
