@@ -95,10 +95,11 @@ test("every step is sent as renderHttpStep renders it", async () => {
       continue;
     }
     const sent = calls[0];
-    expect(
-      { method: sent?.method, url: sent?.url, headers: sent?.headers, body: sent?.body },
-      where,
-    ).toEqual({
+    // a header's name has no case on the wire
+    const headers = Object.fromEntries(
+      Object.entries(sent?.headers ?? {}).map(([name, value]) => [name.toLowerCase(), value]),
+    );
+    expect({ method: sent?.method, url: sent?.url, headers, body: sent?.body }, where).toEqual({
       method: expected.method,
       url: `https://acme.example${expected.path}`,
       headers: expected.headers as Record<string, string>,

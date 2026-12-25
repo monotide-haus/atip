@@ -85,13 +85,13 @@ test("a member that is undefined is in no query, header or body", async () => {
     {
       url: "https://acme.example/api/v1/members/7",
       method: "PATCH",
-      headers: { "content-type": "application/json" },
+      headers: { "Content-Type": "application/json" },
       body: '{"items":[{"role":"a"}]}',
     },
     {
       url: "https://acme.example/api/v1/members/purge",
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "Content-Type": "application/json" },
       body: '{"team":"core"}',
     },
     { url: "https://acme.example/api/v1/members/7", method: "GET", headers: {} },
@@ -127,10 +127,22 @@ describe("headers", () => {
     await client.members.get({ id: "7" });
     expect(calls[0]?.headers).toEqual({
       authorization: "b",
-      "content-type": "application/json",
+      "Content-Type": "application/json",
       "idempotency-key": '"k\\"1\\\\"',
     });
     expect(calls[1]?.headers).toEqual({ authorization: "a" });
+  });
+
+  test("Lynx, which tells names apart by case, sends one content type", async () => {
+    const { calls, fetch } = recorder();
+    const client = clientOf({ fetch, headers: { "content-type": "text/plain" } });
+    await client.members.create({ name: "Ada" });
+    // as lynx-core's Request makes them: names as they come, and text/plain where no "Content-Type" is
+    const sent = new Map(Object.entries(calls[0]?.headers ?? {}));
+    if (!sent.has("Content-Type")) sent.set("Content-Type", "text/plain;charset=UTF-8");
+    expect([...sent].filter(([name]) => name.toLowerCase() === "content-type")).toEqual([
+      ["Content-Type", "application/json"],
+    ]);
   });
 });
 

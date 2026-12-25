@@ -277,7 +277,8 @@ export const connect = <Client>(
       delete init.headers["idempotency-key"];
       if (key !== undefined) init.headers["idempotency-key"] = `"${key.replace(/[\\"]/g, "\\$&")}"`;
       if (init.method !== "GET" && init.method !== "DELETE") {
-        init.headers["content-type"] = "application/json";
+        // spelled so for Lynx, whose `Request` finds no other spelling and then adds a second type, text/plain
+        init.headers["Content-Type"] = "application/json";
         init.body = JSON.stringify(body);
       }
       if (per.signal !== undefined) init.signal = per.signal;

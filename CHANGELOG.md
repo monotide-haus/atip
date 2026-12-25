@@ -21,6 +21,14 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
 
+## TypeScript 0.17.3 (2026-12-25)
+
+- **A generated client works on Lynx (issue #281).** Lynx tells header names apart by case and looked for `Content-Type`
+  beside the client's `content-type`; it found none, added `text/plain`, and a server refused every call with a body
+  (`415`). The client now writes `Content-Type`. A stream operation ended as `cut` before its first event, because
+  Lynx counts a reply as read once its `body` was looked at; the client now reads such a reply as one text. A `fetch` of
+  your own that looks up `headers["content-type"]` finds it under `headers["Content-Type"]`.
+
 ## Checker atip-check 0.19.2 (2026-12-24)
 
 - **A value probed against its domain no longer breaks a constraint (issue #274).** `L1.domains` put it into one request,
