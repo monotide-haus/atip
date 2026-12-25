@@ -7,7 +7,7 @@
     "prepare": "bun run --cwd packages/atip generate"
   },
   "devDependencies": {
-    "@effect/tsgo": "^0.79.0",
+    "@effect/tsgo": "^0.80.0",
     "@types/bun": "^1.5.0",
     "effect": "^4.2.0",
     "oxfmt": "^0.84.0",
