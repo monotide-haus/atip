@@ -60,7 +60,7 @@ jobs:
         with:
           bun-version-file: packages/atip/package.json
 
-      - uses: monotide-haus/ci/actions/pack-check@7d11a376845b0990b207460942244541b1e009a5 # main
+      - uses: monotide-haus/ci/actions/pack-check@dacfe1cae4104aed452011065d35dd5d510669f7 # main
         with:
           pack: stack-standard
 
