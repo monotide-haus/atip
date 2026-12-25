@@ -5,7 +5,7 @@ status: candidate
 requirement: mandatory
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0022@1.2]
+depends: [ATIP-0022@2.0]
 registers: [catalog-rules, unknown-values]
 conformance: spec/coverage.json
 implemented-in: [packages/atip, crates/atip]
@@ -16,6 +16,7 @@ revisions:
   - {rev: "1.2", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
   - {rev: "1.3", date: "2026-12-24", class: minor, author: atip-COL, reviewer: SpecTextReview, summary: "2.1: `planMemory.directory` is CLI-only, an MCP server that gives idempotency keys omits the `idempotencyKey` argument, and two bindings may differ in a commit step and in the answer to a commit without `planDigest` (1.1, issue #262)"}
   - {rev: "1.4", date: "2026-12-24", class: minor, author: atip-COL, reviewer: SpecTextReview, summary: "2.1: an MCP server may leave `planDigest` out of what it shows a party whose plan it remembers, in its catalog and in a preview's data (1.1, 2.1, ATIP-0041 1.7, issue #267)"}
+  - {rev: "1.5", date: "2026-12-26", class: minor, author: atip-COL, reviewer: McpShortTreeReview, summary: "2.1: the built-in operations are entries of the tree with nothing left out, so the short MCP answer of ATIP-0022 3.1 may leave out those of `skills`"}
 ---
 
 # ATIP-0025: Binding projection
@@ -45,9 +46,10 @@ part of the envelope.
 binding, and the `binding` of its `tree` (ATIP-0022 3.1) is the binding that serves it:
 
 - `schema` itself (and `skills.list` and `skills.get` at L2) MUST appear as ordinary operation entries in
-  `tree.operations` (and `skills` in `tree.collections` at L2) with their own operation documents and `schemas` answers,
-  so that the derived OpenAPI document (ATIP-0052 1) is a pure function of the catalog. The MCP
-  `tools/list` is derived from the catalog, which names the operations of each tool in an `enum` (ATIP-0040 4).
+  `tree.operations`, nothing left out (ATIP-0022 3.1), (and `skills` in `tree.collections` at L2) with their own
+  operation documents and `schemas` answers, so that the derived OpenAPI document (ATIP-0052 1) is a pure function of
+  the catalog. The MCP `tools/list` is derived from the catalog, which names the operations of each tool in an `enum`
+  (ATIP-0040 4).
 - An operation that has an argument with `valueType: "path"` MUST be omitted from the catalog of any binding where tool
   and caller do not share a file system: always on HTTP, and on MCP unless the MCP server runs over local stdio. It
   remains in the CLI catalog. A collection all of whose operations are omitted on a binding is omitted from that

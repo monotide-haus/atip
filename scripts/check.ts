@@ -1275,7 +1275,7 @@ const UMBRELLA_INPUT: JO = {
   properties: { operation: { type: "string", "x-mcp-header": "Operation" }, arguments: { type: "object" } },
 }
 const UMBRELLA_OUTPUT: JO = { type: "object", required: ["ok", "meta"], properties: { ok: { type: "boolean" } } }
-const DISCOVER = 'For the arguments of an operation, call read with {"operation":"schema","arguments":{"operation":"<id>"}}. Only when no name fits, call read with {"operation":"schema"}.'
+const DISCOVER = 'For the arguments of an operation, call read with {"operation":"schema","arguments":{"operation":"<id>"}}. Only when no name fits, call read with {"operation":"schema"} for the collections, then {"operation":"schema","arguments":{"collection":"<name>"}} for the operations of one.'
 const MCP_EFFECTS: Array<{ name: string; description: string; annotations: JO }> = [
   { name: "read", description: `read: run an operation that only reads. ${DISCOVER}`, annotations: { readOnlyHint: true } },
   { name: "write", description: `write: run an operation that writes. ${DISCOVER}`, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false } },
@@ -1341,8 +1341,10 @@ function expectedSchemaData(cat: Catalog, args: JO): { data?: JO; code?: string;
     if (cat.collections.has(id)) return { data: collectionDocument(cat.collections.get(id) as JO) }
     return { code: "OPERATION_NOT_FOUND", field: "/operation" }
   }
-  return { data: cat.tree }
+  return { data: cat.binding === "mcp" ? shortTree(cat.tree) : cat.tree }
 }
+/** The tree without the entries of collections' operations, which the MCP answer may leave out, all of them (ATIP-0022 3.1). */
+const shortTree = (tree: JO): JO => ({ ...tree, operations: objects(tree.operations).filter((e) => splitId(String(e.operation)).collection === undefined) })
 const collectionDocument = (c: JO): JO => c
 
 // ---- user schemas (an operation's `schemas`) read with zod ----
@@ -3734,7 +3736,9 @@ function schemaAnswerProblems(cat: Catalog, env: JO, args: JO): string[] {
     if (broken) return [bad(HTP.schemaBroken, `the schema operation answers although ${JSON.stringify(args)} breaks its input rules`)]
     if (!expected.data) return [bad(HTP.schemaUnknown, `the schema operation answers although ${JSON.stringify(args)} names nothing`)]
     const out: string[] = []
-    if (!same(env.data, expected.data)) out.push(bad(HTP.schemaAnswer, "the schema answer differs from the catalog's document"))
+    // an MCP tree may also be whole (ATIP-0022 3.1)
+    const whole = expected.data.kind === "tree" && same(env.data, cat.tree)
+    if (!whole && !same(env.data, expected.data)) out.push(bad(HTP.schemaAnswer, "the schema answer differs from the catalog's document"))
     if (meta.operation !== "schema" || meta.schemaVersion !== meta.contractVersion) out.push(bad(HTP.schemaMeta, "a schema answer has meta.operation schema and its contract minor as meta.schemaVersion"))
     return out
   }

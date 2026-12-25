@@ -1159,9 +1159,9 @@ export const search = (catalog: Catalog, query: string): ReadonlyArray<JsonObjec
 export const MCP_TOOLS = ["read", "write", "destructive"] as const;
 export type McpTool = (typeof MCP_TOOLS)[number];
 
-/** The entry of one operation, not the listing: `enum` holds the names already. */
+/** The entry of one operation, and the listings only when no name fits: `enum` holds the names already. */
 const DISCOVER =
-  'For the arguments of an operation, call read with {"operation":"schema","arguments":{"operation":"<id>"}}. Only when no name fits, call read with {"operation":"schema"}.';
+  'For the arguments of an operation, call read with {"operation":"schema","arguments":{"operation":"<id>"}}. Only when no name fits, call read with {"operation":"schema"} for the collections, then {"operation":"schema","arguments":{"collection":"<name>"}} for the operations of one.';
 const MCP_DESCRIPTIONS: Readonly<Record<McpTool, string>> = {
   read: `read: run an operation that only reads. ${DISCOVER}`,
   write: `write: run an operation that writes. ${DISCOVER}`,

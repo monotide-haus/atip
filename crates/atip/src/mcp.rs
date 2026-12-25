@@ -97,7 +97,7 @@ fn description(effect: Effect) -> String {
         }
     };
     format!(
-        r#"{}: {runs}. For the arguments of an operation, call read with {{"operation":"schema","arguments":{{"operation":"<id>"}}}}. Only when no name fits, call read with {{"operation":"schema"}}."#,
+        r#"{}: {runs}. For the arguments of an operation, call read with {{"operation":"schema","arguments":{{"operation":"<id>"}}}}. Only when no name fits, call read with {{"operation":"schema"}} for the collections, then {{"operation":"schema","arguments":{{"collection":"<name>"}}}} for the operations of one."#,
         tool_name(effect)
     )
 }
@@ -143,7 +143,7 @@ pub fn instructions(tool: &str, level: Level) -> String {
         ""
     };
     format!(
-        r#"{tool}: call the tool `read` with {{"operation":"schema"}} to learn every operation, argument and error{guides}. Every answer is one envelope in structuredContent."#
+        r#"{tool}: call the tool `read` with {{"operation":"schema"}} to find operations, their arguments and errors{guides}. Every answer is one envelope in structuredContent."#
     )
 }
 
@@ -828,7 +828,7 @@ mod tests {
         assert_eq!(
             tools[0]["description"],
             json!(
-                r#"read: run an operation that only reads. For the arguments of an operation, call read with {"operation":"schema","arguments":{"operation":"<id>"}}. Only when no name fits, call read with {"operation":"schema"}."#
+                r#"read: run an operation that only reads. For the arguments of an operation, call read with {"operation":"schema","arguments":{"operation":"<id>"}}. Only when no name fits, call read with {"operation":"schema"} for the collections, then {"operation":"schema","arguments":{"collection":"<name>"}} for the operations of one."#
             )
         );
         assert_eq!(tools[0]["annotations"], json!({"readOnlyHint": true}));

@@ -5,7 +5,7 @@ status: candidate
 requirement: optional
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0029@1.1, ATIP-0020@1.1, ATIP-0028@2.2, ATIP-0022@1.2]
+depends: [ATIP-0029@1.1, ATIP-0020@1.1, ATIP-0028@2.2, ATIP-0022@2.0]
 registers: [reasons, reserved-arguments]
 conformance: spec/coverage.json
 implemented-in: [packages/atip, crates/atip]

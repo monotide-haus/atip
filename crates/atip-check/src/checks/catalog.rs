@@ -2,12 +2,14 @@
 //! catalog against the rules of `atip::check`, the `schema` answers, statelessness, collections, examples, and the
 //! `notRun` operations.
 
+use std::collections::BTreeSet;
+
 use serde_json::{Map, Value, json};
 
 use atip::Catalog;
 use atip::schema::Shape;
 
-use super::{Ctx, Res, plain, rank};
+use super::{Ctx, Res, SchemaAnswer, plain, rank};
 use crate::driver::{Request, State};
 use crate::fixture::Registry;
 use crate::progress;
@@ -32,7 +34,7 @@ fn rows(answer: &crate::driver::Answer, member: &str) -> Option<Vec<Value>> {
 /// Reads what the tool says of itself: its tree (and the level it declares, the run's level when `from_tree`), its
 /// registries, and in a deep run every collection, operation and `schemas` answer.
 pub fn discover(ctx: &mut Ctx<'_>, from_tree: bool) -> Res<()> {
-    let mut asked: Vec<Map<String, Value>> = vec![
+    let asked: Vec<Map<String, Value>> = vec![
         Map::new(),
         arguments(json!({"errors": true})),
         arguments(json!({"warnings": true})),
@@ -83,7 +85,7 @@ pub fn discover(ctx: &mut Ctx<'_>, from_tree: bool) -> Res<()> {
                 .collect()
         })
         .or_else(|| ctx.fixture.warnings.clone());
-    if has_tree {
+    let catalog = has_tree.then(|| {
         let mut catalog = Catalog::from_answers(
             answers
                 .iter()
@@ -91,34 +93,115 @@ pub fn discover(ctx: &mut Ctx<'_>, from_tree: bool) -> Res<()> {
         );
         // The MCP driver speaks stdio, where the server shares the caller's file system (ATIP-0025 2.1).
         catalog.stdio = ctx.binding == atip::Binding::Mcp;
-        if ctx.deep && (ctx.level >= 1 || ctx.asks_the_catalog()) {
-            let mut more: Vec<Map<String, Value>> = Vec::new();
+        catalog
+    });
+    let mut found: Vec<SchemaAnswer> = asked.into_iter().zip(answers).collect();
+    if let Some(mut catalog) = catalog {
+        let deep = ctx.deep && (ctx.level >= 1 || ctx.asks_the_catalog());
+        // a short MCP tree (ATIP-0022 3.1) is completed from the collection documents, which a run that is not deep
+        // reads for this alone
+        if deep || (ctx.binding == atip::Binding::Mcp && leaves_out_a_collection(&catalog)) {
+            let more = collection_requests(&catalog);
+            found.extend(read_documents(ctx, &mut catalog, more)?);
+            ctx.completed_tree = complete_tree(&mut catalog);
+        }
+        if deep {
+            let mut more = Vec::new();
             for id in catalog.operation_ids() {
                 more.push(arguments(json!({"operation": id})));
                 more.push(arguments(json!({"operation": id, "schemas": true})));
             }
-            for name in catalog.collection_names() {
-                more.push(arguments(json!({"collection": name})));
-            }
-            let requests: Vec<Request> = more
-                .iter()
-                .map(|args| Request::new("schema", args.clone()))
-                .collect();
-            let found = ctx.send_many(&requests)?;
-            for answer in &found {
-                let envelope = answer.newest().envelope();
-                if let Some(envelope) = envelope.filter(|envelope| envelope["ok"] == true) {
-                    catalog.insert(envelope["data"].clone());
-                }
-            }
-            asked.extend(more);
-            answers.extend(found);
+            found.extend(read_documents(ctx, &mut catalog, more)?);
         }
         ctx.set_catalog(&catalog);
         ctx.catalog = Some(catalog);
     }
-    ctx.schema_answers = asked.into_iter().zip(answers).collect();
+    ctx.schema_answers = found;
     Ok(())
+}
+
+/// The `schema` requests for the collection documents of the tree.
+fn collection_requests(catalog: &Catalog) -> Vec<Map<String, Value>> {
+    catalog
+        .collection_names()
+        .into_iter()
+        .map(|name| arguments(json!({"collection": name})))
+        .collect()
+}
+
+/// Asks `schema` for each of `more`, adds the documents answered to `catalog` and returns the answers with their
+/// arguments.
+fn read_documents(
+    ctx: &mut Ctx<'_>,
+    catalog: &mut Catalog,
+    more: Vec<Map<String, Value>>,
+) -> Res<Vec<SchemaAnswer>> {
+    if more.is_empty() {
+        return Ok(Vec::new());
+    }
+    let requests: Vec<Request> = more
+        .iter()
+        .map(|args| Request::new("schema", args.clone()))
+        .collect();
+    let answers = ctx.send_many(&requests)?;
+    for answer in &answers {
+        let envelope = answer.newest().envelope();
+        if let Some(envelope) = envelope.filter(|envelope| envelope["ok"] == true) {
+            catalog.insert(envelope["data"].clone());
+        }
+    }
+    Ok(more.into_iter().zip(answers).collect())
+}
+
+/// Whether a collection of the tree has no entry in `operations`, as every one of a short MCP tree (ATIP-0022 3.1).
+fn leaves_out_a_collection(catalog: &Catalog) -> bool {
+    let listed: BTreeSet<&str> = catalog
+        .operation_ids()
+        .into_iter()
+        .filter_map(|id| atip::id::split(id).0)
+        .collect();
+    catalog
+        .collection_names()
+        .into_iter()
+        .any(|name| !listed.contains(name))
+}
+
+/// Adds to the tree the entries of the collection documents that it leaves out, so that every check judges the whole
+/// list: the root operations as the tree has them, then each collection's in the order of the collections and of its
+/// document. What a tree may not leave out is added all the same, and its bare answer then differs from the catalog's
+/// (`L1.schema-answers`). A tree that lists every entry of the documents is left as it is. Returns whether an entry
+/// was added; how the operations of two collections, or of one and the root, interleave is then unknown.
+fn complete_tree(catalog: &mut Catalog) -> bool {
+    let documented: Vec<&Value> = catalog
+        .collection_names()
+        .into_iter()
+        .filter_map(|name| catalog.collections.get(name))
+        .filter_map(|document| document["operations"].as_array())
+        .flatten()
+        .collect();
+    let listed: BTreeSet<&str> = catalog.operation_ids().into_iter().collect();
+    if documented.iter().all(|entry| {
+        entry["operation"]
+            .as_str()
+            .is_none_or(|id| listed.contains(id))
+    }) {
+        return false;
+    }
+    let (mut whole, mut rest): (Vec<Value>, Vec<Value>) =
+        catalog.entries().iter().cloned().partition(|entry| {
+            entry["operation"]
+                .as_str()
+                .is_some_and(|id| atip::id::split(id).0.is_none())
+        });
+    for entry in documented {
+        let at = rest
+            .iter()
+            .position(|held| held["operation"] == entry["operation"]);
+        whole.push(at.map_or_else(|| entry.clone(), |at| rest.remove(at)));
+    }
+    whole.append(&mut rest);
+    catalog.tree["operations"] = Value::Array(whole);
+    true
 }
 
 /// Lightweight discovery for `--static`: reads only the tree and each operation document (skipping
@@ -141,21 +224,18 @@ pub fn discover_static(ctx: &mut Ctx<'_>, from_tree: bool) -> Res<()> {
     if has_tree {
         let mut catalog = Catalog::from_answers(tree.envelope());
         catalog.stdio = ctx.binding == atip::Binding::Mcp;
+        if ctx.binding == atip::Binding::Mcp && leaves_out_a_collection(&catalog) {
+            let more = collection_requests(&catalog);
+            read_documents(ctx, &mut catalog, more)?;
+            ctx.completed_tree = complete_tree(&mut catalog);
+        }
         if ctx.level >= 1 {
-            let requests: Vec<Request> = catalog
+            let more = catalog
                 .operation_ids()
                 .into_iter()
-                .map(|id| Request::new("schema", arguments(json!({"operation": id}))))
+                .map(|id| arguments(json!({"operation": id})))
                 .collect();
-            if !requests.is_empty() {
-                let found = ctx.send_many(&requests)?;
-                for answer in &found {
-                    let envelope = answer.newest().envelope();
-                    if let Some(envelope) = envelope.filter(|envelope| envelope["ok"] == true) {
-                        catalog.insert(envelope["data"].clone());
-                    }
-                }
-            }
+            read_documents(ctx, &mut catalog, more)?;
         }
         ctx.set_catalog(&catalog);
         ctx.catalog = Some(catalog);
@@ -206,6 +286,9 @@ pub fn load_spec(
             "spec {} contains no tree schema answer",
             spec_path.display()
         ));
+    }
+    if ctx.binding == atip::Binding::Mcp {
+        ctx.completed_tree = complete_tree(&mut catalog);
     }
     ctx.set_catalog(&catalog);
     ctx.catalog = Some(catalog);
@@ -507,8 +590,7 @@ fn schema_answers(ctx: &mut Ctx<'_>) -> Res<()> {
         .map(|(args, _)| Request::new("schema", args.clone()))
         .collect();
     let answers = ctx.send_many(&requests)?;
-    let mut all: Vec<(Map<String, Value>, std::rc::Rc<crate::driver::Answer>)> =
-        ctx.schema_answers.clone();
+    let mut all: Vec<SchemaAnswer> = ctx.schema_answers.clone();
     for ((args, field), answer) in asked.into_iter().zip(answers) {
         if let Some(field) = field
             && (!answer.refused() || answer.field() != Some(field))
@@ -550,10 +632,11 @@ fn no_state(ctx: &mut Ctx<'_>) -> Res<()> {
             &answer,
             format!("schema without state answered {}", answer.outcome_words()),
         );
-    } else if ctx
-        .catalog
-        .as_ref()
-        .is_some_and(|catalog| answer.data() != Some(&catalog.tree))
+    } else if ctx.catalog.is_some()
+        && ctx
+            .schema_answers
+            .first()
+            .is_some_and(|(_, tree)| answer.data() != tree.newest().data())
     {
         ctx.fail_at(
             ID,

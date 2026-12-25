@@ -15,6 +15,7 @@ revisions:
   - {rev: "2.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Pr86Review, summary: "the hint of `WRONG_TOOL` is the step of the operation without `arguments`: the arguments were not read and are not repeated (ATIP-0006 1.1)"}
   - {rev: "3.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: ToolTextReview, summary: "4.1 item 2: a tool's `description` points at the `schema` entry of one operation, and at the whole listing only when no name of the `enum` fits (issue #230)"}
   - {rev: "3.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
+  - {rev: "4.0", date: "2026-12-26", class: major, author: atip-COL, reviewer: McpShortTreeReview, summary: "4.1: `tools/list` is derived from the operations the caller may see, not from the short `schema` answer of ATIP-0022 3.1; a tool's `description` says how to reach a collection's operations; 2: the `effect` of a step is read from the `enum`", migration: "A tool takes the new `description` text of 4.1 item 2 and derives `tools/list` from every operation the caller may see. A caller names the tool whose `enum` holds the operation of a step."}
 ---
 
 # ATIP-0040: MCP tools
@@ -58,8 +59,8 @@ its user per call of `destructive`.
 
 A caller renders a core step `{operation, arguments}` into an MCP `tools/call` request by setting:
 
-- `params.name`: the `effect` of the target operation (`read`, `write` or `destructive`, from the catalog tree or from
-  the tool of the call that produced the step);
+- `params.name`: the `effect` of the target operation (`read`, `write` or `destructive`), which is the name of the tool
+  whose `enum` names the operation (4.1);
 - `params.arguments`: `{"operation": <operation>, "arguments": <arguments>}`, with `arguments` `{}` when the step has
   none.
 
@@ -74,20 +75,22 @@ The rendering of a `WRONG_TOOL` hint therefore goes through the right tool witho
 
 ## 4. `tools/list` and tool annotations (Table T11)
 
-4.1. `tools/list` is derived from the tree that `schema` answers to the caller of `tools/list` (ATIP-0022 2.1,
-ATIP-0025 2.1). It holds one entry for each of `read`, `write` and `destructive` that has at least one operation in that
-tree's `operations` whose `effect` is its name, in the order `read`, `write`, `destructive`; a tool with no operation of
-its effect is not listed, because an `enum` is never empty. A deployment that omits operations from `schema` for a
-caller omits them from the `enum` of that caller too, so that the list never names an id `schema` hides. Every entry
+4.1. `tools/list` is derived from the operations the caller of `tools/list` may see (ATIP-0022 2.1, ATIP-0025 2.1): the
+tree of `schema` with nothing left out, not the short answer of ATIP-0022 3.1. It holds one entry for each of `read`,
+`write` and `destructive` that has at least one operation in that tree's `operations` whose `effect` is its name, in the
+order `read`, `write`, `destructive`; a tool with no operation of its effect is not listed, because an `enum` is never
+empty. A deployment that omits operations from `schema` for a caller (ATIP-0022 2.1) omits them from the `enum` of that
+caller too, so that the list never names an id `schema` hides. Every entry
 has:
 
 1. `name`: `read`, `write` or `destructive`.
 2. `description`: a few lines that name the tool, say which operations it runs and tell the caller where the arguments of
    one operation are: `read: run an operation that only reads. For the arguments of an operation, call read with
    {"operation":"schema","arguments":{"operation":"<id>"}}. Only when no name fits, call read with
-   {"operation":"schema"}.` (`write`: `run an operation that writes`; `destructive`: `run an operation that deletes or
-   rewrites data; without commit it only previews`). `<id>` stands as written. The description does not list the
-   operations: the `enum` of `inputSchema` does, so it sends the caller to the whole listing only when no name of the
+   {"operation":"schema"} for the collections, then {"operation":"schema","arguments":{"collection":"<name>"}} for the
+   operations of one.` (`write`: `run an operation that writes`; `destructive`: `run an operation that deletes or
+   rewrites data; without commit it only previews`). `<id>` and `<name>` stand as written. The description does not
+   list the operations: the `enum` of `inputSchema` does, so it sends the caller to the listings only when no name of the
    `enum` fits.
 3. `inputSchema`, the same for all listed tools but for the `enum`:
    `{"type": "object", "required": ["operation"], "additionalProperties": false, "properties": {"operation": {"type":

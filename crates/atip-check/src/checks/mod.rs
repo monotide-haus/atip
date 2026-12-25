@@ -286,7 +286,12 @@ pub const CHECKS: [Def; 105] = [
         1,
         M,
         false,
-        &["ATIP-0022 1", "ATIP-0022 1.3", "ATIP-0022 1.4"],
+        &[
+            "ATIP-0022 1",
+            "ATIP-0022 1.3",
+            "ATIP-0022 1.4",
+            "ATIP-0022 3.1",
+        ],
     ),
     def("L1.no-state", 1, M, false, &["ATIP-0022 2.1"]),
     def("L1.deterministic", 1, S, false, &["ATIP-0022 2.1"]),
@@ -678,7 +683,10 @@ pub struct Ctx<'a> {
     /// Every answer of the run, in order.
     pub answers: Vec<Rc<Answer>>,
     /// The answers of the `schema` requests of discovery, with their arguments.
-    pub schema_answers: Vec<(Map<String, Value>, Rc<Answer>)>,
+    pub schema_answers: Vec<SchemaAnswer>,
+    /// Whether the catalog's tree was completed from the collection documents (ATIP-0022 3.1): the order of its
+    /// operations across collections is then not the tool's.
+    pub completed_tree: bool,
     verdicts: BTreeMap<&'static str, Verdict>,
     /// The tool's name, from its envelopes.
     pub tool: String,
@@ -696,6 +704,9 @@ impl std::fmt::Debug for Ctx<'_> {
 }
 
 type Res<T> = Result<T, RunError>;
+
+/// The arguments of a `schema` request and its answer.
+type SchemaAnswer = (Map<String, Value>, Rc<Answer>);
 
 impl<'a> Ctx<'a> {
     /// Whether the run runs the check `id` on its binding: one it was asked for, whatever its level; else one at the claimed
@@ -1306,6 +1317,7 @@ fn context<'a>(
         known: Known::default(),
         answers: Vec::new(),
         schema_answers: Vec::new(),
+        completed_tree: false,
         verdicts: BTreeMap::new(),
         tool: String::new(),
         executable: bin

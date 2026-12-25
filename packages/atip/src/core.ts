@@ -1685,9 +1685,13 @@ const refusedSelector = (field: string): ToolFailure =>
 
 /** The `schema` operation (ATIP-0022 1) over a binding's catalog. */
 const schemaAnswer = (core: Core, catalog: Catalog, args: JsonObject): Answer_ => {
-  const answer = (data: JsonObject): Answer_ => ({
+  const answer = (data: JsonObject, meta?: JsonObject): Answer_ => ({
     kind: "envelope",
-    envelope: { ok: true, data, meta: baseMeta(catalog, "schema", catalog.contractVersion) },
+    envelope: {
+      ok: true,
+      data,
+      meta: { ...baseMeta(catalog, "schema", catalog.contractVersion), ...meta },
+    },
   });
   if (args["errors"] === true)
     return answer({ kind: "errors", errors: catalog.errors as unknown as Json });
@@ -1748,7 +1752,27 @@ const schemaAnswer = (core: Core, catalog: Catalog, args: JsonObject): Answer_ =
       query: args["search"],
       operations: search(catalog, args["search"]) as unknown as Json,
     });
-  return answer(catalog.tree);
+  const [first] = catalog.collections.keys();
+  if (catalog.binding !== "mcp" || first === undefined) return answer(catalog.tree);
+  // ATIP-0022 3.1: `tools/list` names every operation already, so the entries of collections' operations are left out,
+  // and the step lists those of the first collection
+  return answer(
+    {
+      ...catalog.tree,
+      operations: (catalog.tree["operations"] as ReadonlyArray<JsonObject>).filter(
+        (entry) => splitId(entry["operation"] as string).collection === undefined,
+      ),
+    },
+    {
+      next: [
+        {
+          operation: "schema",
+          arguments: { collection: first },
+          reason: "a collection's operations are listed by its name",
+        },
+      ],
+    },
+  );
 };
 
 /** `error` without `planDigest` among the argument names it lists, its `details` too. */

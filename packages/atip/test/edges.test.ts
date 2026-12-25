@@ -721,6 +721,92 @@ test("a step that lacks the id or parent its path needs is not rendered (ATIP-00
   );
 });
 
+describe("the MCP answer to `schema` without arguments leaves out the operations of collections (ATIP-0022 3.1)", () => {
+  const read = (operation: string, on?: "collection") =>
+    defineOperation(
+      {
+        operation,
+        summary: `Read ${operation}`,
+        effect: "read",
+        ...(on === undefined ? {} : { on }),
+        input: z.object({}),
+        outputs: [report("Done", z.object({}))],
+        examples: [{}],
+      },
+      () => Effect.succeed({}),
+    );
+  const tool = defineTool({
+    name: "desk",
+    version: "1.0.0",
+    level: "L1",
+    surface: "v1",
+    collections: [
+      defineCollection({ collection: "tickets", summary: "Tickets" }),
+      defineCollection({ collection: "notes", summary: "Notes" }),
+    ],
+    operations: [read("status"), read("notes.list"), read("tickets.list")],
+  });
+  const schema = async (
+    of: typeof tool,
+    binding: "cli" | "http" | "mcp",
+    args: JsonObject = {},
+  ) => {
+    const answered = await of.handle(binding, { operation: "schema", arguments: args });
+    if (answered.kind !== "envelope") throw new Error(answered.kind);
+    const data = answered.envelope["data"] as {
+      operations: ReadonlyArray<JsonObject>;
+      collections?: ReadonlyArray<JsonObject>;
+    };
+    return {
+      ids: data.operations.map((entry) => entry["operation"]),
+      collections: data.collections?.map((summary) => summary["collection"]),
+      next: (answered.envelope["meta"] as JsonObject)["next"],
+    };
+  };
+
+  test("it keeps the root operations and every collection, with the step to the first one", async () => {
+    expect(await schema(tool, "mcp")).toEqual({
+      ids: ["status", "schema"],
+      collections: ["tickets", "notes"],
+      next: [
+        {
+          operation: "schema",
+          arguments: { collection: "tickets" },
+          reason: "a collection's operations are listed by its name",
+        },
+      ],
+    });
+  });
+
+  test("CLI and HTTP answer the whole tree without a step", async () => {
+    for (const binding of ["cli", "http"] as const) {
+      const whole = await schema(tool, binding);
+      expect(whole.ids).toEqual(["status", "notes.list", "tickets.list", "schema"]);
+      expect(whole.next).toBeUndefined();
+    }
+  });
+
+  test("a collection asked by name lists its operations, and search answers entries of collections", async () => {
+    expect((await schema(tool, "mcp", { collection: "tickets" })).ids).toEqual(["tickets.list"]);
+    expect((await schema(tool, "mcp", { search: "tickets" })).ids).toEqual(["tickets.list"]);
+  });
+
+  test("a catalog without a collection answers whole and has no step", async () => {
+    const flat = defineTool({
+      name: "desk",
+      version: "1.0.0",
+      level: "L1",
+      surface: "v1",
+      operations: [read("status")],
+    });
+    expect(await schema(flat, "mcp")).toEqual({
+      ids: ["status", "schema"],
+      collections: undefined,
+      next: undefined,
+    });
+  });
+});
+
 describe("the id of an operation on one item is required, whoever declares it (ATIP-0018 1.5, ATIP-0019 4.1)", () => {
   const tool = (id: z.ZodType) =>
     defineTool({

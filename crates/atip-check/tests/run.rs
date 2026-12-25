@@ -68,6 +68,29 @@ fn the_interface_mode_judges_its_checks_and_names_the_deep_ones() {
     );
 }
 
+/// A run that is not deep reads the collection documents of a short MCP tree (ATIP-0022 3.1), so `tools/list` is judged
+/// against every operation.
+#[test]
+fn the_interface_mode_judges_a_short_mcp_tree_by_the_whole_list() {
+    let dir = scratch();
+    let bin = seeded_fake(dir.path(), &[]);
+    let fixture = fixture();
+    let output = check(
+        dir.path(),
+        &[
+            "check",
+            "--bin",
+            bin.to_str().expect("a UTF-8 path"),
+            "--fixture",
+            fixture.to_str().expect("a UTF-8 path"),
+            "--binding",
+            "mcp",
+            "--json",
+        ],
+    );
+    assert_eq!(output.code, Some(0), "{}", output.stdout);
+}
+
 /// `--check` and `--tool-operation`: only what is named runs, whatever its level, and nothing is said of the level; what
 /// would judge nothing is refused.
 #[test]

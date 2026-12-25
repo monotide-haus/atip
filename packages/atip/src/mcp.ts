@@ -132,7 +132,7 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
     throw new Error(`tasks.pollIntervalMs ${pollIntervalMs} is a positive integer`);
   const catalog = tool.catalog("mcp", stdio);
   const level = catalog.level;
-  const pointer = `${tool.name}: call the tool \`read\` with {"operation":"schema"} to learn every operation, argument and error${
+  const pointer = `${tool.name}: call the tool \`read\` with {"operation":"schema"} to find operations, their arguments and errors${
     level === "L2"
       ? `; the guides are \`read\` with {"operation":"skills.list"} and {"operation":"skills.get"}`
       : ""

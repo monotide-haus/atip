@@ -21,8 +21,18 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
 
-## Unreleased
+## TypeScript 0.18.0, crate atip 0.16.0 and checker atip-check 0.22.0 (2026-12-26)
 
+- **Over MCP, `schema` without arguments no longer lists the operations of collections (ATIP-0022 3.1).** `tools/list`
+  names every operation already, so the answer keeps the root operations and the collections, and its `meta.next` holds
+  the step to the first collection's operations, `{"operation":"schema","arguments":{"collection":"<name>"}}`. The CLI,
+  HTTP, `search` and collection documents answer as before. The TypeScript package and `Catalog::schema_answer` of an MCP
+  catalog answer so; a tool built on the crate adds `Catalog::schema_step` to `meta.next`.
+- **A tool's `description` says how to reach a collection's operations (ATIP-0040 4.1).** atip-check 0.22.0 holds
+  `tools/list` to the new text, so a tool built on an earlier library fails `L1.mcp-tools-list` until it is rebuilt.
+- **atip-check takes a short or a whole MCP tree.** It completes a short one from the collection documents and judges it
+  as before. A tree that leaves out only some entries of a collection, or anything on the CLI or HTTP, fails
+  `L1.schema-answers` in a deep run.
 - **`schema` with `search` finds words of any script (#288).** The TypeScript package split a task on everything but
   `a-z0-9`, so a task written in Korean, Japanese, Russian or accented Latin matched nothing. Words are now runs of
   letters and digits of any script, and outside ASCII two letters make a word, in the Rust crate too. A task in one

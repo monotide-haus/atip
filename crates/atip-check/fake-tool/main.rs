@@ -1479,7 +1479,12 @@ fn schema(args: &Map<String, Value>) -> Reply {
             {
                 argument["required"] = json!(false);
             }
-            success("schema", data)
+            leave_out(&mut data);
+            let mut meta = meta(Some("schema"));
+            if let Some(step) = catalog.schema_step(&data) {
+                meta = meta.next(step);
+            }
+            Reply::One(Envelope::success(data, meta))
         }
         Err(refusal) => {
             let mut error = refusal.error(catalog);
@@ -1490,6 +1495,42 @@ fn schema(args: &Map<String, Value>) -> Reply {
             }
             failure(Some("schema"), error)
         }
+    }
+}
+
+/// The seeds that change which entries the tree of a `schema` answer holds (ATIP-0022 3.1). `mcpTreeWhole` breaks no
+/// rule: an MCP tree may be whole.
+fn leave_out(data: &mut Value) {
+    if data["kind"] != "tree" || data.get("query").is_some() {
+        return;
+    }
+    let mcp = matches!(SERVING.get(), Some(Serving::Mcp));
+    let whole = &catalog().tree["operations"];
+    if mcp && seeded("mcpTreeWhole") {
+        data["operations"] = whole.clone();
+        return;
+    }
+    let Some(entries) = data["operations"].as_array_mut() else {
+        return;
+    };
+    // one entry of a collection, the rest of which are left out
+    if mcp
+        && seeded("mcpTreePartial")
+        && let Some(entry) = whole
+            .as_array()
+            .and_then(|all| all.iter().find(|entry| entry["operation"] == "items.list"))
+    {
+        entries.push(entry.clone());
+    }
+    if mcp && seeded("mcpTreeRootLeftOut") {
+        entries.retain(|entry| entry["operation"] != "status");
+    }
+    if !mcp && seeded("treeShort") {
+        entries.retain(|entry| {
+            entry["operation"]
+                .as_str()
+                .is_some_and(|id| !id.contains('.'))
+        });
     }
 }
 

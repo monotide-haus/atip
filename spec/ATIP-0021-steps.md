@@ -70,6 +70,6 @@ are read.
 
 3.1. **Transport neutrality.** Neither `meta.next` nor `error.hint` ever contains a shell command line, a URL or a
 transport-specific invocation string. Each binding defines the mechanical rule for rendering `{operation, arguments}`
-into a transport request from the catalog tree (ATIP-0034 4, ATIP-0037 4,
+into a transport request from the catalog (ATIP-0034 4, ATIP-0037 4,
 ATIP-0040 2). A step or hint MUST NOT contain secrets or unvalidated text from other people or systems
 (ATIP-0006 1.1, 1.2).

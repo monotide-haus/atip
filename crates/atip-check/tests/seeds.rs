@@ -387,6 +387,49 @@ fn schema_examples_may_differ_across_bindings_in_parity_catalog() {
     );
 }
 
+/// Over MCP the tree may leave out the entries of collections' operations, all of them (ATIP-0022 3.1). The conforming
+/// fake does, and one that answers the whole tree passes too; every other leaving out is found. A root operation the
+/// tree lacks is found where `tools/list` and the `expected` of a refusal name it.
+#[test]
+fn a_short_mcp_tree_or_a_whole_one_passes_and_every_other_leaving_out_is_found() {
+    let cases: [(&[&str], &str, &[&str]); 6] = [
+        (&[], "mcp", &[]),
+        (&["mcpTreeWhole"], "mcp", &[]),
+        (&["mcpTreePartial"], "mcp", &["L1.schema-answers"]),
+        (
+            &["mcpTreeRootLeftOut"],
+            "mcp",
+            &["L1.mcp-tools-list", "L1.unknown-operation"],
+        ),
+        (&["treeShort"], "cli", &["L1.schema-answers"]),
+        (&["treeShort"], "http", &["L1.schema-answers"]),
+    ];
+    for (seeds, binding, wanted) in cases {
+        let dir = scratch();
+        let bin = seeded_fake(dir.path(), seeds);
+        let output = check_deep_on(dir.path(), &bin, "L1", binding);
+        let mut failed: Vec<String> = output
+            .results()
+            .into_iter()
+            .filter(|(_, strength, result)| {
+                strength == "MUST" && (result == "fail" || result == "unprovided")
+            })
+            .map(|(id, _, _)| id)
+            .collect();
+        failed.sort();
+        let why: Vec<String> = failed
+            .iter()
+            .map(|id| output.check(id).to_string())
+            .collect();
+        assert_eq!(
+            failed,
+            wanted,
+            "{seeds:?} on {binding}:\n{}",
+            why.join("\n")
+        );
+    }
+}
+
 /// A tool that remembers the plan it showed (`planMemory`, ATIP-0041 1.6) and declares `2.1` passes on every binding, and
 /// each way it can get its memory wrong fails the check of that sentence.
 #[test]

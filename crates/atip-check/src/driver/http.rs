@@ -176,7 +176,12 @@ impl Routes {
     /// `on`, `parent`, `singleton`, and the actions of a collection).
     fn of(catalog: &Catalog) -> Catalog {
         let mut routing = catalog.clone();
-        for entry in catalog.entries() {
+        let documented = catalog
+            .collections
+            .values()
+            .filter_map(|document| document["operations"].as_array())
+            .flatten();
+        for entry in catalog.entries().iter().chain(documented) {
             let id = entry["operation"].as_str().unwrap_or_default();
             if routing.operation(id).is_none() {
                 let mut document = entry.clone();
@@ -803,16 +808,38 @@ impl HttpDriver {
             };
             let server = pool.start(&context, &template, &[], false)?;
             // The routes of the setup requests fold from the tree the server answers (ATIP-0037 4).
-            let tree = Context::answer(
-                None,
-                Map::new(),
-                context.send_request(&server, &Request::new("schema", Map::new()), Until::End),
-                0,
-            );
+            let schema = |arguments: Map<String, Value>| {
+                let request = Request::new("schema", arguments);
+                let exchange = context.send_request(&server, &request, Until::End);
+                Context::answer(None, Map::new(), exchange, 0)
+            };
+            let tree = schema(Map::new());
             let found = tree
                 .envelope()
                 .filter(|envelope| envelope["ok"] == true)
-                .map(|envelope| Routes::of(&Catalog::from_answers([envelope])));
+                .map(|envelope| {
+                    let mut catalog = Catalog::from_answers([envelope]);
+                    // A tree that leaves a collection's operations out breaks ATIP-0022 3.1 over HTTP, which is the
+                    // check's to find: the setup requests are then routed from the collection documents.
+                    let left_out: Vec<String> = catalog
+                        .collection_names()
+                        .into_iter()
+                        .filter(|name| {
+                            !catalog
+                                .operation_ids()
+                                .iter()
+                                .any(|id| atip::id::split(id).0 == Some(name))
+                        })
+                        .map(str::to_string)
+                        .collect();
+                    for name in left_out {
+                        let arguments = Map::from_iter([("collection".to_string(), name.into())]);
+                        if let Some(document) = schema(arguments).envelope() {
+                            catalog.insert(document["data"].clone());
+                        }
+                    }
+                    Routes::of(&catalog)
+                });
             let setup_routes = Routes {
                 surface: serve.surface.clone(),
                 catalog: found,

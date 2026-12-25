@@ -36,7 +36,7 @@
               "io.modelcontextprotocol/tasks": {}
             }
           },
-          "instructions": "acme: call the tool `read` with {\"operation\":\"schema\"} to learn every operation.",
+          "instructions": "acme: call the tool `read` with {\"operation\":\"schema\"} to find the operations.",
           "ttlMs": 60000,
           "cacheScope": "public",
           "_meta": {

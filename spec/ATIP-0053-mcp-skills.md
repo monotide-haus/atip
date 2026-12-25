@@ -5,7 +5,7 @@ status: candidate
 requirement: mandatory
 binds: [tool]
 wire: atip/2
-depends: [ATIP-0040@3.1, ATIP-0046@1.1]
+depends: [ATIP-0040@4.0, ATIP-0046@1.1]
 conformance: spec/coverage.json
 implemented-in: [packages/atip, crates/atip]
 x-level: L2

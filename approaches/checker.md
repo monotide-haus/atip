@@ -303,6 +303,13 @@ says how to start it: the binary under test with `serve.mcp.argv` and `serve.mcp
   so `L0.bare` does not run on MCP and `L1.mcp-resolution` owns that call. There is no stream frame: a stream
   operation answers the `end` line's envelope (`L2.stream` judges it and the refusal before the stream), and its events
   are progress notifications (`L2.mcp-progress`). The catalog is read as one served over stdio (ATIP-0025 2.1).
+- **A short tree** (ATIP-0022 3.1). `schema` without arguments may leave out the entries of collections' operations.
+  Where a collection has no entry, the checker reads the collection documents, in a run that is not deep too, and
+  completes the list from them in the order of the collections, so that every check judges it as a whole one. A whole
+  tree passes as well. A tree that leaves out only some entries of a collection, or anything on the CLI or HTTP, is
+  completed the same way and fails `L1.schema-answers`; a root operation left out is found where `tools/list` or the
+  `expected` of a refusal names it. The order across collections is not in a short tree, so there the `enum` of
+  `tools/list` is judged by its ids and by the order among the root operations and within each collection.
 
 ```
 atip check --bin target/release/<tool> --binding mcp --fixture atip.fixture.json --level L2 --deep
@@ -490,11 +497,11 @@ only".
 | L1.version-format | S | I | CLI only | `--version` prints one line `<tool> <version>` | ATIP-0035 1.1 |
 | L1.http-method | M | I | HTTP only | `OPTIONS` carries `Link: <{base}/{surface}/openapi.json>; rel="service-desc"`; every response on a route that takes `QUERY` (except a `401` `MISSING`) carries `Accept-Query: application/json`; `POST` to `/{surface}/openapi.json` is `405` with `Allow: GET, HEAD, OPTIONS`; the answer to a `QUERY` of a `paged` request with `meta.page.nextCursor` carries no `Link` with `rel="next"` (ATIP-0014 2) | ATIP-0037 2.2, 2.3; ATIP-0052 1.2 |
 | L1.http-authentication | M | I | HTTP only | `GET /{surface}/openapi.json` with the invalid credential is `401`, and without one answers where `schema` does | ATIP-0052 1.2 |
-| L1.mcp-tools-list | M | I | MCP only | `tools/list` is `read`, `write`, `destructive` in that order, each present only when the catalog has an operation of its effect, with the fixed description, the `inputSchema` whose `operation` is an `enum` of the ids of that effect in the catalog's order, `outputSchema` and ATIP-0040 Table T3b annotations and no other member (`title`, `execution`); the result has `resultType` `"complete"`, no `nextCursor`, an integer `ttlMs` of at least 0 and `cacheScope` `"public"` or `"private"` | ATIP-0040 4.1, 4.2 |
+| L1.mcp-tools-list | M | I | MCP only | `tools/list` is `read`, `write`, `destructive` in that order, each present only when the catalog has an operation of its effect, with the fixed description, the `inputSchema` whose `operation` is an `enum` of the ids of that effect in the catalog's order (of a short tree as far as it gives one, §3.5), `outputSchema` and ATIP-0040 Table T3b annotations and no other member (`title`, `execution`); the result has `resultType` `"complete"`, no `nextCursor`, an integer `ttlMs` of at least 0 and `cacheScope` `"public"` or `"private"` | ATIP-0040 4.1, 4.2 |
 | L1.mcp-unknown-tool | M | I | MCP only | a call of a tool that is none of the three (an operation id among them) is the JSON-RPC error `-32602` whose `data` is a refusal `OPERATION_NOT_FOUND` with `expected` the three names | ATIP-0040 1.2, ATIP-0013 3.1 |
 | L1.tree | M | I | Catalog | `schema` answers a valid tree of the run's binding at the claimed level or above, as the operation `schema` | ATIP-0022 1, 3.1, ATIP-0009 1.2 |
 | L1.catalog | M | D | Catalog | every `schema` answer is valid and the catalog has no problem of `atip::check::catalog_problems` (ATIP-0022 7, the derived `Input`, examples, schemas, registries, a code of both registries with one `meaning`, ATIP-0033 5.2, ATIP-0036 2, ATIP-0047 3) | ATIP-0022 1.4, 7; ATIP-0033 5.2; ATIP-0036 2; ATIP-0047 3 |
-| L1.schema-answers | M | D | Catalog | every `schema` answer is what the catalog says for its arguments; each registry entry answers; what names nothing is refused at its argument's pointer | ATIP-0022 1, 1.3, 1.4 |
+| L1.schema-answers | M | D | Catalog | every `schema` answer is what the catalog says for its arguments; each registry entry answers; what names nothing is refused at its argument's pointer; a tree lists every operation, or on MCP may leave out the entries of every collection and no others | ATIP-0022 1, 1.3, 1.4, 3.1 |
 | L1.no-state | M | D | Catalog | `schema` answers in an empty directory without fixture variables and writes nothing | ATIP-0022 2.1 |
 | L1.deterministic | S | D | Catalog | the tree and each operation document are the same bytes twice | ATIP-0022 2.1 |
 | L1.collections | M | D | Catalog | each collection named without a verb is `OPERATION_REQUIRED` with `expected` its operations in tree order and `meta.operation` the collection (not on HTTP, where the method is the verb) | ATIP-0018 1.2, ATIP-0001 1.5 |
@@ -620,6 +627,9 @@ on the CLI, the HTTP checks (and `L0.outcome` read from the status) on HTTP, the
 | `httpQueryLinkNext`: a `QUERY` answer carries `Link: rel="next"` | L1.http-method |
 | `warningMeaningDiffers`: a warning takes an error code's name for another meaning | L1.catalog |
 | `undeclaredConstraint`: an operation without `constraints` refuses with `CONSTRAINT` | L1.constraints |
+| `mcpTreePartial`: an MCP tree leaves out only some entries of a collection | L1.schema-answers |
+| `treeShort`: a tree on the CLI or HTTP leaves out the entries of collections | L1.schema-answers |
+| `mcpTreeRootLeftOut`: an MCP tree leaves out a root operation | L1.mcp-tools-list, L1.unknown-operation |
 | `keyConflictAsInput`: a repeat of a key with another payload is refused as if an argument were wrong | L2.idempotency-key |
 | `workIdShared`: two monitors report one work id | L2.mcp-tasks |
 
