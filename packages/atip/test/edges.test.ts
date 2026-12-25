@@ -678,6 +678,7 @@ describe("the package's own search ranking (ATIP-0026 1.1: the ranking is the to
           operation: id,
           summary,
           effect: "read",
+          on: "collection",
           input: z.object({}),
           outputs: [report("Done", z.object({}))],
           examples: [{}],
