@@ -9,7 +9,7 @@
 //! of a new one, and where the two differ, that is said ([`Pool::compare`]). Any other request has a server and a copy
 //! of its own, and so does a request a later one continues, from the moment it is kept.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -246,8 +246,8 @@ struct Running<S> {
     /// The free servers that answer any request that may share one: the sequence of each, whether its copy is empty,
     /// and how many requests it has answered.
     idle: Vec<(usize, bool, usize)>,
-    /// The sequences a later request continues: their servers stay until the run ends.
-    kept: BTreeSet<usize>,
+    /// The sequence later requests continue: its server stays until another is kept.
+    kept: Option<usize>,
     /// The sequence of the one server of the interface mode.
     shared: Option<usize>,
 }
@@ -276,7 +276,7 @@ impl<S: Send + Sync> Pool<S> {
             running: Mutex::new(Running {
                 servers: BTreeMap::new(),
                 idle: Vec::new(),
-                kept: BTreeSet::new(),
+                kept: None,
                 shared: None,
             }),
             started: AtomicU64::new(0),
@@ -339,7 +339,7 @@ impl<S: Send + Sync> Pool<S> {
             shared,
         } = &mut *running;
         servers.retain(|number, _| {
-            kept.contains(number)
+            *kept == Some(*number)
                 || *shared == Some(*number)
                 || idle.iter().any(|(free, ..)| free == number)
         });
@@ -361,17 +361,18 @@ impl<S: Send + Sync> Pool<S> {
         }
     }
 
-    /// Keeps the server of sequence `number` until the run ends: from here on it answers only the requests that continue
-    /// the sequence.
+    /// Keeps the server of sequence `number` until another is kept: from here on it answers only the requests that
+    /// continue the sequence. A check continues one sequence at a time, so a run holds one such server however many
+    /// operations it checks.
     pub(crate) fn keep(&self, number: usize) {
         let mut running = self.lock();
         running.idle.retain(|&(free, ..)| free != number);
-        running.kept.insert(number);
+        running.kept = Some(number);
     }
 
-    /// Whether the server of sequence `number` stays until the run ends.
+    /// Whether the server of sequence `number` is the kept one.
     pub(crate) fn kept(&self, number: usize) -> bool {
-        self.lock().kept.contains(&number)
+        self.lock().kept == Some(number)
     }
 
     /// Takes in the server of sequence `number`, which stays until the next request starts, or longer when kept.

@@ -555,7 +555,8 @@ pub trait Driver {
         requests: &[Request],
     ) -> Result<Vec<Rc<Answer>>, RunError>;
 
-    /// Keeps the copy `answer` ran in until the run ends, for a request that continues it.
+    /// Keeps the copy `answer` ran in for the requests that continue it, until another copy is kept: over HTTP and MCP the
+    /// server in it stops then.
     fn keep(&mut self, answer: &Answer);
 
     /// The state of the copy `answer` ran in, as text: two copies with the same files give the same text.

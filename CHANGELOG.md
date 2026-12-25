@@ -21,6 +21,12 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
 
+## Checker atip-check 0.19.3 (2026-12-25)
+
+- **A deep run over HTTP or MCP no longer keeps a server per request it continues (issue #282).** The server of a page and
+  the next, a preview and its commit or a write and its repeat ran until the end of the run, so a tool with 70 paged
+  requests needed 15 GB and was killed. It now stops once the check goes on to the next one.
+
 ## TypeScript 0.17.3 (2026-12-25)
 
 - **A generated client works on Lynx (issue #281).** Lynx tells header names apart by case and looked for `Content-Type`

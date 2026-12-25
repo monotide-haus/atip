@@ -202,8 +202,9 @@ checker starts the binary under test with `serve.http.argv`:
   request's variables, such as a worker's outcome; `env`, `url`, `ready` and `credentials` below are `serve.http`'s). The
   server lives as long as its sequence: a preview and its commit, a page and the next, accepted work and its monitor
   reach the same process, so a tool that keeps its state in memory is checked as one that keeps it in files. A sequence
-  no later request continues has its server stopped, with its whole process group, when the next request starts; the
-  kept ones and the shared one of the interface mode stop when the run ends. `setup` runs through a server started in the
+  no later request continues has its server stopped, with its whole process group, when the next request starts. One
+  that later requests continue has it stopped at the first request after a check keeps another, so a run holds one or two
+  such servers however many operations it checks. The shared one of the interface mode stops when the run ends. `setup` runs through a server started in the
   template, which is stopped before the first copy is made.
 - **Requests that share a server.** A request that cannot change what the next one sees is sent, in a deep run, to a
   server that answers others too, one at a time; there is at most one per job for copies of the fixture state and one per

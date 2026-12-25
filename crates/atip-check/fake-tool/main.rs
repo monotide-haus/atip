@@ -109,17 +109,38 @@ fn first_of_this_copy(mark: &str) -> bool {
 /// With `slowStart`, which breaks no rule: appends `line` to `<executable>.served`, `start` for each server started,
 /// `request` for each request one answers and `refused` for a server that cannot listen.
 fn served(line: &str) {
-    if !seeded("slowStart") {
-        return;
+    if seeded("slowStart") {
+        append("served", line);
     }
+}
+
+/// Appends `line` to `<executable>.<name>`.
+fn append(name: &str, line: &str) {
     let Ok(exe) = std::env::current_exe() else {
         return;
     };
     let _written = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
-        .open(format!("{}.served", exe.display()))
+        .open(format!("{}.{name}", exe.display()))
         .and_then(|mut file| file.write_all(format!("{line}\n").as_bytes()));
+}
+
+/// With `slowStart`: appends to `<executable>.running` how many of the servers started run now, this one included. Their
+/// process ids are the lines of `<executable>.pids`.
+fn count_running() {
+    append("pids", &std::process::id().to_string());
+    let pids = std::env::current_exe()
+        .and_then(|exe| std::fs::read_to_string(format!("{}.pids", exe.display())))
+        .unwrap_or_default();
+    let running = pids.lines().filter(|pid| {
+        std::process::Command::new("kill")
+            .args(["-0", pid])
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success())
+    });
+    append("running", &running.count().to_string());
 }
 
 // ------------------------------------------------------------------------------------------------- registry
@@ -2365,6 +2386,7 @@ fn serve() -> Reply {
     }
     if seeded("slowStart") {
         served("start");
+        count_running();
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
     if std::env::var_os("FAKE_MCP").is_some() {
