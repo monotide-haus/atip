@@ -105,7 +105,12 @@ fn a_run_of_named_checks_and_operations_judges_those_alone() {
     assert_eq!(two.code, Some(0), "{}", two.stdout);
     assert_eq!(
         ids(&two),
-        ["L1.input-unknown pass", "L2.destructive-stale pass"]
+        // the stale commit is made from what the preview answered, so the preview is judged with it
+        [
+            "L1.input-unknown pass",
+            "L2.destructive-preview pass",
+            "L2.destructive-stale pass",
+        ]
     );
     let data = &two.envelope()["data"];
     assert_eq!(
@@ -116,6 +121,26 @@ fn a_run_of_named_checks_and_operations_judges_those_alone() {
     let seeded = run(&["--check", "L2.destructive-key"]);
     assert_eq!(seeded.code, Some(1), "{}", seeded.stdout);
     assert_eq!(ids(&seeded), ["L2.destructive-key fail"]);
+    // a check that judges every answer has the answers of the whole level to judge
+    let echoing = seeded_fake(dir.path(), &["refusalEchoes"]);
+    let file = fixture();
+    let echo = check(
+        dir.path(),
+        &[
+            "check",
+            "--bin",
+            echoing.to_str().expect("a UTF-8 path"),
+            "--fixture",
+            file.to_str().expect("a UTF-8 path"),
+            "--level",
+            "L1",
+            "--deep",
+            "--json",
+            "--check",
+            "L0.no-echo",
+        ],
+    );
+    assert_eq!(ids(&echo), ["L0.no-echo fail"], "{}", echo.stdout);
     for (more, field) in [
         (["--check", "L0.http-order"], "/check"),
         (["--check", "L1.nosuch"], "/check"),

@@ -226,6 +226,9 @@
               "commaList": true,
               "valueName": "OPERATION"
             },
+            "domain": {
+              "minLength": 1
+            },
             "help": "Probe only this operation of the tool (items.delete); several, comma-separated or given again (requires --deep)",
             "name": "toolOperation",
             "repeatable": true
@@ -642,6 +645,7 @@
               "toolOperation": {
                 "description": "Probe only this operation of the tool (items.delete); several, comma-separated or given again (requires --deep)",
                 "items": {
+                  "minLength": 1,
                   "type": "string"
                 },
                 "type": "array"

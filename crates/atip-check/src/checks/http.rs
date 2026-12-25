@@ -292,28 +292,26 @@ pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
         return Ok(());
     };
     let mut singles = Singles::default();
-    // the order is judged by what each fault answered alone, so a run of `L0.http-order` sends those requests too
-    let order_runs = ctx.runs("L0.http-order");
-    if ctx.begins_any(&["L0.http-method", "L1.http-method"]) || order_runs {
+    if ctx.begins_any(&["L0.http-method", "L1.http-method"]) {
         singles.method = method(ctx, &probe)?;
     }
-    if ctx.begins("L0.http-media-type") || order_runs {
+    if ctx.begins("L0.http-media-type") {
         singles.media = media_type(ctx, &probe)?;
     }
-    if ctx.begins("L0.http-query") || order_runs {
+    if ctx.begins("L0.http-query") {
         singles.query = query(ctx, &probe)?;
     }
-    if ctx.begins("L0.http-body") || order_runs {
+    if ctx.begins("L0.http-body") {
         singles.not_json = body(ctx, &probe)?;
     }
-    if ctx.begins_any(&["L0.http-authentication", "L1.http-authentication"]) || order_runs {
+    if ctx.begins_any(&["L0.http-authentication", "L1.http-authentication"]) {
         (singles.credential, singles.caller) = authentication(ctx, &probe)?;
     }
     let max = ctx
         .op(&probe.body_operation)
         .and_then(|op| op["input"]["maxBytes"].as_u64())
         .or_else(|| ctx.http().max_bytes());
-    if ctx.begins("L0.http-too-large") || order_runs {
+    if ctx.begins("L0.http-too-large") {
         singles.size = too_large(ctx, &probe, max)?;
     }
     if ctx.begins("L0.http-order") {
@@ -432,7 +430,7 @@ fn method(ctx: &mut Ctx<'_>, probe: &Probe) -> Res<bool> {
     if ctx.runs(TREE) {
         expect(ctx, TREE, &answer, link_problems);
     }
-    if ctx.level >= 1 {
+    if ctx.runs(TREE) {
         let surface = ctx.http().surface().to_string();
         let openapi = Raw::new("POST", format!("/{surface}/openapi.json"), None).json(&b"{}"[..]);
         let answer = send(ctx, &openapi)?;
@@ -673,8 +671,9 @@ fn links_next(answer: &Answer) -> bool {
 fn query_links(ctx: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L1.http-method";
     let fixture = ctx.fixture;
+    let probed = ctx.operation_ids();
     for (id, entries) in &fixture.operations {
-        if fixture.is_not_run(id) {
+        if fixture.is_not_run(id) || !probed.contains(id) {
             continue;
         }
         for invocation in &entries.paged {

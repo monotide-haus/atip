@@ -26,7 +26,7 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **A deep run can take a part of the checks (`--check`) or of the tool's operations (`--tool-operation`).** A named
   check runs whatever its level, so a tool of L1 can hold its destructive operations to `L2.destructive-stale`, and a
   finding of a long run can be judged again in seconds. The report names the choice in `only`, and its verdict is
-  "selected checks passed", never that the level is met. A check that the binding never runs, and an operation the
+  "selected checks passed", never that the level is met. A named check brings the checks whose requests it rests on. A check that the binding never runs, and an operation the
   tool's catalog lacks, are refused.
 
 ## TypeScript 0.17.4, crate atip 0.15.0 and checker atip-check 0.20.0 (2026-12-25)

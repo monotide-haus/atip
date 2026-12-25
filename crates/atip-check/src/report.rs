@@ -211,11 +211,6 @@ impl Only {
     pub fn is_empty(&self) -> bool {
         self.checks.is_empty() && self.operations.is_empty()
     }
-
-    /// Whether the check `id` is named.
-    pub fn names(&self, id: &str) -> bool {
-        self.checks.iter().any(|named| named == id)
-    }
 }
 
 /// The run: the claimed level, the binding, the mode, whether it is passed, and every check.

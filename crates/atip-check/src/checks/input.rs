@@ -19,6 +19,12 @@ pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
     }
     let covered = ctx.covered();
     let unlisted = ctx.unlisted_writes();
+    let missing_requests: Vec<String> = ctx
+        .asked_operations()
+        .iter()
+        .filter(|asked| !covered.iter().any(|(id, _)| id == *asked))
+        .cloned()
+        .collect();
     for id in [
         "L1.input-unknown",
         "L1.input-type",
@@ -33,6 +39,15 @@ pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
                 format!(
                     "writes no fixture request covers, not probed: {}",
                     unlisted.join(", ")
+                ),
+            );
+        }
+        for operation in &missing_requests {
+            ctx.unprovided(
+                id,
+                Detail::new(
+                    "missing-fixture-entry",
+                    format!("the run is asked for {operation}, and the fixture lists no request of it to change"),
                 ),
             );
         }

@@ -91,7 +91,7 @@ pub fn discover(ctx: &mut Ctx<'_>, from_tree: bool) -> Res<()> {
         );
         // The MCP driver speaks stdio, where the server shares the caller's file system (ATIP-0025 2.1).
         catalog.stdio = ctx.binding == atip::Binding::Mcp;
-        if ctx.deep && ctx.level >= 1 {
+        if ctx.deep && (ctx.level >= 1 || ctx.asks_the_catalog()) {
             let mut more: Vec<Map<String, Value>> = Vec::new();
             for id in catalog.operation_ids() {
                 more.push(arguments(json!({"operation": id})));

@@ -99,6 +99,55 @@ impl Def {
     }
 }
 
+/// The checks that judge the answers other checks ask for: a run that names one makes every request of the level.
+const JUDGES_EVERY_ANSWER: [&str; 23] = [
+    "L0.envelope",
+    "L0.no-null",
+    "L0.compact",
+    "L0.contract",
+    "L0.outcome",
+    "L0.error-class",
+    "L0.registry",
+    "L0.refusal-effects",
+    "L0.no-echo",
+    "L0.step-secrets",
+    "L0.text-refusal",
+    "L0.json-mode",
+    "L0.one-document",
+    "L0.stderr",
+    "L0.stderr-quiet",
+    "L0.answers",
+    "L1.answers",
+    "L0.error-field",
+    "L1.error-field",
+    "L1.output-data",
+    "L0.http-status",
+    "L0.http-content-type",
+    "L0.mcp-result",
+];
+
+/// The checks whose requests the check `id` rests on: where one of them fails, `id` has nothing to judge, so a run that
+/// names `id` runs and reports them too.
+fn rests_on(id: &str) -> &'static [&'static str] {
+    match id {
+        "L0.http-order" => &[
+            "L0.http-method",
+            "L0.http-media-type",
+            "L0.http-query",
+            "L0.http-body",
+            "L0.http-authentication",
+            "L0.http-too-large",
+        ],
+        "L2.destructive-stale" | "L2.destructive-half" | "L2.destructive-commit" => {
+            &["L2.destructive-preview"]
+        }
+        "L2.guide-commands" => &["L2.skills"],
+        "L2.http-accepted" => &["L2.work"],
+        "L2.http-sse" => &["L2.stream"],
+        _ => &[],
+    }
+}
+
 /// What a run drives: one binding, or two bindings of one tool for parity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum On {
@@ -653,12 +702,37 @@ impl<'a> Ctx<'a> {
     /// level or below, and in interface mode only an interface check.
     pub fn runs(&self, id: &str) -> bool {
         let def = find(id);
-        def.runs_in(self.on)
-            && if self.only.checks.is_empty() {
-                def.level <= self.level && (self.deep || def.interface)
-            } else {
-                self.only.names(def.id)
-            }
+        let every = self.only.checks.is_empty()
+            || self
+                .only
+                .checks
+                .iter()
+                .any(|named| JUDGES_EVERY_ANSWER.contains(&named.as_str()));
+        (every && self.in_level(id)) || (def.runs_in(self.on) && self.names(id))
+    }
+
+    /// Whether a run asked for everything runs the check `id`.
+    pub fn in_level(&self, id: &str) -> bool {
+        let def = find(id);
+        def.runs_in(self.on) && def.level <= self.level && (self.deep || def.interface)
+    }
+
+    /// Whether the run was asked for the check `id`, or for one that rests on it.
+    fn names(&self, id: &str) -> bool {
+        self.only
+            .checks
+            .iter()
+            .any(|named| named == id || rests_on(named).contains(&id))
+    }
+
+    /// Whether the run was asked for something that the documents of the tool's operations say, whatever the level.
+    pub fn asks_the_catalog(&self) -> bool {
+        !self.only.operations.is_empty() || self.only.checks.iter().any(|id| find(id).level > 0)
+    }
+
+    /// The operations the run was asked for alone; none when it probes them all.
+    pub fn asked_operations(&self) -> &[String] {
+        &self.only.operations
     }
 
     /// The contract minor the tool declares (ATIP-0004 2.4): the `meta.contractVersion` of its tree where that is a minor
@@ -1281,7 +1355,7 @@ pub fn run(
         }
         catalog::discover(&mut ctx, level.is_none())?;
         validate_fixture(&ctx).map_err(RunError::Fixture)?;
-        validate_only(&ctx)?;
+        validate_only(&[&ctx])?;
         catalog::run(&mut ctx)?;
         match ctx.binding {
             atip::Binding::Cli => cli::run(&mut ctx)?,
@@ -1341,7 +1415,7 @@ pub fn run_parity(
         first.deep = mode == Mode::Deep;
         validate_fixture(&first).map_err(RunError::Fixture)?;
         validate_fixture(&second).map_err(RunError::Fixture)?;
-        validate_only(&first)?;
+        validate_only(&[&first, &second])?;
         parity::run(&mut first, &mut second)
     })();
     checked.map_err(|error| run_failure(error, Stage::Checking))?;
@@ -1386,18 +1460,19 @@ fn refuse_unrun(only: &Only, on: On) -> Result<(), Error> {
     .field("/check"))
 }
 
-/// What `only` names that the tool cannot be asked for, known only once its catalog was read.
-fn validate_only(ctx: &Ctx<'_>) -> Result<(), RunError> {
-    let ids = ctx.catalog_ids();
-    if let Some(id) = ctx.only.operations.iter().find(|id| !ids.contains(id)) {
+/// What the runs of one tool were asked for that no catalog of it allows, known only once the catalogs were read.
+fn validate_only(runs: &[&Ctx<'_>]) -> Result<(), RunError> {
+    let only = &runs[0].only;
+    let ids: BTreeSet<String> = runs.iter().flat_map(|ctx| ctx.catalog_ids()).collect();
+    if let Some(id) = only.operations.iter().find(|id| !ids.contains(*id)) {
         return Err(RunError::Only(
             "/toolOperation",
             format!("the tool's catalog does not have {id}"),
         ));
     }
-    let beyond = ctx.only.checks.iter().find(|id| find(id).level > 0);
+    let beyond = only.checks.iter().find(|id| find(id).level > 0);
     match beyond {
-        Some(id) if ctx.catalog.is_none() => Err(RunError::Only(
+        Some(id) if runs.iter().any(|ctx| ctx.catalog.is_none()) => Err(RunError::Only(
             "/check",
             format!("{id} reads the tool's catalog, and the tool answers no schema"),
         )),
@@ -1467,7 +1542,7 @@ fn report(mut ctx: Ctx<'_>, mode: Mode, binding: &'static str) -> Report {
     for said in ctx.driver.take_differences() {
         ctx.note(at, said);
     }
-    let mut verdicts = ctx.verdicts;
+    let mut verdicts = std::mem::take(&mut ctx.verdicts);
     let level = ctx.level;
     let mut checks = Vec::new();
     let mut deep_checks = Vec::new();
@@ -1475,7 +1550,7 @@ fn report(mut ctx: Ctx<'_>, mode: Mode, binding: &'static str) -> Report {
         let asked = if ctx.only.checks.is_empty() {
             def.level <= level
         } else {
-            ctx.only.names(def.id)
+            ctx.names(def.id)
         };
         if !asked || !def.runs_in(ctx.on) {
             continue;
