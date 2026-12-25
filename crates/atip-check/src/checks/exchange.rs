@@ -1418,7 +1418,7 @@ fn answer_one(catalog: &atip::Catalog, op: &str, one: &Answer, other: &Answer) -
 
 /// Whether `repeat` is `first`, the `data` of an answer of `op`, but for a secret the tool shows once and does not keep: an
 /// optional member that is a string of `format: "password"`, or holds one, may be missing (ATIP-0043 1 step 3).
-pub(super) fn repeats_data(
+pub(crate) fn repeats_data(
     catalog: &atip::Catalog,
     op: &str,
     first: &Value,
