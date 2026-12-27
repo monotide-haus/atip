@@ -668,9 +668,10 @@ const TOKEN_PREFIXES: [&str; 9] = [
 
 /// What a `received` value may keep (ATIP-0006 1.1): an argument named for a secret (the last token of `field` holds
 /// `token`, `secret`, `password`, `key`, … and does not end in `file`) loses its whole value; in a string, a
-/// `NAME=value` environment assignment keeps only the name, and a token-shaped word (a well-known prefix, a bearer
-/// credential, or 24 or more mixed-case letters and digits) is replaced; a string over 200 characters is cut. Arrays
-/// and objects are redacted member by member, an object member named for a secret losing its value.
+/// `NAME=value` environment assignment keeps only the name, a token-shaped word (a well-known prefix, a bearer
+/// credential, or 24 or more mixed-case letters and digits) is replaced, and a URL loses its userinfo and the values of
+/// its parameters that are named for a secret or token-shaped; a string over 200 characters is cut. Arrays and objects
+/// are redacted member by member, an object member named for a secret losing its value.
 pub fn redact(field: Option<&str>, received: &Value) -> Value {
     let name = field.and_then(pointer_tokens).and_then(|tokens| {
         tokens
@@ -836,8 +837,19 @@ fn redact_text(received: &str) -> String {
     if let Some((name, _)) = env_assignment(received) {
         return format!("{name}={REDACTED}");
     }
-    let word = received.trim();
-    let bearer = bearer(word).is_some();
+    if token_shaped(received.trim()) {
+        return REDACTED.to_string();
+    }
+    let mut kept = redact_urls(received);
+    if let Some((end, _)) = kept.char_indices().nth(200) {
+        kept.truncate(end);
+        kept.push('…');
+    }
+    kept
+}
+
+/// Whether the whole of `word` looks like a credential.
+fn token_shaped(word: &str) -> bool {
     let token_alphabet = word.len() >= 24
         && word
             .chars()
@@ -845,15 +857,56 @@ fn redact_text(received: &str) -> String {
     let mixed = word.chars().any(|c| c.is_ascii_digit())
         && word.chars().any(|c| c.is_ascii_uppercase())
         && word.chars().any(|c| c.is_ascii_lowercase());
-    if bearer
+    bearer(word).is_some()
         || TOKEN_PREFIXES.iter().any(|prefix| word.starts_with(prefix))
         || (token_alphabet && mixed)
-    {
-        return REDACTED.to_string();
+}
+
+/// `text` with the credentials of each URL in it replaced.
+fn redact_urls(text: &str) -> String {
+    let mut kept = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find("://") {
+        let (scheme, after) = rest.split_at(at + "://".len());
+        let end = after
+            .find(|c: char| c.is_whitespace() || matches!(c, '"' | '<' | '>'))
+            .unwrap_or(after.len());
+        kept.push_str(scheme);
+        push_url(&mut kept, &after[..end]);
+        rest = &after[end..];
     }
-    match received.char_indices().nth(200) {
-        Some((end, _)) => format!("{}…", &received[..end]),
-        None => received.to_string(),
+    kept.push_str(rest);
+    kept
+}
+
+/// Writes what follows the `://` of a URL (RFC 3986 3.2.1, 3.4, 3.5) without its credentials.
+fn push_url(kept: &mut String, url: &str) {
+    const SEPARATORS: [char; 4] = ['?', '#', '&', ';'];
+    let (authority, tail) = url.split_at(url.find(['/', '?', '#']).unwrap_or(url.len()));
+    match authority.rfind('@') {
+        Some(at) => {
+            kept.push_str(REDACTED);
+            kept.push_str(&authority[at..]);
+        }
+        None => kept.push_str(authority),
+    }
+    let (path, parameters) = tail.split_at(tail.find(['?', '#']).unwrap_or(tail.len()));
+    kept.push_str(path);
+    for part in parameters.split_inclusive(SEPARATORS) {
+        let pair = part.trim_end_matches(SEPARATORS);
+        match pair.split_once('=') {
+            Some((name, value)) => {
+                kept.push_str(name);
+                kept.push('=');
+                if !value.is_empty() && (names_secret(name) || token_shaped(value)) {
+                    kept.push_str(REDACTED);
+                } else {
+                    kept.push_str(&redact_urls(value));
+                }
+            }
+            None => kept.push_str(pair),
+        }
+        kept.push_str(&part[pair.len()..]);
     }
 }
 
@@ -956,6 +1009,46 @@ mod tests {
             json!({"password": REDACTED, "name": "n"})
         );
         assert_eq!(redact(None, &json!("sha256:9f2c")), json!("sha256:9f2c"));
+    }
+
+    #[test]
+    fn a_url_loses_its_credentials_and_keeps_the_rest() {
+        for (given, kept) in [
+            (
+                "https://user:ghp_xxxx@example.com/repo.git",
+                "https://<redacted>@example.com/repo.git",
+            ),
+            (
+                "https://example.com/x?access_token=xxxx&page=2#top",
+                "https://example.com/x?access_token=<redacted>&page=2#top",
+            ),
+            (
+                "https://example.com/cb#id_token=xxxx&state=7",
+                "https://example.com/cb#id_token=<redacted>&state=7",
+            ),
+            (
+                "https://example.com/x?q=ghp_abcdef",
+                "https://example.com/x?q=<redacted>",
+            ),
+            (
+                "cannot clone https://u:p@a.example/x, then postgres://u:p@b.example:5432/db",
+                "cannot clone https://<redacted>@a.example/x, then postgres://<redacted>@b.example:5432/db",
+            ),
+            (
+                "https://example.com/go?next=https://u:p@b.example/?token=xxxx",
+                "https://example.com/go?next=https://<redacted>@b.example/?token=<redacted>",
+            ),
+            (
+                "https://example.com/@scope/pkg?page=2&token=",
+                "https://example.com/@scope/pkg?page=2&token=",
+            ),
+        ] {
+            assert_eq!(redact(None, &json!(given)), json!(kept));
+        }
+        // cut after the redaction, so that no part of a secret is left at the end
+        let long = format!("https://example.com/{}?token=xxxx", "a".repeat(170));
+        let kept = redact(None, &json!(long));
+        assert!(!kept.to_string().contains("xxxx"), "{kept}");
     }
 
     #[test]
