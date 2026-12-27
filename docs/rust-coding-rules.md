@@ -6,7 +6,7 @@ module per crate, with what enforces each. Measured on Rust 1.100.1 with `cargo 
 
 ## Toolchain
 
-One development toolchain: `rust-toolchain.toml` `channel = "1.101.0"`, `rust-version = "1.100.1"` in
+One development toolchain: `rust-toolchain.toml` `channel = "1.101.0"`, `rust-version = "1.101.0"` in
 `[workspace.package]`, and every CI job installs that file's toolchain through `.github/actions/setup-rust`, which fails a
 job whose `rustc --version` differs. `atip-check` (a binary), `atip-probe` and `crates/regex-parity` inherit that
 `rust-version`. Moving the pin is one pull request that moves `channel` and the workspace `rust-version` together and
