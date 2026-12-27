@@ -71,7 +71,7 @@
   "devDependencies": {
     "@effect/tsgo": "^0.80.0",
     "@types/bun": "^1.5.0",
-    "@types/node": "^24.19.2",
+    "@types/node": "^26.0.0",
     "effect": "^4.2.2",
     "oxfmt": "^0.84.0",
     "oxlint": "^1.99.0",
