@@ -60,15 +60,15 @@ jobs:
         with:
           bun-version-file: packages/atip/package.json
 
-      - uses: monotide-haus/ci/actions/pack-check@bb19b516c6ab9bb2ccb1bbe26233f5bc8aeacfc1 # v1.7.0
+      - uses: monotide-haus/ci/actions/pack-check@975ef876b2d48d44cdef31cccd12128ff46cca6b # v1.9.0
         with:
           pack: stack-standard
 
-      - uses: monotide-haus/ci/actions/pack-check@bb19b516c6ab9bb2ccb1bbe26233f5bc8aeacfc1 # v1.7.0
+      - uses: monotide-haus/ci/actions/pack-check@975ef876b2d48d44cdef31cccd12128ff46cca6b # v1.9.0
         with:
           pack: writing
 
-      - uses: monotide-haus/ci/actions/pack-check@bb19b516c6ab9bb2ccb1bbe26233f5bc8aeacfc1 # v1.7.0
+      - uses: monotide-haus/ci/actions/pack-check@975ef876b2d48d44cdef31cccd12128ff46cca6b # v1.9.0
         with:
           pack: docs
 
