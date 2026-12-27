@@ -864,49 +864,87 @@ fn token_shaped(word: &str) -> bool {
 
 /// `text` with the credentials of each URL in it replaced.
 fn redact_urls(text: &str) -> String {
+    if !text.contains("://") {
+        return text.to_string();
+    }
+    // The parameters first: `<redacted>` in a userinfo would end the URL before them.
+    redact_userinfo(&redact_parameters(text))
+}
+
+fn ends_url(c: char) -> bool {
+    c.is_whitespace() || matches!(c, '"' | '<' | '>')
+}
+
+/// `text` with the userinfo after each `://` replaced (RFC 3986 3.2.1).
+fn redact_userinfo(text: &str) -> String {
     let mut kept = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(at) = rest.find("://") {
         let (scheme, after) = rest.split_at(at + "://".len());
-        let end = after
-            .find(|c: char| c.is_whitespace() || matches!(c, '"' | '<' | '>'))
-            .unwrap_or(after.len());
         kept.push_str(scheme);
-        push_url(&mut kept, &after[..end]);
-        rest = &after[end..];
+        let url = &after[..after.find(ends_url).unwrap_or(after.len())];
+        let authority = &url[..url.find(['/', '?', '#']).unwrap_or(url.len())];
+        let end = authority.rfind('@');
+        let host = &authority[end.unwrap_or(0)..];
+        // A password may hold a raw `/`, `?` or `#`. The authority then ends inside it, at a port that is no number.
+        let cut = host
+            .rsplit_once(':')
+            .is_some_and(|(_, port)| !port.bytes().all(|byte| byte.is_ascii_digit()));
+        let userinfo = if cut { url.rfind('@') } else { end };
+        rest = match userinfo {
+            Some(end) => {
+                kept.push_str(REDACTED);
+                &after[end..]
+            }
+            None => after,
+        };
     }
     kept.push_str(rest);
     kept
 }
 
-/// Writes what follows the `://` of a URL (RFC 3986 3.2.1, 3.4, 3.5) without its credentials.
-fn push_url(kept: &mut String, url: &str) {
-    const SEPARATORS: [char; 4] = ['?', '#', '&', ';'];
-    let (authority, tail) = url.split_at(url.find(['/', '?', '#']).unwrap_or(url.len()));
-    match authority.rfind('@') {
-        Some(at) => {
-            kept.push_str(REDACTED);
-            kept.push_str(&authority[at..]);
-        }
-        None => kept.push_str(authority),
+/// `text` with the values of the secret parameters of each URL in it replaced, in its query and its fragment.
+fn redact_parameters(text: &str) -> String {
+    let mut kept = String::with_capacity(text.len());
+    for piece in text.split_inclusive(ends_url) {
+        let url = piece.trim_end_matches(ends_url);
+        let start = url
+            .find("://")
+            .and_then(|at| url[at..].find(['?', '#']).map(|from| at + from))
+            .unwrap_or(url.len());
+        kept.push_str(&url[..start]);
+        push_parameters(&mut kept, &url[start..]);
+        kept.push_str(&piece[url.len()..]);
     }
-    let (path, parameters) = tail.split_at(tail.find(['?', '#']).unwrap_or(tail.len()));
-    kept.push_str(path);
-    for part in parameters.split_inclusive(SEPARATORS) {
-        let pair = part.trim_end_matches(SEPARATORS);
-        match pair.split_once('=') {
-            Some((name, value)) => {
-                kept.push_str(name);
-                kept.push('=');
-                if !value.is_empty() && (names_secret(name) || token_shaped(value)) {
-                    kept.push_str(REDACTED);
-                } else {
-                    kept.push_str(&redact_urls(value));
-                }
-            }
-            None => kept.push_str(pair),
+    kept
+}
+
+/// Writes `parameters`, each after its separator, without the values that are secret.
+fn push_parameters(kept: &mut String, parameters: &str) {
+    const SEPARATORS: [char; 4] = ['?', '#', '&', ';'];
+    let mut rest = parameters;
+    let mut after_secret = false;
+    while let Some(separator) = rest.chars().next() {
+        let body = &rest[separator.len_utf8()..];
+        let (pair, left) = body.split_at(body.find(SEPARATORS).unwrap_or(body.len()));
+        rest = left;
+        let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
+        // The rest of a secret that holds a raw `;` or `?`: nothing of it is written.
+        if after_secret && matches!(separator, ';' | '?') && !pair.contains('=') {
+            continue;
         }
-        kept.push_str(&part[pair.len()..]);
+        // what closes the text around the URL is no part of the value
+        let secret = value.trim_end_matches([')', ']', '\'', ',', '.']);
+        after_secret = !secret.is_empty() && (names_secret(name) || token_shaped(secret));
+        kept.push(separator);
+        if after_secret {
+            kept.push_str(name);
+            kept.push('=');
+            kept.push_str(REDACTED);
+            kept.push_str(&value[secret.len()..]);
+        } else {
+            kept.push_str(pair);
+        }
     }
 }
 
@@ -1042,13 +1080,38 @@ mod tests {
                 "https://example.com/@scope/pkg?page=2&token=",
                 "https://example.com/@scope/pkg?page=2&token=",
             ),
+            (
+                "amqp://u:p1@a.example,amqp://u:p2@b.example",
+                "amqp://<redacted>@a.example,amqp://<redacted>@b.example",
+            ),
+            (
+                "https://a.example/#https://u:p@b.example/",
+                "https://a.example/#https://<redacted>@b.example/",
+            ),
+            (
+                "https://a.example/https://u:p@b.example/@scope",
+                "https://a.example/https://<redacted>@b.example/@scope",
+            ),
+            (
+                "postgres://u:ab/c?d@b.example:5432/db",
+                "postgres://<redacted>@b.example:5432/db",
+            ),
+            (
+                "https://u:p@[::1]:8080/x?password=Pa55;word&page=2",
+                "https://<redacted>@[::1]:8080/x?password=<redacted>&page=2",
+            ),
+            (
+                "(see 'https://example.com/?token=xxxx'), 그리고 https://example.com/?q=값",
+                "(see 'https://example.com/?token=<redacted>'), 그리고 https://example.com/?q=값",
+            ),
         ] {
             assert_eq!(redact(None, &json!(given)), json!(kept));
         }
         // cut after the redaction, so that no part of a secret is left at the end
-        let long = format!("https://example.com/{}?token=xxxx", "a".repeat(170));
-        let kept = redact(None, &json!(long));
-        assert!(!kept.to_string().contains("xxxx"), "{kept}");
+        let path = "a".repeat(170);
+        let given = format!("https://example.com/{path}?token=xxxx");
+        let kept = format!("https://example.com/{path}?token=<re…");
+        assert_eq!(redact(None, &json!(given)), json!(kept));
     }
 
     #[test]
