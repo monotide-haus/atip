@@ -21,6 +21,13 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
 
+## Crate atip 0.16.1 (2026-12-27)
+
+- **`redact` replaces the credentials inside a URL (ATIP-0006 1.1, #295).** An error's `received` kept
+  `https://user:ghp_…@example.com/repo.git` and `https://example.com/x?access_token=…` as given. The userinfo of every
+  URL in the string and the values of its parameters that are named for a secret or look like a token are now
+  `<redacted>`; the rest of the URL stays readable.
+
 ## TypeScript 0.18.0, crate atip 0.16.0 and checker atip-check 0.22.0 (2026-12-26)
 
 - **Over MCP, `schema` without arguments no longer lists the operations of collections (ATIP-0022 3.1).** `tools/list`
