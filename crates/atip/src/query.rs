@@ -922,7 +922,7 @@ mod tests {
                 (Some("INVALID_VALUE"), Some("/include/team/limit")),
             ]
         );
-        assert_eq!(errors[0].suggested(), ["$or"]);
+        assert_eq!(errors[0].suggested(), ["$or", "$not"]);
         assert_eq!(errors[2].suggested(), ["role"]);
         // `$lt` shares the `$` of every operator with those of `role`, and no more
         assert!(errors[3].suggested().is_empty());
