@@ -457,14 +457,14 @@ pub fn project(
         Some(other) => return Err(unsupported(format!("the value delimiter `{other}`: a comma list splits on `,` only (ATIP-0033 3.2)"))),
     };
     let members = if kind == Kind::Valued {
-        possible_values(arg).map_err(&unsupported)?
+        possible_values(arg).map_err(unsupported)?
     } else {
         Vec::new()
     };
     let read = match kind {
         Kind::Switch => Read::Known(ValueType::Boolean),
         Kind::Count => Read::Known(ValueType::Integer),
-        Kind::Valued => match read_parser(arg).map_err(&unsupported)? {
+        Kind::Valued => match read_parser(arg).map_err(unsupported)? {
             _ if !members.is_empty() => Read::Known(ValueType::Enum),
             read => read,
         },
@@ -561,7 +561,7 @@ pub fn project(
         parts.push(row.clone());
     }
     for part in parts {
-        merge(&mut domain, part).map_err(&table)?;
+        merge(&mut domain, part).map_err(table)?;
     }
     if domain.is_some() && matches!(value_type, ValueType::Boolean | ValueType::Enum) {
         return Err(table(format!(
