@@ -57,7 +57,7 @@ import {
 } from "./operation.ts";
 import { planDigest, sha256Hex } from "./plan.ts";
 import type { PlanStore } from "./plan-memory.ts";
-import { limitFailure, maxLimitFailure, queryFailure, relationSelectable } from "./query.ts";
+import { limitFailure, maxLimitProblems, queryProblems, relationSelectable } from "./query.ts";
 import { violation, type Violation } from "./schema-check.ts";
 import { decodeInput } from "./schemas.ts";
 import { suggest } from "./suggest.ts";
@@ -560,32 +560,33 @@ const actionVerbs = (catalog: Catalog, collection: string | undefined): Readonly
 
 const ID = new RegExp(ID_PATTERN, "u");
 
-/** The pattern, dot-segment and R2 rules on `id` and `parent` (ATIP-0018 1.4, 1.3), on every binding. */
-const identifierFailure = (
+/** Class (b) of ATIP-0024 1.1 step 2: the pattern, dot-segment and R2 rules on `id`, then `parent` (ATIP-0018 1.4, 1.3), on every binding. */
+const identifierProblems = (
   catalog: Catalog,
   operation: CatalogOperation,
   document: JsonObject,
-): ToolFailure | undefined => {
+): ReadonlyArray<FailureDetails> => {
   const own = splitId(operation.document["operation"] as string).collection;
   const parent =
     own === undefined
       ? undefined
       : (catalog.collections.get(own)?.["parent"] as string | undefined);
-  for (const [name, scope] of [
-    ["id", own],
-    ["parent", parent],
-  ] as const) {
+  return (
+    [
+      ["id", own],
+      ["parent", parent],
+    ] as const
+  ).flatMap(([name, scope]) => {
     const value = document[name];
-    if (typeof value !== "string") continue;
-    const refuse = (message: string) =>
-      failureOf("INPUT_INVALID", { reason: "INVALID_VALUE", message, field: `/${name}` });
-    if (!ID.test(value)) return refuse(`${name} must match ${ID_PATTERN}`);
+    if (typeof value !== "string") return [];
+    const broken = (message: string) => [{ reason: "INVALID_VALUE", message, field: `/${name}` }];
+    if (!ID.test(value)) return broken(`${name} must match ${ID_PATTERN}`);
     if (value === "." || value === "..")
-      return refuse(`${name} is a dot-segment and names no item`);
+      return broken(`${name} is a dot-segment and names no item`);
     if (actionVerbs(catalog, scope).includes(value))
-      return refuse(`${name} is the verb of an action on ${String(scope)} and names no item`);
-  }
-  return undefined;
+      return broken(`${name} is the verb of an action on ${String(scope)} and names no item`);
+    return [];
+  });
 };
 
 /**
@@ -657,16 +658,17 @@ const relationsOf = (
   });
 };
 
-/** An argument the operation does not declare (ATIP-0002 1.1): `expected` lists the declared ones. */
+/** An argument the operation does not declare (ATIP-0002 1.1): `expected` lists the declared ones, `suggestions` the nearest. */
 export const unknownArgument = (
   operation: string,
   declared: ReadonlyArray<string>,
-  field: string,
+  name: string,
 ): FailureDetails => ({
   reason: "UNKNOWN_ARGUMENT",
   message: "an argument the operation does not declare",
-  field,
+  field: pointer(name),
   expected: declared,
+  suggestions: suggest(name, declared),
   hint: {
     text: "the schema operation lists the arguments",
     operation: "schema",
@@ -675,12 +677,28 @@ export const unknownArgument = (
 });
 
 /**
+ * The problems of one class of ATIP-0024 1.1 step 2 as one refusal (ATIP-0002 1.1): a problem that is alone as it is,
+ * else the first one's reason, field, `expected` and `suggestions` with every problem in `details`.
+ */
+const refusalOf = (problems: ReadonlyArray<FailureDetails>): ToolFailure | undefined => {
+  const [first] = problems;
+  if (first === undefined) return undefined;
+  if (problems.length === 1) return failureOf("INPUT_INVALID", first);
+  const { hint: _hint, ...top } = first;
+  return failureOf("INPUT_INVALID", {
+    ...top,
+    message: `the request has ${problems.length} problems`,
+    details: problems.map(({ hint: _own, ...detail }) => ({ code: "INPUT_INVALID", ...detail })),
+  });
+};
+
+/**
  * Steps 2 and 3 of ATIP-0024 1.1 for one input document. Step 2 runs its classes in the fixed order of the spec, and the
- * answer is the first class that fails: (a) `query.limits` on `where` and `include`; (b) on `id`, then `parent`, the
- * pattern, the dot-segment rule, then R2; (c) the query profile on `where`, `sort`, then `include`; (d) `maxLimit` on
- * `limit`, then on each relation's `limit` in declared order; (e) the `Input` schema: required arguments, unknown keys,
- * then values, its problems listed together in `details` (ATIP-0002 1.1) under the first one's code and field. Then step
- * 3, the constraints and validators.
+ * answer is the first class that fails, with every problem of that class (`refusalOf`): (a) `query.limits` on `where` and
+ * `include`, which names the first alone; (b) on `id`, then `parent`, the pattern, the dot-segment rule, then R2; (c) the
+ * query profile on `where`, `sort`, then `include`; (d) `maxLimit` on `limit`, then on each relation's `limit` in declared
+ * order; (e) the `Input` schema: required arguments, unknown keys, then values. Then step 3, the constraints and
+ * validators.
  */
 export const validate = (
   catalog: Catalog,
@@ -698,50 +716,44 @@ export const validate = (
   const scope = operation.scope;
   const early =
     (scope === undefined ? undefined : limitFailure(scope, document)) ??
-    identifierFailure(catalog, operation, document) ??
+    refusalOf(identifierProblems(catalog, operation, document)) ??
     (scope === undefined
       ? undefined
-      : (queryFailure(scope, document) ?? maxLimitFailure(scope, document)));
+      : (refusalOf(queryProblems(scope, document)) ??
+        refusalOf(maxLimitProblems(scope, document))));
   if (early !== undefined) return early;
   const args = operation.arguments;
   const names = args.map((argument) => argument.name);
-  const problems: Array<FailureDetails & { readonly code: string }> = [];
+  const problems: Array<FailureDetails> = [];
   for (const argument of args)
     if (argument.required && !Object.hasOwn(document, argument.name))
       problems.push({
-        code: "INPUT_INVALID",
         reason: "MISSING_ARGUMENT",
         message: `${argument.name} is required`,
         field: `/${argument.name}`,
+        expected: names,
         hint: { text: `give the ${argument.name}` },
       });
   for (const key of Object.keys(document))
-    if (!names.includes(key))
-      problems.push({ code: "INPUT_INVALID", ...unknownArgument(id, names, pointer(key)) });
+    if (!names.includes(key)) problems.push(unknownArgument(id, names, key));
   for (const argument of args) {
     if (!Object.hasOwn(document, argument.name)) continue;
     const value = document[argument.name] as Json;
     // what is wrong is said by the schema's own words and the pointer to the deepest member at fault, never by a piece of the value (ATIP-0006 1.1)
     const invalid = (why: string, field: string) =>
-      problems.push({
-        code: "INPUT_INVALID",
-        reason: "INVALID_VALUE",
-        message: `${argument.name} ${why}`,
-        field,
-      });
+      problems.push({ reason: "INVALID_VALUE", message: `${argument.name} ${why}`, field });
     const broken = (found: Violation, ...base: ReadonlyArray<string>) => {
       const field = pointer(argument.name, ...base, ...found.path);
       // `shown` starts with the member's own punctuation (`.harness`, `[1]`), so it follows the argument's name without a space
       const message = `${argument.name}${found.shown} ${found.why}`;
       if (found.missing)
         problems.push({
-          code: "INPUT_INVALID",
           reason: "MISSING_ARGUMENT",
           message,
           field,
           hint: { text: `give ${found.path.at(-1) as string}` },
         });
-      else problems.push({ code: "INPUT_INVALID", reason: "INVALID_VALUE", message, field });
+      else problems.push({ reason: "INVALID_VALUE", message, field });
     };
     if (argument.repeatable) {
       if (!Array.isArray(value)) invalid("must be a list", `/${argument.name}`);
@@ -763,19 +775,8 @@ export const validate = (
       }
     }
   }
-  if (problems.length === 1) {
-    const [{ code, ...details }] = problems as [FailureDetails & { readonly code: string }];
-    return failureOf(code, details);
-  }
-  if (problems.length > 1) {
-    const [first] = problems as [FailureDetails & { readonly code: string }];
-    return failureOf(first.code, {
-      message: `the request has ${problems.length} problems`,
-      ...(first.reason === undefined ? {} : { reason: first.reason }),
-      ...(first.field === undefined ? {} : { field: first.field }),
-      details: problems.map(({ hint: _hint, ...detail }) => detail),
-    });
-  }
+  const refused = refusalOf(problems);
+  if (refused !== undefined) return refused;
   const explicit = Object.fromEntries(
     Object.entries(document).filter(([name]) => !filled.includes(name)),
   );

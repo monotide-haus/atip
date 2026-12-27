@@ -21,6 +21,18 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
 
+## TypeScript 0.18.1 and crate atip 0.16.2 (2026-12-27)
+
+- **A refused request names everything that is wrong with it (ATIP-0002 1.1, #298).** The TypeScript package answered a
+  query with the first violation of `where`, `sort` or `include` alone. `error.details` now lists all of them, as the
+  crate does; the top level is still the first one's. `id` with `parent`, and `limit` with the limits of relations, are
+  listed the same way.
+- **A name that is not known comes with the nearest known ones (ATIP-0024 2.1, #299).** The TypeScript package left
+  `suggestions` out for an argument, a query field, an operator, a sort path, a relation and a relation's option or field
+  path. In both libraries a name that shares no character with the given one is no longer suggested: `-x` named `id`.
+- **A missing argument lists every declared one in `expected` (ATIP-0002 1.1),** which the TypeScript package left out.
+  When a request has several problems, the top level carries the first one's `expected` and `suggestions` in both.
+
 ## Crate atip 0.16.1 (2026-12-27)
 
 - **`redact` replaces the credentials inside a URL (ATIP-0006 1.1, #295).** An error's `received` kept

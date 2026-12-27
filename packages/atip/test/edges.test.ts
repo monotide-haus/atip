@@ -3,7 +3,8 @@
  * `where` values nested as deep as their bytes allow, a client-chosen `id` on `create` and a collection action, paths
  * the router takes as they come, a dry run of an operation that accepts work, a body its framing does not announce, a
  * CLI `--sort` path with a comma in a bracketed key, a cursor carried to another caller or context, the validation
- * classes of a document that breaks two of them, and the package's own `search` ranking.
+ * classes of a document that breaks two of them, the violations of one class listed together, and the package's own
+ * `search` ranking.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
@@ -601,6 +602,95 @@ describe("a document that breaks two validation classes is answered by the first
           `${name} on ${binding}`,
         ).toMatchObject(expected[name] as JsonObject);
     }
+  });
+});
+
+describe("every violation of the class that fails is in details, the first one on top (ATIP-0002 1.1)", () => {
+  const refusal = async (document: JsonObject) =>
+    errorOf(
+      await acme().handle("mcp", {
+        operation: "members.list",
+        arguments: { team: "core", ...document },
+      }),
+    ) as JsonObject & { readonly details?: ReadonlyArray<JsonObject> };
+  const listed = (error: { readonly details?: ReadonlyArray<JsonObject> }) =>
+    error.details?.map(({ code, reason, field, suggestions }) => ({
+      code,
+      reason,
+      field,
+      ...(suggestions === undefined ? {} : { suggestions }),
+    }));
+
+  test("of where, sort and include in one answer", async () => {
+    const error = await refusal({
+      where: { nme: { $eq: "Ada" }, name: { $regex: "A", $in: [] }, $and: [{}, { active: "yes" }] },
+      sort: ["tags", "name", "-name"],
+      include: { boss: {}, owners: { fields: ["emal", "name"], limit: 0, size: 1 } },
+    });
+    expect(error).toMatchObject({
+      code: "INPUT_INVALID",
+      reason: "UNKNOWN_FIELD",
+      field: "/where/nme",
+      expected: ["name", "joinedAt", "profile.timezone", "tags", "active"],
+      suggestions: ["name"],
+    });
+    const at = (reason: string, field: string, ...suggestions: ReadonlyArray<string>) => ({
+      code: "INPUT_INVALID",
+      reason,
+      field,
+      ...(suggestions.length === 0 ? {} : { suggestions }),
+    });
+    expect(listed(error)).toEqual([
+      at("UNKNOWN_FIELD", "/where/nme", "name"),
+      at("OPERATOR_NOT_ALLOWED", "/where/name/$regex"),
+      at("INVALID_VALUE", "/where/name/$in"),
+      at("INVALID_VALUE", "/where/$and/0"),
+      at("INVALID_VALUE", "/where/$and/1/active"),
+      at("SORT_NOT_ALLOWED", "/sort/0"),
+      at("INVALID_VALUE", "/sort/2"),
+      at("RELATION_NOT_ALLOWED", "/include/boss"),
+      at("INVALID_VALUE", "/include/owners/size"),
+      at("INVALID_VALUE", "/include/owners/limit"),
+      at("INVALID_VALUE", "/include/owners/fields/0", "email"),
+    ]);
+  });
+
+  test("a query with one violation has no details", async () => {
+    const error = await refusal({ sort: ["nam"] });
+    expect(error).toMatchObject({
+      reason: "SORT_NOT_ALLOWED",
+      field: "/sort/0",
+      suggestions: ["name"],
+    });
+    expect(error.details).toBeUndefined();
+  });
+
+  test("both page sizes over their limits are named", async () => {
+    const error = await refusal({ limit: 500, include: { owners: { limit: 21 } } });
+    expect(error.details?.map(({ field }) => field)).toEqual(["/limit", "/include/owners/limit"]);
+  });
+
+  test("an unknown argument names the nearest declared one, and none when nothing is near", async () => {
+    expect(await refusal({ limt: 5 })).toMatchObject({
+      reason: "UNKNOWN_ARGUMENT",
+      field: "/limt",
+      suggestions: ["limit"],
+    });
+    expect((await refusal({ bogus: 1 }))["suggestions"]).toBeUndefined();
+    expect((await refusal({ x: 1 }))["suggestions"]).toBeUndefined();
+  });
+
+  test("a missing argument lists every declared one, alone or beside another problem", async () => {
+    const missing = async (document: JsonObject) =>
+      errorOf(await acme().handle("http", { operation: "members.list", arguments: document }));
+    const declared = acme().catalog("http").operations.get("members.list")?.arguments;
+    const expected = declared?.map((argument) => argument.name) as ReadonlyArray<string>;
+    for (const document of [{}, { bogus: 1 }])
+      expect(await missing(document)).toMatchObject({
+        reason: "MISSING_ARGUMENT",
+        field: "/team",
+        expected: [...expected],
+      });
   });
 });
 

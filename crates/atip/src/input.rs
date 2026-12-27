@@ -476,7 +476,7 @@ fn words_value(argument: &Argument, words: &[String]) -> Result<Value, Vec<Error
 }
 
 /// Several errors of one class as one (ATIP-0002 1.1, ATIP-0024 1.1 step 2): the one error when there is one, else the first one's
-/// code, reason and field with every error in `details`. `None` for none.
+/// code, reason, field, `expected` and `suggestions` with every error in `details`. `None` for none.
 fn combine(mut errors: Vec<Error>) -> Option<Error> {
     match errors.len() {
         0 => None,
@@ -492,6 +492,9 @@ fn combine(mut errors: Vec<Error>) -> Option<Error> {
             if let Some(field) = errors[0].field_pointer() {
                 top = top.field(field);
             }
+            top = top
+                .expected(errors[0].expected_values().to_vec())
+                .suggestions(errors[0].suggested().to_vec());
             Some(top.details(errors))
         }
     }
@@ -1632,6 +1635,7 @@ mod tests {
             ("INPUT_INVALID", Some("MISSING_ARGUMENT"), Some("/team"))
         );
         let details = error.detail_errors();
+        assert!(error.expected_values().contains(&"team".to_string()));
         assert_eq!(details.len(), 2);
         assert_eq!(
             shape(&details[1]),

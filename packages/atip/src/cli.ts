@@ -209,7 +209,7 @@ const readArgv = (
         unknownArgument(
           id,
           args.map((candidate) => candidate.name),
-          `/${long ? camel(flag.slice(2)) : flag.slice(1)}`,
+          long ? camel(flag.slice(2)) : flag.slice(1),
         ),
       );
     const count = argument.cli?.count === true;
