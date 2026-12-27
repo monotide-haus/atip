@@ -1012,6 +1012,9 @@
                 "email",
                 "id"
               ],
+              "suggestions": [
+                "name"
+              ],
               "retryable": false,
               "refused": true
             },

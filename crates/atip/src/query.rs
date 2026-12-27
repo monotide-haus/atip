@@ -339,6 +339,16 @@ fn operators(field: &Value) -> Vec<String> {
         .collect()
 }
 
+/// The declared operators nearest to `operator`, found without the `$` every operator begins with, which `eq` lacks.
+fn nearest_operators(operator: &str, declared: &[String]) -> Vec<String> {
+    let bare = |name: &str| name.strip_prefix('$').unwrap_or(name).to_string();
+    let known: Vec<String> = declared.iter().map(|name| bare(name)).collect();
+    nearest(&bare(operator), &known)
+        .into_iter()
+        .map(|name| format!("${name}"))
+        .collect()
+}
+
 /// One field's condition (ATIP-0031 2, 3 rules 5 and 7).
 fn condition<'d>(
     field: &Value,
@@ -393,7 +403,7 @@ fn condition<'d>(
     for (operator, operand) in members {
         let here = trail.push(at, Token::Key(operator));
         if !declared.iter().any(|declared| declared == operator) {
-            let suggestions = nearest(operator, &declared);
+            let suggestions = nearest_operators(operator, &declared);
             out.push(
                 invalid(
                     "OPERATOR_NOT_ALLOWED",
@@ -516,7 +526,8 @@ fn filter_errors(query: &Value, filter: &Value, root: &str, out: &mut Vec<Error>
                     _ => out.push(
                         invalid("OPERATOR_NOT_ALLOWED", "a $ key is none of $and, $or, $not")
                             .field(trail.pointer(here))
-                            .expected(LOGICAL),
+                            .expected(LOGICAL)
+                            .suggestions(nearest_operators(key, &LOGICAL.map(String::from))),
                     ),
                 }
                 continue;
@@ -911,7 +922,10 @@ mod tests {
                 (Some("INVALID_VALUE"), Some("/include/team/limit")),
             ]
         );
+        assert_eq!(errors[0].suggested(), ["$or"]);
         assert_eq!(errors[2].suggested(), ["role"]);
+        // `$lt` shares the `$` of every operator with those of `role`, and no more
+        assert!(errors[3].suggested().is_empty());
         assert_eq!(errors[12].expected_values(), ["fields"]);
     }
 

@@ -655,6 +655,14 @@ describe("every violation of the class that fails is in details, the first one o
     ]);
   });
 
+  test("an operator is near another by its word, not by the $ of all", async () => {
+    const suggested = async (where: JsonObject) => (await refusal({ where }))["suggestions"];
+    expect(await suggested({ name: { eq: "Ada" } })).toEqual(["$eq"]);
+    expect(await suggested({ name: { $contain: "Ada" } })).toEqual(["$contains"]);
+    expect(await suggested({ name: { $lt: "Ada" } })).toBeUndefined();
+    expect(await suggested({ $nand: [{ name: "Ada" }] })).toEqual(["$and"]);
+  });
+
   test("a query with one violation has no details", async () => {
     const error = await refusal({ sort: ["nam"] });
     expect(error).toMatchObject({

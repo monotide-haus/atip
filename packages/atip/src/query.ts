@@ -48,6 +48,20 @@ const noneOf = (
   expected: ReadonlyArray<string>,
 ): FailureDetails =>
   invalid(reason, message, field, { expected, suggestions: suggest(name, expected) });
+/** An operator that is none of `expected`: the nearest are found without the `$` every operator begins with, which `eq` lacks. */
+const noOperator = (
+  message: string,
+  field: string,
+  operator: string,
+  expected: ReadonlyArray<string>,
+): FailureDetails =>
+  invalid("OPERATOR_NOT_ALLOWED", message, field, {
+    expected,
+    suggestions: suggest(
+      operator.replace(/^\$/u, ""),
+      expected.map((known) => known.slice(1)),
+    ).map((word) => `$${word}`),
+  });
 
 // ---------------------------------------------------------------------------------------------------- schemas
 
@@ -385,13 +399,7 @@ const checkCondition = (
     const here = `${pointer}/${pointerToken(operator)}`;
     if (!operators.includes(operator)) {
       out.push(
-        noneOf(
-          "OPERATOR_NOT_ALLOWED",
-          `an operator that is none of those of ${field.name}`,
-          here,
-          operator,
-          operators,
-        ),
+        noOperator(`an operator that is none of those of ${field.name}`, here, operator, operators),
       );
       continue;
     }
@@ -426,15 +434,7 @@ const checkConditions = (
         for (const [index, element] of value.entries())
           checkConditions(collection, query, element, `${here}/${index}`, out, false);
     } else if (key.startsWith("$"))
-      out.push(
-        noneOf(
-          "OPERATOR_NOT_ALLOWED",
-          "a $ key is none of $and, $or, $not",
-          here,
-          key,
-          LOGICAL_OPERATORS,
-        ),
-      );
+      out.push(noOperator("a $ key is none of $and, $or, $not", here, key, LOGICAL_OPERATORS));
     else {
       const field = query.fields.find((candidate) => candidate.name === key);
       if (field === undefined)
