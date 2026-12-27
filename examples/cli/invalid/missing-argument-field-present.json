@@ -24,6 +24,16 @@
               "reason": "MISSING_ARGUMENT",
               "message": "team is required",
               "field": "/team",
+              "expected": [
+                "team",
+                "limit",
+                "cursor",
+                "all",
+                "where",
+                "sort",
+                "include",
+                "fields"
+              ],
               "hint": {
                 "text": "give the team"
               },

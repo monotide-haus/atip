@@ -259,13 +259,14 @@ pub fn refuse_version(catalog: &Catalog, tool: &str, words: &[String]) -> Error 
 }
 
 /// The candidates nearest to `word` by edit distance, best first, at most three: what a refusal lists as `suggestions`.
-/// A candidate is near when its distance is at most a third of the word's length (at least two). A candidate whose length
+/// A candidate is near when its distance is at most a third of the word's length (at least two), and below that length: a
+/// name that keeps no character of the word is never near (`x` and `id`). A candidate whose length
 /// differs from the word's by more than that is never near and is skipped before any distance is computed, so a long
 /// unknown word costs one length comparison per candidate. `pub(crate)`: the one edit-distance helper of the crate's
 /// refusals.
 pub(crate) fn nearest(word: &str, candidates: &[String]) -> Vec<String> {
     let length = word.chars().count();
-    let limit = (length / 3).max(2);
+    let limit = (length / 3).max(2).min(length.saturating_sub(1));
     let mut near: Vec<(usize, &String)> = candidates
         .iter()
         .filter(|candidate| candidate.chars().count().abs_diff(length) <= limit)

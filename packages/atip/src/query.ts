@@ -14,6 +14,7 @@ import {
 import { valueSchema } from "./input.ts";
 import { isJsonObject, type Json, type JsonObject, pointerToken } from "./json.ts";
 import { checkValue } from "./schema-check.ts";
+import { suggest } from "./suggest.ts";
 
 /** What a relation's target collection offers a request: its registry and its selectable paths (ATIP-0032 2 rule 2). */
 export interface RelationTarget {
@@ -31,12 +32,36 @@ export interface QueryScope {
 
 const refuse = (code: string, details: FailureDetails): ToolFailure =>
   new ToolFailure({ code, details });
+/** One violation of a class of ATIP-0024 1.1 step 2 that is `INPUT_INVALID`: the core answers those of one class together. */
 const invalid = (
   reason: string,
   message: string,
   field: string,
   extra: Partial<FailureDetails> = {},
-): ToolFailure => refuse("INPUT_INVALID", { reason, message, field, ...extra });
+): FailureDetails => ({ reason, message, field, ...extra });
+/** A name that is none of `expected`, with the nearest of them (ATIP-0024 2.1). */
+const noneOf = (
+  reason: string,
+  message: string,
+  field: string,
+  name: string,
+  expected: ReadonlyArray<string>,
+): FailureDetails =>
+  invalid(reason, message, field, { expected, suggestions: suggest(name, expected) });
+/** An operator that is none of `expected`: the nearest are found without the `$` every operator begins with, which `eq` lacks. */
+const noOperator = (
+  message: string,
+  field: string,
+  operator: string,
+  expected: ReadonlyArray<string>,
+): FailureDetails =>
+  invalid("OPERATOR_NOT_ALLOWED", message, field, {
+    expected,
+    suggestions: suggest(
+      operator.replace(/^\$/u, ""),
+      expected.map((known) => known.slice(1)),
+    ).map((word) => `$${word}`),
+  });
 
 // ---------------------------------------------------------------------------------------------------- schemas
 
@@ -252,34 +277,37 @@ export const limitFailure = (scope: QueryScope, document: JsonObject): ToolFailu
  * Class (d) of ATIP-0024 1.1 step 2: `limit` over `query.limits.maxLimit` (ATIP-0031 4), then `include.<relation>.limit` over the
  * relation's `maxLimit` (ATIP-0032 2) in the order `query.relations` declares the relations, whatever order the request
  * names them in. Refused before the `Input` schema reports it; a relation's limit that is no integer of at least 1 is
- * class (c), `queryFailure`.
+ * class (c), `queryProblems`.
  */
-export const maxLimitFailure = (
+export const maxLimitProblems = (
   scope: QueryScope,
   document: JsonObject,
-): ToolFailure | undefined => {
+): ReadonlyArray<FailureDetails> => {
+  const out: Array<FailureDetails> = [];
   const limit = document["limit"];
   const max = scope.query.limits.maxLimit;
   if (typeof limit === "number" && limit > max)
-    return invalid("INVALID_VALUE", `limit is over the page size of ${max}`, "/limit", {
-      expected: [String(max)],
-    });
+    out.push(
+      invalid("INVALID_VALUE", `limit is over the page size of ${max}`, "/limit", {
+        expected: [String(max)],
+      }),
+    );
   const include = document["include"];
-  if (!isJsonObject(include)) return undefined;
+  if (!isJsonObject(include)) return out;
   for (const relation of scope.query.relations ?? []) {
     const options = include[relation.name];
     const given = isJsonObject(options) ? options["limit"] : undefined;
     if (relation.maxLimit !== undefined && typeof given === "number" && given > relation.maxLimit)
-      return invalid(
-        "INVALID_VALUE",
-        `limit is over the maxLimit of ${relation.name}`,
-        `/include/${pointerToken(relation.name)}/limit`,
-        {
-          expected: [String(relation.maxLimit)],
-        },
+      out.push(
+        invalid(
+          "INVALID_VALUE",
+          `limit is over the maxLimit of ${relation.name}`,
+          `/include/${pointerToken(relation.name)}/limit`,
+          { expected: [String(relation.maxLimit)] },
+        ),
       );
   }
-  return undefined;
+  return out;
 };
 
 // ---------------------------------------------------------------------------------------------------- the profile
@@ -306,111 +334,138 @@ const scalarFits = (field: QueryField, value: Json): boolean =>
   typeof value !== "object" &&
   checkValue(value, scalarSchema(field)) === undefined;
 
-/** One field's condition (ATIP-0031 2, 3 rules 5 and 7). */
-const conditionFailure = (
+/** What is wrong with the operand of an operator the field declares; `undefined` when it fits. */
+const operandProblem = (field: QueryField, operator: string, operand: Json): string | undefined => {
+  if (operator === "$exists")
+    return typeof operand === "boolean" ? undefined : `${operator} takes true or false`;
+  if (operator === "$in" || operator === "$nin") {
+    if (!Array.isArray(operand) || operand.length === 0)
+      return `${operator} takes a non-empty list of values of ${field.name}`;
+    // the values are scalars before they are compared, so the comparison never descends into a nested value
+    return operand.every((element) => scalarFits(field, element)) &&
+      new Set(operand).size === operand.length
+      ? undefined
+      : `${operator} takes distinct values of ${field.name}`;
+  }
+  if (operator === "$contains") {
+    const fits =
+      field.repeatable === true
+        ? scalarFits(field, operand)
+        : typeof operand === "string" && operand.length > 0;
+    return fits
+      ? undefined
+      : `${operator} takes ${field.repeatable === true ? "one value" : "a non-empty string"} on ${field.name}`;
+  }
+  if (operator === "$startsWith")
+    return typeof operand === "string" && operand.length > 0
+      ? undefined
+      : `${operator} takes a non-empty string`;
+  return scalarFits(field, operand) ? undefined : `the operand is no value of ${field.name}`;
+};
+
+/** One field's condition (ATIP-0031 2, 3 rules 5 and 7): its violations go to `out`. */
+const checkCondition = (
   field: QueryField,
   value: Json,
   pointer: string,
-): ToolFailure | undefined => {
+  out: Array<FailureDetails>,
+): void => {
   const operators = field.operators;
-  if (Array.isArray(value))
-    return invalid(
-      "INVALID_VALUE",
-      `${field.name} takes one value or a condition; use $in or $contains for several`,
-      pointer,
+  if (Array.isArray(value)) {
+    out.push(
+      invalid(
+        "INVALID_VALUE",
+        `${field.name} takes one value or a condition; use $in or $contains for several`,
+        pointer,
+      ),
     );
+    return;
+  }
   if (!isJsonObject(value)) {
     if (!operators.includes("$eq"))
-      return invalid("OPERATOR_NOT_ALLOWED", `${field.name} takes no bare value`, pointer, {
-        expected: [...operators],
-      });
-    return scalarFits(field, value)
-      ? undefined
-      : invalid("INVALID_VALUE", `the value is no value of ${field.name}`, pointer);
-  }
-  const keys = Object.keys(value);
-  if (keys.length === 0)
-    return invalid("INVALID_VALUE", `the condition on ${field.name} is empty`, pointer);
-  for (const operator of keys) {
-    const here = `${pointer}/${pointerToken(operator)}`;
-    const operand = value[operator] as Json;
-    if (!operators.includes(operator))
-      return invalid(
-        "OPERATOR_NOT_ALLOWED",
-        `an operator that is none of those of ${field.name}`,
-        here,
-        { expected: [...operators] },
+      out.push(
+        invalid("OPERATOR_NOT_ALLOWED", `${field.name} takes no bare value`, pointer, {
+          expected: operators,
+        }),
       );
-    const bad = (message: string) => invalid("INVALID_VALUE", message, here);
-    if (operator === "$exists") {
-      if (typeof operand !== "boolean") return bad(`${operator} takes true or false`);
-    } else if (operator === "$in" || operator === "$nin") {
-      if (!Array.isArray(operand) || operand.length === 0)
-        return bad(`${operator} takes a non-empty list of values of ${field.name}`);
-      // the values are scalars before they are compared, so the comparison never descends into a nested value
-      if (
-        !operand.every((element) => scalarFits(field, element)) ||
-        new Set(operand).size !== operand.length
-      )
-        return bad(`${operator} takes distinct values of ${field.name}`);
-    } else if (operator === "$contains") {
-      const fits =
-        field.repeatable === true
-          ? scalarFits(field, operand)
-          : typeof operand === "string" && operand.length > 0;
-      if (!fits)
-        return bad(
-          `${operator} takes ${field.repeatable === true ? "one value" : "a non-empty string"} on ${field.name}`,
-        );
-    } else if (operator === "$startsWith") {
-      if (typeof operand !== "string" || operand.length === 0)
-        return bad(`${operator} takes a non-empty string`);
-    } else if (!scalarFits(field, operand)) return bad(`the operand is no value of ${field.name}`);
+    else if (!scalarFits(field, value))
+      out.push(invalid("INVALID_VALUE", `the value is no value of ${field.name}`, pointer));
+    return;
   }
-  return undefined;
+  const conditions = Object.entries(value);
+  if (conditions.length === 0)
+    out.push(invalid("INVALID_VALUE", `the condition on ${field.name} is empty`, pointer));
+  for (const [operator, operand] of conditions) {
+    const here = `${pointer}/${pointerToken(operator)}`;
+    if (!operators.includes(operator)) {
+      out.push(
+        noOperator(`an operator that is none of those of ${field.name}`, here, operator, operators),
+      );
+      continue;
+    }
+    const why = operandProblem(field, operator, operand);
+    if (why !== undefined) out.push(invalid("INVALID_VALUE", why, here));
+  }
 };
 
-/** A `where` object against a registry (ATIP-0031 2, 3). */
-const whereFailure = (
+/** A `where` object, or one nested in it, against a registry (ATIP-0031 2, 3): its violations go to `out`. */
+const checkConditions = (
   collection: string,
   query: QueryRegistry,
   where: Json,
   pointer: string,
+  out: Array<FailureDetails>,
   root = true,
-): ToolFailure | undefined => {
-  if (!isJsonObject(where))
-    return invalid("INVALID_VALUE", "where is an object of conditions", pointer);
-  if (!root && Object.keys(where).length === 0)
-    return invalid("INVALID_VALUE", "a nested where is not empty", pointer);
-  for (const [key, value] of Object.entries(where)) {
-    const here = `${pointer}/${pointerToken(key)}`;
-    if (key.startsWith("$")) {
-      if (!LOGICAL_OPERATORS.includes(key))
-        return invalid("OPERATOR_NOT_ALLOWED", "a $ key is none of $and, $or, $not", here, {
-          expected: [...LOGICAL_OPERATORS],
-        });
-      if (key === "$not") {
-        const failure = whereFailure(collection, query, value, here, false);
-        if (failure !== undefined) return failure;
-        continue;
-      }
-      if (!Array.isArray(value) || value.length === 0)
-        return invalid("INVALID_VALUE", `${key} takes a non-empty list of where objects`, here);
-      for (const [index, element] of value.entries()) {
-        const failure = whereFailure(collection, query, element, `${here}/${index}`, false);
-        if (failure !== undefined) return failure;
-      }
-      continue;
-    }
-    const field = query.fields.find((candidate) => candidate.name === key);
-    if (field === undefined)
-      return invalid("UNKNOWN_FIELD", `a key is no queryable field of ${collection}`, here, {
-        expected: query.fields.map((candidate) => candidate.name),
-      });
-    const failure = conditionFailure(field, value, here);
-    if (failure !== undefined) return failure;
+): void => {
+  if (!isJsonObject(where)) {
+    out.push(invalid("INVALID_VALUE", "where is an object of conditions", pointer));
+    return;
   }
-  return undefined;
+  const members = Object.entries(where);
+  if (!root && members.length === 0)
+    out.push(invalid("INVALID_VALUE", "a nested where is not empty", pointer));
+  for (const [key, value] of members) {
+    const here = `${pointer}/${pointerToken(key)}`;
+    if (key === "$not") checkConditions(collection, query, value, here, out, false);
+    else if (LOGICAL_OPERATORS.includes(key)) {
+      if (!Array.isArray(value) || value.length === 0)
+        out.push(invalid("INVALID_VALUE", `${key} takes a non-empty list of where objects`, here));
+      else
+        for (const [index, element] of value.entries())
+          checkConditions(collection, query, element, `${here}/${index}`, out, false);
+    } else if (key.startsWith("$"))
+      out.push(noOperator("a $ key is none of $and, $or, $not", here, key, LOGICAL_OPERATORS));
+    else {
+      const field = query.fields.find((candidate) => candidate.name === key);
+      if (field === undefined)
+        out.push(
+          noneOf(
+            "UNKNOWN_FIELD",
+            `a key is no queryable field of ${collection}`,
+            here,
+            key,
+            query.fields.map((candidate) => candidate.name),
+          ),
+        );
+      else checkCondition(field, value, here, out);
+    }
+  }
+};
+
+/** A whole `where`: the first `null` alone when it holds one, else every violation of its conditions. */
+const checkWhere = (
+  collection: string,
+  query: QueryRegistry,
+  where: Json,
+  pointer: string,
+  out: Array<FailureDetails>,
+): void => {
+  const at = nullAt(where, pointer);
+  if (at === undefined) checkConditions(collection, query, where, pointer, out);
+  else
+    out.push(
+      invalid("INVALID_VALUE", "where holds no null; test for absence with $exists: false", at),
+    );
 };
 
 /** The selectable paths of `include.<relation>.fields` (ATIP-0032 2 rule 2). */
@@ -420,21 +475,89 @@ export const relationSelectable = (
 ): ReadonlyArray<string> =>
   relation.fields ?? [...(target.fields?.paths ?? []), ...(target.fields?.keep ?? [])];
 
-/** The first violation of the query profile by a request's `where`, `sort` and `include` (ATIP-0031 2 to 5 and ATIP-0032 2). */
-export const queryFailure = (scope: QueryScope, document: JsonObject): ToolFailure | undefined => {
-  const { query, collection } = scope;
-  const where = document["where"];
-  if (where !== undefined) {
-    const at = nullAt(where, "/where");
-    if (at !== undefined)
-      return invalid(
-        "INVALID_VALUE",
-        "where holds no null; test for absence with $exists: false",
-        at,
-      );
-    const failure = whereFailure(collection, query, where, "/where");
-    if (failure !== undefined) return failure;
+/** The options of one relation of `include` (ATIP-0032 2 rules 2, 7 and 8): its violations go to `out`. */
+const checkRelation = (
+  scope: QueryScope,
+  relation: Relation,
+  options: Json,
+  at: string,
+  out: Array<FailureDetails>,
+): void => {
+  const name = relation.name;
+  if (!isJsonObject(options)) {
+    out.push(invalid("INVALID_VALUE", `the options of ${name} are an object`, at));
+    return;
   }
+  const target = scope.target(relation);
+  const taken =
+    relation.many === true
+      ? target.query === undefined
+        ? ["fields", "limit"]
+        : ["fields", "where", "limit"]
+      : ["fields"];
+  for (const key of Object.keys(options))
+    if (!taken.includes(key))
+      out.push(
+        noneOf(
+          "INVALID_VALUE",
+          `${name} takes ${taken.join(", ")}`,
+          `${at}/${pointerToken(key)}`,
+          key,
+          taken,
+        ),
+      );
+  const where = options["where"];
+  if (where !== undefined && target.query !== undefined && taken.includes("where"))
+    checkWhere(relation.collection, target.query, where, `${at}/where`, out);
+  // what the `Include` schema says of the options, said here: `checkValue` follows no `$ref` (ATIP-0032 3); the upper
+  // bound of `limit` is class (d), `maxLimitProblems`
+  const limit = options["limit"];
+  if (
+    limit !== undefined &&
+    taken.includes("limit") &&
+    !(typeof limit === "number" && Number.isSafeInteger(limit) && limit >= 1)
+  )
+    out.push(
+      invalid("INVALID_VALUE", `the limit of ${name} is an integer of at least 1`, `${at}/limit`),
+    );
+  const fields = options["fields"];
+  if (fields === undefined) return;
+  if (!Array.isArray(fields)) {
+    out.push(
+      invalid("INVALID_VALUE", `the fields of ${name} are a list of field paths`, `${at}/fields`),
+    );
+    return;
+  }
+  const selectable = relationSelectable(relation, target);
+  for (const [index, path] of fields.entries()) {
+    const here = `${at}/fields/${index}`;
+    if (typeof path !== "string")
+      out.push(invalid("INVALID_VALUE", `the fields of ${name} are field paths`, here));
+    else if (!selectable.includes(path))
+      out.push(
+        noneOf(
+          "INVALID_VALUE",
+          `a path is not a selectable path of ${name}`,
+          here,
+          path,
+          selectable,
+        ),
+      );
+  }
+};
+
+/**
+ * Class (c) of ATIP-0024 1.1 step 2: every violation of the query profile by a request's `where`, then `sort`, then
+ * `include` (ATIP-0031 2 to 5 and ATIP-0032 2).
+ */
+export const queryProblems = (
+  scope: QueryScope,
+  document: JsonObject,
+): ReadonlyArray<FailureDetails> => {
+  const { query, collection } = scope;
+  const out: Array<FailureDetails> = [];
+  const where = document["where"];
+  if (where !== undefined) checkWhere(collection, query, where, "/where", out);
   const sort = document["sort"];
   if (Array.isArray(sort)) {
     const sortable = [
@@ -445,92 +568,34 @@ export const queryFailure = (scope: QueryScope, document: JsonObject): ToolFailu
     for (const [index, entry] of sort.entries()) {
       if (typeof entry !== "string") continue;
       const path = entry.startsWith("-") ? entry.slice(1) : entry;
+      const at = `/sort/${index}`;
       if (!sortable.includes(path))
-        return invalid("SORT_NOT_ALLOWED", "a path of sort is not sortable", `/sort/${index}`, {
-          expected: sortable,
-        });
-      if (seen.has(path))
-        return invalid("INVALID_VALUE", "a path is in sort twice", `/sort/${index}`);
+        out.push(noneOf("SORT_NOT_ALLOWED", "a path of sort is not sortable", at, path, sortable));
+      else if (seen.has(path)) out.push(invalid("INVALID_VALUE", "a path is in sort twice", at));
       seen.add(path);
     }
   }
   const include = document["include"];
-  if (include !== undefined && !isJsonObject(include))
-    return invalid("INVALID_VALUE", "include is an object of relations", "/include");
-  if (isJsonObject(include))
-    for (const [name, options] of Object.entries(include)) {
-      const at = `/include/${pointerToken(name)}`;
-      const relation = (query.relations ?? []).find((candidate) => candidate.name === name);
-      if (relation === undefined)
-        return invalid(
+  if (include === undefined) return out;
+  if (!isJsonObject(include)) {
+    out.push(invalid("INVALID_VALUE", "include is an object of relations", "/include"));
+    return out;
+  }
+  const relations = query.relations ?? [];
+  for (const [name, options] of Object.entries(include)) {
+    const at = `/include/${pointerToken(name)}`;
+    const relation = relations.find((candidate) => candidate.name === name);
+    if (relation === undefined)
+      out.push(
+        noneOf(
           "RELATION_NOT_ALLOWED",
           `a key of include is no relation of ${collection}`,
           at,
-          {
-            expected: (query.relations ?? []).map((candidate) => candidate.name),
-          },
-        );
-      if (!isJsonObject(options))
-        return invalid("INVALID_VALUE", `the options of ${name} are an object`, at);
-      const many = relation.many === true;
-      const target = scope.target(relation);
-      const options_ = many
-        ? target.query === undefined
-          ? ["fields", "limit"]
-          : ["fields", "where", "limit"]
-        : ["fields"];
-      for (const key of Object.keys(options)) {
-        if (["fields", "where", "limit"].includes(key) && options_.includes(key)) continue;
-        return invalid(
-          "INVALID_VALUE",
-          `${name} takes ${options_.join(", ")}`,
-          `${at}/${pointerToken(key)}`,
-          { expected: options_ },
-        );
-      }
-      if (options["where"] !== undefined && target.query !== undefined) {
-        const whereAt = `${at}/where`;
-        const nul = nullAt(options["where"], whereAt);
-        if (nul !== undefined)
-          return invalid(
-            "INVALID_VALUE",
-            "where holds no null; test for absence with $exists: false",
-            nul,
-          );
-        const failure = whereFailure(relation.collection, target.query, options["where"], whereAt);
-        if (failure !== undefined) return failure;
-      }
-      // what the `Include` schema says of the options, said here: `checkValue` follows no `$ref` (ATIP-0032 3); the upper
-      // bound of `limit` is class (d), `maxLimitFailure`
-      const limit = options["limit"];
-      if (
-        limit !== undefined &&
-        !(typeof limit === "number" && Number.isSafeInteger(limit) && limit >= 1)
-      )
-        return invalid(
-          "INVALID_VALUE",
-          `the limit of ${name} is an integer of at least 1`,
-          `${at}/limit`,
-        );
-      const fields = options["fields"];
-      if (fields !== undefined && !Array.isArray(fields))
-        return invalid(
-          "INVALID_VALUE",
-          `the fields of ${name} are a list of field paths`,
-          `${at}/fields`,
-        );
-      if (Array.isArray(fields)) {
-        const selectable = relationSelectable(relation, target);
-        for (const [index, path] of fields.entries()) {
-          const here = `${at}/fields/${index}`;
-          if (typeof path !== "string")
-            return invalid("INVALID_VALUE", `the fields of ${name} are field paths`, here);
-          if (!selectable.includes(path))
-            return invalid("INVALID_VALUE", `a path is not a selectable path of ${name}`, here, {
-              expected: [...selectable],
-            });
-        }
-      }
-    }
-  return undefined;
+          name,
+          relations.map((candidate) => candidate.name),
+        ),
+      );
+    else checkRelation(scope, relation, options, at, out);
+  }
+  return out;
 };

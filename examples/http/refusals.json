@@ -196,6 +196,16 @@
             "reason": "MISSING_ARGUMENT",
             "message": "team is required",
             "field": "/team",
+            "expected": [
+              "team",
+              "limit",
+              "cursor",
+              "all",
+              "where",
+              "sort",
+              "include",
+              "fields"
+            ],
             "hint": {
               "text": "give the team"
             },
@@ -244,12 +254,32 @@
             "reason": "MISSING_ARGUMENT",
             "message": "the request has 2 problems",
             "field": "/team",
+            "expected": [
+              "team",
+              "limit",
+              "cursor",
+              "all",
+              "where",
+              "sort",
+              "include",
+              "fields"
+            ],
             "details": [
               {
                 "code": "INPUT_INVALID",
                 "reason": "MISSING_ARGUMENT",
                 "message": "team is required",
-                "field": "/team"
+                "field": "/team",
+                "expected": [
+                  "team",
+                  "limit",
+                  "cursor",
+                  "all",
+                  "where",
+                  "sort",
+                  "include",
+                  "fields"
+                ]
               },
               {
                 "code": "INPUT_INVALID",
@@ -1066,6 +1096,9 @@
               "name",
               "email",
               "id"
+            ],
+            "suggestions": [
+              "name"
             ],
             "retryable": false,
             "refused": true

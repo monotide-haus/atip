@@ -645,15 +645,35 @@
           "type": "/api/v1/schema/errors/INPUT_INVALID",
           "title": "The request cannot be decoded, or the input document breaks a type, requirement, constraint, domain or query rule",
           "status": 422,
-          "detail": "limit is over the maxLimit of managers",
+          "detail": "the request has 2 problems",
           "ok": false,
           "error": {
             "code": "INPUT_INVALID",
             "reason": "INVALID_VALUE",
-            "message": "limit is over the maxLimit of managers",
+            "message": "the request has 2 problems",
             "field": "/include/managers/limit",
             "expected": [
               "5"
+            ],
+            "details": [
+              {
+                "code": "INPUT_INVALID",
+                "reason": "INVALID_VALUE",
+                "message": "limit is over the maxLimit of managers",
+                "field": "/include/managers/limit",
+                "expected": [
+                  "5"
+                ]
+              },
+              {
+                "code": "INPUT_INVALID",
+                "reason": "INVALID_VALUE",
+                "message": "limit is over the maxLimit of mentors",
+                "field": "/include/mentors/limit",
+                "expected": [
+                  "3"
+                ]
+              }
             ],
             "retryable": false,
             "refused": true

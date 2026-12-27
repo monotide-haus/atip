@@ -350,7 +350,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"MISSING_ARGUMENT\",\"message\":\"team is required\",\"field\":\"/team\",\"hint\":{\"text\":\"give the team\"},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"MISSING_ARGUMENT\",\"message\":\"team is required\",\"field\":\"/team\",\"expected\":[\"team\",\"limit\",\"cursor\",\"all\",\"where\",\"sort\",\"include\",\"fields\"],\"hint\":{\"text\":\"give the team\"},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -360,6 +360,16 @@
               "reason": "MISSING_ARGUMENT",
               "message": "team is required",
               "field": "/team",
+              "expected": [
+                "team",
+                "limit",
+                "cursor",
+                "all",
+                "where",
+                "sort",
+                "include",
+                "fields"
+              ],
               "hint": {
                 "text": "give the team"
               },
@@ -411,7 +421,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"MISSING_ARGUMENT\",\"message\":\"the request has 2 problems\",\"field\":\"/team\",\"details\":[{\"code\":\"INPUT_INVALID\",\"reason\":\"MISSING_ARGUMENT\",\"message\":\"team is required\",\"field\":\"/team\"},{\"code\":\"INPUT_INVALID\",\"reason\":\"UNKNOWN_ARGUMENT\",\"message\":\"an argument the operation does not declare\",\"field\":\"/bogus\",\"expected\":[\"team\",\"limit\",\"cursor\",\"all\",\"where\",\"sort\",\"include\",\"fields\"]}],\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"MISSING_ARGUMENT\",\"message\":\"the request has 2 problems\",\"field\":\"/team\",\"expected\":[\"team\",\"limit\",\"cursor\",\"all\",\"where\",\"sort\",\"include\",\"fields\"],\"details\":[{\"code\":\"INPUT_INVALID\",\"reason\":\"MISSING_ARGUMENT\",\"message\":\"team is required\",\"field\":\"/team\",\"expected\":[\"team\",\"limit\",\"cursor\",\"all\",\"where\",\"sort\",\"include\",\"fields\"]},{\"code\":\"INPUT_INVALID\",\"reason\":\"UNKNOWN_ARGUMENT\",\"message\":\"an argument the operation does not declare\",\"field\":\"/bogus\",\"expected\":[\"team\",\"limit\",\"cursor\",\"all\",\"where\",\"sort\",\"include\",\"fields\"]}],\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -421,12 +431,32 @@
               "reason": "MISSING_ARGUMENT",
               "message": "the request has 2 problems",
               "field": "/team",
+              "expected": [
+                "team",
+                "limit",
+                "cursor",
+                "all",
+                "where",
+                "sort",
+                "include",
+                "fields"
+              ],
               "details": [
                 {
                   "code": "INPUT_INVALID",
                   "reason": "MISSING_ARGUMENT",
                   "message": "team is required",
-                  "field": "/team"
+                  "field": "/team",
+                  "expected": [
+                    "team",
+                    "limit",
+                    "cursor",
+                    "all",
+                    "where",
+                    "sort",
+                    "include",
+                    "fields"
+                  ]
                 },
                 {
                   "code": "INPUT_INVALID",
@@ -1858,7 +1888,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"INVALID_VALUE\",\"message\":\"a path is not a selectable path of owners\",\"field\":\"/include/owners/fields/0\",\"expected\":[\"name\",\"email\",\"id\"],\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"INVALID_VALUE\",\"message\":\"a path is not a selectable path of owners\",\"field\":\"/include/owners/fields/0\",\"expected\":[\"name\",\"email\",\"id\"],\"suggestions\":[\"name\"],\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -1872,6 +1902,9 @@
                 "name",
                 "email",
                 "id"
+              ],
+              "suggestions": [
+                "name"
               ],
               "retryable": false,
               "refused": true
