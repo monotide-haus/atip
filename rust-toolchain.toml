@@ -12,6 +12,6 @@
 #
 # No `targets` here: each release matrix row adds its own target (setup-rust's `target` input).
 [toolchain]
-channel = "1.100.1"
+channel = "1.101.0"
 profile = "minimal"
 components = ["clippy", "rustfmt"]
