@@ -887,9 +887,10 @@ fn redact_userinfo(text: &str) -> String {
         let end = authority.rfind('@');
         let host = &authority[end.unwrap_or(0)..];
         // A password may hold a raw `/`, `?` or `#`. The authority then ends inside it, at a port that is no number.
-        let cut = host
-            .rsplit_once(':')
-            .is_some_and(|(_, port)| !port.bytes().all(|byte| byte.is_ascii_digit()));
+        let cut = !host.ends_with(']') // an IPv6 address without a port
+            && host
+                .rsplit_once(':')
+                .is_some_and(|(_, port)| !port.bytes().all(|byte| byte.is_ascii_digit()));
         let userinfo = if cut { url.rfind('@') } else { end };
         rest = match userinfo {
             Some(end) => {
@@ -1103,6 +1104,10 @@ mod tests {
             (
                 "(see 'https://example.com/?token=xxxx'), 그리고 https://example.com/?q=값",
                 "(see 'https://example.com/?token=<redacted>'), 그리고 https://example.com/?q=값",
+            ),
+            (
+                "https://[::1]/npm/@scope/pkg",
+                "https://[::1]/npm/@scope/pkg",
             ),
         ] {
             assert_eq!(redact(None, &json!(given)), json!(kept));
