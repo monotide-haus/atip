@@ -9,29 +9,35 @@ import {
   defineOperation,
   defineTool,
   fetchHandler,
+  toWebHandler,
   type JsonObject,
   report,
 } from "../src/index.ts";
 import { isJsonObject } from "../src/json.ts";
 import { acme } from "./acme.ts";
+import { plain } from "./support.ts";
 
 const error = (answer: { kind: string; envelope?: JsonObject }) =>
   answer.kind === "envelope" ? answer.envelope?.["error"] : undefined;
 
 describe("empty control strings (ATIP-0019 4.1)", () => {
   test("an empty planDigest is PLAN_STALE", async () => {
-    const answer = await acme().handle("http", {
-      operation: "members.purge",
-      arguments: { team: "core", before: "2020-01-01", commit: true, planDigest: "" },
-    });
+    const answer = await Effect.runPromise(
+      acme().handle("http", {
+        operation: "members.purge",
+        arguments: { team: "core", before: "2020-01-01", commit: true, planDigest: "" },
+      }),
+    );
     expect(error(answer)).toMatchObject({ code: "PLAN_STALE", field: "/planDigest" });
   });
 
   test("an empty cursor is CURSOR_INVALID", async () => {
-    const answer = await acme().handle("http", {
-      operation: "members.list",
-      arguments: { team: "core", cursor: "" },
-    });
+    const answer = await Effect.runPromise(
+      acme().handle("http", {
+        operation: "members.list",
+        arguments: { team: "core", cursor: "" },
+      }),
+    );
     expect(error(answer)).toMatchObject({
       code: "CURSOR_INVALID",
       field: "/cursor",
@@ -42,10 +48,12 @@ describe("empty control strings (ATIP-0019 4.1)", () => {
 
   test("an idempotencyKey of 1 to 255 printable ASCII characters is the whole domain (ATIP-0019 4.1)", async () => {
     for (const idempotencyKey of ["", "two words", "tab\t", "é", "k".repeat(256)]) {
-      const answer = await acme().handle("http", {
-        operation: "deploys.create",
-        arguments: { environment: "staging", idempotencyKey },
-      });
+      const answer = await Effect.runPromise(
+        acme().handle("http", {
+          operation: "deploys.create",
+          arguments: { environment: "staging", idempotencyKey },
+        }),
+      );
       expect(error(answer)).toMatchObject({
         code: "INPUT_INVALID",
         reason: "INVALID_VALUE",
@@ -65,14 +73,14 @@ const metaOfBody = (body: unknown) => {
 };
 
 describe("the 401 of an HTTP deployment", () => {
-  const authenticate = (request: Request) => {
+  const authenticate = plain((request: Request) => {
     const presented = request.headers.get("authorization");
     if (presented === null)
       return { missing: { message: "the request has no credential", reason: "MISSING" } };
     return presented === "Bearer t"
       ? { caller: "c" }
       : { refused: { message: "not issued", reason: "INVALID" } };
-  };
+  });
   const post = (
     fetch: (request: Request) => Promise<Response>,
     path: string,
@@ -80,7 +88,7 @@ describe("the 401 of an HTTP deployment", () => {
   ) => fetch(new Request(`https://acme.example/api/v1/${path}`, { method: "POST", headers }));
 
   test("an unknown route and a closed operation without a caller are answered alike", async () => {
-    const closed = fetchHandler(acme(), { base: "/api", authenticate });
+    const closed = toWebHandler(fetchHandler(acme(), { base: "/api", authenticate }));
     const unknown = await post(closed, "nowhere");
     const known = await post(closed, "members/purge");
     expect(known.status).toBe(401);
@@ -92,7 +100,7 @@ describe("the 401 of an HTTP deployment", () => {
   });
 
   test("the default challenge is Bearer with the tool's realm, and an invalid credential adds error=invalid_token (RFC 6750)", async () => {
-    const handler = fetchHandler(acme(), { base: "/api", authenticate });
+    const handler = toWebHandler(fetchHandler(acme(), { base: "/api", authenticate }));
     const realm = `Bearer realm="${acme().catalog("http").tool}"`;
     expect((await post(handler, "members/purge")).headers.get("www-authenticate")).toBe(realm);
     expect(
@@ -103,11 +111,13 @@ describe("the 401 of an HTTP deployment", () => {
   });
 
   test("an explicit challenge of another scheme is sent as it stands", async () => {
-    const handler = fetchHandler(acme(), {
-      base: "/api",
-      authenticate,
-      challenge: 'Basic realm="acme"',
-    });
+    const handler = toWebHandler(
+      fetchHandler(acme(), {
+        base: "/api",
+        authenticate,
+        challenge: 'Basic realm="acme"',
+      }),
+    );
     expect(
       (await post(handler, "members/purge", { authorization: "Bearer x" })).headers.get(
         "www-authenticate",
@@ -124,8 +134,10 @@ describe("OPERATION_REQUIRED names the collection it resolved to", () => {
 
   test("meta.operation is the collection (ATIP-0001 1.5); the bare root has none", async () => {
     const tool = acme();
-    const collection = await tool.handle("http", { operation: "members", arguments: {} });
-    const root = await tool.handle("http", { operation: "", arguments: {} });
+    const collection = await Effect.runPromise(
+      tool.handle("http", { operation: "members", arguments: {} }),
+    );
+    const root = await Effect.runPromise(tool.handle("http", { operation: "", arguments: {} }));
     expect(error(collection)).toMatchObject({ code: "OPERATION_REQUIRED" });
     expect(metaOf(collection)["operation"]).toBe("members");
     expect(error(root)).toMatchObject({ code: "OPERATION_REQUIRED" });
@@ -163,13 +175,16 @@ describe("an HTTP body is bounded before it is read", () => {
       } as RequestInit),
     );
   const handler = () =>
-    fetchHandler(acme(), {
-      base: "/api",
-      authenticate: (request) =>
-        request.headers.get("authorization") === null
-          ? { missing: { message: "no credential", reason: "MISSING" } }
-          : { caller: "c" },
-    });
+    toWebHandler(
+      fetchHandler(acme(), {
+        base: "/api",
+        authenticate: plain((request) =>
+          request.headers.get("authorization") === null
+            ? { missing: { message: "no credential", reason: "MISSING" } }
+            : { caller: "c" },
+        ),
+      }),
+    );
 
   test("a Content-Length over input.maxBytes is 413 before any byte is read", async () => {
     const source = counted(100_000);
@@ -213,7 +228,7 @@ describe("an HTTP body is bounded before it is read", () => {
 });
 
 describe("framing a request body", () => {
-  const open = fetchHandler(acme(), { base: "/api" });
+  const open = toWebHandler(fetchHandler(acme(), { base: "/api" }));
   const empty = () => new ReadableStream<Uint8Array>({ start: (controller) => controller.close() });
   const post = (
     path: string,
@@ -291,7 +306,7 @@ describe("framing a request body", () => {
 });
 
 describe("the discovery routes", () => {
-  const open = fetchHandler(acme(), { base: "/api" });
+  const open = toWebHandler(fetchHandler(acme(), { base: "/api" }));
 
   test("HEAD answers the headers of GET without a body, whatever the query string or the body", async () => {
     for (const url of [
@@ -308,18 +323,20 @@ describe("the discovery routes", () => {
   });
 
   test("an invalid credential is refused there, and a request without one answers where schema does", async () => {
-    const authenticate = (request: Request) => {
+    const authenticate = plain((request: Request) => {
       const presented = request.headers.get("authorization");
       if (presented === null) return { missing: { message: "no credential", reason: "MISSING" } };
       return presented === "Bearer t"
         ? { caller: "c" }
         : { refused: { message: "not issued", reason: "INVALID" } };
-    };
+    });
     const get = (
       fetch: (request: Request) => Promise<Response>,
       headers: Record<string, string> = {},
     ) => fetch(new Request("https://acme.example/api/v1/openapi.json", { headers }));
-    const schemaOpen = fetchHandler(acme(), { base: "/api", open: ["schema"], authenticate });
+    const schemaOpen = toWebHandler(
+      fetchHandler(acme(), { base: "/api", open: ["schema"], authenticate }),
+    );
     const invalid = await get(schemaOpen, { authorization: "Bearer x" });
     expect(invalid.status).toBe(401);
     expect(((await invalid.json()) as { error: unknown }).error).toMatchObject({
@@ -327,7 +344,7 @@ describe("the discovery routes", () => {
       reason: "INVALID",
     });
     expect((await get(schemaOpen)).status).toBe(200);
-    const closed = fetchHandler(acme(), { base: "/api", authenticate });
+    const closed = toWebHandler(fetchHandler(acme(), { base: "/api", authenticate }));
     const anonymous = await get(closed);
     expect(anonymous.status).toBe(401);
     expect(((await anonymous.json()) as { error: unknown }).error).toMatchObject({
@@ -340,15 +357,19 @@ describe("the discovery routes", () => {
 describe("constraints and registries", () => {
   test("an argument at its default is not given, and `then` is no member of a constraint", async () => {
     const tool = acme();
-    const listed = await tool.handle("http", {
-      operation: "members.list",
-      arguments: { team: "core", limit: 50, all: true },
-    });
+    const listed = await Effect.runPromise(
+      tool.handle("http", {
+        operation: "members.list",
+        arguments: { team: "core", limit: 50, all: true },
+      }),
+    );
     expect(error(listed)).toBeUndefined();
-    const both = await tool.handle("http", {
-      operation: "members.list",
-      arguments: { team: "core", limit: 20, all: true },
-    });
+    const both = await Effect.runPromise(
+      tool.handle("http", {
+        operation: "members.list",
+        arguments: { team: "core", limit: 20, all: true },
+      }),
+    );
     expect(error(both)).toMatchObject({ reason: "CONSTRAINT" });
     expect(
       JSON.stringify(tool.catalog("http").operations.get("schema")?.document["constraints"]),
@@ -375,12 +396,16 @@ describe("constraints and registries", () => {
         ),
       ],
     });
-    const all = await quiet.handle("http", { operation: "schema", arguments: { warnings: true } });
+    const all = await Effect.runPromise(
+      quiet.handle("http", { operation: "schema", arguments: { warnings: true } }),
+    );
     expect(all.kind === "envelope" ? all.envelope["data"] : undefined).toEqual({
       kind: "warnings",
       warnings: [],
     });
-    const one = await quiet.handle("http", { operation: "schema", arguments: { warning: "X" } });
+    const one = await Effect.runPromise(
+      quiet.handle("http", { operation: "schema", arguments: { warning: "X" } }),
+    );
     expect(error(one)).toMatchObject({
       code: "INPUT_INVALID",
       reason: "INVALID_VALUE",
@@ -395,14 +420,17 @@ describe("a path outside the base tells no more than an unknown route (ATIP-0038
     fetch: (request: Request) => Promise<Response>,
     headers: Record<string, string> = {},
   ) => fetch(new Request("https://acme.example/other", { method: "POST", headers }));
-  const authenticated = fetchHandler(acme(), {
-    base: "/api",
-    open: ["schema"],
-    authenticate: (request) =>
-      request.headers.get("authorization") === null
-        ? { missing: { message: "no credential", reason: "MISSING" } }
-        : { caller: "c" },
-  });
+  const authenticated = toWebHandler(
+    fetchHandler(acme(), {
+      base: "/api",
+      open: ["schema"],
+      authenticate: plain((request) =>
+        request.headers.get("authorization") === null
+          ? { missing: { message: "no credential", reason: "MISSING" } }
+          : { caller: "c" },
+      ),
+    }),
+  );
 
   test("without a caller it is 401 MISSING, listing nothing", async () => {
     const answer = await send(authenticated);
@@ -415,7 +443,7 @@ describe("a path outside the base tells no more than an unknown route (ATIP-0038
   test("a caller, or a deployment open to anyone, gets 404 with the operation and collection ids", async () => {
     for (const answer of [
       await send(authenticated, { authorization: "Bearer t" }),
-      await send(fetchHandler(acme(), { base: "/api" })),
+      await send(toWebHandler(fetchHandler(acme(), { base: "/api" }))),
     ]) {
       expect(answer.status).toBe(404);
       const { error } = (await answer.json()) as { error: Record<string, unknown> };

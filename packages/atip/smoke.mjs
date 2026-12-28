@@ -14,6 +14,7 @@ import {
   mcpHandler,
   report,
   runCli,
+  toWebHandler,
 } from "@monotide/atip";
 import * as atipEffect from "@monotide/atip/effect";
 import { reserved as effectReserved } from "@monotide/atip/effect";
@@ -74,41 +75,44 @@ let stdout = "";
 const io = {
   env: {},
   stdinIsTty: false,
-  readStdin: async () => new Uint8Array(),
-  readFile: async () => new Uint8Array(),
-  stdout: (chunk) => {
-    stdout += chunk;
-  },
-  stderr: () => {},
+  readStdin: Effect.succeed(new Uint8Array()),
+  readFile: () => Effect.succeed(new Uint8Array()),
+  stdout: (chunk) =>
+    Effect.sync(() => {
+      stdout += chunk;
+    }),
+  stderr: () => Effect.void,
 };
-assert.equal(await runCli(acme, ["members", "get", "7", "--json"], io), 0);
+assert.equal(await Effect.runPromise(runCli(acme, ["members", "get", "7", "--json"], io)), 0);
 const shown = JSON.parse(stdout);
 assert.deepEqual(envelopeProblems(shown), []);
 assert.deepEqual(shown.data, { id: "7", name: "Ada" });
 
 stdout = "";
-assert.equal(await runCli(acme, ["schema", "members.get", "--json"], io), 0);
+assert.equal(await Effect.runPromise(runCli(acme, ["schema", "members.get", "--json"], io)), 0);
 assert.deepEqual(schemaAnswerProblems(JSON.parse(stdout)), []);
 
-const http = fetchHandler(acme);
+const http = toWebHandler(fetchHandler(acme));
 const refused = await http(new Request("http://localhost/v1/members/8"));
 assert.equal(refused.status, 404);
 assert.equal((await refused.json()).error.code, "MEMBER_NOT_FOUND");
 
 const mcp = mcpHandler(acme);
 // MCP 2026-07-28 (D52): every request carries its protocol version and the client in params._meta
-const listed = await mcp.handle({
-  jsonrpc: "2.0",
-  id: 1,
-  method: "tools/list",
-  params: {
-    _meta: {
-      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-      "io.modelcontextprotocol/clientCapabilities": {},
-      "io.modelcontextprotocol/clientInfo": { name: "smoke", version: "1.0.0" },
+const listed = await Effect.runPromise(
+  mcp.handle({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "tools/list",
+    params: {
+      _meta: {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {},
+        "io.modelcontextprotocol/clientInfo": { name: "smoke", version: "1.0.0" },
+      },
     },
-  },
-});
+  }),
+);
 // the tool has read operations alone, so `read` is the one tool listed, and its `operation` is an enum of them
 assert.deepEqual(
   listed.result.tools.map((tool) => tool.name),
@@ -148,10 +152,10 @@ const effectAcme = defineTool({
   ],
 });
 stdout = "";
-assert.equal(await runCli(effectAcme, ["members", "get", "7", "--json"], io), 0);
+assert.equal(await Effect.runPromise(runCli(effectAcme, ["members", "get", "7", "--json"], io)), 0);
 assert.deepEqual(JSON.parse(stdout).data, { id: "7", name: "Ada" });
 stdout = "";
-assert.equal(await runCli(effectAcme, ["members", "get", "8", "--json"], io), 2);
+assert.equal(await Effect.runPromise(runCli(effectAcme, ["members", "get", "8", "--json"], io)), 2);
 assert.equal(JSON.parse(stdout).error.code, "MEMBER_NOT_FOUND");
 console.log(
   `smoke (Effect Schema): ${typeof Bun === "undefined" ? `node ${process.version}` : `bun ${Bun.version}`} ok`,

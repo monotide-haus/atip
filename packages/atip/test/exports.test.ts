@@ -15,7 +15,7 @@ import type {
   ArgumentsOf,
   ArtifactOutput,
   Authentication,
-  AuthorizeAnswer,
+  Authorize,
   AuthorizeRequest,
   BatchItem,
   BatchReport,
@@ -93,7 +93,9 @@ import type {
   ReportOutput,
   Request,
   RequestContext,
+  Reservation,
   SchemasDocument,
+  ServicesOf,
   StartLine,
   Step,
   StepLike,
@@ -130,7 +132,7 @@ type PublicTypeSurface = {
   ArgumentsOf: ArgumentsOf<InputSchema>;
   ArtifactOutput: ArtifactOutput;
   Authentication: Authentication;
-  AuthorizeAnswer: AuthorizeAnswer;
+  Authorize: Authorize;
   AuthorizeRequest: AuthorizeRequest;
   BatchItem: BatchItem;
   BatchReport: BatchReport;
@@ -208,7 +210,9 @@ type PublicTypeSurface = {
   ReportOutput: ReportOutput;
   Request: Request;
   RequestContext: RequestContext;
+  Reservation: Reservation;
   SchemasDocument: SchemasDocument;
+  ServicesOf: ServicesOf<[]>;
   StartLine: StartLine;
   Step: Step;
   StepLike: StepLike;

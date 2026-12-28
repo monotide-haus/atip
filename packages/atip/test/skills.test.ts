@@ -44,7 +44,9 @@ const requester = (guide: GuideSpec) => {
   const mcp = mcpHandler(tool);
   return async (method: string, params: JsonObject = {}) =>
     (
-      (await mcp.handle({ jsonrpc: "2.0", id: 1, method, params: { ...params, _meta: META } })) as {
+      (await Effect.runPromise(
+        mcp.handle({ jsonrpc: "2.0", id: 1, method, params: { ...params, _meta: META } }),
+      )) as {
         result: JsonObject;
       }
     )["result"];

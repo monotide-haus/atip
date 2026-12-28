@@ -242,14 +242,14 @@ export const answering = (
    * once: when the run ends or throws, which its client's stream errors with, or when its client goes away. The lines are
    * taken as they come, not as they are read: a client that stops reading, or a HEAD, which reads none, delays no end.
    */
-  const sse = Effect.fnUntraced(function* (
-    lines: AsyncIterable<JsonObject>,
-    ended: (status: number) => Effect.Effect<void>,
-  ): Effect.fn.Return<HttpServerResponse.HttpServerResponse> {
+  const sse = Effect.fnUntraced(function* <R>(
+    lines: Stream.Stream<JsonObject>,
+    ended: (status: number) => Effect.Effect<void, never, R>,
+  ): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, R> {
     exchange.streaming = true;
     const unread = exchange.request.method === "HEAD";
-    const events = yield* Queue.unbounded<string, unknown>();
-    const taking = yield* Stream.fromAsyncIterable(lines, (thrown) => thrown).pipe(
+    const events = yield* Queue.unbounded<string, Cause.Done>();
+    const taking = yield* lines.pipe(
       Stream.runForEach((line) =>
         Effect.sync(() => {
           const event = sent(line);

@@ -15,6 +15,7 @@ import {
   defineOperation,
   defineTool,
   fetchHandler,
+  toWebHandler,
   type FetchHandlerOptions,
   type JsonObject,
   mcpHandler,
@@ -29,6 +30,7 @@ import {
   UndeclaredFailure,
 } from "../src/index.ts";
 import { reserved } from "../src/zod.ts";
+import { plain, told } from "./support.ts";
 
 const Listed = defineError({ code: "JOB_FAILED", meaning: "The job failed", fix: "Read the log" });
 const Busy = defineError({
@@ -188,10 +190,12 @@ const STAGES: ReadonlyArray<readonly [Stage, string, JsonObject]> = [
 /** The envelope of one request on `handle`, with what its defect hook received. */
 const call = async (tool: Tool, operation: string, args: JsonObject) => {
   const reports: Array<unknown> = [];
-  const answered = await tool.handle(
-    "http",
-    { operation, arguments: args },
-    { defect: (error) => reports.push(error) },
+  const answered = await Effect.runPromise(
+    tool.handle(
+      "http",
+      { operation, arguments: args },
+      { defect: told((error) => reports.push(error)) },
+    ),
   );
   if (answered.kind !== "envelope") throw new Error("a stream was not expected");
   const envelope = answered.envelope;
@@ -208,10 +212,10 @@ const io = (): CliIo & { out: string; err: string } => {
     err: "",
     env: {},
     stdinIsTty: true,
-    readStdin: async () => new Uint8Array(),
-    readFile: async () => new Uint8Array(),
-    stdout: (chunk: string | Uint8Array) => void (kept.out += String(chunk)),
-    stderr: (chunk: string) => void (kept.err += chunk),
+    readStdin: Effect.sync(() => new Uint8Array()),
+    readFile: () => Effect.succeed(new Uint8Array()),
+    stdout: told((chunk: string | Uint8Array) => void (kept.out += String(chunk))),
+    stderr: told((chunk: string) => void (kept.err += chunk)),
   };
   return kept;
 };
@@ -261,9 +265,9 @@ describe("which codes an operation answers (F1)", () => {
 
   test("BATCH_INCOMPLETE of a batch operation is answered on HTTP as on the CLI", async () => {
     const { tool } = jobs("handler", () => failing("BATCH_INCOMPLETE"));
-    const http = await fetchHandler(tool)(get("run"));
+    const http = await toWebHandler(fetchHandler(tool))(get("run"));
     const cli = io();
-    await runCli(tool, ["run", "--json"], cli);
+    await Effect.runPromise(runCli(tool, ["run", "--json"], cli));
     expect(((await http.json()) as JsonObject)["error"]).toMatchObject({
       code: "BATCH_INCOMPLETE",
     });
@@ -357,7 +361,9 @@ describe("the answer and the log (F2)", () => {
   test("observe receives it once with INTERNAL and 500, and nothing is written", async () => {
     const seen: Array<Observation> = [];
     const { tool } = jobs("handler", () => failing("ELSEWHERE_DENIED"));
-    const response = await fetchHandler(tool, { observe: (event) => seen.push(event) })(get("run"));
+    const response = await toWebHandler(
+      fetchHandler(tool, { observe: told((event) => seen.push(event)) }),
+    )(get("run"));
     expect(response.status).toBe(500);
     expect(seen).toMatchObject([{ operation: "run", status: 500, code: "INTERNAL" }]);
     expect(seen[0]?.error).toMatchObject({ operation: "run", code: "ELSEWHERE_DENIED" });
@@ -369,7 +375,7 @@ describe("the answer and the log (F2)", () => {
   test("without a hook, one line names both: the stderr of CliIo", async () => {
     const { tool } = jobs("handler", () => failing("ELSEWHERE_DENIED"));
     const cli = io();
-    expect(await runCli(tool, ["run", "--json"], cli)).toBe(1);
+    expect(await Effect.runPromise(runCli(tool, ["run", "--json"], cli))).toBe(1);
     expect(cli.err).toBe(`${LINE}\n`);
     expect(cli.out).not.toContain(SECRET);
     expect(lines()).toEqual([]);
@@ -377,22 +383,24 @@ describe("the answer and the log (F2)", () => {
 
   test("without a hook, one line names both: console.error for HTTP, MCP and handle", async () => {
     const { tool } = jobs("handler", () => failing("ELSEWHERE_DENIED"));
-    await fetchHandler(tool)(get("run"));
+    await toWebHandler(fetchHandler(tool))(get("run"));
     expect(lines()).toEqual([LINE]);
     logged.mockClear();
-    const reply = await mcpHandler(tool).handle({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "tools/call",
-      params: { name: "read", arguments: { operation: "run", arguments: {} }, _meta: mcpMeta },
-    });
+    const reply = await Effect.runPromise(
+      mcpHandler(tool).handle({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "read", arguments: { operation: "run", arguments: {} }, _meta: mcpMeta },
+      }),
+    );
     expect(JSON.stringify(reply)).not.toContain(SECRET);
     expect(lines()).toEqual([LINE]);
     logged.mockClear();
-    await tool.handle("http", { operation: "run" });
+    await Effect.runPromise(tool.handle("http", { operation: "run" }));
     expect(lines()).toEqual([LINE]);
     logged.mockClear();
-    await tool.handleBatch("run", [{}]);
+    await Effect.runPromise(tool.handleBatch("run", [{}]));
     expect(lines()).toEqual([LINE]);
   });
 
@@ -410,10 +418,12 @@ describe("the answer and the log (F2)", () => {
     const { tool, entered } = jobs("handler", () =>
       failures++ === 0 ? failing("INTERNAL") : undefined,
     );
-    const first = await tool.handle("http", {
-      operation: "write",
-      arguments: { idempotencyKey: "k1" },
-    });
+    const first = await Effect.runPromise(
+      tool.handle("http", {
+        operation: "write",
+        arguments: { idempotencyKey: "k1" },
+      }),
+    );
     expect(JSON.stringify(first)).not.toContain(SECRET);
     expect(lines()).toEqual(["write returned INTERNAL"]);
     const repeat = await call(tool, "write", { idempotencyKey: "k1" });
@@ -425,10 +435,10 @@ describe("the answer and the log (F2)", () => {
     const seen: Array<Observation> = [];
     const { tool } = jobs("handler", () => failing("ELSEWHERE_DENIED"));
     const options: FetchHandlerOptions = {
-      requestMeta: () => (id === undefined ? {} : { "x-request-id": id as string }),
-      ...(observe ? { observe: (event) => seen.push(event) } : {}),
+      requestMeta: plain(() => (id === undefined ? {} : { "x-request-id": id as string })),
+      ...(observe ? { observe: told((event) => seen.push(event)) } : {}),
     };
-    await fetchHandler(tool, options)(get("run"));
+    await toWebHandler(fetchHandler(tool, options))(get("run"));
     return seen[0]?.error as UndeclaredFailure | undefined;
   };
 
@@ -470,7 +480,7 @@ describe("the answer and the log (F2)", () => {
           },
           ({ call }) =>
             Effect.promise(async () => {
-              await call.emit({ n: 1 });
+              await Effect.runPromise(call.emit({ n: 1 }));
               await gate;
             }).pipe(Effect.andThen(failing("ELSEWHERE_DENIED"))),
         ),
@@ -480,9 +490,11 @@ describe("the answer and the log (F2)", () => {
 
   test("a stream read to its end is observed with the failure, and nothing is written", async () => {
     const seen: Array<Observation> = [];
-    const handler = fetchHandler(feed(Promise.resolve()), {
-      observe: (event) => seen.push(event),
-    });
+    const handler = toWebHandler(
+      fetchHandler(feed(Promise.resolve()), {
+        observe: told((event) => seen.push(event)),
+      }),
+    );
     await (await handler(get("feed"))).text();
     expect(seen).toMatchObject([{ operation: "feed", status: 200, code: "INTERNAL" }]);
     expect(seen[0]?.error).toBeInstanceOf(UndeclaredFailure);
@@ -494,7 +506,9 @@ describe("the answer and the log (F2)", () => {
     const written = Promise.withResolvers<void>();
     logged.mockImplementation(() => written.resolve());
     const seen: Array<Observation> = [];
-    const handler = fetchHandler(feed(gate.promise), { observe: (event) => seen.push(event) });
+    const handler = toWebHandler(
+      fetchHandler(feed(gate.promise), { observe: told((event) => seen.push(event)) }),
+    );
     const response = await handler(get("feed"));
     const reader = (response.body as ReadableStream<Uint8Array>).getReader();
     await reader.read();
@@ -512,10 +526,10 @@ describe("the answer and the log (F2)", () => {
       throw new Error("the log is full");
     };
     const { tool } = jobs("handler", () => failing("ELSEWHERE_DENIED"));
-    await tool.handle("http", { operation: "run" }, { defect: throwing });
+    await Effect.runPromise(tool.handle("http", { operation: "run" }, { defect: throwing }));
     expect(lines()).toEqual([LINE]);
     logged.mockClear();
-    await fetchHandler(tool, { observe: throwing })(get("run"));
+    await toWebHandler(fetchHandler(tool, { observe: throwing }))(get("run"));
     expect(lines().filter((line) => line === LINE)).toHaveLength(1);
     // the report of the hook that threw stays beside the line
     expect(lines()).toHaveLength(2);
@@ -531,11 +545,13 @@ describe("the answer and the log (F2)", () => {
     for (const wrap of rethrown) {
       logged.mockClear();
       const { tool } = jobs("handler", () => failing("ELSEWHERE_DENIED"));
-      await fetchHandler(tool, {
-        observe: (event) => {
-          throw wrap(event.error);
-        },
-      })(get("run"));
+      await toWebHandler(
+        fetchHandler(tool, {
+          observe: told((event) => {
+            throw wrap(event.error);
+          }),
+        }),
+      )(get("run"));
       expect(lines()).toEqual(["@monotide/atip: observe threw; the response is unchanged", LINE]);
       // as `console.error` would print each argument: an error with its `cause`
       expect(Bun.inspect(logged.mock.calls)).not.toContain(SECRET);
@@ -553,7 +569,7 @@ describe("the answer and the log (F2)", () => {
     ] as const) {
       logged.mockClear();
       const { tool } = jobs("handler", () => failing(code));
-      const answered = await tool.handle("http", { operation: "run" });
+      const answered = await Effect.runPromise(tool.handle("http", { operation: "run" }));
       expect(lines()).toEqual([`run failed with ${printed}, which the operation does not declare`]);
       expect(JSON.stringify(answered)).not.toContain(SECRET);
     }
@@ -697,7 +713,9 @@ describe("idempotency keys (F3)", () => {
     test(`a reconciler's ${code} answers REQUIRED, keeps the key unknown and is observed with that answer`, async () => {
       const seen: Array<Observation> = [];
       const { tool, entered, asked } = reconciled(() => failing(code));
-      const handler = fetchHandler(tool, { observe: (event) => seen.push(event) });
+      const handler = toWebHandler(
+        fetchHandler(tool, { observe: told((event) => seen.push(event)) }),
+      );
       const send = () => handler(post("start", {}, { "idempotency-key": '"k1"' }));
       await send();
       for (const _ of [1, 2]) {
@@ -722,7 +740,7 @@ describe("batches and monitors (F4)", () => {
     let item = 0;
     const { tool, entered } = jobs("handler", () => (item++ === 1 ? failing(code) : undefined));
     const cli = io();
-    await runCli(tool, ["run", "--input", "[{},{},{}]", "--json"], cli);
+    await Effect.runPromise(runCli(tool, ["run", "--input", "[{},{},{}]", "--json"], cli));
     return { envelope: JSON.parse(cli.out) as JsonObject, entered, err: cli.err };
   };
 
@@ -799,12 +817,14 @@ describe("batches and monitors (F4)", () => {
       ],
       guides: [{ id: "works", description: "How to follow the work", text: "Follow the task." }],
     });
-    return (await mcpHandler(tool).handle({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "tasks/get",
-      params: { taskId: "w1", _meta: mcpMeta },
-    })) as JsonObject;
+    return (await Effect.runPromise(
+      mcpHandler(tool).handle({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tasks/get",
+        params: { taskId: "w1", _meta: mcpMeta },
+      }),
+    )) as JsonObject;
   };
 
   test("a monitor's declared code keeps the task in tasks/get", async () => {
@@ -837,13 +857,13 @@ describe("batches and monitors (F4)", () => {
           },
           ({ call }) =>
             Effect.promise(async () => {
-              for (let n = 0; n < events; n++) await call.emit({ n });
+              for (let n = 0; n < events; n++) await Effect.runPromise(call.emit({ n }));
             }).pipe(Effect.andThen(failing(code))),
         ),
       ],
     });
   const read = async (tool: Tool) => {
-    const response = await fetchHandler(tool)(get("feed"));
+    const response = await toWebHandler(fetchHandler(tool))(get("feed"));
     const text = await response.text();
     return {
       status: response.status,
@@ -901,7 +921,7 @@ describe("authorize is not judged (F5)", () => {
   test("authorize refuses with a registered code no operation lists, on schema too", async () => {
     const tool = guarded("ELSEWHERE_DENIED");
     for (const operation of ["ping", "schema"])
-      expect(await tool.handle("http", { operation })).toMatchObject({
+      expect(await Effect.runPromise(tool.handle("http", { operation }))).toMatchObject({
         envelope: { error: { code: "ELSEWHERE_DENIED", refused: true } },
       });
     expect(lines()).toEqual([]);
@@ -910,7 +930,7 @@ describe("authorize is not judged (F5)", () => {
   test("a code in no registry is INTERNAL", async () => {
     const tool = guarded("NOWHERE_DENIED");
     for (const operation of ["ping", "schema"])
-      expect(await tool.handle("http", { operation })).toMatchObject({
+      expect(await Effect.runPromise(tool.handle("http", { operation }))).toMatchObject({
         envelope: { error: { code: "INTERNAL" } },
       });
   });

@@ -46,7 +46,9 @@ const argumentsOf = (tool: Tool) =>
 const domainOf = (tool: Tool): JsonObject => argumentsOf(tool)[0]?.["domain"] as JsonObject;
 
 const send = async (tool: Tool, args: JsonObject) => {
-  const answer = await tool.handle("cli", { operation: "probe", arguments: args });
+  const answer = await Effect.runPromise(
+    tool.handle("cli", { operation: "probe", arguments: args }),
+  );
   return (answer.kind === "envelope" ? answer.envelope : {}) as {
     readonly ok?: boolean;
     readonly error?: Readonly<Record<string, unknown>>;

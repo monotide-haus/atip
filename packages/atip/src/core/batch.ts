@@ -63,7 +63,7 @@ const runItem = Effect.fnUntraced(function* (
   operation: CatalogOperation,
   validated: Validated,
   context: OperationContext<unknown>,
-): Effect.fn.Return<ItemResult> {
+): Effect.fn.Return<ItemResult, never, unknown> {
   if (keyOf(core, operation, validated) !== undefined) {
     const envelope = yield* executeOnce(core, catalog, operation, validated, context);
     return envelope.ok
@@ -71,8 +71,11 @@ const runItem = Effect.fnUntraced(function* (
       : { status: "failed", error: envelope.error };
   }
   const handler = singleHandlerOf(definitionOf(operation));
-  const outcome = yield* run(core, context, () =>
-    handler({ call: context, input: validated.values }),
+  const outcome = yield* run(
+    core,
+    context,
+    () => handler({ call: context, input: validated.values }),
+    operation.document.effect === "write",
   );
   if (outcome.kind === "failure")
     return { status: "failed", error: errorObject(core, outcome.failure) };
@@ -93,7 +96,7 @@ export const handleBatch = Effect.fnUntraced(function* (
   catalog: Catalog,
   id: string,
   items: ReadonlyArray<unknown>,
-): Effect.fn.Return<AnswerEnvelope> {
+): Effect.fn.Return<AnswerEnvelope, never, unknown> {
   const { caller, filled } = yield* CurrentHost;
   const operation = operationOf(catalog, id);
   const { batch, maxItems } = operation.document.input;
@@ -170,8 +173,8 @@ export const handleBatch = Effect.fnUntraced(function* (
       const handlerContext: OperationContext<unknown> = {
         ...request,
         ...(resolved === undefined ? {} : { context: resolved }),
-        progress: () => {},
-        emit: () => Promise.reject(new Error(`${id} has no stream output to emit an event on`)),
+        progress: () => Effect.void,
+        emit: () => Effect.die(new Error(`${id} has no stream output to emit an event on`)),
       };
       result = yield* runItem(core, catalog, operation, item, handlerContext);
     }

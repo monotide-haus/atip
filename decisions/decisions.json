@@ -505,6 +505,13 @@
       "version": "2.1 (open)",
       "title": "An operation's code is given one object, by name",
       "file": "D72-one-argument.md"
+    },
+    {
+      "id": "D73",
+      "date": "2026-12-28",
+      "version": "2.1 (open)",
+      "title": "What a host and the package give each other is an Effect",
+      "file": "D73-effect-edges.md"
     }
   ]
 }

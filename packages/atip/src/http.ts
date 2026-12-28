@@ -1,15 +1,16 @@
 /**
- * The HTTP binding (binding-http): a fetch handler `(Request) => Promise<Response>`. Each operation has the route and
+ * The HTTP binding (binding-http): `(Request) => Effect<Response>`, and `toWebHandler` for a host that wants a Promise. Each operation has the route and
  * methods its declaration folds to (ATIP-0037 1, 2); its input document is reassembled from the path, the query string's
  * control arguments, the `Idempotency-Key` header and the JSON body (ATIP-0037 3). A request is judged in the order of ATIP-0038 Table T10;
  * a success is the envelope, a failure an RFC 9457 problem around it with the status of ATIP-0014 Table T3, a stream Server-Sent
  * Events; `openapi.json`, `/schema/errors/{CODE}` and the RFC 9727 api-catalog are the discovery routes (ATIP-0015 2.1, ATIP-0052 1.2 and 1.3).
  */
-import { Clock, Console, Duration, Effect, Option, Result } from "effect";
+import { Clock, Console, Context, Duration, Effect, Option, Result } from "effect";
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { operationOf } from "./catalog.ts";
 import { conditionOf, type FailureDetails, ToolFailure, UndeclaredFailure } from "./codes.ts";
-import { built, failureOf, type HostContext, unresolved } from "./core.ts";
+import { built, failureOf, type HostContext, type Interruptible, unresolved } from "./core.ts";
+import { DEFECT_MESSAGE, hooked } from "./core/services.ts";
 import { answering, type Exchange, type Site } from "./http/answers.ts";
 import { type Body, bodyOf } from "./http/body.ts";
 import { controlValue, percentDecoded, sfString } from "./http/input.ts";
@@ -18,25 +19,17 @@ import { jsonText } from "./json-text.ts";
 import { openApi } from "./openapi.ts";
 import { canonicalJson, sha256Hex } from "./plan.ts";
 import { bodyless, CONTROL_ORDER, routeResolver } from "./routes.ts";
-import { orDefect } from "./thrown.ts";
 import type { Tool } from "./tool.ts";
 
 /**
  * Who sent a request (ATIP-0038 Table T10 step 1): a caller id; the details of `AUTHENTICATION_REQUIRED` for a credential presented
  * and not valid (reason `INVALID`, `EXPIRED` or `REPLAYED`); or, for a request that presents none, the details (reason `MISSING`)
- * it is answered with where a caller is required; or a failure, when the credential cannot be judged because something the
- * judgement needs is down (the keys of its issuer, a directory): a `ToolFailure` of a code registered on the tool whose
- * condition is `UNAVAILABLE` (`Unavailable.make({ message, retryAfter })` of a defined error), answered with that code's
- * status (`503`, `Retry-After` when `retryAfter` is given) and without `meta.operation`, never as a missing or an invalid
- * credential. The caller reads the failure's `message` as written, so build it without the cause: no host name, address or
- * secret (`the credential cannot be checked now`, not the error that was thrown). A failure of another code, of a code in no
- * registry, or that is no `ToolFailure` is a defect: `500` `INTERNAL`.
+ * it is answered with where a caller is required. A credential that cannot be judged is none of these: `authenticate` fails.
  */
 export type Authentication =
   | { readonly caller: string }
   | { readonly refused: FailureDetails }
-  | { readonly missing: FailureDetails }
-  | { readonly failure: ToolFailure };
+  | { readonly missing: FailureDetails };
 
 /** The caching of the discovery answers (ATIP-0016 1): `schema`, `skills.list`, `skills.get` and the discovery routes. */
 export interface DiscoveryCache {
@@ -53,13 +46,16 @@ export interface Observation {
   readonly request: Request;
   /** The operation the request resolved to; absent for a request that matched no operation (a 401 before the route, a 404, a 405 and the discovery files). */
   readonly operation?: string;
-  /** The status of the response; of a stream, the `200` it started with. */
+  /**
+   * The status of the response; of a stream, the `200` it started with; `499` for a request whose caller left before it
+   * was answered, which has no response.
+   */
   readonly status: number;
   /** The `error.code` of a failure envelope; absent on a success and on a response without an envelope. */
   readonly code?: string;
   /**
-   * The first value a handler, a `context` resolver, `authorize`, `authenticate` or `requestMeta` threw while this request
-   * ran, or the `UndeclaredFailure` of a handler, `context` resolver, `plan`, `commit` or reconciler that failed with a code
+   * The first defect of a handler, a `context` resolver, `authorize`, `authenticate`, `requestMeta` or a store while this
+   * request ran, the `cause` of a `StoreFailure`, or the `UndeclaredFailure` of a handler, `context` resolver, `plan`, `commit` or reconciler that failed with a code
    * its operation does not declare or returned `INTERNAL`. The answer to the caller says `INTERNAL` and nothing more (after a
    * reconciler, the operation's `REQUIRED` code). The `cause` of an `UndeclaredFailure` is the raw failure: written as it is
    * to a log or a trace, it can carry a person's text or a secret, so log `operation`, `code` and `requestId`.
@@ -85,17 +81,28 @@ const holdsUndeclared = (thrown: unknown): boolean => {
   return false;
 };
 
-export interface FetchHandlerOptions {
+/** The options of `fetchHandler`. Its type parameters are the services that each hook needs. */
+export interface FetchHandlerOptions<
+  RAuthenticate = never,
+  RMeta = RAuthenticate,
+  RObserve = RAuthenticate,
+  RSession = RAuthenticate,
+> {
   /** The URL path prefix the tool is served under (`/api`; `""` at the root). */
   readonly base?: string;
   /**
    * Reads a request's credential (ATIP-0007 1.1); without it the deployment takes no credential and serves every request. It
-   * is called for every request. When it cannot judge the credential (the issuer's keys, a directory are down) it answers
-   * `{ failure }`, a `ToolFailure` of a registered `UNAVAILABLE` code: the request is answered `503` with the code (ATIP-0038 1.4),
-   * not as a request without a caller; its `message` reaches the caller as written, so it names no host, address or secret. It
-   * does not throw for that: a throw is a defect, `500` `INTERNAL`.
+   * is called for every request. When it cannot judge the credential, because something the judgement needs is down (the
+   * issuer's keys, a directory), it fails with a `ToolFailure` of a code registered on the tool whose condition is
+   * `UNAVAILABLE` (`Unavailable.fail({ message, retryAfter })` of a defined error): the request is answered with that code's
+   * status (`503`, `Retry-After` when `retryAfter` is given) and without `meta.operation` (ATIP-0038 1.4), never as one with a
+   * missing or an invalid credential. The caller reads the failure's `message` as written, so build it without the cause: no
+   * host name, address or secret (`the credential cannot be checked now`, not the error of the directory). A failure of
+   * another code or of a code in no registry is a defect, as a throw is: `500` `INTERNAL`.
    */
-  readonly authenticate?: (request: Request) => Authentication | Promise<Authentication>;
+  readonly authenticate?: (
+    request: Request,
+  ) => Effect.Effect<Authentication, ToolFailure, RAuthenticate>;
   /**
    * The operations that answer a request without a caller (typically `schema`, `skills.list` and `skills.get`), with
    * `authenticate`: the deployment's choice, not the catalog's. Every other operation requires a caller, and the
@@ -115,19 +122,22 @@ export interface FetchHandlerOptions {
    * seen when the handler is defined, so the request is answered `500` `INTERNAL`, without the members, and `observe` is told.
    * An `x-request-id` of 1 to 128 letters, digits, `.`, `_`, `:` and `-` is the `requestId` of an `UndeclaredFailure`.
    */
-  readonly requestMeta?: (request: Request) => Record<`x-${string}`, Json>;
+  readonly requestMeta?: (
+    request: Request,
+  ) => Effect.Effect<Record<`x-${string}`, Json>, never, RMeta>;
   /**
    * Called once per request when its response has been built (once the stream has ended, failed or been cancelled by its client, for a stream: exactly once), with the
    * operation it resolved to, the status, the `error.code` of a failure and, when a defect occurred, the first value thrown
-   * or the `UndeclaredFailure`. It cannot change the response: what it returns is dropped, and a throw is reported on
-   * `console.error` and goes no further, without the thrown value when that is or wraps an `UndeclaredFailure`. An `UndeclaredFailure` it does not take (no `observe`, a throw of it, or a failure
+   * or the `UndeclaredFailure`; and once, with status `499`, for a request whose caller left before it was answered. The
+   * response waits for it, but it cannot change it: a defect of it is reported on
+   * `console.error` and goes no further, without the thrown value when that is or wraps an `UndeclaredFailure`. An `UndeclaredFailure` it does not take (no `observe`, a defect of it, or a failure
    * after the client had cancelled a stream) is written as one line on `console.error`. Its `cause` is the raw failure:
    * written as it is to a log or a trace, it can carry a person's text or a secret, so log `operation`, `code` and
    * `requestId`.
    */
-  readonly observe?: (event: Observation) => void;
+  readonly observe?: (event: Observation) => Effect.Effect<void, never, RObserve>;
   /**
-   * The time in milliseconds a request body has, counted from when `fetchHandler` receives the request until its last
+   * The time in milliseconds a request body has, counted from when the handler receives the request until its last
    * byte (ATIP-0038 2.1); default `30000`, so a body is never left unbounded in time. A body not complete by then is
    * refused `408` with `Connection: close`, `INPUT_INVALID`, reason `BODY_TIMEOUT`, and its reader is cancelled; nothing
    * of it is echoed, and `observe` is told. The deadline is the handler's, the same for every operation: no operation
@@ -141,11 +151,14 @@ export interface FetchHandlerOptions {
    * The one party that reads this request's answer, as the embedder names it (ATIP-0041 1.6): finer than the caller,
    * such as a session claim of its token. With it, a commit may leave out the `planDigest` of a plan shown to that party.
    */
-  readonly session?: (request: Request) => string | undefined;
+  readonly session?: (request: Request) => Effect.Effect<string | undefined, never, RSession>;
 }
 
 /** The default of `bodyTimeout`, in milliseconds. */
 const DEFAULT_BODY_TIMEOUT = 30_000;
+
+/** What a request is observed with whose caller left before it was answered, as Effect's own HTTP servers answer it. */
+const CALLER_LEFT = 499;
 
 const DISCOVERY_METHODS = "GET, HEAD, OPTIONS";
 
@@ -160,11 +173,28 @@ const utf8 = Option.liftThrowable((bytes: Uint8Array) =>
   new TextDecoder("utf-8", { fatal: true }).decode(bytes),
 );
 
-/** The fetch handler of a tool's HTTP binding. */
-export const fetchHandler = (
-  tool: Tool,
-  options: FetchHandlerOptions = {},
-): ((request: Request) => Promise<Response>) => {
+/**
+ * The HTTP handler of a tool: an Effect for each request, which a host runs inside its own. The host provides the services
+ * `R` around it, one value per request if it likes, and every hook, store and operation of that request runs with them,
+ * under the span the handler was run under. A host on Effect's `HttpServer` takes the request with
+ * `HttpServerRequest.toWeb` and answers with `HttpServerResponse.fromWeb`; one without a runtime uses `toWebHandler`.
+ *
+ * A caller that leaves interrupts the hooks, the body, the wait on a key in flight and a read. A write or a commit that has
+ * begun its effect runs to its end, is recorded under its key and is observed with the answer it had.
+ */
+export const fetchHandler = <
+  RTool = never,
+  RAuthenticate = never,
+  RMeta = never,
+  RObserve = never,
+  RSession = never,
+>(
+  tool: Tool<RTool>,
+  options: FetchHandlerOptions<RAuthenticate, RMeta, RObserve, RSession> = {},
+): ((
+  request: Request,
+) => Effect.Effect<Response, never, RTool | RAuthenticate | RMeta | RObserve | RSession>) => {
+  type R = RTool | RAuthenticate | RMeta | RObserve | RSession;
   const base = options.base ?? "";
   const bodyTimeout = options.bodyTimeout ?? DEFAULT_BODY_TIMEOUT;
   if (!(Number.isFinite(bodyTimeout) && bodyTimeout > 0))
@@ -193,27 +223,36 @@ export const fetchHandler = (
     missing === undefined || openList.includes(operation);
 
   /** The `requestMeta` members of a request; a key outside the extension-member grammar of `meta` (ATIP-0001 1.5) is a defect of the host. */
-  const metaOf = (request: Request): JsonObject => {
-    const members: JsonObject = options.requestMeta?.(request) ?? {};
-    for (const key of Object.keys(members))
-      if (!EXTENSION_MEMBER.test(key))
-        throw new Error(
-          `requestMeta: ${key} is no extension member of meta (${EXTENSION_MEMBER.source})`,
-        );
-    return members;
+  const metaOf = (
+    request: Request,
+    interruptible: Interruptible,
+  ): Effect.Effect<JsonObject, never, RMeta> => {
+    const { requestMeta } = options;
+    if (requestMeta === undefined) return Effect.succeed({});
+    return Effect.map(
+      hooked(interruptible, () => requestMeta(request)),
+      (members) => {
+        for (const key of Object.keys(members))
+          if (!EXTENSION_MEMBER.test(key))
+            throw new Error(
+              `requestMeta: ${key} is no extension member of meta (${EXTENSION_MEMBER.source})`,
+            );
+        return members;
+      },
+    );
   };
 
   /**
-   * Tells `observe` how a request ended. A throw of `observe` is reported on `console.error` and goes no further: it
+   * Tells `observe` how a request ended. A defect of `observe` is reported on `console.error` and goes no further: it
    * does not change the response.
    */
-  const notify = (exchange: Exchange, status: number): Effect.Effect<void> =>
+  const notify = (exchange: Exchange, status: number): Effect.Effect<void, never, RObserve> =>
     Effect.suspend(() => {
       const { observe } = options;
       if (observe === undefined) return Effect.void;
       exchange.observed = true;
       const [first] = exchange.defects;
-      return Effect.sync(() =>
+      return Effect.suspend(() =>
         observe({
           request: exchange.request,
           ...(exchange.operation === undefined ? {} : { operation: exchange.operation }),
@@ -222,7 +261,7 @@ export const fetchHandler = (
           ...(exchange.defects.length === 0 ? {} : { error: first }),
         }),
       ).pipe(
-        // failure-policy: a throw of `observe` is reported on `console.error` and does not change the response
+        // failure-policy: a defect of `observe` is reported on `console.error` and does not change the response
         Effect.catchDefect((thrown) =>
           Console.error(
             "@monotide/atip: observe threw; the response is unchanged",
@@ -240,7 +279,8 @@ export const fetchHandler = (
   const serve = Effect.fnUntraced(function* (
     exchange: Exchange,
     started: bigint,
-  ): Effect.fn.Return<HttpServerResponse.HttpServerResponse> {
+    interruptible: Interruptible,
+  ): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, R> {
     const { request } = exchange;
     const { cached, respond, fail, syntax, missingCaller, answerEnvelope, sse, notFound } =
       answering(site, exchange);
@@ -248,19 +288,15 @@ export const fetchHandler = (
     const path = url.pathname;
     const method = request.method.toUpperCase();
     // 1. the credential: one presented and not valid is refused on every route
-    const { authenticate } = options;
-    const authentication =
+    const { authenticate, session: sessionOf } = options;
+    const judged =
       authenticate === undefined
         ? undefined
-        : // a throw of `authenticate` is a defect of the host
-          yield* orDefect(async () => authenticate(request));
-    if (authentication !== undefined && "refused" in authentication)
-      return fail(failureOf("AUTHENTICATION_REQUIRED", authentication.refused), undefined, {
-        "www-authenticate": bearer ? `${challenge}, error="invalid_token"` : challenge,
-      });
-    if (authentication !== undefined && "failure" in authentication) {
-      // the credential could not be checked: the failure of a retryable code the tool registered, at step 1, with no caller and no operation
-      const { failure } = authentication;
+        : // failure-policy: a credential that could not be checked is answered below with the failure's own code
+          yield* Effect.result(hooked(interruptible, () => authenticate(request)));
+    if (judged !== undefined && Result.isFailure(judged)) {
+      // the failure of a retryable code the tool registered, at step 1, with no caller and no operation
+      const { failure } = judged;
       if (
         !(failure instanceof ToolFailure) ||
         !core.registry.has(failure.code) ||
@@ -271,6 +307,11 @@ export const fetchHandler = (
         );
       return fail(failure, undefined);
     }
+    const authentication = judged?.success;
+    if (authentication !== undefined && "refused" in authentication)
+      return fail(failureOf("AUTHENTICATION_REQUIRED", authentication.refused), undefined, {
+        "www-authenticate": bearer ? `${challenge}, error="invalid_token"` : challenge,
+      });
     const missing =
       authentication !== undefined && "missing" in authentication
         ? authentication.missing
@@ -342,16 +383,12 @@ export const fetchHandler = (
       const queried = { methods: ["GET", "HEAD", "QUERY", "OPTIONS"] } as const;
       const args = { error: resolved.code };
       exchange.operation = "schema";
-      const answer = yield* orDefect(() =>
-        tool.handle(
-          "http",
-          { operation: "schema", arguments: args },
-          {
-            ...(caller === undefined ? {} : { caller }),
-            defect: (error) => void exchange.defects.push(error),
-          },
-        ),
-      );
+      const asking: HostContext<never> = {
+        interruptible,
+        ...(caller === undefined ? {} : { caller }),
+        defect: (error) => Effect.sync(() => void exchange.defects.push(error)),
+      };
+      const answer = yield* tool.handle("http", { operation: "schema", arguments: args }, asking);
       if (answer.kind !== "envelope")
         return yield* Effect.die(new Error("schema answers one envelope"));
       return answerEnvelope(queried, schema, args, built(answer.envelope), url);
@@ -417,7 +454,7 @@ export const fetchHandler = (
       sentBody === undefined || framed
         ? undefined
         : // failure-policy: a body that is late is answered at step 9, after the checks that need none
-          yield* Effect.result(sentBody.first);
+          yield* Effect.result(interruptible(sentBody.first));
     // a body whose first byte is not there in time is a body not complete in time, answered at step 9: the checks of steps 6 to 8
     // need no body and come first (ATIP-0038 Table T10)
     const late = probed !== undefined && Result.isFailure(probed);
@@ -506,7 +543,7 @@ export const fetchHandler = (
       const whole =
         hasBody && sentBody !== undefined
           ? // failure-policy: each way a body fails is answered below, by its tag
-            yield* Effect.result(sentBody.rest(first, max))
+            yield* Effect.result(interruptible(sentBody.rest(first, max)))
           : Result.succeed(new Uint8Array());
       if (Result.isFailure(whole))
         return whole.failure._tag === "BodyExpired" ? timedOut() : tooLarge();
@@ -560,37 +597,39 @@ export const fetchHandler = (
     }
     const args: JsonObject = { ...resolved.params, ...document, ...body };
     const requestId = exchange.extra["x-request-id"];
-    const session = options.session?.(request);
-    const console = yield* Console.Console;
-    const context: HostContext = {
+    const session =
+      sessionOf === undefined ? undefined : yield* hooked(interruptible, () => sessionOf(request));
+    const context: HostContext<never> = {
+      interruptible,
       bytes,
       ...(caller === undefined ? {} : { caller }),
       ...(session === undefined ? {} : { session }),
       ...(typeof requestId === "string" && REQUEST_ID.test(requestId) ? { requestId } : {}),
-      defect: (error) => {
-        // `observe` will not get this one: there is none, or a client that cancelled a stream had it called already
-        if (
-          error instanceof UndeclaredFailure &&
-          (options.observe === undefined || exchange.observed)
-        )
-          console.error(error.message);
-        else exchange.defects.push(error);
-      },
+      defect: (error) =>
+        Effect.suspend(() => {
+          // `observe` will not get this one: there is none, or a client that cancelled a stream had it called already
+          if (
+            error instanceof UndeclaredFailure &&
+            (options.observe === undefined || exchange.observed)
+          )
+            return Console.error(error.message);
+          exchange.defects.push(error);
+          return Effect.void;
+        }),
     };
-    const answer = yield* orDefect(() =>
-      tool.handle("http", { operation: id, arguments: args }, context),
-    );
+    const answer = yield* tool.handle("http", { operation: id, arguments: args }, context);
     if (answer.kind === "stream")
       return yield* sse(answer.lines, (status) => notify(exchange, status));
     return answerEnvelope(route, operation, args, built(answer.envelope), url);
   });
 
-  const answered = Effect.gen(function* () {
+  /** The response of `request`, its hooks told: `interruptible` is where its caller may still leave. */
+  const answered = Effect.fnUntraced(function* (
+    request: Request,
+    interruptible: Interruptible,
+  ): Effect.fn.Return<Response, never, R> {
     const started = yield* Clock.currentTimeNanos;
     const context = yield* Effect.context<never>();
-    const { source } = yield* HttpServerRequest.HttpServerRequest;
-    // unchecked-cast: `toWebHandler` puts the web request it was given here, of which `source: object` says nothing
-    const request = source as Request;
     const exchange: Exchange = {
       request,
       extra: {},
@@ -601,27 +640,58 @@ export const fetchHandler = (
     // the `Response` is made here: a header it does not take is a defect of the request, which no other place answers
     const sent = (response: HttpServerResponse.HttpServerResponse): Response =>
       HttpServerResponse.toWeb(response, { withoutBody: request.method === "HEAD", context });
-    const response = yield* Effect.suspend(() => {
-      exchange.extra = metaOf(request);
-      return serve(exchange, started);
-    }).pipe(
+    const response = yield* metaOf(request, interruptible).pipe(
+      Effect.flatMap((extra) => {
+        exchange.extra = extra;
+        return serve(exchange, started, interruptible);
+      }),
       Effect.map(sent),
-      // failure-policy: a throw of `authenticate` or `requestMeta`: the request is answered and `observe` told, never
+      // failure-policy: a defect of `authenticate` or `requestMeta`: the request is answered and `observe` told, never
       // left to the host (ATIP-0038 1.2)
       Effect.catchDefect((thrown) =>
         Effect.sync(() => {
           exchange.defects.push(thrown);
           return sent(
             answering(site, exchange).fail(
-              failureOf("INTERNAL", { message: "an unexpected defect" }),
+              failureOf("INTERNAL", { message: DEFECT_MESSAGE }),
               undefined,
             ),
           );
         }),
       ),
+      Effect.onInterrupt(() => notify(exchange, CALLER_LEFT)),
     );
     if (!exchange.streaming) yield* notify(exchange, response.status);
-    return HttpServerResponse.raw(response);
+    return response;
   });
-  return HttpEffect.toWebHandler(answered);
+  return (request) =>
+    Effect.uninterruptibleMask((interruptible) => answered(request, interruptible));
 };
+
+/**
+ * `handler` as a web handler, `(request) => Promise<Response>`, for a host without an Effect runtime: `Bun.serve`, a
+ * worker, a test. It takes any handler of this shape, the host's own around `fetchHandler` included, and `services` are
+ * the ones every request shares; a service of one request is provided inside the handler. The request's `signal`
+ * interrupts it, and then the answer, which nobody reads, is an empty `499`.
+ */
+export function toWebHandler(
+  handler: (request: Request) => Effect.Effect<Response>,
+): (request: Request) => Promise<Response>;
+export function toWebHandler<R>(
+  handler: (request: Request) => Effect.Effect<Response, never, R>,
+  services: Context.Context<R>,
+): (request: Request) => Promise<Response>;
+export function toWebHandler<R>(
+  handler: (request: Request) => Effect.Effect<Response, never, R>,
+  services: Context.Context<R> = Context.makeUnsafe(new Map()),
+): (request: Request) => Promise<Response> {
+  return HttpEffect.toWebHandlerWith<R, R | HttpServerRequest.HttpServerRequest, never>(services)(
+    Effect.interruptible(
+      Effect.gen(function* () {
+        const { source } = yield* HttpServerRequest.HttpServerRequest;
+        // unchecked-cast: the web handler puts the request it was given here, of which `source: object` says nothing
+        return HttpServerResponse.raw(yield* handler(source as Request));
+      }),
+    ),
+  );
+}

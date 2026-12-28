@@ -8,6 +8,7 @@
  * aside. The Effect acme publishes some output schemas otherwise than the recording; its answers are compared without
  * the output schemas, which test/catalog.test.ts compares with their differences named.
  */
+import { Effect } from "effect";
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { Schema } from "effect";
@@ -18,6 +19,7 @@ import {
   defineCollection,
   defineOperation,
   fetchHandler,
+  toWebHandler,
   mcpHandler,
   type QueryRegistry,
   renderCliStep,
@@ -55,6 +57,7 @@ import { type AcmeWorld, newWorld, operations as zodOperations } from "./acme.ts
 import { ACME_COLLECTIONS, acmeTool } from "./acme-common.ts";
 import { operations as effectOperations } from "./acme-effect.ts";
 import { acmeSchemas } from "./acme-schemas.ts";
+import { noFile, plain, told } from "./support.ts";
 
 const EXAMPLES = new URL("../../../examples/", import.meta.url);
 
@@ -246,10 +249,12 @@ const answersSubstitution = async (tool: Tool, catalog: Substitution, where: str
   ];
   for (const [documents, selector] of selectors)
     for (const document of documents ?? []) {
-      const answer = await tool.handle("cli", {
-        operation: "schema",
-        arguments: selector(document),
-      });
+      const answer = await Effect.runPromise(
+        tool.handle("cli", {
+          operation: "schema",
+          arguments: selector(document),
+        }),
+      );
       same(
         answer.kind === "envelope" ? answer.envelope["data"] : undefined,
         document,
@@ -296,14 +301,12 @@ const captureIo = () => {
     io: {
       env: {},
       stdinIsTty: false,
-      readStdin: async () => new Uint8Array(),
-      readFile: async (path: string) => {
-        throw new Error(`no file ${path}`);
-      },
-      stdout: (chunk: string | Uint8Array) => {
+      readStdin: Effect.sync(() => new Uint8Array()),
+      readFile: noFile,
+      stdout: told((chunk: string | Uint8Array) => {
         out += typeof chunk === "string" ? chunk : new TextDecoder().decode(chunk);
-      },
-      stderr: () => {},
+      }),
+      stderr: () => Effect.void,
     },
     stdout: () => out,
   };
@@ -405,35 +408,39 @@ for (const [library, view] of [
           const tool = substituted(library, world, session.catalog);
           if (session.catalog !== undefined)
             await answersSubstitution(tool, session.catalog, `${binding}/${name}`);
-          const fetch = fetchHandler(tool, {
-            base: session.base ?? "",
-            challenge: 'Bearer realm="acme"',
-            // the recordings' deployment tags every discovery answer with the surface version
-            cache: { maxAge: 60, etag: () => 'W/"v1"' },
-            open: session.authentication?.open ?? [],
-            authenticate: (request) => {
-              const credential = request.headers.get("authorization");
-              if (credential === null)
-                return { missing: { message: "the request has no credential", reason: "MISSING" } };
-              if (credential === "Bearer used-token")
-                return {
-                  refused: {
-                    message: "the credential was already used",
-                    reason: "REPLAYED",
-                    hint: { text: "obtain a new token and do not resend a used one" },
-                  },
-                };
-              return (session.authentication?.credentials ?? []).includes(credential)
-                ? { caller: "example" }
-                : {
+          const fetch = toWebHandler(
+            fetchHandler(tool, {
+              base: session.base ?? "",
+              challenge: 'Bearer realm="acme"',
+              // the recordings' deployment tags every discovery answer with the surface version
+              cache: { maxAge: 60, etag: () => 'W/"v1"' },
+              open: session.authentication?.open ?? [],
+              authenticate: plain((request) => {
+                const credential = request.headers.get("authorization");
+                if (credential === null)
+                  return {
+                    missing: { message: "the request has no credential", reason: "MISSING" },
+                  };
+                if (credential === "Bearer used-token")
+                  return {
                     refused: {
-                      message: "the credential has expired",
-                      reason: "EXPIRED",
-                      hint: { text: "obtain a new token" },
+                      message: "the credential was already used",
+                      reason: "REPLAYED",
+                      hint: { text: "obtain a new token and do not resend a used one" },
                     },
                   };
-            },
-          });
+                return (session.authentication?.credentials ?? []).includes(credential)
+                  ? { caller: "example" }
+                  : {
+                      refused: {
+                        message: "the credential has expired",
+                        reason: "EXPIRED",
+                        hint: { text: "obtain a new token" },
+                      },
+                    };
+              }),
+            }),
+          );
           // the recordings' deployment keeps a task for a day and asks for a poll every two seconds
           const mcp = mcpHandler(tool, {
             stdio: session.transport === "stdio",
@@ -487,7 +494,9 @@ for (const [library, view] of [
             }
             if (binding === "cli") {
               const capture = captureIo();
-              const exit = await runCli(tool, request["argv"] as ReadonlyArray<string>, capture.io);
+              const exit = await Effect.runPromise(
+                runCli(tool, request["argv"] as ReadonlyArray<string>, capture.io),
+              );
               const lines = capture
                 .stdout()
                 .split("\n")
@@ -553,8 +562,11 @@ for (const [library, view] of [
               }
             } else {
               const notifications: Array<JsonObject> = [];
-              const answer = await mcp.handle(request, (notification) =>
-                notifications.push(notification),
+              const answer = await Effect.runPromise(
+                mcp.handle(
+                  request,
+                  told((notification: JsonObject) => notifications.push(notification)),
+                ),
               );
               const [actual, recorded] = rpcFixed(parsedMcp(answer), parsedMcp(response));
               same(actual, recorded, where, view);

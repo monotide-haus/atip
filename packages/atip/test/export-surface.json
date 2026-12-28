@@ -10,6 +10,7 @@
     "PLAN_DIGEST_PATTERN",
     "STREAM_EVENT_ID_PATTERN",
     "SkillNotFound",
+    "StoreFailure",
     "ToolFailure",
     "UndeclaredFailure",
     "Unverifiable",
@@ -51,6 +52,7 @@
     "shortForms",
     "splitFieldList",
     "stream",
+    "toWebHandler",
     "wireProblems"
   ],
   "./validate": [

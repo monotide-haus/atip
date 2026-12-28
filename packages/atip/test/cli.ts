@@ -9,6 +9,7 @@
  *
  *   atip check --bin packages/atip/test/cli.ts --fixture packages/atip/test/acme.fixture.json --deep
  */
+import { Effect } from "effect";
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -102,16 +103,16 @@ const fileStore = (): IdempotencyStore => {
   const stateOf = (scope: string, row: IdempotencyRow): IdempotencyRow["state"] =>
     row.state === "in-flight" && olderThan(pathOf(scope), IN_FLIGHT_MS) ? "unknown" : row.state;
   /** The row's outcome once it leaves in-flight. */
-  const watch = async (scope: string): Promise<HeldOutcome> => {
+  const watch = Effect.fnUntraced(function* (scope: string): Effect.fn.Return<HeldOutcome> {
     for (;;) {
       const row = read(scope);
       if (row === undefined) return { state: "released" };
       if (row.state === "settled" && row.answer !== undefined)
         return { state: "settled", answer: row.answer };
       if (stateOf(scope, row) === "unknown") return { state: "unknown" };
-      await Bun.sleep(20);
+      yield* Effect.sleep("20 millis");
     }
-  };
+  });
   /** Links a file written whole beside `path` into it: `false` when `path` is there already. */
   const create = (path: string, text: string): boolean => {
     const temporary = `${path}.${process.pid}.tmp`;
@@ -126,25 +127,26 @@ const fileStore = (): IdempotencyStore => {
     }
   };
   return {
-    reserve: async (scope, fingerprint) => {
-      if (
-        create(
-          pathOf(scope),
-          JSON.stringify({ scope, fingerprint, state: "in-flight" } satisfies IdempotencyRow),
+    reserve: (scope, fingerprint) =>
+      Effect.sync(() => {
+        if (
+          create(
+            pathOf(scope),
+            JSON.stringify({ scope, fingerprint, state: "in-flight" } satisfies IdempotencyRow),
+          )
         )
-      )
-        return { kind: "reserved" };
-      const row = read(scope);
-      if (row === undefined)
-        return { kind: "held", fingerprint, outcome: Promise.resolve({ state: "released" }) };
-      return { kind: "held", fingerprint: row.fingerprint, outcome: watch(scope) };
-    },
-    claim: async (scope) => {
+          return { kind: "reserved" };
+        const row = read(scope);
+        if (row === undefined)
+          return { kind: "held", fingerprint, outcome: Effect.succeed({ state: "released" }) };
+        return { kind: "held", fingerprint: row.fingerprint, outcome: watch(scope) };
+      }),
+    claim: Effect.fnUntraced(function* (scope) {
       // one claimer at a time holds the claim lock; under it, an unknown row becomes in-flight again
       const lock = `${pathOf(scope)}.claim`;
       if (olderThan(lock, CLAIM_MS)) rmSync(lock, { force: true });
       if (!create(lock, String(process.pid))) {
-        await Bun.sleep(5);
+        yield* Effect.sleep("5 millis");
         return false;
       }
       try {
@@ -155,16 +157,18 @@ const fileStore = (): IdempotencyStore => {
       } finally {
         unlinkSync(lock);
       }
-    },
-    settle: async (scope, answer) => {
-      const row = read(scope);
-      if (row !== undefined) write({ ...row, state: "settled", answer });
-    },
-    release: async (scope) => rmSync(pathOf(scope), { force: true }),
-    markUnknown: async (scope) => {
-      const row = read(scope);
-      if (row?.state === "in-flight") write({ ...row, state: "unknown" });
-    },
+    }),
+    settle: (scope, answer) =>
+      Effect.sync(() => {
+        const row = read(scope);
+        if (row !== undefined) write({ ...row, state: "settled", answer });
+      }),
+    release: (scope) => Effect.sync(() => rmSync(pathOf(scope), { force: true })),
+    markUnknown: (scope) =>
+      Effect.sync(() => {
+        const row = read(scope);
+        if (row?.state === "in-flight") write({ ...row, state: "unknown" });
+      }),
   };
 };
 
@@ -172,5 +176,5 @@ const fileStore = (): IdempotencyStore => {
 
 const world = load();
 const before = saved(world);
-process.exitCode = await runCli(acme(world, fileStore()), process.argv.slice(2));
+process.exitCode = await Effect.runPromise(runCli(acme(world, fileStore()), process.argv.slice(2)));
 if (saved(world) !== before) writeWhole(WORLD, saved(world));

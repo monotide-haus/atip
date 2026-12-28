@@ -1,4 +1,5 @@
 /** Tool extension members of an error object (ATIP-0004 3.1): what `extensions` of a failure puts in the answer. */
+import { Effect } from "effect";
 import { describe, expect, test } from "bun:test";
 import { defineError, defineOperation, defineTool, report } from "../src/index.ts";
 import { Wire, wireProblems } from "../src/wire/index.ts";
@@ -32,7 +33,9 @@ const answerOf = async (fail: () => ReturnType<typeof Blocked.fail>) => {
       ),
     ],
   });
-  const answer = await tool.handle("http", { operation: "apply", arguments: {} });
+  const answer = await Effect.runPromise(
+    tool.handle("http", { operation: "apply", arguments: {} }),
+  );
   if (answer.kind !== "envelope") throw new Error(`an envelope, not ${answer.kind}`);
   return answer.envelope;
 };

@@ -1,7 +1,7 @@
 /**
  * A validated request run: the handler, or preview and commit with the notes of the plans shown (ATIP-0024 1.1 step 4, ATIP-0041 1).
  */
-import { Effect, Option, Result } from "effect";
+import { Effect, Result } from "effect";
 import { type Catalog, type CatalogOperation, definitionOf, operationOf } from "../catalog.ts";
 import {
   type AnswerEnvelope,
@@ -22,8 +22,9 @@ import {
   singleHandlerOf,
 } from "../operation.ts";
 import { planDigest, sha256Hex } from "../plan.ts";
+import type { PlanStore } from "../plan-memory.ts";
 import { answerOf, type Outcome, refusal } from "./answer.ts";
-import { CurrentHost, PlanNotes, type StoreFailure } from "./services.ts";
+import { asked, CurrentHost, type StoreBroke } from "./services.ts";
 import { reportDefect, run } from "./user-code.ts";
 
 /**
@@ -47,7 +48,7 @@ const withoutCommit = (echo: JsonObject): JsonObject =>
 
 /** The note of the plan shown to the party of a request: where it is kept and under which key. */
 interface Note {
-  readonly notes: PlanNotes["Service"];
+  readonly notes: PlanStore<unknown>;
   readonly key: string;
 }
 
@@ -61,15 +62,12 @@ const noteOf = Effect.fnUntraced(function* (
   id: string,
   validated: Validated,
   context: OperationContext<unknown>,
-): Effect.fn.Return<Note | undefined> {
+): Effect.fn.Return<Note | undefined, never, unknown> {
   const declaration = operationOf(core.catalog, id);
   if (declaration.document.planMemory === undefined) return undefined;
   const { plans, session } = yield* CurrentHost;
   if (session === undefined || session === "") return undefined;
-  const notes =
-    plans === undefined
-      ? Option.getOrUndefined(yield* Effect.serviceOption(PlanNotes))
-      : PlanNotes.over(plans);
+  const notes = plans ?? core.plans;
   if (notes === undefined) return undefined;
   const scope = JSON.stringify([
     catalog.tool,
@@ -93,12 +91,12 @@ const remembered = Effect.fnUntraced(function* (
   cursor: unknown,
   envelope: SuccessEnvelope,
   hidden: boolean,
-): Effect.fn.Return<SuccessEnvelope> {
-  const held = yield* (
+): Effect.fn.Return<SuccessEnvelope, never, unknown> {
+  const held = yield* asked(NOTE_NOT_READ, () =>
     cursor === undefined
       ? Effect.as(note.notes.write(note.key, digest), digest)
-      : note.notes.read(note.key)
-  ).pipe(Effect.catchTag("StoreFailure", ({ cause }) => Effect.as(reportDefect(cause), undefined)));
+      : note.notes.read(note.key),
+  ).pipe(Effect.catchTag("StoreBroke", ({ cause }) => Effect.as(reportDefect(cause), undefined)));
   if (held !== digest) return envelope;
   const { data, meta } = envelope;
   // a preview's first step is its commit step (ATIP-0041 1.1)
@@ -115,14 +113,20 @@ const remembered = Effect.fnUntraced(function* (
 /** What an `INTERNAL` answer says when the store of notes failed before this request ran anything. */
 const NOTE_NOT_READ = "the shown plan could not be looked up; this request started nothing";
 
-/** Runs a validated request: preview and commit, the handler (ATIP-0024 1.1 step 4). */
+/**
+ * Runs a validated request: preview and commit, the handler (ATIP-0024 1.1 step 4). A caller that leaves interrupts it
+ * until the code that makes the effect is entered, which then runs to its end.
+ */
 export const execute = Effect.fnUntraced(function* (
   core: Core,
   catalog: Catalog,
   operation: CatalogOperation,
   validated: Validated,
   context: OperationContext<unknown>,
-): Effect.fn.Return<Ran> {
+): Effect.fn.Return<Ran, never, unknown> {
+  const { interruptible, planDigestHidden } = yield* CurrentHost;
+  // for a caller that left already, nothing starts
+  yield* interruptible(Effect.void);
   const definition = definitionOf(operation);
   const id: string = definition.spec.operation;
   const { values } = validated;
@@ -135,7 +139,12 @@ export const execute = Effect.fnUntraced(function* (
   if (definition.spec.effect !== "destructive") {
     const handler = singleHandlerOf(definition);
     return ran(
-      yield* run(core, context, () => handler({ call: context, input: values })),
+      yield* run(
+        core,
+        context,
+        () => handler({ call: context, input: values }),
+        definition.spec.effect === "write",
+      ),
       "unknown",
     );
   }
@@ -146,8 +155,7 @@ export const execute = Effect.fnUntraced(function* (
   const commit = values["commit"] === true;
   const given = isString(values["planDigest"]) ? values["planDigest"] : undefined;
   // the party is not shown a digest, unless it sent one all the same (ATIP-0041 1.7)
-  const hidden =
-    (yield* CurrentHost).planDigestHidden === true && operation.document.planMemory !== undefined;
+  const hidden = planDigestHidden === true && operation.document.planMemory !== undefined;
   const unnamed = hidden && given === undefined;
   /** A refusal of the commit that leads to a new preview. */
   const again = (
@@ -177,8 +185,8 @@ export const execute = Effect.fnUntraced(function* (
         : "commit without planDigest needs a preview that was shown to you",
     );
   /** The answer when the store of notes failed: nothing was started. */
-  const unread = (failure: StoreFailure) =>
-    Effect.map(storeFailure(core, operation, failure, NOTE_NOT_READ), (envelope): Ran => ({
+  const unread = (broke: StoreBroke) =>
+    Effect.map(storeFailure(core, operation, broke), (envelope): Ran => ({
       envelope,
       finish: "release",
     }));
@@ -188,7 +196,7 @@ export const execute = Effect.fnUntraced(function* (
   if (commit && given === undefined) {
     if (note === undefined) return nothingShown();
     // failure-policy: a store that cannot be read is answered below as `unread`, its cause reported
-    const read = yield* Effect.result(note.notes.read(note.key));
+    const read = yield* Effect.result(asked(NOTE_NOT_READ, () => note.notes.read(note.key)));
     if (Result.isFailure(read)) return yield* unread(read.failure);
     shown = read.success;
     if (shown === undefined) return nothingShown();
@@ -237,12 +245,15 @@ export const execute = Effect.fnUntraced(function* (
   if (note !== undefined) {
     // the note is taken as the work begins, in one step, so that two commits cannot use one preview
     // failure-policy: a store that cannot give the note up is answered below as `unread`, its cause reported
-    const taken = yield* Effect.result(note.notes.take(note.key));
+    const taken = yield* Effect.result(asked(NOTE_NOT_READ, () => note.notes.take(note.key)));
     if (Result.isFailure(taken)) return yield* unread(taken.failure);
     if (given === undefined && taken.success !== digest) return nothingShown();
   }
-  const committed = yield* run(core, context, () =>
-    halves.commit({ call: context, input: values, plan }),
+  const committed = yield* run(
+    core,
+    context,
+    () => halves.commit({ call: context, input: values, plan }),
+    true,
   );
   if (committed.kind === "failure") return ran(committed, "unknown");
   return ran({ kind: "data", value: committedReport(plan.data, committed.value) }, "unknown");
@@ -262,13 +273,12 @@ export const committedReport = (planned: unknown, value: unknown): Answer<unknow
   );
 };
 
-/** The answer when a store failed: what it threw may quote a query and goes to the `defect` hook alone. */
+/** The answer when a store gave none: its cause may quote a query and goes to the `defect` hook alone. */
 export const storeFailure = Effect.fnUntraced(function* (
   core: Core,
   operation: CatalogOperation,
-  { cause }: StoreFailure,
-  message: string,
-): Effect.fn.Return<FailureEnvelope> {
+  { cause, message }: StoreBroke,
+): Effect.fn.Return<FailureEnvelope, never, unknown> {
   yield* reportDefect(cause);
   const id = operation.document.operation;
   const failure = failureOf("INTERNAL", { message });

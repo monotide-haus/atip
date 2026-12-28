@@ -59,21 +59,17 @@ packs:
     version: 34.2.2
     config:
       scopes:
-        # Not the default `apps/*`, which a library does not have: these are where a Promise the package hands out, or
-        # one of its stores, runs an Effect.
+        # Not the default `apps/*`, which a library does not have: these are where the package runs an Effect for a
+        # caller that has no runtime, or reads the process.
         entry:
-          # `runCli` answers a Promise, and the CLI reads the process's environment and stdin
+          # `processIo` is the process's environment and stdin
           - packages/atip/src/cli.ts
-          # `mcpHandler` answers Promises to the transport
-          - packages/atip/src/mcp.ts
-          # `defineTool` builds its layers once and runs every call as a Promise
-          - packages/atip/src/tool.ts
-          # `generate` answers a Promise
+          # `toWebHandler` answers a Promise to a host without a runtime
+          - packages/atip/src/http.ts
+          # the command `atip-client`
+          - packages/atip/src/generate/cli.ts
+          # `readCatalog` answers a Promise
           - packages/atip/src/generate/index.ts
-          # the plan memory and idempotency key stores a tool is given are Promise interfaces
-          - packages/atip/src/plan-files.ts
-          - packages/atip/src/plan-memory.ts
-          - packages/atip/src/core/memory-keys.ts
         # Not the default `packages/adapters/src`: no folder of this library holds adapters only, so the default names
         # no file.
         portImplementations: []

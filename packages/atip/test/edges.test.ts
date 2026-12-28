@@ -17,6 +17,7 @@ import {
   defineOperation,
   defineTool,
   fetchHandler,
+  toWebHandler,
   type JsonObject,
   renderHttpStep,
   report,
@@ -24,16 +25,19 @@ import {
 } from "../src/index.ts";
 import { reserved, sharedArgument } from "../src/zod.ts";
 import { acme } from "./acme.ts";
+import { noFile, plain, told } from "./support.ts";
 
 const errorOf = (answer: { kind: string; envelope?: JsonObject }) =>
   answer.kind === "envelope" ? answer.envelope?.["error"] : undefined;
 
 describe("include options are checked as the Include schema says (ATIP-0032 2 and 3)", () => {
   const list = (include: unknown) =>
-    acme().handle("http", {
-      operation: "members.list",
-      arguments: { team: "core", include: include as JsonObject },
-    });
+    Effect.runPromise(
+      acme().handle("http", {
+        operation: "members.list",
+        arguments: { team: "core", include: include as JsonObject },
+      }),
+    );
 
   test("a limit that is no integer from 1 to the relation's maxLimit is INVALID_VALUE at its pointer", async () => {
     for (const limit of [0, -5, 1.5, "5", null, 21])
@@ -61,10 +65,12 @@ describe("include options are checked as the Include schema says (ATIP-0032 2 an
 
 describe("a where nested as deep as input.maxBytes allows is refused, not a crash (ATIP-0031 4)", () => {
   const list = (text: string) =>
-    acme().handle(
-      "http",
-      { operation: "members.list", arguments: JSON.parse(text) as JsonObject },
-      { bytes: text.length },
+    Effect.runPromise(
+      acme().handle(
+        "http",
+        { operation: "members.list", arguments: JSON.parse(text) as JsonObject },
+        { bytes: text.length },
+      ),
     );
 
   test("5000 nested $not are TOO_COMPLEX", async () => {
@@ -200,7 +206,7 @@ const notesTool = (
 };
 
 describe("a client-chosen id on create and on a collection action is a body argument (ATIP-0018 1.5)", () => {
-  const http = fetchHandler(notesTool(), { base: "/api" });
+  const http = toWebHandler(fetchHandler(notesTool(), { base: "/api" }));
   const send = (method: string, path: string, body: JsonObject) =>
     http(
       new Request(`https://notes.example/api/v1/${path}`, {
@@ -257,7 +263,7 @@ describe("a client-chosen id on create and on a collection action is a body argu
 });
 
 describe("paths are taken as the Request holds them (ATIP-0037 1.3)", () => {
-  const http = fetchHandler(acme(), { base: "/api" });
+  const http = toWebHandler(fetchHandler(acme(), { base: "/api" }));
   const get = (path: string) => http(new Request(`https://acme.example/api/v1/${path}`));
 
   test("an encoded slash is decoded once into the id and refused there", async () => {
@@ -349,7 +355,7 @@ describe("a dry run of an operation that accepts work accepts none: 200, not 202
     ],
   });
   const post = (body: JsonObject) =>
-    fetchHandler(jobs)(
+    toWebHandler(fetchHandler(jobs))(
       new Request("https://jobs.example/v1/jobs", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -444,7 +450,7 @@ describe("a monitor requires no argument but id (ATIP-0044 1.1)", () => {
 });
 
 describe("a body is what the request holds, not what its headers say (ATIP-0037 3.3, ATIP-0038 2)", () => {
-  const http = fetchHandler(acme(), { base: "/api" });
+  const http = toWebHandler(fetchHandler(acme(), { base: "/api" }));
   const empty = () => new ReadableStream<Uint8Array>({ start: (controller) => controller.close() });
   const request = (
     method: string,
@@ -490,21 +496,17 @@ describe("CLI --sort splits as --fields does (ATIP-0031 5, ATIP-0029 1)", () => 
   test("a comma inside a bracketed key stays in its path", async () => {
     const seen: { sort?: unknown } = {};
     let stdout = "";
-    const exit = await runCli(
-      notesTool(seen),
-      ["notes", "list", '--sort=-attributes["a,b"],title', "--json"],
-      {
+    const exit = await Effect.runPromise(
+      runCli(notesTool(seen), ["notes", "list", '--sort=-attributes["a,b"],title', "--json"], {
         env: {},
         stdinIsTty: true,
-        readStdin: async () => new Uint8Array(),
-        readFile: async () => {
-          throw new Error("no file");
-        },
-        stdout: (chunk) => {
+        readStdin: Effect.sync(() => new Uint8Array()),
+        readFile: noFile,
+        stdout: told((chunk) => {
           stdout += typeof chunk === "string" ? chunk : new TextDecoder().decode(chunk);
-        },
-        stderr: () => {},
-      },
+        }),
+        stderr: () => Effect.void,
+      }),
     );
     expect({ exit, stdout: stdout.slice(0, 200) }).toMatchObject({ exit: 0 });
     expect(seen.sort).toEqual(['-attributes["a,b"]', "title"]);
@@ -513,10 +515,14 @@ describe("CLI --sort splits as --fields does (ATIP-0031 5, ATIP-0029 1)", () => 
 
 describe("a cursor is bound to the caller and the context it was issued for (ATIP-0028 1.2)", () => {
   const environment = { account: "main" };
-  const http = fetchHandler(notesTool({}, environment), {
-    base: "/api",
-    authenticate: (request) => ({ caller: request.headers.get("authorization") ?? "anonymous" }),
-  });
+  const http = toWebHandler(
+    fetchHandler(notesTool({}, environment), {
+      base: "/api",
+      authenticate: plain((request) => ({
+        caller: request.headers.get("authorization") ?? "anonymous",
+      })),
+    }),
+  );
   const list = async (caller: string, cursor?: string) => {
     const query = cursor === undefined ? "" : `?cursor=${cursor}`;
     const response = await http(
@@ -598,7 +604,9 @@ describe("a document that breaks two validation classes is answered by the first
       const document = JSON.parse(readFileSync(new URL(name, INVALID), "utf8")) as JsonObject;
       for (const binding of ["cli", "http", "mcp"] as const)
         expect(
-          errorOf(await acme().handle(binding, { operation, arguments: document })),
+          errorOf(
+            await Effect.runPromise(acme().handle(binding, { operation, arguments: document })),
+          ),
           `${name} on ${binding}`,
         ).toMatchObject(expected[name] as JsonObject);
     }
@@ -608,10 +616,12 @@ describe("a document that breaks two validation classes is answered by the first
 describe("every violation of the class that fails is in details, the first one on top (ATIP-0002 1.1)", () => {
   const refusal = async (document: JsonObject) =>
     errorOf(
-      await acme().handle("mcp", {
-        operation: "members.list",
-        arguments: { team: "core", ...document },
-      }),
+      await Effect.runPromise(
+        acme().handle("mcp", {
+          operation: "members.list",
+          arguments: { team: "core", ...document },
+        }),
+      ),
     ) as JsonObject & { readonly details?: ReadonlyArray<JsonObject> };
   const listed = (error: { readonly details?: ReadonlyArray<JsonObject> }) =>
     error.details?.map(({ code, reason, field, suggestions }) => ({
@@ -690,7 +700,11 @@ describe("every violation of the class that fails is in details, the first one o
 
   test("a missing argument lists every declared one, alone or beside another problem", async () => {
     const missing = async (document: JsonObject) =>
-      errorOf(await acme().handle("http", { operation: "members.list", arguments: document }));
+      errorOf(
+        await Effect.runPromise(
+          acme().handle("http", { operation: "members.list", arguments: document }),
+        ),
+      );
     const declared = acme().catalog("http").operations.get("members.list")?.arguments;
     const expected = declared?.map((argument) => argument.name) as ReadonlyArray<string>;
     for (const document of [{}, { bogus: 1 }])
@@ -750,10 +764,12 @@ describe("the package's own search ranking (ATIP-0026 1.1: the ranking is the to
     ],
   });
   const search = async (query: string) => {
-    const answered = await tool.handle("cli", {
-      operation: "schema",
-      arguments: { search: query },
-    });
+    const answered = await Effect.runPromise(
+      tool.handle("cli", {
+        operation: "schema",
+        arguments: { search: query },
+      }),
+    );
     const data = (answered.kind === "envelope" ? answered.envelope["data"] : {}) as {
       operations: ReadonlyArray<JsonObject>;
     };
@@ -795,10 +811,12 @@ describe("the package's own search ranking (ATIP-0026 1.1: the ranking is the to
       ],
     });
     const found = async (query: string) => {
-      const answered = await tool.handle("cli", {
-        operation: "schema",
-        arguments: { search: query },
-      });
+      const answered = await Effect.runPromise(
+        tool.handle("cli", {
+          operation: "schema",
+          arguments: { search: query },
+        }),
+      );
       const data = (answered.kind === "envelope" ? answered.envelope["data"] : {}) as JsonObject;
       return (data["operations"] as ReadonlyArray<JsonObject>).map((entry) => entry["operation"]);
     };
@@ -849,7 +867,9 @@ describe("the MCP answer to `schema` without arguments leaves out the operations
     binding: "cli" | "http" | "mcp",
     args: JsonObject = {},
   ) => {
-    const answered = await of.handle(binding, { operation: "schema", arguments: args });
+    const answered = await Effect.runPromise(
+      of.handle(binding, { operation: "schema", arguments: args }),
+    );
     if (answered.kind !== "envelope") throw new Error(answered.kind);
     const data = answered.envelope["data"] as {
       operations: ReadonlyArray<JsonObject>;
@@ -943,7 +963,9 @@ describe("the id of an operation on one item is required, whoever declares it (A
 describe("an operation that takes no arguments refuses an unknown one without an empty expected (ATIP-0002 2)", () => {
   test("the error carries no expected, which the envelope schema requires non-empty", async () => {
     const error = errorOf(
-      await acme().handle("cli", { operation: "quota.get", arguments: { bogusXyz: 1 } }),
+      await Effect.runPromise(
+        acme().handle("cli", { operation: "quota.get", arguments: { bogusXyz: 1 } }),
+      ),
     );
     expect(error).toMatchObject({ code: "INPUT_INVALID", reason: "UNKNOWN_ARGUMENT" });
     expect(error).not.toHaveProperty("expected");

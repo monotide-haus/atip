@@ -61,6 +61,9 @@ export type Builtin = (typeof builtin)[keyof typeof builtin];
 const isBuiltin = (entry: unknown): entry is Builtin =>
   isJsonObject(entry) && typeof entry["builtin"] === "string";
 
+/** An entry of a tool's `operations`: one of its own, whose code needs the services `R`, or the place of a builtin. */
+export type OperationEntry<R = never> = AnyOperation<R> | Exclude<Builtin, typeof builtin.skills>;
+
 /** What `defineTool` takes. */
 export interface ToolSpec {
   /** The tool name (ATIP-0001 1.5, `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`). */
@@ -72,7 +75,7 @@ export interface ToolSpec {
   /** The collections in catalog order, each parent before its children; `builtin.skills` places the guide collection. */
   readonly collections?: ReadonlyArray<Collection | typeof builtin.skills>;
   /** The operations in catalog order; `builtin.schema`, `builtin.skillsList` and `builtin.skillsGet` place the package's own. */
-  readonly operations: ReadonlyArray<AnyOperation | Exclude<Builtin, typeof builtin.skills>>;
+  readonly operations: ReadonlyArray<OperationEntry<unknown>>;
   /** Codes besides the operations' own: a core code here gives it the tool's own wording. */
   readonly errors?: ReadonlyArray<AnyDefinedError>;
   readonly warnings?: ReadonlyArray<DefinedWarning>;
@@ -94,7 +97,7 @@ export interface CatalogOperation {
   /** The full argument set (ATIP-0022 7): own, shared and reserved ones, `fields` when implied. */
   readonly arguments: ReadonlyArray<AnyArgument>;
   /** The defined operation; absent for `schema`, `skills.list` and `skills.get`. */
-  readonly definition?: AnyOperation;
+  readonly definition?: AnyOperation<unknown>;
   /** The query registry of its collection and how its relations resolve. */
   readonly scope?: QueryScope;
   /** The `schemaVersion` of its answers where no output says it: the declared minor, for `schema` (ATIP-0022 1.1). */
@@ -186,7 +189,9 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
         throw new Error(
           `collection ${collection.collection}: relation ${relation.name} names the undeclared collection ${relation.collection} (ATIP-0032 2)`,
         );
-  const defined = spec.operations.filter((entry): entry is AnyOperation => !isBuiltin(entry));
+  const defined = spec.operations.filter(
+    (entry): entry is AnyOperation<unknown> => !isBuiltin(entry),
+  );
   // shared arguments, in the order of their first use
   const shared = new Map<string, ArgumentDocument>();
   for (const definition of defined)
@@ -369,7 +374,7 @@ export const operationOf = (catalog: Catalog, id: string): CatalogOperation => {
 };
 
 /** The definition of a tool's own operation; throws for one of the package's builtins, which has none. */
-export const definitionOf = (operation: CatalogOperation): AnyOperation => {
+export const definitionOf = (operation: CatalogOperation): AnyOperation<unknown> => {
   const definition = operation.definition;
   if (definition === undefined)
     throw new Error(`${operation.document.operation} is the package's own and has no definition`);

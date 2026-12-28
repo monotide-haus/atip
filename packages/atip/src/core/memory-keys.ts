@@ -25,30 +25,30 @@ export const memoryIdempotencyStore = (): IdempotencyStore => {
   };
   // each method is one step on the one thread, so it is atomic
   return {
-    reserve: (scope, fingerprint) => {
-      const found = kept.get(scope);
-      if (found !== undefined)
-        return Promise.resolve({
-          kind: "held",
-          fingerprint: found.row.fingerprint,
-          outcome: Effect.runPromise(Deferred.await(found.outcome)),
-        });
-      fly({ scope, fingerprint, state: "in-flight" });
-      return Promise.resolve({ kind: "reserved" });
-    },
-    claim: (scope) => {
-      const row = kept.get(scope)?.row;
-      if (row?.state !== "unknown") return Promise.resolve(false);
-      fly(row);
-      return Promise.resolve(true);
-    },
-    settle: (scope, answer) => Promise.resolve(finish(scope, { state: "settled", answer })),
-    release: (scope) => Promise.resolve(finish(scope, { state: "released" })),
+    reserve: (scope, fingerprint) =>
+      Effect.sync(() => {
+        const found = kept.get(scope);
+        if (found !== undefined)
+          return {
+            kind: "held",
+            fingerprint: found.row.fingerprint,
+            outcome: Deferred.await(found.outcome),
+          };
+        fly({ scope, fingerprint, state: "in-flight" });
+        return { kind: "reserved" };
+      }),
+    claim: (scope) =>
+      Effect.sync(() => {
+        const row = kept.get(scope)?.row;
+        if (row?.state !== "unknown") return false;
+        fly(row);
+        return true;
+      }),
+    settle: (scope, answer) => Effect.sync(() => finish(scope, { state: "settled", answer })),
+    release: (scope) => Effect.sync(() => finish(scope, { state: "released" })),
     markUnknown: (scope) =>
-      Promise.resolve(
-        kept.get(scope)?.row.state === "in-flight"
-          ? finish(scope, { state: "unknown" })
-          : undefined,
-      ),
+      Effect.sync(() => {
+        if (kept.get(scope)?.row.state === "in-flight") finish(scope, { state: "unknown" });
+      }),
   };
 };

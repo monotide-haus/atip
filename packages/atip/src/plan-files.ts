@@ -3,6 +3,7 @@ import * as NodeFileSystem from "@effect/platform-node-shared/NodeFileSystem";
 import * as NodePath from "@effect/platform-node-shared/NodePath";
 import { Data, Effect, FileSystem, Layer, Option, Path } from "effect";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import { StoreFailure } from "./core.ts";
 import type { PlanStore } from "./plan-memory.ts";
 
 /** A `directory` under `.git/`: what follows `.git` in it. */
@@ -84,17 +85,19 @@ const take = Effect.fn("atip.plans.take")(function* (directory: string, key: str
 /** The file system and paths of the Node or Bun process. */
 const platform = Layer.merge(NodeFileSystem.layer, NodePath.layer);
 
-const run = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem | Path.Path>): Promise<A> =>
-  Effect.runPromise(Effect.provide(effect, platform));
+const onDisk = <A, E>(
+  effect: Effect.Effect<A, E, FileSystem.FileSystem | Path.Path>,
+): Effect.Effect<A, StoreFailure> =>
+  Effect.provide(effect, platform).pipe(Effect.mapError((cause) => new StoreFailure({ cause })));
 
 /**
  * The notes under `directory`, readable by their owner alone. A note is written beside its file and renamed over it, and
  * taken by renaming it away, so that processes that share the directory see a whole note or none. A directory that cannot
- * hold notes remembers nothing: `read` and `take` find none, so a commit with its digest still runs, and `write` throws,
+ * hold notes remembers nothing: `read` and `take` find none, so a commit with its digest still runs, and `write` fails,
  * so the commit step keeps the digest.
  */
 export const filePlanStore = (directory: string): PlanStore => ({
-  read: (key) => run(read(directory, key)),
-  write: (key, digest) => run(write(directory, key, digest)),
-  take: (key) => run(take(directory, key)),
+  read: (key) => onDisk(read(directory, key)),
+  write: (key, digest) => onDisk(write(directory, key, digest)),
+  take: (key) => onDisk(take(directory, key)),
 });

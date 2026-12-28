@@ -1,7 +1,7 @@
 /**
  * The code a tool brings, run for one request: its handlers, its `context` and `resolve`, its `authorize`; and what is told of a defect in it.
  */
-import { Cause, Console, Effect, Exit, Fiber, Option } from "effect";
+import { Cause, Console, Data, Effect, Exit, Fiber, Option } from "effect";
 import { type CatalogOperation, operationOf } from "../catalog.ts";
 import { impliedCodes } from "../catalog/declared.ts";
 import { ToolFailure, UndeclaredFailure } from "../codes.ts";
@@ -9,34 +9,28 @@ import { type AuthorizeRequest, type Core, failureOf, type Validated } from "../
 import { isJson, isJsonObject, type Json, type JsonObject } from "../json.ts";
 import type { AnyOperation, ContextRequest } from "../operation.ts";
 import type { Outcome } from "./answer.ts";
-import { Authorizer, CurrentHost } from "./services.ts";
-
-/**
- * What an `INTERNAL` answer says of a defect: no thrown text, no stack and nothing of an undeclared failure, which may
- * hold a host name, a credential or a query. These go to `RequestContext.defect` only.
- */
-export const DEFECT_MESSAGE = "an unexpected defect";
+import { CurrentHost, DEFECT_MESSAGE, hooked } from "./services.ts";
 
 /** Reports a defect to the binding that asked for them; what the binding does with it never reaches the request. */
-export const reportDefect = (error: unknown): Effect.Effect<void> =>
+export const reportDefect = (error: unknown): Effect.Effect<void, never, unknown> =>
   Effect.flatMap(CurrentHost, ({ defect }) =>
     defect === undefined
       ? Effect.void
-      : // failure-policy: a throw of the `defect` hook is dropped, as `RequestContext.defect` says
-        Effect.catch(
-          Effect.try(() => defect(error)),
+      : // failure-policy: a defect of the `defect` hook is dropped, as `RequestContext.defect` says
+        Effect.catchDefect(
+          Effect.suspend(() => defect(error)),
           () => Effect.void,
         ),
   );
 
 /** An undeclared failure is logged once: by the request's `defect` hook, or else as one line on `console.error`. */
-const reportUndeclared = (failure: UndeclaredFailure): Effect.Effect<void> =>
+const reportUndeclared = (failure: UndeclaredFailure): Effect.Effect<void, never, unknown> =>
   Effect.flatMap(CurrentHost, ({ defect }) =>
     defect === undefined
       ? Console.error(failure.message)
       : // failure-policy: where the hook did not take it, the line does
-        Effect.catch(
-          Effect.try(() => defect(failure)),
+        Effect.catchDefect(
+          Effect.suspend(() => defect(failure)),
           () => Console.error(failure.message),
         ),
   );
@@ -60,22 +54,28 @@ const declared = (core: Core, id: string, code: string): boolean => {
  * one while the effect runs. A failure of a code the operation may not answer becomes the same `INTERNAL` as a throw.
  *
  * The code has a fiber of its own: what it forks ends with it, and one that interrupts itself, or is interrupted by what
- * it started, ends this run alone. The request waits for that end either way, and so for what its key is left as.
+ * it started, ends this run alone. The request waits for that end either way, and so for what its key is left as. A
+ * caller that leaves interrupts the code, but not code that makes an effect (`toItsEnd`), whose outcome nobody could
+ * then tell.
  */
 export const run = Effect.fnUntraced(function* <D>(
   core: Core,
   from: ContextRequest,
-  code: () => Effect.Effect<D, unknown>,
-): Effect.fn.Return<Outcome<D>> {
+  code: () => Effect.Effect<D, unknown, unknown>,
+  toItsEnd = false,
+): Effect.fn.Return<Outcome<D>, never, unknown> {
+  const { interruptible, requestId } = yield* CurrentHost;
   const fiber = yield* Effect.forkChild(Effect.suspend(code), { startImmediately: true });
-  const exit = yield* Fiber.await(fiber);
+  const ended = Fiber.await(fiber);
+  const exit = yield* toItsEnd
+    ? ended
+    : Effect.onInterrupt(interruptible(ended), () => Fiber.interrupt(fiber));
   if (Exit.isSuccess(exit)) return { kind: "data", value: exit.value };
   const error = Cause.findErrorOption(exit.cause);
   if (Option.isSome(error) && error.value instanceof ToolFailure) {
     const failure: ToolFailure = error.value;
     if (declared(core, from.operation, failure.code))
       return { kind: "failure", failure, defect: false };
-    const { requestId } = yield* CurrentHost;
     yield* reportUndeclared(new UndeclaredFailure(from.operation, failure, requestId));
   } else yield* reportDefect(Cause.squash(exit.cause));
   return {
@@ -103,41 +103,70 @@ const frozenCopy = <T>(value: T): T =>
   // unchecked-cast: a deep copy has the members of what it copies, which no signature of `copyOf` can say
   copyOf(value) as T;
 
-/** What an answer of `authorize` makes of the request: `undefined` proceeds, a failure of a code in the registry refuses. */
-const judged = (core: Core, answer: unknown): ToolFailure | undefined => {
-  if (answer === undefined) return undefined;
-  if (!(answer instanceof ToolFailure))
-    return failureOf("INTERNAL", { message: "authorize answered neither undefined nor a failure" });
-  if (!core.registry.has(answer.code))
-    return failureOf("INTERNAL", {
-      message: `authorize answered ${answer.code}, which is in no registry`,
-    });
-  return answer;
-};
+/** `authorize` gave no answer in the time it has. */
+class AuthorizeTimeout extends Data.TaggedError("AuthorizeTimeout")<{ readonly timeout: number }> {
+  override get message(): string {
+    return `authorize gave no answer within ${this.timeout} ms`;
+  }
+}
+
+/** The failure of a request whose `authorize` broke: the `defect` hook is told why, the caller only `message`. */
+const unauthorized = (error: unknown, message: string) =>
+  Effect.as(reportDefect(error), failureOf("INTERNAL", { message }));
 
 /** The builtins `authorize` is asked about only when the tool asks for them. */
 const DISCOVERY: ReadonlyArray<string> = ["schema", "skills.list", "skills.get"];
 
 /**
  * The failure that stops a request before any code of its operation runs, or `undefined` when `authorize` let it proceed
- * or is not asked. Only an answer of `undefined` proceeds: a failure of a code in the registry refuses with that code; a
- * throw, a timeout, a failure of a code in no registry and any other answer refuse with `INTERNAL`.
+ * or is not asked. Only a success without a value proceeds: a failure of a code in the registry refuses with that code; a
+ * defect, a timeout, a failure of a code in no registry and any other answer refuse with `INTERNAL`.
  */
 export const authorizeFailure = Effect.fnUntraced(function* (
   core: Core,
   request: AuthorizeRequest,
-): Effect.fn.Return<ToolFailure | undefined> {
-  const authorizer = Option.getOrUndefined(yield* Effect.serviceOption(Authorizer));
-  if (authorizer === undefined || (!authorizer.discovery && DISCOVERY.includes(request.operation)))
+): Effect.fn.Return<ToolFailure | undefined, never, unknown> {
+  const { authorization } = core;
+  if (
+    authorization === undefined ||
+    (!authorization.discovery && DISCOVERY.includes(request.operation))
+  )
     return undefined;
-  return yield* authorizer.check(frozenCopy(request)).pipe(
-    Effect.map((answer) => judged(core, answer)),
-    Effect.catchTags({
-      AuthorizeThrew: ({ cause }) =>
-        Effect.as(reportDefect(cause), failureOf("INTERNAL", { message: DEFECT_MESSAGE })),
-      AuthorizeTimeout: (error) =>
-        Effect.as(reportDefect(error), failureOf("INTERNAL", { message: error.message })),
+  const { check, timeout } = authorization;
+  const { interruptible } = yield* CurrentHost;
+  const asking = () => check(frozenCopy(request));
+  const answer: Effect.Effect<unknown, unknown, unknown> = hooked(
+    interruptible,
+    timeout === undefined
+      ? asking
+      : () =>
+          Effect.timeoutOrElse(Effect.suspend(asking), {
+            duration: timeout,
+            orElse: () => Effect.fail(new AuthorizeTimeout({ timeout })),
+          }),
+  );
+  return yield* answer.pipe(
+    Effect.map((value) =>
+      // what a hook written without types answers: a refusal it returned must not let the request proceed
+      value === undefined
+        ? undefined
+        : failureOf("INTERNAL", { message: "authorize answered neither undefined nor a failure" }),
+    ),
+    // failure-policy: what `authorize` fails with is the refusal itself, answered as the tool's failure
+    Effect.catch((error) => {
+      if (error instanceof AuthorizeTimeout) return unauthorized(error, error.message);
+      if (!(error instanceof ToolFailure)) return unauthorized(error, DEFECT_MESSAGE);
+      const failure: ToolFailure = error;
+      return Effect.succeed(
+        core.registry.has(failure.code)
+          ? failure
+          : failureOf("INTERNAL", {
+              message: `authorize answered ${failure.code}, which is in no registry`,
+            }),
+      );
     }),
+    // failure-policy: a defect of `authorize` goes to the `defect` hook, and refuses the request with `INTERNAL`
+    Effect.catchDefect((defect) => unauthorized(defect, DEFECT_MESSAGE)),
   );
 });
 
@@ -147,10 +176,10 @@ export const authorizeFailure = Effect.fnUntraced(function* (
  */
 export const resolveContext = Effect.fnUntraced(function* (
   core: Core,
-  definition: AnyOperation,
+  definition: AnyOperation<unknown>,
   validated: Validated,
   request: ContextRequest,
-): Effect.fn.Return<JsonObject | ToolFailure | undefined> {
+): Effect.fn.Return<JsonObject | ToolFailure | undefined, never, unknown> {
   const resolver = definition.spec.context;
   if (resolver === undefined) return undefined;
   const outcome = yield* run(core, request, () =>
@@ -174,7 +203,7 @@ export const resolveArguments = Effect.fnUntraced(function* (
   operation: CatalogOperation,
   validated: Validated,
   request: ContextRequest,
-): Effect.fn.Return<Validated | ToolFailure> {
+): Effect.fn.Return<Validated | ToolFailure, never, unknown> {
   const resolve = operation.definition?.spec.resolve;
   if (resolve === undefined) return validated;
   const outcome = yield* run(core, request, () =>

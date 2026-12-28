@@ -11,6 +11,7 @@ import {
   defineOperation,
   defineTool,
   fetchHandler,
+  toWebHandler,
   type JsonObject,
   mcpHandler,
   memoryIdempotencyStore,
@@ -20,6 +21,7 @@ import {
 } from "../src/index.ts";
 import { jsonArgument, reserved } from "../src/zod.ts";
 import { acme } from "./acme.ts";
+import { noFile, told } from "./support.ts";
 
 const SENTINEL = "s3cr3t-Zq9!Xk";
 /** A plan digest the caller sends: well formed, so only the staleness refuses it. */
@@ -38,20 +40,20 @@ const expectNoEcho = (text: string, keyed = false) => {
 
 const cli = async (argv: ReadonlyArray<string>) => {
   let out = "";
-  const exit = await runCli(acme(), argv, {
-    env: {},
-    stdinIsTty: false,
-    readStdin: async () => new Uint8Array(),
-    readFile: async () => {
-      throw new Error("no file");
-    },
-    stdout: (chunk) => {
-      out += typeof chunk === "string" ? chunk : new TextDecoder().decode(chunk);
-    },
-    stderr: (chunk) => {
-      out += chunk;
-    },
-  });
+  const exit = await Effect.runPromise(
+    runCli(acme(), argv, {
+      env: {},
+      stdinIsTty: false,
+      readStdin: Effect.sync(() => new Uint8Array()),
+      readFile: noFile,
+      stdout: told((chunk) => {
+        out += typeof chunk === "string" ? chunk : new TextDecoder().decode(chunk);
+      }),
+      stderr: told((chunk) => {
+        out += chunk;
+      }),
+    }),
+  );
   return { exit, out };
 };
 
@@ -115,12 +117,14 @@ describe("CLI", () => {
 
 describe("HTTP", () => {
   const events: Array<Omit<Observation, "request">> = [];
-  const fetch = fetchHandler(acme(), {
-    base: "/api",
-    observe: ({ request: _, ...event }) => {
-      events.push(event);
-    },
-  });
+  const fetch = toWebHandler(
+    fetchHandler(acme(), {
+      base: "/api",
+      observe: told(({ request: _, ...event }) => {
+        events.push(event);
+      }),
+    }),
+  );
   const cases: ReadonlyArray<
     readonly [string, string, string, string?, Record<string, string>?, boolean?]
   > = [
@@ -255,12 +259,14 @@ describe("MCP", () => {
   };
   const call = async (name: string, toolArguments: unknown) =>
     JSON.stringify(
-      await mcp.handle({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "tools/call",
-        params: { name, arguments: toolArguments, _meta: META },
-      }),
+      await Effect.runPromise(
+        mcp.handle({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: { name, arguments: toolArguments, _meta: META },
+        }),
+      ),
     );
   const cases: ReadonlyArray<readonly [string, string, unknown, boolean?]> = [
     ["a tool that is none of the three", SENTINEL, { operation: "members.list" }],
@@ -342,15 +348,17 @@ describe("MCP", () => {
 describe("the core", () => {
   const tool = acme();
   const defects: Array<unknown> = [];
-  const context = { defect: (error: unknown) => defects.push(error) };
+  const context = { defect: told((error: unknown) => defects.push(error)) };
 
   test("a batch element is refused by its index and says nothing of its value", async () => {
     const answer = JSON.stringify(
-      await tool.handleBatch("members.tag", [
-        { id: "7", tag: "ok" },
-        { id: "8", tag: SENTINEL },
-        { id: SENTINEL, tag: "ok" },
-      ]),
+      await Effect.runPromise(
+        tool.handleBatch("members.tag", [
+          { id: "7", tag: "ok" },
+          { id: "8", tag: SENTINEL },
+          { id: SENTINEL, tag: "ok" },
+        ]),
+      ),
     );
     expectNoEcho(answer);
   });
@@ -366,7 +374,9 @@ describe("the core", () => {
       for (const operation of ["members.list", "deploys.get"])
         expectNoEcho(
           JSON.stringify(
-            await tool.handle("http", { operation, arguments: toolArguments }, context),
+            await Effect.runPromise(
+              tool.handle("http", { operation, arguments: toolArguments }, context),
+            ),
           ),
         );
     expect(defects).toEqual([]);
@@ -409,7 +419,9 @@ describe("a nested argument", () => {
     ],
   });
   const refused = async (toolArguments: unknown) => {
-    const answer = await vault.handle("http", { operation: "store", arguments: toolArguments });
+    const answer = await Effect.runPromise(
+      vault.handle("http", { operation: "store", arguments: toolArguments }),
+    );
     if (answer.kind !== "envelope") throw new Error("a stream");
     return answer.envelope as { error: JsonObject };
   };
@@ -448,10 +460,12 @@ describe("a nested argument", () => {
   });
 
   test("a key that was used with other arguments is refused without naming the key", async () => {
-    const first = await vault.handle("http", {
-      operation: "store",
-      arguments: { idempotencyKey: SENTINEL, host: { name: "h", harness: "alpha" } },
-    });
+    const first = await Effect.runPromise(
+      vault.handle("http", {
+        operation: "store",
+        arguments: { idempotencyKey: SENTINEL, host: { name: "h", harness: "alpha" } },
+      }),
+    );
     expect(first.kind === "envelope" && first.envelope["ok"]).toBe(true);
     const conflict = await refused({
       idempotencyKey: SENTINEL,

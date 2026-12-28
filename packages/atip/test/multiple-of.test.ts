@@ -38,7 +38,9 @@ const libraries: ReadonlyArray<readonly [string, InputSchema]> = [
 describe.each(libraries)("a number argument with multipleOf 0.1 (%s)", (_library, input) => {
   const tool = probe(input);
   const send = async (step: number) => {
-    const answer = await tool.handle("cli", { operation: "probe", arguments: { step } });
+    const answer = await Effect.runPromise(
+      tool.handle("cli", { operation: "probe", arguments: { step } }),
+    );
     return (answer.kind === "envelope" ? answer.envelope : {}) as {
       readonly ok?: boolean;
       readonly error?: { readonly message?: string };

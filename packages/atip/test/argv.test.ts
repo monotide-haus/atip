@@ -2,29 +2,31 @@
  * Malformed argv on the CLI (ATIP-0033 2.4, 2.5): each case has one code, reason, `field` and exit status, and of
  * several faults the answer is the first in one fixed order.
  */
+import { Effect } from "effect";
 import { describe, expect, test } from "bun:test";
 import { renderCliStep, runCli } from "../src/index.ts";
 import { acme } from "./acme.ts";
+import { noFile, told } from "./support.ts";
 
 const tool = acme();
 
 const cli = async (argv: ReadonlyArray<string>) => {
   let stdout = "";
   let stderr = "";
-  const exit = await runCli(tool, argv, {
-    env: {},
-    stdinIsTty: false,
-    readStdin: async () => new Uint8Array(),
-    readFile: async () => {
-      throw new Error("no file");
-    },
-    stdout: (chunk) => {
-      stdout += typeof chunk === "string" ? chunk : new TextDecoder().decode(chunk);
-    },
-    stderr: (chunk) => {
-      stderr += chunk;
-    },
-  });
+  const exit = await Effect.runPromise(
+    runCli(tool, argv, {
+      env: {},
+      stdinIsTty: false,
+      readStdin: Effect.sync(() => new Uint8Array()),
+      readFile: noFile,
+      stdout: told((chunk) => {
+        stdout += typeof chunk === "string" ? chunk : new TextDecoder().decode(chunk);
+      }),
+      stderr: told((chunk) => {
+        stderr += chunk;
+      }),
+    }),
+  );
   const envelope = () => JSON.parse(stdout) as { data?: unknown; error?: Record<string, unknown> };
   return { exit, stdout, stderr, envelope };
 };

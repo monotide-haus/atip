@@ -12,6 +12,7 @@ import {
   defineOperation,
   defineTool,
   fetchHandler,
+  toWebHandler,
   forbids,
   type InputSchema,
   type OutputSchema,
@@ -20,6 +21,7 @@ import {
 } from "../src/index.ts";
 import { sharedArgument as effectShared } from "../src/effect.ts";
 import { sharedArgument as zodShared } from "../src/zod.ts";
+import { told } from "./support.ts";
 
 const tool = (
   input: InputSchema,
@@ -451,20 +453,18 @@ describe("stream event.id (ATIP-0045 1.1, ATIP-0050 1.1)", () => {
               ),
             ],
           },
-          ({ call }) =>
-            Effect.gen(function* () {
-              yield* Effect.tryPromise(() => call.emit({ n: 1 }, { id: badId }));
-              return { done: true };
-            }).pipe(Effect.orDie),
+          ({ call }) => Effect.as(call.emit({ n: 1 }, { id: badId }), { done: true }),
         ),
       ],
     });
     const defects: unknown[] = [];
-    const handler = fetchHandler(streamTool, {
-      observe: (event) => {
-        if (event.error !== undefined) defects.push(event.error);
-      },
-    });
+    const handler = toWebHandler(
+      fetchHandler(streamTool, {
+        observe: told((event) => {
+          if (event.error !== undefined) defects.push(event.error);
+        }),
+      }),
+    );
     for (const candidate of ["", "bad\nid", "bad\rid", "bad\0id"]) {
       badId = candidate;
       defects.length = 0;

@@ -9,13 +9,14 @@ import { Effect } from "effect";
 import { z } from "zod";
 import {
   answer,
-  type AuthorizeAnswer,
   type AuthorizeRequest,
   defineError,
   defineOperation,
   builtin,
   defineTool,
   fetchHandler,
+  type FetchHandlerOptions,
+  toWebHandler,
   type IdempotencyStore,
   type JsonObject,
   mcpHandler,
@@ -27,6 +28,7 @@ import {
   ToolFailure,
 } from "../src/index.ts";
 import { reserved as reservedArguments } from "../src/zod.ts";
+import { noFile, plain, told } from "./support.ts";
 
 const Denied = defineError({
   code: "ACCESS_DENIED",
@@ -40,11 +42,13 @@ const Elsewhere = defineError({
 });
 /** What a thrown error says when it carries what must not leave the host. */
 const SECRET = "connect ECONNREFUSED policy-db.internal:5432 password=hunter2";
-const deny = (message = "not yours") => Denied.make({ message });
+/** An `authorize` that lets every request proceed. */
+const allow = () => Effect.void;
+const deny = (message = "not yours") => Denied.fail({ message });
 
 /** A tool of four operations; `calls` lists the handlers that ran, `seen` the requests `authorize` was asked. */
 const build = (
-  authorize?: (request: AuthorizeRequest) => AuthorizeAnswer | Promise<AuthorizeAnswer>,
+  authorize?: (request: AuthorizeRequest) => Effect.Effect<void, ToolFailure>,
   extra: { timeout?: number; discovery?: boolean } = {},
 ) => {
   const calls: Array<string> = [];
@@ -195,9 +199,10 @@ const build = (
           examples: [{}],
         },
         ({ call }) =>
-          Effect.promise(async () => {
+          Effect.gen(function* () {
             calls.push("watch");
-            await call.emit({ n: 1 });
+            yield* call.emit({ n: 1 });
+            yield* Effect.promise(settled);
             return { done: true };
           }),
       ),
@@ -252,18 +257,18 @@ const errorOf = async (response: Response) =>
 
 const cli = async (tool: ReturnType<typeof build>["tool"], argv: ReadonlyArray<string>) => {
   let stdout = "";
-  const exit = await runCli(tool, argv, {
-    env: {},
-    stdinIsTty: false,
-    readStdin: async () => new Uint8Array(),
-    readFile: async () => {
-      throw new Error("no file");
-    },
-    stdout: (chunk) => {
-      stdout += typeof chunk === "string" ? chunk : new TextDecoder().decode(chunk);
-    },
-    stderr: () => {},
-  });
+  const exit = await Effect.runPromise(
+    runCli(tool, argv, {
+      env: {},
+      stdinIsTty: false,
+      readStdin: Effect.sync(() => new Uint8Array()),
+      readFile: noFile,
+      stdout: told((chunk) => {
+        stdout += typeof chunk === "string" ? chunk : new TextDecoder().decode(chunk);
+      }),
+      stderr: () => Effect.void,
+    }),
+  );
   return {
     exit,
     envelope: JSON.parse(stdout) as { ok: boolean; error?: JsonObject; data?: JsonObject },
@@ -273,7 +278,7 @@ const cli = async (tool: ReturnType<typeof build>["tool"], argv: ReadonlyArray<s
 describe("authorize on every binding", () => {
   test("HTTP: a refusal is the registered status, the envelope of the code, and no handler ran", async () => {
     const { tool, calls } = build(() => deny());
-    const answer = await get(fetchHandler(tool, { base: "/api" }), "/api/v1/ping");
+    const answer = await get(toWebHandler(fetchHandler(tool, { base: "/api" })), "/api/v1/ping");
     expect(answer.status).toBe(403);
     expect(answer.headers.get("content-type")).toBe("application/problem+json");
     expect(await errorOf(answer)).toMatchObject({
@@ -286,8 +291,10 @@ describe("authorize on every binding", () => {
   });
 
   test("HTTP: the allow path runs the handler, and authorize saw the caller, the binding and the arguments with their defaults", async () => {
-    const { tool, calls, seen } = build(() => undefined);
-    const handler = fetchHandler(tool, { base: "/api", authenticate: () => ({ caller: "alice" }) });
+    const { tool, calls, seen } = build(allow);
+    const handler = toWebHandler(
+      fetchHandler(tool, { base: "/api", authenticate: plain(() => ({ caller: "alice" })) }),
+    );
     const answer = await get(handler, "/api/v1/ping");
     expect(answer.status).toBe(200);
     expect(calls).toEqual(["ping"]);
@@ -322,7 +329,7 @@ describe("authorize on every binding", () => {
           } catch (error) {
             writes.push(error instanceof TypeError ? "refused" : "other");
           }
-        return undefined;
+        return Effect.void;
       },
       operations: [
         defineOperation(
@@ -338,7 +345,9 @@ describe("authorize on every binding", () => {
         ),
       ],
     });
-    const answer = await tool.handle("http", { operation: "say", arguments: { text: "original" } });
+    const answer = await Effect.runPromise(
+      tool.handle("http", { operation: "say", arguments: { text: "original" } }),
+    );
     expect(answer.kind === "envelope" && answer.envelope["ok"]).toBe(true);
     expect(writes).toEqual(["refused", "refused", "refused", "refused"]);
     expect(handled).toEqual([{ text: "original" }]);
@@ -346,7 +355,11 @@ describe("authorize on every binding", () => {
 
   test("HTTP: authorize is asked after the body is validated, not for a request that fails validation", async () => {
     const { tool, seen } = build(() => deny());
-    const answer = await post(fetchHandler(tool, { base: "/api" }), "/api/v1/record", { text: 7 });
+    const answer = await post(
+      toWebHandler(fetchHandler(tool, { base: "/api" })),
+      "/api/v1/record",
+      { text: 7 },
+    );
     expect(answer.status).toBe(422);
     expect(seen).toEqual([]);
   });
@@ -363,7 +376,7 @@ describe("authorize on every binding", () => {
   });
 
   test("CLI: the allow path exits 0", async () => {
-    const { tool, calls, seen } = build(() => undefined);
+    const { tool, calls, seen } = build(allow);
     const run = await cli(tool, ["ping", "--note", "x", "--json"]);
     expect(run.exit).toBe(0);
     expect(calls).toEqual(["ping"]);
@@ -377,20 +390,22 @@ describe("authorize on every binding", () => {
   test("MCP: a refusal is an error result with the envelope, and no handler ran", async () => {
     const { tool, calls } = build(() => deny());
     const mcp = mcpHandler(tool, { stdio: true });
-    const answer = (await mcp.handle({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "tools/call",
-      params: {
-        name: "read",
-        arguments: { operation: "ping", arguments: {} },
-        _meta: {
-          "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-          "io.modelcontextprotocol/clientCapabilities": {},
-          "io.modelcontextprotocol/clientInfo": { name: "test", version: "1.0.0" },
+    const answer = (await Effect.runPromise(
+      mcp.handle({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: {
+          name: "read",
+          arguments: { operation: "ping", arguments: {} },
+          _meta: {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {},
+            "io.modelcontextprotocol/clientInfo": { name: "test", version: "1.0.0" },
+          },
         },
-      },
-    })) as { result: { isError: boolean; structuredContent: { error: JsonObject } } };
+      }),
+    )) as { result: { isError: boolean; structuredContent: { error: JsonObject } } };
     expect(answer.result.isError).toBe(true);
     expect(answer.result.structuredContent.error).toMatchObject({
       code: "ACCESS_DENIED",
@@ -401,7 +416,7 @@ describe("authorize on every binding", () => {
 
   test("a CLI batch is authorized item by item before any item runs: a refused item leaves nothing written", async () => {
     const { tool, calls, seen } = build((request) =>
-      request.arguments["text"] === "b" ? deny("item b") : undefined,
+      request.arguments["text"] === "b" ? deny("item b") : Effect.void,
     );
     const run = await cli(tool, [
       "tag",
@@ -416,7 +431,7 @@ describe("authorize on every binding", () => {
   });
 
   test("a CLI batch of authorized items runs them all", async () => {
-    const { tool, calls } = build(() => undefined);
+    const { tool, calls } = build(allow);
     const run = await cli(tool, ["tag", '--input=[{"text":"a"},{"text":"b"}]', "--json"]);
     expect(run.exit).toBe(0);
     expect(calls).toEqual(["tag a", "tag b"]);
@@ -424,11 +439,13 @@ describe("authorize on every binding", () => {
 
   test("a stream is refused before it starts: one envelope, no event", async () => {
     const { tool, calls } = build(() => deny());
-    const answer = await tool.handle("http", { operation: "watch", arguments: {} });
+    const answer = await Effect.runPromise(
+      tool.handle("http", { operation: "watch", arguments: {} }),
+    );
     expect(answer.kind).toBe("envelope");
     expect(answer).toMatchObject({ envelope: { ok: false, error: { code: "ACCESS_DENIED" } } });
     expect(calls).toEqual([]);
-    const http = await get(fetchHandler(tool, { base: "/api" }), "/api/v1/watch");
+    const http = await get(toWebHandler(fetchHandler(tool, { base: "/api" })), "/api/v1/watch");
     expect(http.status).toBe(403);
   });
 });
@@ -436,9 +453,9 @@ describe("authorize on every binding", () => {
 describe("a refusal happens before anything of the operation starts", () => {
   test("no idempotency key is reserved, no context resolver runs, no work is accepted; the same key is still free afterwards", async () => {
     let allowed = false;
-    const { tool, calls, reserved, resolved } = build(() => (allowed ? undefined : deny()));
+    const { tool, calls, reserved, resolved } = build(() => (allowed ? Effect.void : deny()));
     const request = (operation: string, args: JsonObject = {}) =>
-      tool.handle("http", { operation, arguments: args });
+      Effect.runPromise(tool.handle("http", { operation, arguments: args }));
     for (const [operation, args] of [
       ["charge", { idempotencyKey: "k1" }],
       ["lookup", {}],
@@ -477,33 +494,38 @@ describe("discovery", () => {
   test("the discovery builtins are not passed to authorize by default, and are with authorizeDiscovery", async () => {
     const plain = build(() => deny());
     for (const request of discovery)
-      expect(await plain.tool.handle("http", request)).toMatchObject({ envelope: { ok: true } });
+      expect(await Effect.runPromise(plain.tool.handle("http", request))).toMatchObject({
+        envelope: { ok: true },
+      });
     expect(plain.seen).toEqual([]);
 
     const strict = build(() => deny(), { discovery: true });
     for (const request of discovery)
-      expect(await strict.tool.handle("http", request)).toMatchObject({
+      expect(await Effect.runPromise(strict.tool.handle("http", request))).toMatchObject({
         envelope: { ok: false, error: { code: "ACCESS_DENIED" } },
       });
     expect(strict.seen.map((request) => request.operation)).toEqual(["schema", "skills.list"]);
   });
 });
 
-describe("only undefined proceeds", () => {
+describe("only a success without a value proceeds", () => {
   const thrown = new Error("the service is down");
 
   test("a throw is INTERNAL like a handler that throws, and the handler does not run", async () => {
     const { tool, calls } = build(() => {
       throw thrown;
     });
-    const answer = await get(fetchHandler(tool, { base: "/api" }), "/api/v1/ping");
+    const answer = await get(toWebHandler(fetchHandler(tool, { base: "/api" })), "/api/v1/ping");
     expect(answer.status).toBe(500);
     expect(await errorOf(answer)).toMatchObject({
       code: "INTERNAL",
       message: "an unexpected defect",
     });
-    const crash = build(() => undefined);
-    const handler = await get(fetchHandler(crash.tool, { base: "/api" }), "/api/v1/crash");
+    const crash = build(allow);
+    const handler = await get(
+      toWebHandler(fetchHandler(crash.tool, { base: "/api" })),
+      "/api/v1/crash",
+    );
     expect(handler.status).toBe(500);
     expect(await errorOf(handler)).toMatchObject({ code: "INTERNAL" });
     expect(calls).toEqual([]);
@@ -515,7 +537,12 @@ describe("only undefined proceeds", () => {
       throw new Error(SECRET);
     });
     const authorized = await get(
-      fetchHandler(throwing.tool, { base: "/api", observe: (event) => seenBy.push(event.error) }),
+      toWebHandler(
+        fetchHandler(throwing.tool, {
+          base: "/api",
+          observe: told((event) => seenBy.push(event.error)),
+        }),
+      ),
       "/api/v1/ping",
     );
     const authorizedBody = await authorized.text();
@@ -527,17 +554,22 @@ describe("only undefined proceeds", () => {
     });
     expect(seenBy).toMatchObject([{ message: SECRET }]);
 
-    const crashing = build(() => undefined);
-    const handled = await get(fetchHandler(crashing.tool, { base: "/api" }), "/api/v1/crash");
+    const crashing = build(allow);
+    const handled = await get(
+      toWebHandler(fetchHandler(crashing.tool, { base: "/api" })),
+      "/api/v1/crash",
+    );
     expect(await handled.text()).not.toMatch(/hunter2|ECONNREFUSED|policy-db/u);
 
     const authenticating = await get(
-      fetchHandler(build(() => undefined).tool, {
-        base: "/api",
-        authenticate: () => {
-          throw new Error(SECRET);
-        },
-      }),
+      toWebHandler(
+        fetchHandler(build(allow).tool, {
+          base: "/api",
+          authenticate: plain(() => {
+            throw new Error(SECRET);
+          }),
+        }),
+      ),
       "/api/v1/ping",
     );
     expect(authenticating.status).toBe(500);
@@ -547,8 +579,8 @@ describe("only undefined proceeds", () => {
     expect(JSON.stringify(run.envelope)).not.toMatch(/hunter2|ECONNREFUSED|policy-db/u);
   });
 
-  test("a rejection is INTERNAL and the handler does not run", async () => {
-    const { tool, calls } = build(() => Promise.reject(thrown));
+  test("a defect is INTERNAL and the handler does not run", async () => {
+    const { tool, calls } = build(() => Effect.die(thrown));
     const run = await cli(tool, ["ping", "--json"]);
     expect(run.envelope).toMatchObject({ ok: false, error: { code: "INTERNAL" } });
     expect(run.exit).not.toBe(0);
@@ -557,8 +589,10 @@ describe("only undefined proceeds", () => {
 
   test("anything but undefined or a failure is INTERNAL, and so is a code of no registry", async () => {
     for (const answer of [null, true, { code: "ACCESS_DENIED" }, new Error("x")]) {
-      const { tool, calls } = build(() => answer as never);
-      expect(await tool.handle("http", { operation: "ping", arguments: {} })).toMatchObject({
+      const { tool, calls } = build(() => Effect.succeed(answer) as never);
+      expect(
+        await Effect.runPromise(tool.handle("http", { operation: "ping", arguments: {} })),
+      ).toMatchObject({
         envelope: {
           ok: false,
           error: {
@@ -569,10 +603,14 @@ describe("only undefined proceeds", () => {
       });
       expect(calls).toEqual([]);
     }
-    const { tool, calls } = build(
-      () => new ToolFailure({ code: "ELSEWHERE_DENIED", details: { message: Elsewhere.code } }),
+    const { tool, calls } = build(() =>
+      Effect.fail(
+        new ToolFailure({ code: "ELSEWHERE_DENIED", details: { message: Elsewhere.code } }),
+      ),
     );
-    expect(await tool.handle("http", { operation: "ping", arguments: {} })).toMatchObject({
+    expect(
+      await Effect.runPromise(tool.handle("http", { operation: "ping", arguments: {} })),
+    ).toMatchObject({
       envelope: {
         ok: false,
         error: {
@@ -585,36 +623,40 @@ describe("only undefined proceeds", () => {
   });
 
   test("an answer after authorizeTimeout is a failure, and the late answer runs nothing", async () => {
-    const late = Promise.withResolvers<AuthorizeAnswer>();
-    const { tool, calls } = build(() => late.promise, { timeout: 20 });
-    const answer = await tool.handle("http", { operation: "ping", arguments: {} });
+    const late = Promise.withResolvers<void>();
+    const { tool, calls } = build(() => Effect.promise(() => late.promise), { timeout: 20 });
+    const answer = await Effect.runPromise(
+      tool.handle("http", { operation: "ping", arguments: {} }),
+    );
     expect(answer).toMatchObject({
       envelope: {
         ok: false,
         error: { code: "INTERNAL", message: "authorize gave no answer within 20 ms" },
       },
     });
-    late.resolve(undefined);
+    late.resolve();
     await settled();
     expect(calls).toEqual([]);
-    const lateFailure = Promise.withResolvers<AuthorizeAnswer>();
-    const failing = build(() => lateFailure.promise, { timeout: 10 });
-    await failing.tool.handle("http", { operation: "ping", arguments: {} });
+    const lateFailure = Promise.withResolvers<void>();
+    const failing = build(() => Effect.promise(() => lateFailure.promise), { timeout: 10 });
+    await Effect.runPromise(failing.tool.handle("http", { operation: "ping", arguments: {} }));
     lateFailure.reject(thrown); // a late rejection is not an unhandled one
     await settled();
     expect(failing.calls).toEqual([]);
   });
 
   test("an answer within authorizeTimeout proceeds", async () => {
-    const { tool, calls } = build(async () => undefined, { timeout: 1000 });
-    expect(await tool.handle("http", { operation: "ping", arguments: {} })).toMatchObject({
+    const { tool, calls } = build(allow, { timeout: 1000 });
+    expect(
+      await Effect.runPromise(tool.handle("http", { operation: "ping", arguments: {} })),
+    ).toMatchObject({
       envelope: { ok: true },
     });
     expect(calls).toEqual(["ping"]);
   });
 
   test("a batch item whose authorize does not answer is refused as a whole", async () => {
-    const { tool, calls } = build(() => new Promise<AuthorizeAnswer>(() => {}), { timeout: 10 });
+    const { tool, calls } = build(() => Effect.never, { timeout: 10 });
     const run = await cli(tool, ["tag", '--input=[{"text":"a"}]', "--json"]);
     expect(run.envelope).toMatchObject({ ok: false, error: { code: "INTERNAL", field: "/0" } });
     expect(calls).toEqual([]);
@@ -623,7 +665,7 @@ describe("only undefined proceeds", () => {
 
 describe("a tool says whether it authorizes", () => {
   test("authorizes is true with an authorize hook and false without", () => {
-    expect(build(() => undefined).tool.authorizes).toBe(true);
+    expect(build(allow).tool.authorizes).toBe(true);
     expect(build().tool.authorizes).toBe(false);
   });
 
@@ -659,15 +701,17 @@ describe("requestMeta", () => {
     const options = {
       base: "/api",
       open: ["schema"],
-      authenticate: (request: Request) =>
+      authenticate: plain((request: Request) =>
         request.headers.get("authorization") === null
-          ? ({ missing: { message: "no credential", reason: "MISSING" } } as const)
-          : ({ caller: "alice" } as const),
-      requestMeta: (request: Request) =>
-        ({ "x-request-id": request.headers.get("x-request-id") ?? "none" }) as const,
-      ...(observe === undefined ? {} : { observe }),
-    };
-    return { ...built, handler: fetchHandler(built.tool, options) };
+          ? { missing: { message: "no credential", reason: "MISSING" } }
+          : { caller: "alice" },
+      ),
+      requestMeta: plain((request: Request) => ({
+        "x-request-id": request.headers.get("x-request-id") ?? "none",
+      })),
+      ...(observe === undefined ? {} : { observe: told(observe) }),
+    } satisfies FetchHandlerOptions;
+    return { ...built, handler: toWebHandler(fetchHandler(built.tool, options)) };
   };
   const auth = { authorization: "Bearer t", "x-request-id": "r-1" };
   const metaOf = async (response: Response) =>
@@ -675,7 +719,7 @@ describe("requestMeta", () => {
 
   test("the members are in the meta of a success, a refusal, a 401, a 404 and a 422", async () => {
     const { handler } = handlerOf((request) =>
-      request.arguments["note"] === "no" ? deny() : undefined,
+      request.arguments["note"] === "no" ? deny() : Effect.void,
     );
     const success = await get(handler, "/api/v1/ping", auth);
     expect(success.status).toBe(200);
@@ -699,7 +743,7 @@ describe("requestMeta", () => {
   });
 
   test("the end of a stream carries them", async () => {
-    const { handler } = handlerOf(() => undefined);
+    const { handler } = handlerOf(allow);
     const answer = await get(handler, "/api/v1/watch", auth);
     const text = await answer.text();
     const end = text
@@ -713,12 +757,14 @@ describe("requestMeta", () => {
 
   test("a key outside x-<name> is a defect of the host: 500 INTERNAL without the members, and observe is told", async () => {
     const events: Array<Observation> = [];
-    const built = build(() => undefined);
-    const handler = fetchHandler(built.tool, {
-      base: "/api",
-      requestMeta: () => ({ "request-id": "r" }) as never,
-      observe: (event) => events.push(event),
-    });
+    const built = build(allow);
+    const handler = toWebHandler(
+      fetchHandler(built.tool, {
+        base: "/api",
+        requestMeta: plain(() => ({ "request-id": "r" })) as never,
+        observe: told((event) => events.push(event)),
+      }),
+    );
     const answer = await get(handler, "/api/v1/ping");
     expect(answer.status).toBe(500);
     expect(await errorOf(answer)).toMatchObject({ code: "INTERNAL" });
@@ -736,16 +782,18 @@ describe("observe", () => {
   ) => {
     const events: Array<Observation> = [];
     const built = build(authorize);
-    const handler = fetchHandler(built.tool, {
-      base: "/api",
-      observe: observe ?? ((event) => events.push(event)),
-    });
+    const handler = toWebHandler(
+      fetchHandler(built.tool, {
+        base: "/api",
+        observe: told(observe ?? ((event) => events.push(event))),
+      }),
+    );
     return { ...built, events, handler };
   };
 
   test("once per response, with the operation, status and code", async () => {
     const { handler, events } = observed((request) =>
-      request.operation === "record" ? deny() : undefined,
+      request.operation === "record" ? deny() : Effect.void,
     );
     await get(handler, "/api/v1/ping");
     await post(handler, "/api/v1/record", { text: "x" });
@@ -776,7 +824,7 @@ describe("observe", () => {
       error: thrown,
     });
 
-    const crash = observed(() => undefined);
+    const crash = observed(allow);
     const crashed = await get(crash.handler, "/api/v1/crash");
     expect(crashed.status).toBe(500);
     expect(crash.events).toMatchObject([
@@ -786,15 +834,17 @@ describe("observe", () => {
 
   test("a throw of authenticate is answered 500, not left to the host, and observed", async () => {
     const events: Array<Observation> = [];
-    const built = build(() => undefined);
+    const built = build(allow);
     const boom = new Error("keys unreachable");
-    const handler = fetchHandler(built.tool, {
-      base: "/api",
-      authenticate: () => {
-        throw boom;
-      },
-      observe: (event) => events.push(event),
-    });
+    const handler = toWebHandler(
+      fetchHandler(built.tool, {
+        base: "/api",
+        authenticate: plain(() => {
+          throw boom;
+        }),
+        observe: told((event) => events.push(event)),
+      }),
+    );
     const answer = await get(handler, "/api/v1/ping");
     expect(answer.status).toBe(500);
     expect(events).toMatchObject([{ status: 500, code: "INTERNAL", error: boom }]);
@@ -802,7 +852,7 @@ describe("observe", () => {
   });
 
   test("a stream is observed when it ends, with the code of its end", async () => {
-    const { handler, events } = observed(() => undefined);
+    const { handler, events } = observed(allow);
     const answer = await get(handler, "/api/v1/watch");
     expect(events).toEqual([]);
     await answer.text();
@@ -829,8 +879,8 @@ describe("observe", () => {
             examples: [{}],
           },
           ({ call }) =>
-            Effect.promise(async () => {
-              for (const event of events) await call.emit(event as { n: number });
+            Effect.gen(function* () {
+              for (const event of events) yield* call.emit(event as { n: number });
               return { done: true };
             }),
         ),
@@ -840,10 +890,12 @@ describe("observe", () => {
   test("a stream that throws after its first event is observed once, with its defect, and its client sees the stream fail", async () => {
     // a bigint cannot be written as JSON: the loop that sends the events throws on the second one
     const seen: Array<Observation> = [];
-    const handler = fetchHandler(feeding([{ n: 1 }, { n: 2n }]), {
-      base: "/api",
-      observe: (event) => seen.push(event),
-    });
+    const handler = toWebHandler(
+      fetchHandler(feeding([{ n: 1 }, { n: 2n }]), {
+        base: "/api",
+        observe: told((event) => seen.push(event)),
+      }),
+    );
     const answer = await get(handler, "/api/v1/feed");
     expect(answer.status).toBe(200);
     await expect(answer.text()).rejects.toBeInstanceOf(TypeError);
@@ -873,16 +925,18 @@ describe("observe", () => {
             examples: [{}],
           },
           ({ call }) =>
-            Effect.promise(async () => {
-              await call.emit({ n: 1 });
-              await gate.promise;
-              await call.emit({ n: 2 });
+            Effect.gen(function* () {
+              yield* call.emit({ n: 1 });
+              yield* Effect.promise(() => gate.promise);
+              yield* call.emit({ n: 2 });
               return { done: true };
             }),
         ),
       ],
     });
-    const handler = fetchHandler(slow, { base: "/api", observe: (event) => seen.push(event) });
+    const handler = toWebHandler(
+      fetchHandler(slow, { base: "/api", observe: told((event) => seen.push(event)) }),
+    );
     const answer = await get(handler, "/api/v1/feed");
     const reader = (answer.body as ReadableStream<Uint8Array>).getReader();
     await reader.read();
@@ -926,12 +980,12 @@ describe("a body is bounded whether or not the operation declares a bound", () =
   };
 
   test("an operation without maxBytes is bound to 65536: a longer chunked body is cut and refused 413 INPUT_TOO_LARGE", async () => {
-    const { tool, calls, seen } = build(() => undefined);
+    const { tool, calls, seen } = build(allow);
     expect(
       (tool.catalog("http").operations.get("record")?.document["input"] as JsonObject)["maxBytes"],
     ).toBe(65536);
     const source = counted(10_000_000);
-    const answer = await fetchHandler(tool, { base: "/api" })(
+    const answer = await toWebHandler(fetchHandler(tool, { base: "/api" }))(
       new Request("https://gate.example/api/v1/record", {
         method: "POST",
         headers: { "content-type": "application/json" },

@@ -3,13 +3,14 @@
  * HTTP size bounds; MCP framing errors and the stdio transport; a constraint; a plan digest the package computes.
  */
 import { describe, expect, test } from "bun:test";
-import { Effect } from "effect";
+import { Effect, Stream } from "effect";
 import { z } from "zod";
 import {
   CoreErrors,
   defineOperation,
   defineTool,
   fetchHandler,
+  toWebHandler,
   type JsonObject,
   mcpHandler,
   PLAN_DIGEST_PATTERN,
@@ -18,6 +19,7 @@ import {
 } from "../src/index.ts";
 import { reserved } from "../src/zod.ts";
 import { acme } from "./acme.ts";
+import { noFile, plain, told } from "./support.ts";
 
 const cli = async (
   argv: ReadonlyArray<string>,
@@ -25,20 +27,20 @@ const cli = async (
 ) => {
   let stdout = "";
   let stderr = "";
-  const exit = await runCli(acme(), argv, {
-    env: {},
-    stdinIsTty: options.tty ?? false,
-    readStdin: async () => new TextEncoder().encode(options.stdin ?? ""),
-    readFile: async () => {
-      throw new Error("no file");
-    },
-    stdout: (chunk) => {
-      stdout += typeof chunk === "string" ? chunk : new TextDecoder().decode(chunk);
-    },
-    stderr: (chunk) => {
-      stderr += chunk;
-    },
-  });
+  const exit = await Effect.runPromise(
+    runCli(acme(), argv, {
+      env: {},
+      stdinIsTty: options.tty ?? false,
+      readStdin: Effect.sync(() => new TextEncoder().encode(options.stdin ?? "")),
+      readFile: noFile,
+      stdout: told((chunk) => {
+        stdout += typeof chunk === "string" ? chunk : new TextDecoder().decode(chunk);
+      }),
+      stderr: told((chunk) => {
+        stderr += chunk;
+      }),
+    }),
+  );
   const error = () => (JSON.parse(stdout) as { error: Record<string, unknown> }).error;
   return { exit, stdout, stderr, error };
 };
@@ -183,7 +185,7 @@ describe("CLI", () => {
 });
 
 describe("HTTP", () => {
-  const fetch = fetchHandler(acme(), { base: "/api" });
+  const fetch = toWebHandler(fetchHandler(acme(), { base: "/api" }));
   const send = (method: string, path: string, body: string) =>
     fetch(
       new Request(`https://acme.example/api/v1/${path}`, {
@@ -203,13 +205,16 @@ describe("HTTP", () => {
   });
 
   test("a 401 of any reason carries no Accept-Query, though its route takes QUERY (ATIP-0037 2.2)", async () => {
-    const guarded = fetchHandler(acme(), {
-      base: "/api",
-      authenticate: (request) =>
-        request.headers.get("authorization") === null
-          ? { missing: { message: "no credential", reason: "MISSING" } }
-          : { refused: { message: "the credential is not valid", reason: "INVALID" } },
-    });
+    const guarded = toWebHandler(
+      fetchHandler(acme(), {
+        base: "/api",
+        authenticate: plain((request) =>
+          request.headers.get("authorization") === null
+            ? { missing: { message: "no credential", reason: "MISSING" } }
+            : { refused: { message: "the credential is not valid", reason: "INVALID" } },
+        ),
+      }),
+    );
     for (const headers of [{}, { authorization: "Bearer nope" }]) {
       const answer = await guarded(
         new Request("https://acme.example/api/v1/members", {
@@ -248,7 +253,7 @@ describe("HTTP", () => {
         ),
       ],
     });
-    const http = fetchHandler(vault, { base: "/api" });
+    const http = toWebHandler(fetchHandler(vault, { base: "/api" }));
     const search = (q: string) =>
       http(
         new Request("https://vault.example/api/v1/search", {
@@ -282,24 +287,28 @@ describe("MCP", () => {
     "io.modelcontextprotocol/clientInfo": { name: "test", version: "1.0.0" },
   };
   const request = (id: number, method: string, params: Record<string, unknown> = {}) =>
-    mcp.handle({
-      jsonrpc: "2.0",
-      id,
-      method,
-      params: { ...params, _meta: { ...META, ...((params["_meta"] as object) ?? {}) } },
-    });
+    Effect.runPromise(
+      mcp.handle({
+        jsonrpc: "2.0",
+        id,
+        method,
+        params: { ...params, _meta: { ...META, ...((params["_meta"] as object) ?? {}) } },
+      }),
+    );
   const call = (id: number, toolArguments: unknown, name = "read") =>
     request(id, "tools/call", { name, arguments: toolArguments });
 
   test("the tool's own lines follow the first line of the server's instructions", async () => {
     const instructionsOf = async (own?: string) => {
       const handler = mcpHandler(acme(), own === undefined ? {} : { instructions: own });
-      const reply = await handler.handle({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "server/discover",
-        params: { _meta: META },
-      });
+      const reply = await Effect.runPromise(
+        handler.handle({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "server/discover",
+          params: { _meta: META },
+        }),
+      );
       return (reply?.["result"] as { instructions: string }).instructions;
     };
     const pointer = await instructionsOf();
@@ -313,7 +322,9 @@ describe("MCP", () => {
     const handler = mcpHandler(acme(), { discoveryTtlMs: 30_000 });
     for (const method of ["server/discover", "tools/list"])
       expect(
-        await handler.handle({ jsonrpc: "2.0", id: 1, method, params: { _meta: META } }),
+        await Effect.runPromise(
+          handler.handle({ jsonrpc: "2.0", id: 1, method, params: { _meta: META } }),
+        ),
       ).toMatchObject({ result: { ttlMs: 30_000 } });
     for (const discoveryTtlMs of [-1, 1.5])
       expect(() => mcpHandler(acme(), { discoveryTtlMs })).toThrow("discoveryTtlMs");
@@ -340,24 +351,28 @@ describe("MCP", () => {
     expect(await call(3, { operation: "members.get", arguments: { id: "7" } })).toMatchObject({
       result: { resultType: "complete", isError: false },
     });
-    const initialize = await mcp.handle({
-      jsonrpc: "2.0",
-      id: 4,
-      method: "initialize",
-      params: { protocolVersion: "2025-11-25", capabilities: {} },
-    });
+    const initialize = await Effect.runPromise(
+      mcp.handle({
+        jsonrpc: "2.0",
+        id: 4,
+        method: "initialize",
+        params: { protocolVersion: "2025-11-25", capabilities: {} },
+      }),
+    );
     expect(initialize).toMatchObject({
       error: { code: -32602, data: { supported: ["2026-07-28"] } },
     });
     expect(initialize?.["result"]).toBeUndefined();
     const noCapabilities = { "io.modelcontextprotocol/protocolVersion": "2026-07-28" };
     expect(
-      await mcp.handle({
-        jsonrpc: "2.0",
-        id: 5,
-        method: "tools/list",
-        params: { _meta: noCapabilities },
-      }),
+      await Effect.runPromise(
+        mcp.handle({
+          jsonrpc: "2.0",
+          id: 5,
+          method: "tools/list",
+          params: { _meta: noCapabilities },
+        }),
+      ),
     ).toMatchObject({ error: { code: -32602 } });
     expect(
       await request(6, "tools/list", {
@@ -370,21 +385,25 @@ describe("MCP", () => {
   });
 
   test("framing errors are JSON-RPC errors", async () => {
-    expect(await mcp.handle("{not json")).toMatchObject({ error: { code: -32700 } });
+    expect(await Effect.runPromise(mcp.handle("{not json"))).toMatchObject({
+      error: { code: -32700 },
+    });
     expect(await request(1, "prompts/list")).toMatchObject({ error: { code: -32601 } });
     expect(
-      await mcp.handle({
-        jsonrpc: "2.0",
-        method: "notifications/cancelled",
-        params: { requestId: 1 },
-      }),
+      await Effect.runPromise(
+        mcp.handle({
+          jsonrpc: "2.0",
+          method: "notifications/cancelled",
+          params: { requestId: 1 },
+        }),
+      ),
     ).toBeUndefined();
   });
 
   test("stdio carries one message per line, notifications first", async () => {
     const lines: Array<string> = [];
-    const input = async function* () {
-      yield `${JSON.stringify({
+    const input = Stream.make(
+      `${JSON.stringify({
         jsonrpc: "2.0",
         id: 1,
         method: "tools/call",
@@ -393,9 +412,14 @@ describe("MCP", () => {
           arguments: { operation: "build", arguments: { verbose: 1 } },
           _meta: { ...META, progressToken: 7 },
         },
-      })}\n`;
-    };
-    await mcp.serveStdio(input(), (line) => lines.push(line));
+      })}\n`,
+    );
+    await Effect.runPromise(
+      mcp.serveStdio(
+        input,
+        told((line) => lines.push(line)),
+      ),
+    );
     expect(lines.map((line) => JSON.parse(line).method ?? "response")).toEqual([
       "notifications/progress",
       "notifications/progress",
@@ -411,11 +435,13 @@ describe("MCP", () => {
     const bytes = new TextEncoder().encode(`${ping("é")}\r\n{nope\n\n${ping("b")}`);
     // cut inside the two bytes of `é`; the last line has no line break
     const cut = bytes.indexOf(0xa9);
-    const input = async function* () {
-      yield bytes.subarray(0, cut);
-      yield bytes.subarray(cut);
-    };
-    await mcp.serveStdio(input(), (line) => lines.push(line));
+    const input = Stream.make(bytes.subarray(0, cut), bytes.subarray(cut));
+    await Effect.runPromise(
+      mcp.serveStdio(
+        input,
+        told((line) => lines.push(line)),
+      ),
+    );
     expect(lines.map((line) => JSON.parse(line))).toEqual([
       expect.objectContaining({ id: "é", result: expect.anything() }),
       { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } },
@@ -600,23 +626,29 @@ describe("preview and commit", () => {
       ],
     });
     // the commit step of a preview repeats the controls, its cursor included, and the commit accepts it (ATIP-0041 1.5)
-    const preview = await paged.handle("http", {
-      operation: "purge",
-      arguments: { limit: 2, cursor: "c2" },
-    });
+    const preview = await Effect.runPromise(
+      paged.handle("http", {
+        operation: "purge",
+        arguments: { limit: 2, cursor: "c2" },
+      }),
+    );
     const previewed = preview.kind === "envelope" ? preview.envelope : {};
     const step = (previewed["meta"] as { next: Array<{ arguments: { planDigest: string } }> })
       .next[0];
     expect(step?.arguments).toMatchObject({ limit: 2, cursor: "c2", commit: true });
-    const committed = await paged.handle("http", {
-      operation: "purge",
-      arguments: step?.arguments as JsonObject,
-    });
+    const committed = await Effect.runPromise(
+      paged.handle("http", {
+        operation: "purge",
+        arguments: step?.arguments as JsonObject,
+      }),
+    );
     expect(committed.kind === "envelope" && committed.envelope["ok"]).toBe(true);
-    const stale = await paged.handle("http", {
-      operation: "purge",
-      arguments: { limit: 2, cursor: "c2", commit: true, planDigest: "sha256:old" },
-    });
+    const stale = await Effect.runPromise(
+      paged.handle("http", {
+        operation: "purge",
+        arguments: { limit: 2, cursor: "c2", commit: true, planDigest: "sha256:old" },
+      }),
+    );
     const envelope = stale.kind === "envelope" ? stale.envelope : {};
     expect(envelope["error"]).toMatchObject({ code: "PLAN_STALE", field: "/planDigest" });
     const meta = envelope["meta"] as { next: Array<{ arguments: unknown }> };
@@ -627,27 +659,35 @@ describe("preview and commit", () => {
   });
 
   test("the package computes the digest, and a changed plan is stale", async () => {
-    const preview = await tool.handle("http", { operation: "purge", arguments: {} });
+    const preview = await Effect.runPromise(
+      tool.handle("http", { operation: "purge", arguments: {} }),
+    );
     const envelope = preview.kind === "envelope" ? preview.envelope : {};
     const digest = (envelope["data"] as { planDigest: string }).planDigest;
     expect(digest).toMatch(new RegExp(PLAN_DIGEST_PATTERN));
     records = 4;
-    const stale = await tool.handle("http", {
-      operation: "purge",
-      arguments: { commit: true, planDigest: digest },
-    });
+    const stale = await Effect.runPromise(
+      tool.handle("http", {
+        operation: "purge",
+        arguments: { commit: true, planDigest: digest },
+      }),
+    );
     expect(stale.kind === "envelope" && stale.envelope["error"]).toMatchObject({
       code: "PLAN_STALE",
       field: "/planDigest",
     });
-    const again = await tool.handle("http", { operation: "purge", arguments: {} });
+    const again = await Effect.runPromise(
+      tool.handle("http", { operation: "purge", arguments: {} }),
+    );
     const fresh = (
       (again.kind === "envelope" ? again.envelope : {})["data"] as { planDigest: string }
     ).planDigest;
-    const done = await tool.handle("http", {
-      operation: "purge",
-      arguments: { commit: true, planDigest: fresh },
-    });
+    const done = await Effect.runPromise(
+      tool.handle("http", {
+        operation: "purge",
+        arguments: { commit: true, planDigest: fresh },
+      }),
+    );
     expect(done.kind === "envelope" && done.envelope["data"]).toEqual({
       records: 0,
       committed: true,
@@ -687,10 +727,12 @@ describe("field selection", () => {
         ),
       ],
     });
-    const answer = await tool.handle("cli", {
-      operation: "show",
-      arguments: { fields: ["labels.__proto__"] },
-    });
+    const answer = await Effect.runPromise(
+      tool.handle("cli", {
+        operation: "show",
+        arguments: { fields: ["labels.__proto__"] },
+      }),
+    );
     expect(JSON.stringify(answer.kind === "envelope" && answer.envelope["data"])).toBe(
       '{"labels":{"__proto__":2}}',
     );

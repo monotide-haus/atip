@@ -5,16 +5,16 @@
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 import { describe, expect, test } from "bun:test";
-import { Effect } from "effect";
+import { Effect, Stream } from "effect";
 import { z } from "zod";
 import {
   answer,
-  type AuthorizeAnswer,
   CoreErrors,
   defineError,
   defineOperation,
   defineTool,
   fetchHandler,
+  toWebHandler,
   type JsonObject,
   memoryIdempotencyStore,
   type Observation,
@@ -24,6 +24,7 @@ import {
   type ToolOptions,
 } from "../src/index.ts";
 import { reserved } from "../src/zod.ts";
+import { plain, told } from "./support.ts";
 
 const Unreconciled = defineError({
   code: "JOB_RECONCILIATION_REQUIRED",
@@ -50,7 +51,7 @@ const jobsTool = (options: Partial<Pick<ToolOptions, "authorize" | "authorizeTim
     end: undefined as End | undefined,
     arrived: () => {},
     /** Emits an event on the stream of a `follow` that has ended. */
-    late: async () => {},
+    late: Effect.void as Effect.Effect<void>,
   };
   const tool = defineTool({
     name: "jobs",
@@ -95,13 +96,13 @@ const jobsTool = (options: Partial<Pick<ToolOptions, "authorize" | "authorizeTim
           examples: [{}],
         },
         ({ call }) =>
-          Effect.promise(async () => {
+          Effect.gen(function* () {
             world.entered += 1;
-            await call.emit({});
-            await world.gate;
+            yield* call.emit({});
+            yield* Effect.promise(() => world.gate);
             world.jobs += 1;
-            await call.emit({});
-            world.late = () => call.emit({});
+            yield* call.emit({});
+            world.late = call.emit({});
             return { job: world.jobs };
           }),
       ),
@@ -142,7 +143,9 @@ describe("a client that leaves during a write", () => {
     const gate = Promise.withResolvers<void>();
     world.gate = gate.promise;
     const seen: Array<Observation> = [];
-    const http = fetchHandler(tool, { observe: (event) => void seen.push(event) });
+    const http = toWebHandler(
+      fetchHandler(tool, { observe: told((event) => void seen.push(event)) }),
+    );
     const client = new AbortController();
     const left = http(post("start", { signal: client.signal }));
     await settled();
@@ -150,7 +153,8 @@ describe("a client that leaves during a write", () => {
     await settled();
     expect(world).toMatchObject({ entered: 1, jobs: 0 });
     gate.resolve();
-    expect(await read(await left)).toMatchObject({ ok: true, data: { job: 1 } });
+    // nobody reads this one: the answer is under the key
+    expect((await left).status).toBe(499);
     expect(await read(await http(post("start")))).toMatchObject({ ok: true, data: { job: 1 } });
     expect(world).toMatchObject({ entered: 1, jobs: 1 });
     expect(seen.map(({ status, error }) => ({ status, error }))).toEqual([
@@ -165,7 +169,11 @@ describe("a client that leaves during a write", () => {
     world.gate = gate.promise;
     const arrived = Promise.withResolvers<void>();
     world.arrived = arrived.resolve;
-    const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: fetchHandler(tool) });
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch: toWebHandler(fetchHandler(tool)),
+    });
     try {
       const client = new AbortController();
       const send = (signal?: AbortSignal) =>
@@ -192,7 +200,9 @@ describe("a client that leaves during a write", () => {
     const gate = Promise.withResolvers<void>();
     world.gate = gate.promise;
     const seen: Array<Observation> = [];
-    const http = fetchHandler(tool, { observe: (event) => void seen.push(event) });
+    const http = toWebHandler(
+      fetchHandler(tool, { observe: told((event) => void seen.push(event)) }),
+    );
     const body = (await http(post("follow", { headers: {} }))).body as ReadableStream<Uint8Array>;
     const reader = body.getReader();
     await reader.read();
@@ -220,14 +230,18 @@ describe("a handler that ends without an answer while it holds a key", () => {
       const { tool, world } = jobsTool();
       world.end = end;
       const defects: Array<unknown> = [];
-      const first = tool.handle("http", start, { defect: (error) => void defects.push(error) });
-      const waiter = tool.handle("http", start);
+      const first = Effect.runPromise(
+        tool.handle("http", start, { defect: told((error) => void defects.push(error)) }),
+      );
+      const waiter = Effect.runPromise(tool.handle("http", start));
       expect(await first).toMatchObject({
         envelope: { ok: false, error: { code: "INTERNAL", message: "an unexpected defect" } },
       });
-      const told = { envelope: { error: { code: "JOB_RECONCILIATION_REQUIRED", refused: true } } };
-      expect(await waiter).toMatchObject(told);
-      expect(await tool.handle("http", start)).toMatchObject(told);
+      const unknown = {
+        envelope: { error: { code: "JOB_RECONCILIATION_REQUIRED", refused: true } },
+      };
+      expect(await waiter).toMatchObject(unknown);
+      expect(await Effect.runPromise(tool.handle("http", start))).toMatchObject(unknown);
       expect(defects).toHaveLength(1);
       expect(world.entered).toBe(1);
     });
@@ -235,11 +249,13 @@ describe("a handler that ends without an answer while it holds a key", () => {
   test("one that refuses frees the key: the repeat runs", async () => {
     const { tool, world } = jobsTool();
     world.end = Busy.fail({ message: "the queue is busy" });
-    expect(await tool.handle("http", start)).toMatchObject({
+    expect(await Effect.runPromise(tool.handle("http", start))).toMatchObject({
       envelope: { error: { code: "QUEUE_UNAVAILABLE" } },
     });
     world.end = undefined;
-    expect(await tool.handle("http", start)).toMatchObject({ envelope: { data: { job: 1 } } });
+    expect(await Effect.runPromise(tool.handle("http", start))).toMatchObject({
+      envelope: { data: { job: 1 } },
+    });
   });
 
   test("a child a handler left behind does not outlive it", async () => {
@@ -250,7 +266,9 @@ describe("a handler that ends without an answer while it holds a key", () => {
       Effect.forkChild({ startImmediately: true }),
       Effect.as({ job: 7 }),
     );
-    expect(await tool.handle("http", start)).toMatchObject({ envelope: { data: { job: 7 } } });
+    expect(await Effect.runPromise(tool.handle("http", start))).toMatchObject({
+      envelope: { data: { job: 7 } },
+    });
     expect(stopped).toBe(true);
   });
 
@@ -259,7 +277,7 @@ describe("a handler that ends without an answer while it holds a key", () => {
     world.end = Effect.never.pipe(
       Effect.timeoutOrElse({ duration: 5, orElse: () => Effect.succeed({ job: 9 }) }),
     );
-    expect(await read(await fetchHandler(tool)(post("start")))).toMatchObject({
+    expect(await read(await toWebHandler(fetchHandler(tool))(post("start")))).toMatchObject({
       data: { job: 9 },
     });
   });
@@ -270,7 +288,7 @@ describe("two equal requests at once", () => {
     const { tool, world } = jobsTool();
     const gate = Promise.withResolvers<void>();
     world.gate = gate.promise;
-    const http = fetchHandler(tool);
+    const http = toWebHandler(fetchHandler(tool));
     const both = [http(post("start")), http(post("start"))];
     let answered = 0;
     for (const one of both) void one.then(() => (answered += 1));
@@ -286,22 +304,22 @@ describe("two equal requests at once", () => {
 
 describe("a request that never reaches its handler leaves its key free", () => {
   test("an authorize that never answers is INTERNAL after authorizeTimeout", async () => {
-    let answer: Promise<AuthorizeAnswer> = new Promise(() => {});
+    let answer: Effect.Effect<void> = Effect.never;
     const { tool, world } = jobsTool({ authorize: () => answer, authorizeTimeout: 15 });
-    const http = fetchHandler(tool);
+    const http = toWebHandler(fetchHandler(tool));
     const refused = await http(post("start"));
     expect(refused.status).toBe(500);
     expect(await read(refused)).toMatchObject({
       error: { code: "INTERNAL", message: "authorize gave no answer within 15 ms" },
     });
     expect(world.entered).toBe(0);
-    answer = Promise.resolve(undefined);
+    answer = Effect.void;
     expect(await read(await http(post("start")))).toMatchObject({ data: { job: 1 } });
   });
 
   test("a body that stalls is 408", async () => {
     const { tool, world } = jobsTool();
-    const http = fetchHandler(tool, { bodyTimeout: 15 });
+    const http = toWebHandler(fetchHandler(tool, { bodyTimeout: 15 }));
     const headers = { "idempotency-key": '"k1"', "content-type": "application/json" };
     const body = new ReadableStream<Uint8Array>({
       start: (controller) => controller.enqueue(new TextEncoder().encode("{")),
@@ -316,12 +334,16 @@ describe("a request that never reaches its handler leaves its key free", () => {
 
 test("an event emitted after the run is dropped: the end line stays the last", async () => {
   const { tool, world } = jobsTool();
-  const answer = await tool.handle("http", { operation: "follow", arguments: {} });
+  const answer = await Effect.runPromise(
+    tool.handle("http", { operation: "follow", arguments: {} }),
+  );
   if (answer.kind !== "stream") throw new Error("follow answers a stream");
   await settled();
-  await world.late();
+  await Effect.runPromise(world.late);
   const types: Array<unknown> = [];
-  for await (const line of answer.lines) types.push(line["type"]);
+  await Effect.runPromise(
+    Stream.runForEach(answer.lines, (line) => Effect.sync(() => void types.push(line["type"]))),
+  );
   expect(types).toEqual(["start", "event", "event", "end"]);
 });
 
@@ -345,10 +367,10 @@ describe("a stream nobody reads to its end", () => {
             examples: [{}],
           },
           ({ call }) =>
-            Effect.promise(async () => {
-              await call.emit({});
-              await gate.promise;
-            }).pipe(Effect.andThen(Effect.suspend(end)), Effect.as({})),
+            Effect.andThen(
+              call.emit({}),
+              Effect.promise(() => gate.promise),
+            ).pipe(Effect.andThen(Effect.suspend(end)), Effect.as({})),
         ),
       ],
     });
@@ -358,7 +380,7 @@ describe("a stream nobody reads to its end", () => {
       seen.push(event);
       observed.resolve();
     };
-    const http = fetchHandler(tool, { observe });
+    const http = toWebHandler(fetchHandler(tool, { observe: told(observe) }));
     const ask = (method: string) => http(new Request("https://jobs.example/v1/watch", { method }));
     return { gate, seen, observed: observed.promise, ask };
   };
@@ -426,9 +448,9 @@ test("a defect of the answer itself reaches the hook after the reader of the str
           examples: [{}],
         },
         ({ call }) =>
-          Effect.promise(async () => {
-            await call.emit({});
-            await gate.promise;
+          Effect.gen(function* () {
+            yield* call.emit({});
+            yield* Effect.promise(() => gate.promise);
             return answer(
               {},
               {
@@ -442,13 +464,15 @@ test("a defect of the answer itself reaches the hook after the reader of the str
     ],
   });
   const defects: Array<unknown> = [];
-  const watched = await tool.handle(
-    "http",
-    { operation: "watch", arguments: {} },
-    { defect: (error) => void defects.push(error) },
+  const watched = await Effect.runPromise(
+    tool.handle(
+      "http",
+      { operation: "watch", arguments: {} },
+      { defect: told((error) => void defects.push(error)) },
+    ),
   );
   if (watched.kind !== "stream") throw new Error("watch answers a stream");
-  for await (const _line of watched.lines) break;
+  await Effect.runPromise(Stream.runDrain(Stream.take(watched.lines, 1)));
   gate.resolve();
   await settled();
   expect(defects).toEqual([boom]);
@@ -479,14 +503,14 @@ describe("a stream a caller resumes", () => {
             if (input.cursor !== undefined && at === 0)
               return yield* CoreErrors.CURSOR_INVALID.fail({ message: "no such position" });
             const rest = log.slice(at);
-            for (const text of rest) yield* Effect.promise(() => call.emit({ text }, { id: text }));
+            for (const text of rest) yield* call.emit({ text }, { id: text });
             return { lines: rest.length };
           }),
       ),
     ],
   });
   const ids = async (path: string, headers: Record<string, string> = {}) => {
-    const answer = await fetchHandler(tool)(
+    const answer = await toWebHandler(fetchHandler(tool))(
       new Request(`https://log.example/v1/${path}`, { headers }),
     );
     return [...(await answer.text()).matchAll(/^id: (.*)$/gmu)].map(([, id]) => id);
@@ -505,11 +529,11 @@ describe("a stream a caller resumes", () => {
 
 describe("what a host put around the handler", () => {
   test("its AsyncLocalStorage value is what the operation's code reads, after a wait too", async () => {
-    const { tool, world } = jobsTool({ authorize: async () => undefined });
+    const { tool, world } = jobsTool({ authorize: () => Effect.void });
     const caller = new AsyncLocalStorage<number>();
     world.gate = settled();
     world.end = Effect.sync(() => ({ job: caller.getStore() ?? -1 }));
-    const http = fetchHandler(tool);
+    const http = toWebHandler(fetchHandler(tool));
     const answers = [1, 2].map((id) =>
       caller.run(id, async () =>
         read(await http(post("start", { headers: { "idempotency-key": `"${id}"` } }))),
@@ -521,11 +545,13 @@ describe("what a host put around the handler", () => {
   test("a header value no response can hold is a defect answered 500, not a request without an answer", async () => {
     const { tool } = jobsTool();
     const seen: Array<Observation> = [];
-    const http = fetchHandler(tool, {
-      authenticate: () => ({ missing: { message: "no credential", reason: "MISSING" } }),
-      challenge: "Bearer\nrealm",
-      observe: (event) => void seen.push(event),
-    });
+    const http = toWebHandler(
+      fetchHandler(tool, {
+        authenticate: plain(() => ({ missing: { message: "no credential", reason: "MISSING" } })),
+        challenge: "Bearer\nrealm",
+        observe: told((event) => void seen.push(event)),
+      }),
+    );
     const answer = await http(post("start"));
     expect(answer.status).toBe(500);
     expect(await read(answer)).toMatchObject({ error: { code: "INTERNAL" } });

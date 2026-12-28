@@ -5,6 +5,7 @@
  * (ATIP-0041 1), paging and field selection (ATIP-0028 to ATIP-0032), accepted work and monitors (ATIP-0044 1), steps and hints (ATIP-0021) are built here, so every
  * binding answers the same envelope; a binding adds only its framing.
  */
+import { Data, type Effect, type Stream } from "effect";
 import { type Catalog, type CatalogOperation, expectedAt } from "./catalog.ts";
 import { type FailureDetails, type RegistryEntry, type Step, ToolFailure } from "./codes.ts";
 import { asSent, type Json, type JsonObject, pointer } from "./json.ts";
@@ -22,8 +23,8 @@ export interface Request {
   readonly arguments?: unknown;
 }
 
-/** What a binding tells the core about a request besides the request. */
-export interface RequestContext {
+/** What a binding tells the core about a request besides the request; `R` is the services of its two functions. */
+export interface RequestContext<R = never> {
   /** The authenticated caller: idempotency keys are scoped to it (ATIP-0007 2.1). */
   readonly caller?: string;
   /**
@@ -32,7 +33,7 @@ export interface RequestContext {
    */
   readonly session?: string;
   /** Where this request's plans are noted, when not in the tool's store: `runCli` gives the files of `planMemory.directory`. */
-  readonly plans?: PlanStore;
+  readonly plans?: PlanStore<R>;
   /**
    * An identity of this one call that the embedder knows is never used again (not one of a turn or a conversation), for
    * an MCP server that gives idempotency keys (ATIP-0043 1 step 9): a call delivered twice then runs once. Without it
@@ -44,21 +45,29 @@ export interface RequestContext {
   /** Arguments a binding filled from its own sources (a CLI `cli.env`): given, though the caller did not write them. */
   readonly filled?: ReadonlyArray<string>;
   /** Receives what a handler reports while it waits on accepted work (`OperationContext.progress`). */
-  readonly progress?: (message: string) => void;
+  readonly progress?: (message: string) => Effect.Effect<void, never, R>;
   /**
-   * Receives what the answer does not say: the value a handler, a `context` resolver or `authorize` threw, or the timeout
-   * of `authorize`; and an `UndeclaredFailure` when a handler, `context` resolver, `plan`, `commit` or reconciler fails
+   * Receives what the answer does not say: the defect of a handler, a `context` resolver, `authorize` or a store, the
+   * `cause` of a `StoreFailure`, or the timeout of `authorize`; and an `UndeclaredFailure` when a handler, `context` resolver, `plan`, `commit` or reconciler fails
    * with a code its operation does not declare, or returns `INTERNAL`. The answer says `INTERNAL` and nothing more (after
-   * a reconciler, the operation's `REQUIRED` code), so a binding that logs defects takes the value from here. A throw of
-   * this function is dropped; without this function, or when it throws, the message of an `UndeclaredFailure` is written
+   * a reconciler, the operation's `REQUIRED` code), so a binding that logs defects takes the value from here. A defect of
+   * this function is dropped; without this function, or when it dies, the message of an `UndeclaredFailure` is written
    * on `console.error`. The `cause` of an `UndeclaredFailure` is the raw failure: written as it is to a log or a trace, it
    * can carry a person's text or a secret, so log `operation`, `code` and `requestId`.
    */
-  readonly defect?: (error: unknown) => void;
+  readonly defect?: (error: unknown) => Effect.Effect<void, never, R>;
 }
 
-/** `RequestContext` with what only `fetchHandler` has to tell: no other binding and no caller of `handle` names a request. */
-export interface HostContext extends RequestContext {
+/**
+ * Lets a caller that leaves interrupt `effect`. A request is not interrupted anywhere else: not while a write or a commit
+ * makes its effect, nor while its key is reserved or finished.
+ */
+export type Interruptible = <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
+
+/** `RequestContext` with what only the package's own bindings have to tell. */
+export interface HostContext<R = unknown> extends RequestContext<R> {
+  /** How the request's caller may interrupt it, where a binding answers more than the core does; else the core's own. */
+  readonly interruptible?: Interruptible;
   /** The request's `x-request-id` as `requestMeta` gave it, for an `UndeclaredFailure`. */
   readonly requestId?: string;
   /**
@@ -118,12 +127,12 @@ export const built = (envelope: Envelope): AnswerEnvelope =>
 /** The answer of `handle`: one envelope, or a stream of lines (ATIP-0045 1) whose last line holds the envelope. */
 export type Answer_ =
   | { readonly kind: "envelope"; readonly envelope: Envelope }
-  | { readonly kind: "stream"; readonly lines: AsyncIterable<JsonObject> };
+  | { readonly kind: "stream"; readonly lines: Stream.Stream<JsonObject> };
 
 /** The `Answer_` of the core itself, its envelope typed. */
 export type CoreReply =
   | { readonly kind: "envelope"; readonly envelope: AnswerEnvelope }
-  | { readonly kind: "stream"; readonly lines: AsyncIterable<JsonObject> };
+  | { readonly kind: "stream"; readonly lines: Stream.Stream<JsonObject> };
 
 /**
  * The row a store keeps for one key (ATIP-0043 1). `scope` is the key in its scope (tool, operation, caller, key: step 1),
@@ -150,6 +159,21 @@ export type HeldOutcome =
   | { readonly state: "released" }
   | { readonly state: "unknown" };
 
+/** What `reserve` found: the key is the request's now, or it is held, with the payload and the outcome of its request. */
+export type Reservation<R = never> =
+  | { readonly kind: "reserved" }
+  | {
+      readonly kind: "held";
+      readonly fingerprint: string;
+      readonly outcome: Effect.Effect<HeldOutcome, StoreFailure, R>;
+    };
+
+/**
+ * A store that could not do what it was asked: it is down, or its answer did not come. `cause` is what happened. It may
+ * quote a query, so it goes to the `defect` hook alone, and the caller gets `INTERNAL`.
+ */
+export class StoreFailure extends Data.TaggedError("StoreFailure")<{ readonly cause: unknown }> {}
+
 /**
  * Where idempotency keys are kept (ATIP-0043 1), one `IdempotencyRow` per key. A request reserves its key, runs, then
  * finishes it one of three ways: `settle` (a terminal answer), `release` (a refusal: nothing happened, ATIP-0008 2) or
@@ -158,40 +182,36 @@ export type HeldOutcome =
  * key `claim`s it back to `in-flight` before it reconciles or runs the work again, so that one repeat does so at a time,
  * and the others wait on it as on any key in flight. A store shared by processes keeps the rows where all of them see them, reserves and claims
  * atomically (a unique row per `scope`), and lets a waiter learn the outcome by watching the row; it takes a row whose
- * process died in flight for `unknown`, since that request's work may have started. What a method throws goes to the
- * `defect` hook, and the caller gets `INTERNAL` without its text.
+ * process died in flight for `unknown`, since that request's work may have started.
+ *
+ * Each method runs inside the request that needs it: under its span, with the services `R` the host provided to it. A
+ * caller that leaves interrupts the wait on `outcome` and nothing else here, so that no row stays `in-flight` for a
+ * request that is gone. A defect is no `StoreFailure`: the caller gets `INTERNAL`, `an unexpected defect`.
  */
-export interface IdempotencyStore {
+export interface IdempotencyStore<R = never> {
   /**
    * Reserves `scope` for `fingerprint` atomically (step 2): `reserved` when no row holds it (a new `in-flight` row),
    * otherwise the fingerprint of the row and its outcome, pending while it is `in-flight`.
    */
-  reserve(
+  readonly reserve: (
     scope: string,
     fingerprint: string,
-  ): Promise<
-    | { readonly kind: "reserved" }
-    | {
-        readonly kind: "held";
-        readonly fingerprint: string;
-        readonly outcome: Promise<HeldOutcome>;
-      }
-  >;
+  ) => Effect.Effect<Reservation<R>, StoreFailure, R>;
   /**
    * Turns the `unknown` row of `scope` back to `in-flight` for the caller, atomically: `true` for exactly one caller,
    * which then reconciles or runs the work again and finishes the row; `false` when the row is not `unknown` (another
    * caller claimed it).
    */
-  claim(scope: string): Promise<boolean>;
+  readonly claim: (scope: string) => Effect.Effect<boolean, StoreFailure, R>;
   /** The row of `scope` becomes `settled` with `answer`. */
-  settle(scope: string, answer: Envelope): Promise<void>;
+  readonly settle: (scope: string, answer: Envelope) => Effect.Effect<void, StoreFailure, R>;
   /** The row of `scope` goes: its request refused, so nothing happened. */
-  release(scope: string): Promise<void>;
+  readonly release: (scope: string) => Effect.Effect<void, StoreFailure, R>;
   /**
    * The row of `scope` becomes `unknown`: its request broke after its work may have started, or a claim found no more. Only an
-   * `in-flight` row changes: a `settle` that threw may still have stored its answer, which this must keep.
+   * `in-flight` row changes: a `settle` that failed may still have stored its answer, which this must keep.
    */
-  markUnknown(scope: string): Promise<void>;
+  readonly markUnknown: (scope: string) => Effect.Effect<void, StoreFailure, R>;
 }
 
 /**
@@ -203,24 +223,32 @@ export interface AuthorizeRequest extends ContextRequest {
   readonly arguments: Readonly<Record<string, unknown>>;
 }
 
-/** What `authorize` answers: `undefined` to proceed, or the failure that refuses the request (a defined error's `make(...)`). */
-export type AuthorizeAnswer = ToolFailure | undefined;
+/**
+ * A tool's `authorize` hook: it succeeds to let the request proceed, and fails with what refuses it (a defined error's
+ * `fail(...)`).
+ */
+export type Authorize<R = never> = (
+  request: AuthorizeRequest,
+) => Effect.Effect<void, ToolFailure, R>;
 
-/** A tool's `authorize` hook with its timeout (ms; none when omitted) and whether the discovery builtins are passed to it. */
+/** The `authorize` hook with its timeout (ms; none when omitted) and whether the discovery builtins are passed to it. */
 export interface Authorization {
-  readonly check: (request: AuthorizeRequest) => AuthorizeAnswer | Promise<AuthorizeAnswer>;
+  readonly check: Authorize<unknown>;
   readonly timeout?: number;
   readonly discovery: boolean;
 }
 
-/** The core of one tool: its CLI catalog, the registries and the stores it needs. */
+/**
+ * The core of one tool: its CLI catalog, the registries and the stores it needs. Which services the stores and the hook
+ * need is in the type of the `Tool`.
+ */
 export interface Core {
   readonly catalog: Catalog;
   readonly registry: ReadonlyMap<string, RegistryEntry>;
-  readonly idempotency?: IdempotencyStore;
+  readonly idempotency?: IdempotencyStore<unknown>;
   readonly authorization?: Authorization;
   /** Where plans are noted (ATIP-0041 1.6), of a tool with an operation that declares `planMemory`. */
-  readonly plans?: PlanStore;
+  readonly plans?: PlanStore<unknown>;
 }
 
 export const baseMeta = (

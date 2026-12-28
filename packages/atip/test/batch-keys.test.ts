@@ -13,9 +13,11 @@ import {
   type IdempotencyStore,
   type JsonObject,
   memoryIdempotencyStore,
+  StoreFailure,
   report,
 } from "../src/index.ts";
 import { reserved } from "../src/zod.ts";
+import { told } from "./support.ts";
 
 const Busy = defineError({
   code: "QUEUE_UNAVAILABLE",
@@ -125,11 +127,14 @@ const notes = (store: IdempotencyStore = memoryIdempotencyStore()) => {
   });
   /** The envelope of one single `put`. */
   const put = async (args: JsonObject): Promise<JsonObject> => {
-    const answered = await tool.handle("cli", { operation: "put", arguments: args });
+    const answered = await Effect.runPromise(
+      tool.handle("cli", { operation: "put", arguments: args }),
+    );
     if (answered.kind !== "envelope") throw new Error("a stream was not expected");
     return answered.envelope;
   };
-  const batch = (...items: ReadonlyArray<JsonObject>) => tool.handleBatch("put", items);
+  const batch = (...items: ReadonlyArray<JsonObject>) =>
+    Effect.runPromise(tool.handleBatch("put", items));
   return { tool, put, batch, runs, outcomes, entered: entered.promise, release: gate.resolve };
 };
 
@@ -212,11 +217,10 @@ describe("a batch item and a single call with one key", () => {
     const held = Promise.withResolvers<void>();
     const { put, batch, runs, entered, release } = notes({
       ...store,
-      reserve: async (scope, fingerprint) => {
-        const hold = await store.reserve(scope, fingerprint);
-        if (hold.kind === "held") held.resolve();
-        return hold;
-      },
+      reserve: (scope, fingerprint) =>
+        Effect.tap(store.reserve(scope, fingerprint), (hold) =>
+          Effect.sync(() => hold.kind === "held" && held.resolve()),
+        ),
     });
     const slow = { name: "slow", idempotencyKey: "k-slow" };
     const single = put(slow);
@@ -259,9 +263,9 @@ test("a dry-run item binds no key: the key then starts another write", async () 
 
 test("an item whose first outcome is unknown and cannot be reconciled fails, and nothing runs again", async () => {
   const { tool, runs } = notes();
-  const first = await tool.handleBatch("send", [a]);
+  const first = await Effect.runPromise(tool.handleBatch("send", [a]));
   expect(items(first)[0]?.["error"]).toMatchObject({ code: "INTERNAL", refused: false });
-  const second = await tool.handleBatch("send", [a, b]);
+  const second = await Effect.runPromise(tool.handleBatch("send", [a, b]));
   expect(second["error"]).toMatchObject({ code: "BATCH_INCOMPLETE", refused: false });
   expect(statuses(second)).toEqual(["failed", "skipped"]);
   expect(items(second)[0]?.["error"]).toMatchObject({
@@ -275,10 +279,12 @@ test("an item whose key cannot be reserved fails without running", async () => {
   const lost = new Error("SELECT secret FROM keys");
   const { tool, runs } = notes({
     ...memoryIdempotencyStore(),
-    reserve: () => Promise.reject(lost),
+    reserve: () => Effect.fail(new StoreFailure({ cause: lost })),
   });
   const defects: Array<unknown> = [];
-  const envelope = await tool.handleBatch("put", [a], { defect: (error) => defects.push(error) });
+  const envelope = await Effect.runPromise(
+    tool.handleBatch("put", [a], { defect: told((error) => defects.push(error)) }),
+  );
   expect(items(envelope)[0]?.["error"]).toMatchObject({ code: "INTERNAL" });
   expect(JSON.stringify(envelope)).not.toContain("SELECT");
   expect(defects).toEqual([lost]);

@@ -14,9 +14,11 @@
  *   atip check --bin packages/atip/test/serve.ts --binding mcp --fixture packages/atip/test/acme.fixture.json --deep
  */
 import { writeSync } from "node:fs";
-import { fetchHandler, mcpHandler } from "../src/index.ts";
+import { Effect, Stream } from "effect";
+import { fetchHandler, toWebHandler, mcpHandler } from "../src/index.ts";
 import { acme } from "./acme.ts";
 import { newWorld, type WorkerOutcome } from "./acme-common.ts";
+import { plain } from "./support.ts";
 
 const OUTCOMES: ReadonlyArray<string> = [
   "done",
@@ -34,27 +36,32 @@ const binding = process.argv[2];
 
 if (binding === "http") {
   const credential = "Bearer example-token";
-  const handler = fetchHandler(acme(world()), {
-    base: "/api",
-    open: ["schema", "skills.list", "skills.get"],
-    challenge: 'Bearer realm="acme"',
-    authenticate: (request) => {
-      const presented = request.headers.get("authorization");
-      if (presented === null)
-        return { missing: { message: "the request has no credential", reason: "MISSING" } };
-      return presented === credential
-        ? { caller: "example" }
-        : { refused: { message: "the credential is not one acme issued", reason: "INVALID" } };
-    },
-  });
+  const handler = toWebHandler(
+    fetchHandler(acme(world()), {
+      base: "/api",
+      open: ["schema", "skills.list", "skills.get"],
+      challenge: 'Bearer realm="acme"',
+      authenticate: plain((request) => {
+        const presented = request.headers.get("authorization");
+        if (presented === null)
+          return { missing: { message: "the request has no credential", reason: "MISSING" } };
+        return presented === credential
+          ? { caller: "example" }
+          : { refused: { message: "the credential is not one acme issued", reason: "INVALID" } };
+      }),
+    }),
+  );
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: handler });
   // written at once: the checker reads the base URL from this line, and console.log to a pipe may wait in a buffer
   writeSync(1, `acme serves ${server.url.origin}/api\n`);
 } else if (binding === "mcp") {
   // each message is written at once: the checker waits for the response line of every request
-  await mcpHandler(acme(world()), { stdio: true }).serveStdio(Bun.stdin.stream(), (line) => {
-    writeSync(1, line);
-  });
+  await Effect.runPromise(
+    mcpHandler(acme(world()), { stdio: true }).serveStdio(
+      Stream.fromReadableStream({ evaluate: () => Bun.stdin.stream(), onError: (error) => error }),
+      (line) => Effect.sync(() => void writeSync(1, line)),
+    ),
+  );
 } else {
   process.stderr.write("usage: serve.ts http|mcp\n");
   process.exit(2);

@@ -1,5 +1,5 @@
 /**
- * `authenticate` answers `{ failure }` when a presented credential cannot be judged because something the judgement needs
+ * `authenticate` fails when a presented credential cannot be judged because something the judgement needs
  * is down (ATIP-0038 1.4): the request is answered with that code's status, never as a request without a caller.
  */
 import { describe, expect, test } from "bun:test";
@@ -11,9 +11,12 @@ import {
   defineOperation,
   defineTool,
   fetchHandler,
+  toWebHandler,
   type Observation,
   report,
+  type ToolFailure,
 } from "../src/index.ts";
+import { plain, told } from "./support.ts";
 
 const IssuerDown = defineError({
   code: "ISSUER_UNAVAILABLE",
@@ -57,17 +60,19 @@ const build = () => {
 };
 
 const handlerOf = (
-  authenticate: (request: Request) => Authentication,
+  authenticate: (request: Request) => Effect.Effect<Authentication, ToolFailure>,
   observe?: (event: Observation) => void,
 ) => {
   const built = build();
-  const handler = fetchHandler(built.tool, {
-    base: "/api",
-    open: ["ping"],
-    authenticate,
-    requestMeta: () => ({ "x-request-id": "r-1" }),
-    ...(observe === undefined ? {} : { observe }),
-  });
+  const handler = toWebHandler(
+    fetchHandler(built.tool, {
+      base: "/api",
+      open: ["ping"],
+      authenticate,
+      requestMeta: plain(() => ({ "x-request-id": "r-1" })),
+      ...(observe === undefined ? {} : { observe: told(observe) }),
+    }),
+  );
   return { ...built, handler };
 };
 
@@ -81,9 +86,7 @@ describe("a credential that cannot be judged", () => {
   test("is the 503 of its code with Retry-After, without meta.operation, a challenge or a caller; the handler never runs", async () => {
     const events: Array<Observation> = [];
     const { handler, calls } = handlerOf(
-      () => ({
-        failure: IssuerDown.make({ message: "the issuer keys cannot be fetched", retryAfter: 7 }),
-      }),
+      () => IssuerDown.fail({ message: "the issuer keys cannot be fetched", retryAfter: 7 }),
       (event) => events.push(event),
     );
     const answer = await get(handler, "/api/v1/ping");
@@ -111,7 +114,7 @@ describe("a credential that cannot be judged", () => {
   });
 
   test("has no Retry-After when the failure gives no retryAfter", async () => {
-    const { handler } = handlerOf(() => ({ failure: IssuerDown.make({ message: "down" }) }));
+    const { handler } = handlerOf(() => IssuerDown.fail({ message: "down" }));
     const answer = await get(handler, "/api/v1/ping");
     expect(answer.status).toBe(503);
     expect(answer.headers.get("retry-after")).toBeNull();
@@ -120,8 +123,8 @@ describe("a credential that cannot be judged", () => {
   test("does not degrade to no caller: an open route and a discovery route answer 503 too, and a request without a credential still reaches the open route", async () => {
     const { handler, calls } = handlerOf((request) =>
       request.headers.get("authorization") === null
-        ? { missing: { message: "no credential", reason: "MISSING" } }
-        : { failure: IssuerDown.make({ message: "down" }) },
+        ? Effect.succeed({ missing: { message: "no credential", reason: "MISSING" } })
+        : IssuerDown.fail({ message: "down" }),
     );
     expect((await get(handler, "/api/v1/ping")).status).toBe(503);
     expect((await get(handler, "/api/v1/openapi.json")).status).toBe(503);
@@ -133,7 +136,7 @@ describe("a credential that cannot be judged", () => {
   });
 });
 
-describe("a failure authenticate may not answer", () => {
+describe("a failure authenticate may not fail with", () => {
   const defects: Array<[string, () => unknown]> = [
     ["a code in no registry", () => Unlisted.make({ message: "down" })],
     ["a code that is no UNAVAILABLE", () => IssuerDenied.make({ message: "no" })],
@@ -146,7 +149,7 @@ describe("a failure authenticate may not answer", () => {
     test(`${name} is a defect: 500 INTERNAL with the fixed message, observed, the handler never runs`, async () => {
       const events: Array<Observation> = [];
       const { handler, calls } = handlerOf(
-        () => ({ failure: failure() as never }),
+        () => Effect.fail(failure() as never),
         (event) => events.push(event),
       );
       const answer = await get(handler, "/api/v1/ping");

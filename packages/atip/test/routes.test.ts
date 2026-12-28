@@ -4,11 +4,14 @@
  * path is told from its neighbours without running anything.
  */
 import { describe, expect, test } from "bun:test";
-import { fetchHandler, type JsonObject, type Observation } from "../src/index.ts";
+import { fetchHandler, toWebHandler, type JsonObject, type Observation } from "../src/index.ts";
 import { acme } from "./acme.ts";
+import { told } from "./support.ts";
 
 const seen: Array<Observation> = [];
-const http = fetchHandler(acme(), { base: "/api", observe: (event) => void seen.push(event) });
+const http = toWebHandler(
+  fetchHandler(acme(), { base: "/api", observe: told((event) => void seen.push(event)) }),
+);
 const ask = async (method: string, path: string, init: RequestInit = {}) => {
   const response = await http(new Request(`https://acme.example${path}`, { method, ...init }));
   const text = await response.text();

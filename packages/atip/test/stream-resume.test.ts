@@ -12,12 +12,14 @@ import {
   defineOperation,
   defineTool,
   fetchHandler,
+  toWebHandler,
   type JsonObject,
   mcpHandler,
   runCli,
   stream,
 } from "../src/index.ts";
 import { reserved } from "../src/zod.ts";
+import { told } from "./support.ts";
 
 const LOG = [1, 2, 3, 4, 5].map((n) => ({ id: `e${n}`, text: `line ${n}` }));
 
@@ -47,7 +49,7 @@ const tool = defineTool({
               field: "/cursor",
             });
           const sent = LOG.slice(at + 1, at + 1 + (input.limit ?? LOG.length));
-          for (const { id, text } of sent) yield* Effect.promise(() => call.emit({ text }, { id }));
+          for (const { id, text } of sent) yield* call.emit({ text }, { id });
           const last = sent.at(-1);
           return answer(
             { lines: sent.length },
@@ -66,14 +68,16 @@ const tool = defineTool({
 /** The exit status and the lines of `log follow` with `--json`. */
 const cli = async (...argv: ReadonlyArray<string>) => {
   let out = "";
-  const exit = await runCli(tool, ["follow", ...argv, "--json"], {
-    env: {},
-    stdinIsTty: true,
-    readStdin: async () => new Uint8Array(),
-    readFile: async () => new Uint8Array(),
-    stdout: (chunk) => void (out += String(chunk)),
-    stderr: () => {},
-  });
+  const exit = await Effect.runPromise(
+    runCli(tool, ["follow", ...argv, "--json"], {
+      env: {},
+      stdinIsTty: true,
+      readStdin: Effect.sync(() => new Uint8Array()),
+      readFile: () => Effect.succeed(new Uint8Array()),
+      stdout: told((chunk) => void (out += String(chunk))),
+      stderr: () => Effect.void,
+    }),
+  );
   return {
     exit,
     lines: out
@@ -84,7 +88,7 @@ const cli = async (...argv: ReadonlyArray<string>) => {
 };
 
 const get = (query: string) =>
-  fetchHandler(tool)(new Request(`https://log.example/v1/follow${query}`));
+  toWebHandler(fetchHandler(tool))(new Request(`https://log.example/v1/follow${query}`));
 
 /** The Server-Sent Events of a stream's reply: each one's `id` field and the line of its `data` field. */
 const events = async (response: Response) =>
@@ -104,25 +108,27 @@ const events = async (response: Response) =>
 /** One `tools/call` of `follow` with a progress token: the data each notification carried, and the result. */
 const mcp = async (args: JsonObject) => {
   const data: Array<unknown> = [];
-  const reply = await mcpHandler(tool).handle(
-    {
-      jsonrpc: "2.0",
-      id: 1,
-      method: "tools/call",
-      params: {
-        name: "read",
-        arguments: { operation: "follow", arguments: args },
-        _meta: {
-          "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-          "io.modelcontextprotocol/clientCapabilities": {},
-          progressToken: "p",
+  const reply = await Effect.runPromise(
+    mcpHandler(tool).handle(
+      {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: {
+          name: "read",
+          arguments: { operation: "follow", arguments: args },
+          _meta: {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {},
+            progressToken: "p",
+          },
         },
       },
-    },
-    (notification) => {
-      const params = notification["params"] as JsonObject;
-      data.push(JSON.parse(params["message"] as string));
-    },
+      told((notification: JsonObject) => {
+        const params = notification["params"] as JsonObject;
+        data.push(JSON.parse(params["message"] as string));
+      }),
+    ),
   );
   const result = (reply as JsonObject)["result"] as JsonObject;
   return {
