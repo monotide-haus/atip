@@ -30,6 +30,8 @@ export const CONDITIONS = {
 /** A condition word (ATIP-0002 2.1). */
 export type Condition = keyof typeof CONDITIONS;
 
+const isCondition = (word: string): word is Condition => Object.hasOwn(CONDITIONS, word);
+
 const CODE_GRAMMAR =
   /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*_(INVALID|REQUIRED|NOT_FOUND|EXISTS|CONFLICT|STALE|EXPIRED|DENIED|UNSUPPORTED|TOO_LARGE|LIMITED|CORRUPT|UNAVAILABLE|FAILED|INCOMPLETE|TIMEOUT)$/;
 
@@ -54,8 +56,11 @@ export type CoreCode = keyof typeof CORE_CODES;
 export const isCoreCode = (code: string): code is CoreCode => Object.hasOwn(CORE_CODES, code);
 
 /** The condition of a code: a core code's, or the one its name ends in; `undefined` outside the grammar. */
-export const conditionOf = (code: string): Condition | undefined =>
-  isCoreCode(code) ? CORE_CODES[code] : (CODE_GRAMMAR.exec(code)?.[1] as Condition | undefined);
+export const conditionOf = (code: string): Condition | undefined => {
+  if (isCoreCode(code)) return CORE_CODES[code];
+  const word = CODE_GRAMMAR.exec(code)?.[1];
+  return word !== undefined && isCondition(word) ? word : undefined;
+};
 
 /** Whether a code refuses (ATIP-0002 1.2): its condition's `refused`; `INTERNAL` and `UNVERIFIABLE` ran. */
 export const refusesOf = (code: string): boolean => {

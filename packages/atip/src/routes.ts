@@ -4,8 +4,9 @@
  * all read routes from here.
  */
 import { FindMyWay, type HttpMethod } from "effect/http";
-import { type Catalog, type CatalogOperation, isItemOperation } from "./catalog.ts";
-import type { CollectionSpec } from "./collection.ts";
+import type { Catalog, CatalogOperation } from "./catalog.ts";
+import { isItemOperation } from "./catalog/declared.ts";
+import type { CollectionDocument } from "./catalog/documents.ts";
 import { percentDecoded } from "./http/input.ts";
 import type { JsonObject } from "./json.ts";
 import { ID_PATTERN, STANDARD_VERBS, splitId } from "./operation.ts";
@@ -35,20 +36,13 @@ export const METHOD_ORDER: ReadonlyArray<HttpMethod.HttpMethod> = [
   "OPTIONS",
 ];
 
-const collectionOf = (catalog: Catalog, name: string | undefined): CollectionSpec | undefined => {
-  const document = name === undefined ? undefined : catalog.collections.get(name);
-  // `catalog.collections` holds what `collectionSummary` wrote from a `CollectionSpec`: its members, `item` as a reference
-  return document as CollectionSpec | undefined;
-};
+const collectionOf = (catalog: Catalog, name: string | undefined): CollectionDocument | undefined =>
+  name === undefined ? undefined : catalog.collections.get(name);
 
 /** Whether an operation of the catalog acts on one item. */
 export const onItem = (catalog: Catalog, operation: CatalogOperation): boolean => {
-  const id = operation.document["operation"] as string;
-  return isItemOperation(
-    id,
-    operation.document["on"] as string | undefined,
-    collectionOf(catalog, splitId(id).collection),
-  );
+  const id = operation.document.operation;
+  return isItemOperation(id, operation.document.on, collectionOf(catalog, splitId(id).collection));
 };
 
 /** The segments after the base of an operation's path (ATIP-0037 1.2): surface, parent, collection, id, verb. */
@@ -56,7 +50,7 @@ export const routeSegments = (
   catalog: Catalog,
   operation: CatalogOperation,
 ): ReadonlyArray<RouteSegment> => {
-  const { collection, verb } = splitId(operation.document["operation"] as string);
+  const { collection, verb } = splitId(operation.document.operation);
   const segments: Array<RouteSegment> = [{ literal: catalog.surface }];
   if (collection === undefined) return [...segments, { literal: verb }];
   const parent = collectionOf(catalog, collection)?.parent;
@@ -98,8 +92,8 @@ export const operationMethods = (
   catalog: Catalog,
   operation: CatalogOperation,
 ): ReadonlyArray<HttpMethod.HttpMethod> => {
-  const verb = splitId(operation.document["operation"] as string).verb;
-  if (operation.document["effect"] === "read") {
+  const verb = splitId(operation.document.operation).verb;
+  if (operation.document.effect === "read") {
     const body = bodyArguments(catalog, operation);
     return [
       ...(body.some((argument) => argument.required === true) ? [] : (["GET", "HEAD"] as const)),
@@ -160,18 +154,19 @@ export type Resolved =
  * method is looked at, which has answers of its own, so the router holds every route under one method.
  */
 export const routeResolver = (catalog: Catalog, base: string): ((path: string) => Resolved) => {
-  const router = FindMyWay.make<(params: JsonObject) => Resolved>({
+  type Params = Readonly<Record<string, string | undefined>>;
+  const router = FindMyWay.make<(params: Params) => Resolved>({
     ...FindMyWay.strictConfig,
     decodeStaticPath: true,
     // the grammar of an id bounds it, with an answer of its own
     maxParamLength: Number.POSITIVE_INFINITY,
   });
-  const on = (path: string, resolved: (params: JsonObject) => Resolved) =>
+  const on = (path: string, resolved: (params: Params) => Resolved) =>
     router.on("GET", `/${path}`, resolved);
   on("openapi.json", () => ({ kind: "openapi" }));
   on("schema/errors/:code", (params) => ({
     kind: "error-entry",
-    code: params["code"] as string,
+    code: params["code"] ?? "",
   }));
   for (const route of routes(catalog))
     on(
@@ -179,7 +174,15 @@ export const routeResolver = (catalog: Catalog, base: string): ((path: string) =
         .slice(1)
         .map((segment) => ("literal" in segment ? segment.literal : `:${segment.param}`))
         .join("/"),
-      (params) => ({ kind: "route", route, params }),
+      (params) => ({
+        kind: "route",
+        route,
+        params: Object.fromEntries(
+          Object.entries(params).flatMap(([name, value]) =>
+            value === undefined ? [] : [[name, value]],
+          ),
+        ),
+      }),
     );
   const surface = `${base}/${catalog.surface}`;
   const required = [base, `${base}/`, surface, `${surface}/`];
@@ -192,7 +195,7 @@ export const routeResolver = (catalog: Catalog, base: string): ((path: string) =
     // the router takes an empty segment for a parameter; it names nothing
     if (found === undefined || Object.values(found.params).includes(""))
       return { kind: "not-found" };
-    return found.handler(found.params as JsonObject);
+    return found.handler(found.params);
   };
 };
 
@@ -222,10 +225,7 @@ export const unresolvedPrefix = (catalog: Catalog, base: string, path: string): 
     deepest = name;
     if (index + 1 >= segments.length) break;
     const id = decoded[index + 1];
-    if (
-      id === undefined ||
-      catalog.operations.get(`${name}.${id}`)?.document["on"] === "collection"
-    )
+    if (id === undefined || catalog.operations.get(`${name}.${id}`)?.document.on === "collection")
       return { collection: name, clean: false };
   }
   return {
@@ -274,7 +274,7 @@ export const pathParamFailure = (
     if (
       owner !== undefined &&
       "literal" in owner &&
-      catalog.operations.get(`${owner.literal}.${value}`)?.document["on"] === "collection"
+      catalog.operations.get(`${owner.literal}.${value}`)?.document.on === "collection"
     )
       return `${segment.param} ${JSON.stringify(value)} is the verb of an action on ${owner.literal}, which its path would name instead`;
   }

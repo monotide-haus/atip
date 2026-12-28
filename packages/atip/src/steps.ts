@@ -4,7 +4,7 @@
  * `tools/call` through the tool of the operation's effect (binding-mcp). Each takes the catalog of its binding and
  * throws for an operation the catalog does not have.
  */
-import type { Catalog, CatalogOperation, McpTool } from "./catalog.ts";
+import { type Catalog, type McpTool, operationOf } from "./catalog.ts";
 import type { JsonObject } from "./json.ts";
 import { CONTROL_ARGUMENTS, splitId } from "./operation.ts";
 import { bodyless, CONTROL_ORDER, onItem, pathParamFailure, renderPath } from "./routes.ts";
@@ -17,25 +17,16 @@ export interface StepLike {
 
 const kebab = (name: string) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
-const operationOf = (catalog: Catalog, step: StepLike): CatalogOperation => {
-  const operation = catalog.operations.get(step.operation);
-  if (operation === undefined)
-    throw new Error(`${step.operation} is no operation of the ${catalog.binding} catalog`);
-  return operation;
-};
-
 /**
  * The argv after the tool name (ATIP-0034 4): the id's words; the item's `id` as the operand (and `--parent`) when
  * nothing else is left for `--input`; the control arguments as flags; the rest as `--input`; then `--json`.
  */
 export const renderCliStep = (catalog: Catalog, step: StepLike): ReadonlyArray<string> => {
-  const operation = operationOf(catalog, step);
+  const operation = operationOf(catalog, step.operation);
   const args = step.arguments ?? {};
   const argv = step.operation.split(".");
   let rest = Object.fromEntries(
-    Object.entries(args).filter(
-      ([name]) => !(CONTROL_ARGUMENTS as ReadonlyArray<string>).includes(name),
-    ),
+    Object.entries(args).filter(([name]) => !CONTROL_ARGUMENTS.some((control) => control === name)),
   );
   if (
     onItem(catalog, operation) &&
@@ -80,7 +71,7 @@ const controlQuery = (args: JsonObject): string =>
 
 /** The HTTP request of a step on the HTTP catalog, under `base` (ATIP-0037 4). */
 export const renderHttpStep = (catalog: Catalog, step: StepLike, base = ""): HttpStep => {
-  const operation = operationOf(catalog, step);
+  const operation = operationOf(catalog, step.operation);
   const args = step.arguments ?? {};
   const why = pathParamFailure(catalog, operation, args);
   if (why !== undefined) throw new Error(`${step.operation}: ${why} (ATIP-0037 4 step 1)`);
@@ -95,7 +86,7 @@ export const renderHttpStep = (catalog: Catalog, step: StepLike, base = ""): Htt
       : {};
   const verb = splitId(step.operation).verb;
   const json = { ...headers, "content-type": "application/json" };
-  if (operation.document["effect"] === "read")
+  if (operation.document.effect === "read")
     return Object.keys(body).length === 0
       ? { method: "GET", path, headers }
       : { method: "QUERY", path, headers: json, body };
@@ -118,6 +109,6 @@ export const renderMcpStep = (
   readonly name: McpTool;
   readonly arguments: { readonly operation: string; readonly arguments: JsonObject };
 } => ({
-  name: operationOf(catalog, step).document["effect"] as McpTool,
+  name: operationOf(catalog, step.operation).document.effect,
   arguments: { operation: step.operation, arguments: step.arguments ?? {} },
 });

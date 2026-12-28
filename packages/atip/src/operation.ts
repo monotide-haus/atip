@@ -24,9 +24,7 @@ import {
   type InputSchema,
   type OutputSchema,
 } from "./schema-adapter.ts";
-import { inputNames } from "./schemas.ts";
-
-export const SAFE_INTEGER = 9007199254740991;
+import { inputNames } from "./adapters.ts";
 
 /** One word of an operation id: a collection name or a verb (ATIP-0018 1.1). */
 export const WORD = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
@@ -128,9 +126,7 @@ export const reservedDocument = (name: string): Omit<ArgumentDocument, "help"> =
   if (row === undefined) throw new Error(`${name} is no reserved argument`);
   return {
     name,
-    ...(row.valueType === "string"
-      ? {}
-      : { valueType: row.valueType as Exclude<ValueType, "string"> }),
+    ...(row.valueType === "string" ? {} : { valueType: row.valueType }),
     ...(row.repeatable ? { repeatable: true as const } : {}),
     ...(row.domain === undefined ? {} : { domain: row.domain }),
   };
@@ -230,6 +226,18 @@ export type Constraint =
       readonly code?: string;
       readonly help?: string;
     };
+
+/** The arguments a constraint speaks of. */
+export const namedBy = (constraint: Constraint): ReadonlyArray<string> => {
+  switch (constraint.rule) {
+    case "requires":
+      return [constraint.if.name, ...constraint.require];
+    case "forbids":
+      return [constraint.if.name, ...constraint.forbid];
+    default:
+      return constraint.names;
+  }
+};
 
 const group =
   (rule: "atLeastOne" | "exactlyOne" | "atMostOne") =>
@@ -525,6 +533,22 @@ export interface Operation<
     | Handler<ArgumentsOf<I>, OutputData<O>, FailureOf<E> | CoreFailure, EventData<O>>
     | DestructiveHandler<ArgumentsOf<I>, OutputData<O>, FailureOf<E> | CoreFailure>;
 }
+
+/** The one handler of an operation that is not destructive; throws for a `{ plan, commit }`. */
+export const singleHandlerOf = (definition: AnyOperation) => {
+  const { handler, spec } = definition;
+  if (typeof handler !== "function")
+    throw new Error(`${spec.operation}: a destructive operation has no single handler`);
+  return handler;
+};
+
+/** The two halves of a destructive operation; throws for a single handler. */
+export const destructiveHandlerOf = (definition: AnyOperation) => {
+  const { handler, spec } = definition;
+  if (typeof handler === "function")
+    throw new Error(`${spec.operation}: only a destructive operation has { plan, commit }`);
+  return handler;
+};
 
 /** An operation of any input, outputs and errors. */
 // biome-ignore lint/suspicious/noExplicitAny: the list of a tool's operations holds every shape
