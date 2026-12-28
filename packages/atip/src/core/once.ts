@@ -2,10 +2,11 @@
  * A run under an idempotency key (ATIP-0043 1): replay, conflict, the wait on a key in flight, reconciliation, and how a run leaves its key.
  */
 import { Effect, Option } from "effect";
-import type { Catalog, CatalogOperation } from "../catalog.ts";
+import { type Catalog, type CatalogOperation, definitionOf, operationOf } from "../catalog.ts";
 import {
+  type AnswerEnvelope,
+  built,
   type Core,
-  type Envelope,
   failureEnvelope,
   failureOf,
   schemaVersionOf,
@@ -13,7 +14,7 @@ import {
 } from "../core.ts";
 import { fingerprintOf, samePayload } from "../idempotency.ts";
 import { sortedJson } from "../json.ts";
-import type { AnyOperation, OperationContext, Reconciliation } from "../operation.ts";
+import type { OperationContext } from "../operation.ts";
 import { answerOf, changesNothing, refusal } from "./answer.ts";
 import { committedReport, execute, type Finish, type Ran, storeFailure } from "./execute.ts";
 import { IdempotencyKeys } from "./services.ts";
@@ -63,7 +64,11 @@ const markUnknown = ({ keys, scope }: Held): Effect.Effect<void> =>
  * store may keep the row in the transaction of the work, so nobody knows whether that was applied. A refusal stays true
  * and is given. The key is then marked unknown, so that no request waits on it forever.
  */
-const finishKey = (held: Held, finish: Finish, envelope: Envelope): Effect.Effect<Envelope> => {
+const finishKey = (
+  held: Held,
+  finish: Finish,
+  envelope: AnswerEnvelope,
+): Effect.Effect<AnswerEnvelope> => {
   const { core, keys, operation, scope } = held;
   if (finish === "unknown") return Effect.as(markUnknown(held), envelope);
   return (finish === "settle" ? keys.settle(scope, envelope) : keys.release(scope)).pipe(
@@ -88,15 +93,16 @@ const finishKey = (held: Held, finish: Finish, envelope: Envelope): Effect.Effec
 const executeHeld = (
   held: Held,
   nothingDone: "release" | "unknown" = "release",
-): Effect.Effect<Envelope> => {
+): Effect.Effect<AnswerEnvelope> => {
   const { catalog, context, core, operation, validated } = held;
   return execute(core, catalog, operation, validated, context).pipe(
     // the operation's own code has answered for its defects already: this is one of what stands around it
+    // failure-policy: a defect around the operation's code goes to the `defect` hook and is answered as `INTERNAL`
     Effect.catchDefect((defect) =>
       Effect.as(reportDefect(defect), {
         envelope: failureEnvelope(
           core,
-          operation.document["operation"] as string,
+          operation.document.operation,
           schemaVersionOf(operation),
           failureOf("INTERNAL", { message: DEFECT_MESSAGE }),
         ),
@@ -120,12 +126,12 @@ export const executeOnce = Effect.fnUntraced(function* (
   operation: CatalogOperation,
   validated: Validated,
   context: OperationContext<unknown>,
-): Effect.fn.Return<Envelope> {
+): Effect.fn.Return<AnswerEnvelope> {
   const key = keyOf(core, operation, validated);
   const keys = Option.getOrUndefined(yield* Effect.serviceOption(IdempotencyKeys));
   if (key === undefined || keys === undefined)
     return (yield* execute(core, catalog, operation, validated, context)).envelope;
-  const id = operation.document["operation"] as string;
+  const id = operation.document.operation;
   // the context joins the scope in its canonical form: one key in two contexts is two keys (ATIP-0043 1 step 1)
   const scope = JSON.stringify([
     catalog.tool,
@@ -135,7 +141,7 @@ export const executeOnce = Effect.fnUntraced(function* (
     key,
   ]);
   const held: Held = { core, catalog, operation, validated, context, keys, scope };
-  const declaration = core.catalog.operations.get(id) as CatalogOperation;
+  const declaration = operationOf(core.catalog, id);
   const fingerprint = fingerprintOf(declaration, validated);
   const attempt = Effect.gen(function* () {
     const hold = yield* keys.reserve(scope, fingerprint);
@@ -152,7 +158,7 @@ export const executeOnce = Effect.fnUntraced(function* (
         }),
       );
     const outcome = yield* hold.outcome;
-    if (outcome.state === "settled") return outcome.answer;
+    if (outcome.state === "settled") return built(outcome.answer);
     // the key's request refused, so nothing happened: this request reserves the key anew and runs. An unknown key is
     // taken by the one repeat that claims it, and the others wait on that one as on any key in flight: it reconciles, or,
     // for a `replay-safe` operation without a reconciliation (`defineOperation` allows no other keyed operation without
@@ -164,7 +170,7 @@ export const executeOnce = Effect.fnUntraced(function* (
   }).pipe(
     Effect.catchTag("StoreFailure", (error) => storeFailure(core, operation, error, KEY_NOT_READ)),
   );
-  let answer: Envelope | undefined;
+  let answer: AnswerEnvelope | undefined;
   while (answer === undefined) answer = yield* attempt;
   return answer;
 });
@@ -175,15 +181,13 @@ export const executeOnce = Effect.fnUntraced(function* (
  * under the claim; otherwise the key goes back to unknown and the repeat is refused with the operation's `REQUIRED`
  * code, naming the inspection step.
  */
-const reconcile = Effect.fnUntraced(function* (held: Held): Effect.fn.Return<Envelope> {
+const reconcile = Effect.fnUntraced(function* (held: Held): Effect.fn.Return<AnswerEnvelope> {
   const { catalog, context, core, operation, validated } = held;
-  const definition = operation.definition as AnyOperation;
-  const reconciliation = definition.spec.reconciliation as Reconciliation<
-    unknown,
-    unknown,
-    unknown
-  >;
-  const values = validated.values as Record<string, unknown>;
+  const definition = definitionOf(operation);
+  const { reconciliation } = definition.spec;
+  if (reconciliation === undefined)
+    return yield* Effect.die(new Error(`${operation.document.operation} has no reconciliation`));
+  const { values } = validated;
   const reconciler = reconciliation.reconcile;
   const found =
     reconciler === undefined
@@ -207,7 +211,7 @@ const reconcile = Effect.fnUntraced(function* (held: Held): Effect.fn.Return<Env
     return yield* finishKey(held, finish, envelope);
   }
   yield* markUnknown(held);
-  const id = definition.spec.operation as string;
+  const id: string = definition.spec.operation;
   const step = reconciliation.inspect(values);
   const text = step.reason ?? "see whether the work of the first request with this key happened";
   const required = failureOf(reconciliation.error.code, {

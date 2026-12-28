@@ -2,7 +2,8 @@
  * The code a tool brings, run for one request: its handlers, its `context` and `resolve`, its `authorize`; and what is told of a defect in it.
  */
 import { Cause, Console, Effect, Exit, Fiber, Option } from "effect";
-import { type CatalogOperation, impliedCodes } from "../catalog.ts";
+import { type CatalogOperation, operationOf } from "../catalog.ts";
+import { impliedCodes } from "../catalog/declared.ts";
 import { ToolFailure, UndeclaredFailure } from "../codes.ts";
 import { type AuthorizeRequest, type Core, failureOf, type Validated } from "../core.ts";
 import { isJson, isJsonObject, type Json, type JsonObject } from "../json.ts";
@@ -19,7 +20,13 @@ export const DEFECT_MESSAGE = "an unexpected defect";
 /** Reports a defect to the binding that asked for them; what the binding does with it never reaches the request. */
 export const reportDefect = (error: unknown): Effect.Effect<void> =>
   Effect.flatMap(CurrentHost, ({ defect }) =>
-    defect === undefined ? Effect.void : Effect.ignore(Effect.try(() => defect(error))),
+    defect === undefined
+      ? Effect.void
+      : // failure-policy: a throw of the `defect` hook is dropped, as `RequestContext.defect` says
+        Effect.catch(
+          Effect.try(() => defect(error)),
+          () => Effect.void,
+        ),
   );
 
 /** An undeclared failure is logged once: by the request's `defect` hook, or else as one line on `console.error`. */
@@ -27,7 +34,7 @@ const reportUndeclared = (failure: UndeclaredFailure): Effect.Effect<void> =>
   Effect.flatMap(CurrentHost, ({ defect }) =>
     defect === undefined
       ? Console.error(failure.message)
-      : // where the hook did not take it, the line does
+      : // failure-policy: where the hook did not take it, the line does
         Effect.catch(
           Effect.try(() => defect(failure)),
           () => Console.error(failure.message),
@@ -41,9 +48,11 @@ const reportUndeclared = (failure: UndeclaredFailure): Effect.Effect<void> =>
  */
 const declared = (core: Core, id: string, code: string): boolean => {
   if (code === "INTERNAL") return false;
-  const { document, arguments: args } = core.catalog.operations.get(id) as CatalogOperation;
-  const listed = document["errors"] as ReadonlyArray<string> | undefined;
-  return listed?.includes(code) === true || impliedCodes(document, args).includes(code);
+  const { document, arguments: args } = operationOf(core.catalog, id);
+  return (
+    document.errors?.includes(code) === true ||
+    impliedCodes(document, args).some((implied) => implied === code)
+  );
 };
 
 /**
@@ -77,18 +86,22 @@ export const run = Effect.fnUntraced(function* <D>(
 });
 
 /** A deep copy of the arrays and plain objects of `value`, frozen: what `authorize` is given, so that writing to it changes nothing the handler sees. */
-const frozenCopy = <T>(value: T): T => {
-  if (Array.isArray(value)) return Object.freeze(value.map(frozenCopy)) as T;
+const copyOf = (value: unknown): unknown => {
+  if (Array.isArray(value)) return Object.freeze(value.map(copyOf));
   if (
     value !== null &&
     typeof value === "object" &&
     (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)
   )
     return Object.freeze(
-      Object.fromEntries(Object.entries(value).map(([key, member]) => [key, frozenCopy(member)])),
-    ) as T;
+      Object.fromEntries(Object.entries(value).map(([key, member]) => [key, copyOf(member)])),
+    );
   return value;
 };
+
+const frozenCopy = <T>(value: T): T =>
+  // unchecked-cast: a deep copy has the members of what it copies, which no signature of `copyOf` can say
+  copyOf(value) as T;
 
 /** What an answer of `authorize` makes of the request: `undefined` proceeds, a failure of a code in the registry refuses. */
 const judged = (core: Core, answer: unknown): ToolFailure | undefined => {
@@ -168,7 +181,7 @@ export const resolveArguments = Effect.fnUntraced(function* (
     resolve({ call: request, input: validated.values }),
   );
   if (outcome.kind === "failure") return outcome.failure;
-  const values = validated.values as Record<string, unknown>;
+  const { values } = validated;
   const changed: Record<string, Json> = {};
   for (const [name, value] of Object.entries(outcome.value)) {
     if (value === values[name]) continue;

@@ -2,6 +2,7 @@
  * A request body read under two bounds: its deadline (ATIP-0038 2.1) and `input.maxBytes` (4.4).
  */
 import { Bytes, Clock, Data, Duration, Effect } from "effect";
+import { orDefect } from "../thrown.ts";
 
 /** The body was not complete when its time was over. */
 export class BodyExpired extends Data.TaggedError("BodyExpired") {}
@@ -27,11 +28,17 @@ export const bodyOf = (
   time: Duration.Duration,
 ): Body => {
   const reader = stream.getReader();
-  const read = Effect.promise(() => reader.read());
+  // a source that errors is a defect of the request: it is answered `INTERNAL`, and `observe` is told what it threw
+  const read = orDefect(() => reader.read());
   // nobody waits for the cancel: a source that never ends it must not hold the answer
-  const cancel = Effect.forkDetach(Effect.ignore(Effect.tryPromise(() => reader.cancel())), {
-    startImmediately: true,
-  });
+  const cancel = Effect.forkDetach(
+    // failure-policy: a source that will not cancel changes no answer: the request is refused either way
+    Effect.catch(
+      Effect.tryPromise(() => reader.cancel()),
+      () => Effect.void,
+    ),
+    { startImmediately: true },
+  );
   const expired = Effect.andThen(cancel, Effect.fail(new BodyExpired()));
   const inTime = <A, E>(reading: Effect.Effect<A, E>): Effect.Effect<A, E | BodyExpired> =>
     Effect.flatMap(Clock.currentTimeNanos, (now) => {

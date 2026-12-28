@@ -3,10 +3,11 @@
  * the core before anything is decoded, with the schema defaults filled and `idempotencyKey` left out. Decoded values are
  * not the payload: two dates, two sets or two maps would read alike as JSON.
  */
-import type { CatalogOperation } from "./catalog.ts";
+import { Option } from "effect";
+import { type CatalogOperation, definitionOf } from "./catalog.ts";
 import type { Validated } from "./core.ts";
-import { isJson, type Json, type JsonObject, sameJson, sortedJson } from "./json.ts";
-import type { AnyOperation } from "./operation.ts";
+import { isJson, type Json, objectIn, sameJson, sortedJson } from "./json.ts";
+import { jsonText } from "./json-text.ts";
 import { argumentDecoding } from "./schemas.ts";
 
 /** What the input schema of an operation gives an argument a document leaves out. */
@@ -36,7 +37,7 @@ const NOT_OF_A_PLAN: ReadonlySet<string> = new Set([
 const defaultsOf = (operation: CatalogOperation): SchemaDefaults => {
   let found = known.get(operation);
   if (found !== undefined) return found;
-  const { input } = (operation.definition as AnyOperation).spec;
+  const { input } = definitionOf(operation).spec;
   const defaulted = new Set<string>();
   const filled: Array<readonly [string, Json]> = [];
   for (const { name } of operation.arguments) {
@@ -69,7 +70,7 @@ export const fingerprintOf = (
     if (value !== undefined) document[name] = value;
   for (const name of omitted) delete document[name];
   const values = Object.fromEntries(
-    Object.entries(validated.values as Record<string, unknown>).filter(
+    Object.entries(validated.values).filter(
       ([name, value]) => !omitted.has(name) && value !== undefined,
     ),
   );
@@ -79,11 +80,12 @@ export const fingerprintOf = (
 
 /** A fingerprint without the empty values of the arguments that have no schema default. */
 const withoutEmpties = (operation: CatalogOperation, fingerprint: string): string => {
-  const parsed = JSON.parse(fingerprint) as Json;
+  // `fingerprintOf` wrote the text, so it is JSON
+  const parsed = Option.getOrThrow(jsonText(fingerprint));
   const listed = Array.isArray(parsed);
-  const document = { ...((listed ? parsed[0] : parsed) as JsonObject) } as Record<string, Json>;
+  const document: Record<string, Json> = { ...objectIn(listed ? parsed[0] : parsed) };
   const { defaulted } = defaultsOf(operation);
-  const { input } = (operation.definition as AnyOperation).spec;
+  const { input } = definitionOf(operation).spec;
   for (const argument of operation.arguments) {
     const { name } = argument;
     if (!Object.hasOwn(document, name) || defaulted.has(name)) continue;

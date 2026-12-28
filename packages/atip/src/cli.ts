@@ -7,12 +7,13 @@
  */
 import * as NodeFileSystem from "@effect/platform-node-shared/NodeFileSystem";
 import * as NodeStdio from "@effect/platform-node-shared/NodeStdio";
-import { Bytes, Effect, FileSystem, Stdio, Stream } from "effect";
+import { Bytes, Effect, FileSystem, Option, Stdio, Stream } from "effect";
 import * as Ndjson from "effect/encoding/Ndjson";
 import type { CatalogOperation } from "./catalog.ts";
 import { type FailureDetails, UndeclaredFailure } from "./codes.ts";
 import {
-  type Envelope,
+  type AnswerEnvelope,
+  built,
   failureEnvelope,
   failureOf,
   schemaVersionOf,
@@ -21,7 +22,8 @@ import {
 } from "./core.ts";
 import { splitFieldList } from "./fields.ts";
 import { compact, isJsonObject, type Json, type JsonObject, sameJson, setMember } from "./json.ts";
-import { CONTROL_ARGUMENTS, type CliFacts, splitId } from "./operation.ts";
+import { jsonText } from "./json-text.ts";
+import { CONTROL_ARGUMENTS, splitId, type ValueType } from "./operation.ts";
 import { filePlanStore } from "./plan-files.ts";
 import type { Tool } from "./tool.ts";
 
@@ -59,7 +61,7 @@ export const processIo = (): CliIo => ({
   stderr: (chunk) => process.stderr.write(chunk),
 });
 
-type Argument = CatalogOperation["arguments"][number] & { readonly cli?: CliFacts };
+type Argument = CatalogOperation["arguments"][number];
 
 /** `--name`, `--name=value` or `-` with one letter (ATIP-0033 2.1): the name, and the value joined to it. */
 const OPTION = /^(?:(--[a-z][a-z0-9]*(?:-[a-z0-9]+)*)(=.*)?|-[A-Za-z])$/s;
@@ -87,33 +89,45 @@ class Refusal {
 const syntax = (message: string): Refusal =>
   new Refusal("INPUT_INVALID", { message, reason: "SYNTAX", field: "" });
 
-/** One argv word as the argument's value (ATIP-0033 2.3); an integer that does not parse stays a string for the core to refuse. */
-const convert = (argument: Argument, word: string, field: string): Json => {
-  const type = argument.valueType ?? "string";
-  if (type === "integer") return INTEGER.test(word) ? Number(word) : word;
-  if (type === "number")
-    return NUMBER.test(word) && Number.isFinite(Number(word)) ? Number(word) : word;
-  if (type === "json") {
-    let value: unknown;
-    try {
-      value = JSON.parse(word);
-    } catch {
-      throw new Refusal("INPUT_INVALID", {
-        message: `${argument.name} must be JSON`,
-        reason: "INVALID_VALUE",
-        field,
-      });
-    }
-    if (value === null)
-      throw new Refusal("INPUT_INVALID", {
-        message: `${argument.name} must not be null`,
-        reason: "INVALID_VALUE",
-        field,
-      });
-    return value as Json;
-  }
-  return word;
+/** A word of a `json` argument: any JSON value but `null`. */
+const jsonWord = (argument: Argument, word: string, field: string): Json => {
+  const read = jsonText(word);
+  if (Option.isNone(read))
+    throw new Refusal("INPUT_INVALID", {
+      message: `${argument.name} must be JSON`,
+      reason: "INVALID_VALUE",
+      field,
+    });
+  if (read.value === null)
+    throw new Refusal("INPUT_INVALID", {
+      message: `${argument.name} must not be null`,
+      reason: "INVALID_VALUE",
+      field,
+    });
+  return read.value;
 };
+
+const asWord = (_argument: Argument, word: string): Json => word;
+
+/** One argv word as a value of each type (ATIP-0033 2.3); an integer that does not parse stays a string for the core to refuse. */
+const CONVERSIONS = {
+  boolean: asWord,
+  enum: asWord,
+  path: asWord,
+  string: asWord,
+  integer: (_argument, word) => (INTEGER.test(word) ? Number(word) : word),
+  number: (_argument, word) =>
+    NUMBER.test(word) && Number.isFinite(Number(word)) ? Number(word) : word,
+  json: jsonWord,
+} satisfies Record<ValueType, (argument: Argument, word: string, field: string) => Json>;
+
+/** One argv word as the argument's value. */
+const convert = (argument: Argument, word: string, field: string): Json =>
+  CONVERSIONS[argument.valueType ?? "string"](argument, word, field);
+
+/** The items a document holds under a name whose values are appended. */
+const itemsIn = (value: Json | undefined): ReadonlyArray<Json> =>
+  Array.isArray(value) ? value : [];
 
 /** Puts one argv or `env` value of `argument` into `document`: comma lists split, repeats appended (ATIP-0033 3.2). */
 const put = (document: Record<string, Json>, argument: Argument, word: string): void => {
@@ -126,7 +140,7 @@ const put = (document: Record<string, Json>, argument: Argument, word: string): 
         reason: "INVALID_VALUE",
         field: "/fields",
       });
-    document[name] = [...((document[name] as ReadonlyArray<Json> | undefined) ?? []), ...paths];
+    document[name] = [...itemsIn(document[name]), ...paths];
     return;
   }
   // `sort` lists field paths, so it splits as `--fields` does: at commas outside bracketed keys (ATIP-0031 5, ATIP-0029 1)
@@ -142,7 +156,7 @@ const put = (document: Record<string, Json>, argument: Argument, word: string): 
       reason: "INVALID_VALUE",
       field: `/${name}`,
     });
-  const before = (document[name] as ReadonlyArray<Json> | undefined)?.length ?? 0;
+  const before = itemsIn(document[name]).length;
   const empty = pieces.findIndex((piece) => piece === "");
   if (argument.cli?.commaList === true && empty >= 0)
     throw new Refusal("INPUT_INVALID", {
@@ -153,9 +167,9 @@ const put = (document: Record<string, Json>, argument: Argument, word: string): 
   const values = pieces.map((piece, index) =>
     convert(argument, piece, argument.repeatable ? `/${name}/${before + index}` : `/${name}`),
   );
-  if (argument.repeatable)
-    document[name] = [...((document[name] as ReadonlyArray<Json> | undefined) ?? []), ...values];
-  else document[name] = values[0] as Json;
+  // a split gives one piece at least
+  const [value = word] = values;
+  document[name] = argument.repeatable ? [...itemsIn(document[name]), ...values] : value;
 };
 
 /** What argv holds after the command words, its form judged: the switches already set, and each value still a word. */
@@ -179,7 +193,7 @@ const readArgv = (
   const operands: Array<string> = [];
   let input: string | undefined;
   for (let index = 0; index < argv.length; index++) {
-    const word = argv[index] as string;
+    const word = argv[index] ?? "";
     if (word === "--") {
       operands.push(...argv.slice(index + 1));
       break;
@@ -228,9 +242,8 @@ const readArgv = (
     const count = argument.cli?.count === true;
     if (count || argument.valueType === "boolean") {
       if (joined !== undefined) throw syntax(`${flag} takes no value`);
-      document[argument.name] = count
-        ? ((document[argument.name] as number | undefined) ?? 0) + 1
-        : true;
+      const held = document[argument.name];
+      document[argument.name] = count ? (typeof held === "number" ? held : 0) + 1 : true;
       continue;
     }
     if (argument.repeatable !== true && values.some(([earlier]) => earlier === argument))
@@ -243,8 +256,11 @@ const readArgv = (
   if (operands.length > positional.length && positional.at(-1)?.cli?.variadic !== true)
     throw syntax("an operand the operation does not take");
   // past the last position, every operand is one more value of the variadic argument there
-  for (const [at, word] of operands.entries())
-    values.push([positional[Math.min(at, positional.length - 1)] as Argument, word]);
+  for (const [at, word] of operands.entries()) {
+    // an operand of an operation that takes none was refused above
+    const argument = positional[Math.min(at, positional.length - 1)];
+    if (argument !== undefined) values.push([argument, word]);
+  }
   return { document, values, ...(input === undefined ? {} : { input }) };
 };
 
@@ -264,6 +280,7 @@ const ndjsonValues = (text: string): Promise<ReadonlyArray<Json>> =>
           field: "",
         }),
     ),
+    // unchecked-cast: each line is a JSON text, so its value is a JSON value, of which the decoder says `unknown`
     Effect.map((values) => values as ReadonlyArray<Json>),
     Effect.runPromise,
   );
@@ -276,14 +293,11 @@ const parseInput = async (text: string): Promise<InputSource> => {
       reason: "EMPTY",
       field: "",
     });
-  let whole: unknown;
-  try {
-    whole = JSON.parse(text);
-  } catch {
-    // the whole is not one JSON value and every line is: an NDJSON batch; an element that is no object is refused by the caller (ATIP-0047 1.2)
-    return { batch: await ndjsonValues(text) };
-  }
-  if (Array.isArray(whole)) return { batch: whole as ReadonlyArray<Json> };
+  const read = jsonText(text);
+  // the whole is not one JSON value and every line is: an NDJSON batch; an element that is no object is refused by the caller (ATIP-0047 1.2)
+  if (Option.isNone(read)) return { batch: await ndjsonValues(text) };
+  const whole = read.value;
+  if (Array.isArray(whole)) return { batch: whole };
   if (!isJsonObject(whole))
     throw new Refusal("INPUT_INVALID", {
       message: "the --input value is not an object",
@@ -297,7 +311,7 @@ const parseInput = async (text: string): Promise<InputSource> => {
 const controlInDocument = (document: Json, prefix: string): void => {
   if (!isJsonObject(document)) return;
   const key = Object.keys(document).find((name) =>
-    (CONTROL_ARGUMENTS as ReadonlyArray<string>).includes(name),
+    CONTROL_ARGUMENTS.some((control) => control === name),
   );
   if (key !== undefined)
     throw new Refusal("INPUT_INVALID", {
@@ -317,14 +331,14 @@ const helpText = (tool: Tool, id: string, operation: CatalogOperation | undefine
   }.`;
   const lines = [pointer, ""];
   if (operation !== undefined) {
-    const args = operation.arguments as ReadonlyArray<Argument>;
+    const args = operation.arguments;
     const operands = args
       .filter((argument) => argument.cli?.position !== undefined)
       .map((argument) => `<${argument.cli?.valueName ?? argument.name.toUpperCase()}>`);
     lines.push(
       `Usage: ${tool.name} ${id.split(".").join(" ")} ${[...operands, "[OPTIONS]"].join(" ")}`,
       "",
-      operation.document["summary"] as string,
+      operation.document.summary,
       "",
     );
     for (const argument of args) {
@@ -338,7 +352,7 @@ const helpText = (tool: Tool, id: string, operation: CatalogOperation | undefine
             }`;
       lines.push(`  ${flag}`, `      ${"help" in argument ? argument.help : ""}`);
     }
-    if (operation.document["planMemory"] !== undefined && tool.sessionEnv !== undefined)
+    if (operation.document.planMemory !== undefined && tool.sessionEnv !== undefined)
       lines.push(
         "",
         `  --commit without --plan-digest carries out the plan last previewed under the same $${tool.sessionEnv}.`,
@@ -356,38 +370,28 @@ const helpText = (tool: Tool, id: string, operation: CatalogOperation | undefine
       `       ${tool.name} <COLLECTION> <COMMAND> [OPTIONS]`,
       "",
     );
-    for (const entry of catalog.tree["operations"] as ReadonlyArray<JsonObject>)
-      if (!(entry["operation"] as string).includes("."))
-        lines.push(`  ${entry["operation"] as string}  ${entry["summary"] as string}`);
-    for (const entry of (catalog.tree["collections"] as ReadonlyArray<JsonObject> | undefined) ??
-      [])
-      lines.push(`  ${entry["collection"] as string}  ${entry["summary"] as string}`);
+    for (const entry of catalog.tree.operations)
+      if (!entry.operation.includes(".")) lines.push(`  ${entry.operation}  ${entry.summary}`);
+    for (const entry of catalog.tree.collections ?? [])
+      lines.push(`  ${entry.collection}  ${entry.summary}`);
   } else {
-    const collection = catalog.collections.get(id) as JsonObject;
-    lines.push(
-      `Usage: ${tool.name} ${id} <COMMAND> [OPTIONS]`,
-      "",
-      collection["summary"] as string,
-      "",
-    );
-    for (const entry of collection["operations"] as ReadonlyArray<JsonObject>)
-      lines.push(`  ${splitId(entry["operation"] as string).verb}  ${entry["summary"] as string}`);
+    const collection = catalog.collections.get(id);
+    lines.push(`Usage: ${tool.name} ${id} <COMMAND> [OPTIONS]`, "", collection?.summary ?? "", "");
+    for (const entry of collection?.operations ?? [])
+      lines.push(`  ${splitId(entry.operation).verb}  ${entry.summary}`);
   }
   return `${lines.join("\n")}\n`;
 };
 
-const exitOf = (envelope: Envelope): number => {
-  if (envelope["ok"] === true) return 0;
-  const error = envelope["error"];
-  return isJsonObject(error) && error["refused"] === true ? 2 : 1;
-};
+const exitOf = (envelope: AnswerEnvelope): number =>
+  envelope.ok ? 0 : envelope.error.refused ? 2 : 1;
 
 /** Writes an envelope: one compact line in JSON mode; in text mode `data` for a person and the error on stderr. */
 const writeEnvelope = (
   tool: Tool,
   io: CliIo,
   json: boolean,
-  envelope: Envelope,
+  envelope: AnswerEnvelope,
   operation?: CatalogOperation,
 ): number => {
   const exit = exitOf(envelope);
@@ -395,18 +399,17 @@ const writeEnvelope = (
     io.stdout(`${compact(envelope)}\n`);
     return exit;
   }
-  const data = envelope["data"];
+  const { data } = envelope;
   if (data !== undefined && exit !== 2) {
-    const id = operation?.document["operation"];
+    const id = operation?.document.operation;
     const text = operation?.definition?.spec.text;
     if (id === "skills.get" && isJsonObject(data)) io.stdout(String(data["text"]));
-    else if (text !== undefined) io.stdout(text(data as never));
+    else if (text !== undefined) io.stdout(text(data));
     else io.stdout(`${JSON.stringify(data, null, 2)}\n`);
   }
-  const error = envelope["error"];
-  if (isJsonObject(error)) {
-    io.stderr(`${tool.name}: ${String(error["message"])}\n`);
-    const hint = error["hint"];
+  if (!envelope.ok) {
+    io.stderr(`${tool.name}: ${envelope.error.message}\n`);
+    const hint = envelope.error["hint"];
     if (isJsonObject(hint) && typeof hint["text"] === "string")
       io.stderr(`hint: ${hint["text"]}\n`);
   }
@@ -427,8 +430,8 @@ export const runCli = async (
   const core = tool.core;
   const catalog = tool.catalog("cli");
   for (const [id, { document }] of catalog.operations) {
-    const memory = document["planMemory"] as JsonObject | undefined;
-    if (memory !== undefined && memory["directory"] === undefined)
+    const memory = document.planMemory;
+    if (memory !== undefined && memory.directory === undefined)
       throw new Error(`${id}: planMemory names no directory, which a CLI needs (ATIP-0041 1.6)`);
   }
   // an undeclared failure is written through `io`; a thrown defect stays silent on the CLI
@@ -442,7 +445,7 @@ export const runCli = async (
       json,
       failureEnvelope(
         core,
-        operation?.document["operation"] as string | undefined,
+        operation?.document.operation,
         operation === undefined ? "1.0" : schemaVersionOf(operation),
         failureOf(refusal.code, refusal.details),
       ),
@@ -494,7 +497,7 @@ export const runCli = async (
     return writeEnvelope(tool, io, json, unresolved(core, catalog, id));
   }
   try {
-    const args = operation.arguments as ReadonlyArray<Argument>;
+    const args = operation.arguments;
     const parsed = readArgv(id, args, argv.slice(index));
     // text mode: a malformed argv is refused even beside `--help`
     if (wantsHelp || wantsVersion) {
@@ -525,6 +528,7 @@ export const runCli = async (
         try {
           raw = await io.readFile(source);
         } catch {
+          // failure-policy: why the source cannot be read may name a path of the host, so the refusal says only that
           throw new Refusal("INPUT_INVALID", {
             message: "cannot read the --input source",
             reason: "UNREADABLE",
@@ -532,7 +536,7 @@ export const runCli = async (
           });
         }
       }
-      const max = (operation.document["input"] as JsonObject)["maxBytes"] as number;
+      const max = operation.document.input.maxBytes;
       if (raw.length > max)
         throw new Refusal("INPUT_TOO_LARGE", {
           message: `the --input source is ${raw.length} bytes, over input.maxBytes ${max}`,
@@ -542,7 +546,7 @@ export const runCli = async (
       bytes = raw.length;
       input = await parseInput(new TextDecoder().decode(raw));
       if ("batch" in input) {
-        if ((operation.document["input"] as JsonObject)["batch"] !== true)
+        if (operation.document.input.batch !== true)
           throw new Refusal("INPUT_INVALID", {
             message: `${id} takes one input document, not a batch`,
             reason: "BATCH_UNSUPPORTED",
@@ -566,7 +570,7 @@ export const runCli = async (
       if (Object.keys(explicit).length > 0)
         throw syntax("a batch takes its arguments from --input only");
       const report = await tool.handleBatch(id, input.batch, { defect });
-      return writeEnvelope(tool, io, json, report, operation);
+      return writeEnvelope(tool, io, json, built(report), operation);
     }
     const document: Record<string, Json> = { ...explicit };
     for (const [name, value] of Object.entries(input?.document ?? {})) {
@@ -591,7 +595,7 @@ export const runCli = async (
     }
     // the party that reads this process's answers, and where the plans it was shown are noted (ATIP-0041 1.6)
     const session = tool.sessionEnv === undefined ? undefined : io.env[tool.sessionEnv];
-    const memory = operation.document["planMemory"] as JsonObject | undefined;
+    const directory = operation.document.planMemory?.directory;
     const answer = await tool.handle(
       "cli",
       { operation: id, arguments: document },
@@ -600,11 +604,11 @@ export const runCli = async (
         defect,
         ...(bytes === undefined ? {} : { bytes }),
         ...(session === undefined ? {} : { session }),
-        ...(memory === undefined ? {} : { plans: filePlanStore(memory["directory"] as string) }),
+        ...(directory === undefined ? {} : { plans: filePlanStore(directory) }),
       },
     );
     if (answer.kind === "envelope")
-      return writeEnvelope(tool, io, json, answer.envelope, operation);
+      return writeEnvelope(tool, io, json, built(answer.envelope), operation);
     let last: JsonObject | undefined;
     // NDJSON, each line written as it arrives: the stream's lines in JSON mode, the data of its events in text mode
     await Stream.fromAsyncIterable(answer.lines, (error) => error).pipe(
@@ -619,8 +623,10 @@ export const runCli = async (
       Stream.runForEach((text) => Effect.sync(() => io.stdout(text))),
       Effect.runPromise,
     );
-    const result = (last?.["result"] ?? {}) as Envelope;
-    return json ? exitOf(result) : writeEnvelope(tool, io, false, result, operation);
+    const result = last?.["result"];
+    // the last line of a stream is its `end`, which holds the envelope
+    if (!isJsonObject(result)) return 1;
+    return json ? exitOf(built(result)) : writeEnvelope(tool, io, false, built(result), operation);
   } catch (error) {
     if (error instanceof Refusal) return refuse(operation, error);
     throw error;

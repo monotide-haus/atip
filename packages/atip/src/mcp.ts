@@ -11,14 +11,23 @@
  * `resultType: "complete"`; at L2 also the Skills extension and the guides' resources, and the Tasks extension when an
  * operation accepts work. `serveStdio` runs it over newline-delimited stdin and stdout.
  */
-import { Duration, Effect, Result, Stream } from "effect";
+import { Duration, Effect, Option, Result, Stream } from "effect";
 import * as McpSchema from "effect/ai/McpSchema";
 import * as Yaml from "effect/encoding/Yaml";
-import { type CatalogOperation, MCP_TOOLS, type McpTool } from "./catalog.ts";
+import { type CatalogOperation, MCP_TOOLS } from "./catalog.ts";
 import { conditionOf, type FailureDetails } from "./codes.ts";
-import { type Envelope, failureEnvelope, failureOf, tooLarge, unresolved } from "./core.ts";
-import { compact, isJsonObject, type Json, type JsonObject } from "./json.ts";
+import {
+  type AnswerEnvelope,
+  built,
+  failureEnvelope,
+  failureOf,
+  tooLarge,
+  unresolved,
+} from "./core.ts";
+import { asSent, compact, isJsonObject, type Json, type JsonObject, objectIn } from "./json.ts";
+import { jsonText } from "./json-text.ts";
 import { sha256Hex } from "./plan.ts";
+import { orDefect } from "./thrown.ts";
 import type { Tool } from "./tool.ts";
 
 /** The MCP revision the binding speaks (ATIP-0012 1.1). */
@@ -137,8 +146,8 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
   const monitors = [
     ...new Set(
       [...catalog.operations.values()].flatMap((operation) => {
-        const monitor = (operation.document["async"] as JsonObject | undefined)?.["monitor"];
-        return typeof monitor === "string" ? [monitor] : [];
+        const monitor = operation.document.async?.monitor;
+        return monitor === undefined ? [] : [monitor];
       }),
     ),
   ];
@@ -226,31 +235,30 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
   const settings = { ttlMs, ...(pollIntervalMs === undefined ? {} : { pollIntervalMs }) };
   /** The task members `meta.work` gives (ATIP-0055 2.2). */
   const taskOf = (work: JsonObject, status: string): JsonObject => ({
-    taskId: work["id"] as string,
+    taskId: asSent(work["id"]),
     status,
-    createdAt: work["createdAt"] as string,
-    lastUpdatedAt: work["updatedAt"] as string,
+    createdAt: asSent(work["createdAt"]),
+    lastUpdatedAt: asSent(work["updatedAt"]),
     ...settings,
   });
   /**
    * Whether a monitor's refusal says the id is no work the caller may see (ATIP-0055 2.4): condition `NOT_FOUND`,
    * `EXPIRED` or `DENIED`, or `INVALID` with `field` `/id`.
    */
-  const notMine = (envelope: Envelope): boolean => {
-    const error = envelope["error"];
-    if (!isJsonObject(error) || error["refused"] !== true) return false;
-    const condition = conditionOf(error["code"] as string);
+  const notMine = (envelope: AnswerEnvelope): boolean => {
+    if (envelope.ok || !envelope.error.refused) return false;
+    const condition = conditionOf(envelope.error.code);
     return (
       condition === "NOT_FOUND" ||
       condition === "EXPIRED" ||
       condition === "DENIED" ||
-      (condition === "INVALID" && error["field"] === "/id")
+      (condition === "INVALID" && envelope.error.field === "/id")
     );
   };
   type Lookup =
     | { readonly kind: "task"; readonly monitor: string; readonly work: JsonObject }
     | { readonly kind: "unknown" }
-    | { readonly kind: "unreachable"; readonly envelope?: Envelope };
+    | { readonly kind: "unreachable"; readonly envelope?: AnswerEnvelope };
   /**
    * The task `taskId` names: the first monitor, in declared order, whose answer without waiting carries `meta.work` with
    * that id. When none does, the id is unknown only if every monitor said it is no work of its; any other failure means
@@ -269,11 +277,10 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
         unreachable ??= { kind: "unreachable" };
         continue;
       }
-      const meta = answered.envelope["meta"];
-      const work = isJsonObject(meta) ? meta["work"] : undefined;
+      const envelope = built(answered.envelope);
+      const work = envelope.meta["work"];
       if (isJsonObject(work) && work["id"] === taskId) return { kind: "task", monitor, work };
-      if (!notMine(answered.envelope))
-        unreachable ??= { kind: "unreachable", envelope: answered.envelope };
+      if (!notMine(envelope)) unreachable ??= { kind: "unreachable", envelope };
     }
     return unreachable ?? { kind: "unknown" };
   };
@@ -299,9 +306,7 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
       return rpcError(id, McpSchema.INVALID_PARAMS_ERROR_CODE, "Invalid params: unknown taskId");
     if (found.kind === "unreachable") {
       // the monitor's own words say why it could not look
-      const error = found.envelope?.["error"];
-      const why =
-        isJsonObject(error) && typeof error["message"] === "string" ? `: ${error["message"]}` : "";
+      const why = found.envelope?.ok === false ? `: ${found.envelope.error.message}` : "";
       return rpcError(id, McpSchema.INTERNAL_ERROR_CODE, `Internal error${why}`);
     }
     if (method !== "tasks/get") return answer(id, {});
@@ -311,15 +316,13 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
     // an ended work: the result is the monitor's answer to a wait, which ends at once (ATIP-0055 2.3)
     const waited = await tool.handle(
       "mcp",
-      { operation: found.monitor, arguments: { id: work["id"] as string, wait: true } },
+      { operation: found.monitor, arguments: { id: work["id"], wait: true } },
       context,
     );
     if (waited.kind !== "envelope")
       return rpcError(id, McpSchema.INTERNAL_ERROR_CODE, "Internal error");
-    const envelope = waited.envelope;
-    const ended = isJsonObject(envelope["meta"])
-      ? (envelope["meta"] as JsonObject)["work"]
-      : undefined;
+    const envelope = built(waited.envelope);
+    const ended = envelope.meta["work"];
     return answer(id, {
       ...taskOf(isJsonObject(ended) ? ended : work, "completed"),
       result: callResult(envelope),
@@ -339,19 +342,17 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
     result: { resultType: "complete", ...result },
   });
   /** The result of a tool call that answered `envelope`, as `tools/call` and a completed task carry it. */
-  const callResult = (envelope: JsonObject) =>
+  const callResult = (envelope: AnswerEnvelope) =>
     ({
       content: [{ type: "text", text: compact(envelope) }],
       structuredContent: envelope,
-      isError: envelope["ok"] !== true,
+      isError: !envelope.ok,
     }) satisfies typeof McpSchema.CallToolResult.Encoded;
-  const result = (id: Json, envelope: JsonObject): JsonRpcMessage =>
+  const result = (id: Json, envelope: AnswerEnvelope): JsonRpcMessage =>
     answer(id, callResult(envelope));
   /** The version of the output a request of `operation` answers with (ATIP-0001 1.7): its first output's. */
-  const versionOf = (operation: CatalogOperation): string => {
-    const output = (operation.document["outputs"] as ReadonlyArray<JsonObject>)[0];
-    return typeof output?.["schemaVersion"] === "string" ? output["schemaVersion"] : "1.0";
-  };
+  const versionOf = (operation: CatalogOperation): string =>
+    operation.document.outputs[0]?.schemaVersion ?? "1.0";
   /** A `tools/call`, resolved in the order of ATIP-0039 1.1: the tool, the operation, its effect, the size, the document. */
   const call = async (
     id: Json,
@@ -361,7 +362,7 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
     callIdentity: string | undefined,
   ): Promise<JsonRpcMessage> => {
     const name = params["name"];
-    if (typeof name !== "string" || !(MCP_TOOLS as ReadonlyArray<string>).includes(name))
+    if (typeof name !== "string" || !MCP_TOOLS.some((known) => known === name))
       return rpcError(
         id,
         McpSchema.INVALID_PARAMS_ERROR_CODE,
@@ -397,7 +398,7 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
     if (operation === undefined) return result(id, unresolved(tool.core, catalog, operationId));
     const given = input["arguments"];
     // the wrong tool is refused before the arguments are read, and the hint repeats none of them (ATIP-0040 1.4)
-    const effect = operation.document["effect"] as McpTool;
+    const { effect } = operation.document;
     if (effect !== name)
       return result(
         id,
@@ -434,7 +435,7 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
         }),
       );
     // accepted work becomes a task for a client that declared the extension, which gets no progress (ATIP-0055 2.1, 2.3)
-    const asTask = tasksOn && operation.document["async"] !== undefined;
+    const asTask = tasksOn && operation.document.async !== undefined;
     const meta = isJsonObject(params["_meta"]) ? params["_meta"] : {};
     const token = asTask ? undefined : meta["progressToken"];
     // one `notifications/progress` per stream event or wait report, only for a caller that gave a token (ATIP-0054 1.2 and 2.1)
@@ -453,28 +454,25 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
       { ...context, progress, ...(callIdentity === undefined ? {} : { callIdentity }) },
     );
     if (answered.kind === "envelope") {
-      const work = isJsonObject(answered.envelope["meta"])
-        ? (answered.envelope["meta"] as JsonObject)["work"]
-        : undefined;
-      if (asTask && answered.envelope["ok"] === true && isJsonObject(work))
+      const envelope = built(answered.envelope);
+      const work = envelope.meta["work"];
+      if (asTask && envelope.ok && isJsonObject(work))
         return { jsonrpc: "2.0", id, result: { resultType: "task", ...taskOf(work, "working") } };
-      return result(id, answered.envelope);
+      return result(id, envelope);
     }
     let last: JsonObject = {};
     for await (const line of answered.lines) {
       last = line;
       if (line["type"] === "event") progress(compact(line["data"]));
     }
-    return result(id, last["result"] as JsonObject);
+    return result(id, built(objectIn(last["result"])));
   };
   const handle: McpHandler["handle"] = async (message, notify = () => {}, delivery = {}) => {
     let parsed: unknown = message;
     if (typeof message === "string") {
-      try {
-        parsed = JSON.parse(message);
-      } catch {
-        return rpcError(null, McpSchema.PARSE_ERROR_CODE, "Parse error");
-      }
+      const read = jsonText(message);
+      if (Option.isNone(read)) return rpcError(null, McpSchema.PARSE_ERROR_CODE, "Parse error");
+      parsed = read.value;
     }
     if (
       !isJsonObject(parsed) ||
@@ -492,7 +490,8 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
     // the protocol fields of every request (ATIP-0012 2): nothing is kept from one request for the next
     const meta = isJsonObject(params["_meta"]) ? params["_meta"] : {};
     const requested = meta[VERSION_KEY];
-    if (typeof requested !== "string" || !isJsonObject(meta[CAPABILITIES_KEY]))
+    const offered = meta[CAPABILITIES_KEY];
+    if (typeof requested !== "string" || !isJsonObject(offered))
       return rpcError(
         id,
         McpSchema.INVALID_PARAMS_ERROR_CODE,
@@ -507,7 +506,7 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
         { supported: [MCP_REVISION], requested },
       );
     // the client's capabilities on this request: a task is returned, and its methods answered, only when they name the extension
-    const extensions = (meta[CAPABILITIES_KEY] as JsonObject)["extensions"];
+    const extensions = offered["extensions"];
     const tasksOn = isJsonObject(extensions) && isJsonObject(extensions[TASKS]);
     switch (parsed["method"]) {
       case "server/discover":
@@ -575,7 +574,8 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
         Stream.map((line) => line.trim()),
         Stream.filter((line) => line !== ""),
         Stream.runForEach((line) =>
-          Effect.promise(async () => {
+          // a rejection of the handler or of `write` ends the server, as what it is
+          orDefect(async () => {
             const response = await handle(line, send);
             if (response !== undefined) send(response);
           }),

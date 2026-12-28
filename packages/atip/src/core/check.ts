@@ -2,12 +2,21 @@
  * Steps 2 and 3 of ATIP-0024 1.1: an input document against the derived `Input`, the query profile, the constraints and the validators.
  */
 import type { Catalog, CatalogOperation } from "../catalog.ts";
+import type { OutputDocument } from "../catalog/documents.ts";
 import { type FailureDetails, ToolFailure } from "../codes.ts";
-import { failureOf, outputsOf, unknownArgument, type Validated } from "../core.ts";
-import { type FieldsDeclaration, type IncludedRelation, refName, selectable } from "../fields.ts";
+import { failureOf, unknownArgument, type Validated } from "../core.ts";
+import { type IncludedRelation, refName, selectable } from "../fields.ts";
 import { propertySchema, valueSchema } from "../input.ts";
-import { isJsonObject, type Json, type JsonObject, pointer, sortedJson } from "../json.ts";
-import { ID_PATTERN, splitId } from "../operation.ts";
+import {
+  isJsonObject,
+  isRecord,
+  type Json,
+  type JsonObject,
+  pointer,
+  sortedJson,
+  stringsIn,
+} from "../json.ts";
+import { type Constraint, ID_PATTERN, splitId } from "../operation.ts";
 import { limitFailure, maxLimitProblems, queryProblems, relationSelectable } from "../query.ts";
 import { violation, type Violation } from "../schema-check.ts";
 import { decodeInput } from "../schemas.ts";
@@ -15,18 +24,68 @@ import { decodeInput } from "../schemas.ts";
 /** An argument is given when the document holds it with a value other than its default: `false` for a boolean (ATIP-0019 1.1). */
 const given = (document: JsonObject, name: string, defaults: ReadonlyMap<string, Json>): boolean =>
   Object.hasOwn(document, name) &&
-  !(
-    defaults.has(name) &&
-    sortedJson(document[name] as Json) === sortedJson(defaults.get(name) as Json)
-  );
+  !(defaults.has(name) && sortedJson(document[name]) === sortedJson(defaults.get(name)));
+
+/** What the explicit arguments break of one constraint, and the argument to fix it at. */
+const constraintBroken = (
+  constraint: Constraint,
+  explicit: JsonObject,
+  defaults: ReadonlyMap<string, Json>,
+): { readonly message: string; readonly field: string } | undefined => {
+  switch (constraint.rule) {
+    case "requires":
+    case "forbids": {
+      const { name, in: values } = constraint.if;
+      const holds =
+        given(explicit, name, defaults) &&
+        (values === undefined ||
+          [explicit[name]]
+            .flat()
+            .some((value) =>
+              values.some((candidate) => sortedJson(candidate) === sortedJson(value)),
+            ));
+      if (!holds) return undefined;
+      if (constraint.rule === "requires") {
+        const other = constraint.require.find((named) => !given(explicit, named, defaults));
+        return other === undefined
+          ? undefined
+          : { message: `${name} requires ${other}`, field: other };
+      }
+      const other = constraint.forbid.find((named) => given(explicit, named, defaults));
+      return other === undefined
+        ? undefined
+        : { message: `${name} forbids ${other}`, field: other };
+    }
+    case "atLeastOne":
+    case "exactlyOne":
+    case "atMostOne": {
+      const { rule, names } = constraint;
+      const [first = "", second] = names.filter((name) => given(explicit, name, defaults));
+      const list = names.join(", ");
+      if (rule !== "atMostOne" && first === "")
+        return {
+          message: `give ${rule === "atLeastOne" ? "at least" : "exactly"} one of ${list}`,
+          field: names[0] ?? "",
+        };
+      if (rule !== "atLeastOne" && second !== undefined)
+        return {
+          message: `give ${rule === "atMostOne" ? "at most" : "exactly"} one of ${list}`,
+          field: second,
+        };
+      return undefined;
+    }
+    default:
+      constraint satisfies never;
+      return undefined;
+  }
+};
 
 /** The first constraint of an operation the explicit arguments break (ATIP-0023 1.1), with the pointer to fix it. */
 const constraintFailure = (
   operation: CatalogOperation,
   explicit: JsonObject,
 ): ToolFailure | undefined => {
-  const constraints =
-    (operation.document["constraints"] as ReadonlyArray<JsonObject> | undefined) ?? [];
+  const constraints = operation.document.constraints ?? [];
   const names = new Set(operation.arguments.map((argument) => argument.name));
   const defaults = new Map<string, Json>(
     operation.arguments.flatMap((argument): Array<[string, Json]> =>
@@ -38,59 +97,24 @@ const constraintFailure = (
     ),
   );
   // `commit` requires `planDigest` unless the operation remembers the plan it showed (ATIP-0041 1.3)
-  const implied: Array<JsonObject> =
+  const implied: ReadonlyArray<Constraint> =
     names.has("commit") && names.has("planDigest")
       ? [
-          ...(operation.document["planMemory"] === undefined
-            ? [{ rule: "requires", if: { name: "commit" }, require: ["planDigest"] }]
+          ...(operation.document.planMemory === undefined
+            ? [{ rule: "requires", if: { name: "commit" }, require: ["planDigest"] } as const]
             : []),
           { rule: "requires", if: { name: "planDigest" }, require: ["commit"] },
         ]
       : [];
   for (const constraint of [...constraints, ...implied]) {
-    const code = typeof constraint["code"] === "string" ? constraint["code"] : "INPUT_INVALID";
-    const refuse = (message: string, field: string) =>
-      failureOf(code, {
-        message:
-          typeof constraint["help"] === "string" ? `${message}: ${constraint["help"]}` : message,
-        reason: "CONSTRAINT",
-        field: `/${field}`,
-      });
-    const list = (constraint["names"] as ReadonlyArray<string> | undefined) ?? [];
-    const present = list.filter((name) => given(explicit, name, defaults));
-    const rule = constraint["rule"];
-    if ((rule === "atLeastOne" || rule === "exactlyOne") && present.length === 0)
-      return refuse(
-        `give ${rule === "atLeastOne" ? "at least" : "exactly"} one of ${list.join(", ")}`,
-        list[0] as string,
-      );
-    if ((rule === "atMostOne" || rule === "exactlyOne") && present.length > 1)
-      return refuse(
-        `give ${rule === "atMostOne" ? "at most" : "exactly"} one of ${list.join(", ")}`,
-        present[1] as string,
-      );
-    if (rule === "requires" || rule === "forbids") {
-      const condition = constraint["if"] as JsonObject;
-      const name = condition["name"] as string;
-      const values = condition["in"];
-      const holds =
-        given(explicit, name, defaults) &&
-        (!Array.isArray(values) ||
-          [explicit[name]]
-            .flat()
-            .some((value) =>
-              values.some((candidate) => sortedJson(candidate) === sortedJson(value)),
-            ));
-      if (!holds) continue;
-      for (const other of constraint[
-        rule === "requires" ? "require" : "forbid"
-      ] as ReadonlyArray<string>) {
-        if (rule === "requires" && !given(explicit, other, defaults))
-          return refuse(`${name} requires ${other}`, other);
-        if (rule === "forbids" && given(explicit, other, defaults))
-          return refuse(`${name} forbids ${other}`, other);
-      }
-    }
+    const broken = constraintBroken(constraint, explicit, defaults);
+    if (broken === undefined) continue;
+    return failureOf(constraint.code ?? "INPUT_INVALID", {
+      message:
+        constraint.help === undefined ? broken.message : `${broken.message}: ${constraint.help}`,
+      reason: "CONSTRAINT",
+      field: `/${broken.field}`,
+    });
   }
   return undefined;
 };
@@ -98,9 +122,9 @@ const constraintFailure = (
 /** The verbs of the actions with `on: "collection"` of a collection (ATIP-0018 1.3 R2). */
 const actionVerbs = (catalog: Catalog, collection: string | undefined): ReadonlyArray<string> => {
   const document = collection === undefined ? undefined : catalog.collections.get(collection);
-  return ((document?.["operations"] as ReadonlyArray<JsonObject> | undefined) ?? [])
-    .filter((entry) => entry["on"] === "collection")
-    .map((entry) => splitId(entry["operation"] as string).verb);
+  return (document?.operations ?? [])
+    .filter((entry) => entry.on === "collection")
+    .map((entry) => splitId(entry.operation).verb);
 };
 
 const ID = new RegExp(ID_PATTERN, "u");
@@ -111,11 +135,8 @@ const identifierProblems = (
   operation: CatalogOperation,
   document: JsonObject,
 ): ReadonlyArray<FailureDetails> => {
-  const own = splitId(operation.document["operation"] as string).collection;
-  const parent =
-    own === undefined
-      ? undefined
-      : (catalog.collections.get(own)?.["parent"] as string | undefined);
+  const own = splitId(operation.document.operation).collection;
+  const parent = own === undefined ? undefined : catalog.collections.get(own)?.parent;
   return (
     [
       ["id", own],
@@ -140,10 +161,10 @@ const identifierProblems = (
  */
 export const fieldsFailure = (
   operation: CatalogOperation,
-  outputs: ReadonlyArray<JsonObject>,
+  outputs: ReadonlyArray<OutputDocument>,
   paths: ReadonlyArray<string>,
 ): ToolFailure | undefined => {
-  const schemas = operation.schemas["schemas"] as JsonObject;
+  const { schemas } = operation.schemas;
   const scope = operation.scope;
   const underRelations = (scope?.query.relations ?? []).flatMap((relation) => {
     const member = relation.many === true ? `${relation.name}[]` : relation.name;
@@ -155,14 +176,10 @@ export const fieldsFailure = (
   const unknown = paths.findIndex(
     (path) =>
       !underRelations.includes(path) &&
-      !outputs.some((output) =>
-        selectable(
-          schemas,
-          refName(output["schemaRef"] as string),
-          // the catalog wrote an output's `fields` from its `FieldsDeclaration`; `outputs` are those that have one
-          output["fields"] as FieldsDeclaration,
-          path,
-        ),
+      !outputs.some(
+        (output) =>
+          output.fields !== undefined &&
+          selectable(schemas, refName(output.schemaRef), output.fields, path),
       ),
   );
   if (unknown < 0) return undefined;
@@ -170,12 +187,7 @@ export const fieldsFailure = (
     message: "a requested path is no field path of this answer",
     reason: "INVALID_VALUE",
     field: `/fields/${unknown}`,
-    expected: [
-      ...new Set(
-        // as above: every one of `outputs` has the `FieldsDeclaration` the catalog wrote
-        outputs.flatMap((output) => (output["fields"] as FieldsDeclaration).paths),
-      ),
-    ],
+    expected: [...new Set(outputs.flatMap((output) => output.fields?.paths ?? []))],
   });
 };
 
@@ -190,10 +202,7 @@ export const relationsOf = (
   return (scope.query.relations ?? []).map((relation) => {
     const target = scope.target(relation).fields;
     const given = options[relation.name];
-    const requested =
-      isJsonObject(given) && Array.isArray(given["fields"])
-        ? (given["fields"] as ReadonlyArray<string>)
-        : undefined;
+    const requested = isJsonObject(given) ? stringsIn(given["fields"]) : undefined;
     const selection = requested ?? relation.fields;
     return {
       name: relation.name,
@@ -235,7 +244,7 @@ export const validate = (
   document: unknown,
   filled: ReadonlyArray<string> = [],
 ): Validated | ToolFailure => {
-  const id = operation.document["operation"] as string;
+  const id = operation.document.operation;
   if (!isJsonObject(document))
     return failureOf("INPUT_INVALID", {
       message: "the input document is not an object",
@@ -267,7 +276,7 @@ export const validate = (
     if (!names.includes(key)) problems.push(unknownArgument(id, names, key));
   for (const argument of args) {
     if (!Object.hasOwn(document, argument.name)) continue;
-    const value = document[argument.name] as Json;
+    const value = document[argument.name];
     // what is wrong is said by the schema's own words and the pointer to the deepest member at fault, never by a piece of the value (ATIP-0006 1.1)
     const invalid = (why: string, field: string) =>
       problems.push({ reason: "INVALID_VALUE", message: `${argument.name} ${why}`, field });
@@ -280,7 +289,7 @@ export const validate = (
           reason: "MISSING_ARGUMENT",
           message,
           field,
-          hint: { text: `give ${found.path.at(-1) as string}` },
+          hint: { text: `give ${found.path.at(-1) ?? ""}` },
         });
       else problems.push({ reason: "INVALID_VALUE", message, field });
     };
@@ -312,7 +321,7 @@ export const validate = (
   const broken = constraintFailure(operation, explicit);
   if (broken !== undefined) return broken;
   const definition = operation.definition;
-  let values: unknown = document;
+  let values: Validated["values"] = document;
   if (definition !== undefined) {
     const decoded = decodeInput(definition.spec.input, document);
     if ("issues" in decoded) {
@@ -325,6 +334,8 @@ export const validate = (
         field: pointer(...path),
       });
     }
+    // an object schema decodes to an object
+    if (!isRecord(decoded.value)) throw new Error(`${id}: its input decoded to no object`);
     values = decoded.value;
     for (const validator of definition.spec.validators ?? []) {
       const refusal = validator.check(values);
@@ -338,9 +349,9 @@ export const validate = (
   }
   // field selection (ATIP-0030 1.1): `fields` is read against the output the request selects (ATIP-0030 6), which only
   // the answer names (`selectionOf`), so before the run only a path that no output of the operation selects is refused
-  const requested = document["fields"] as ReadonlyArray<string> | undefined;
+  const requested = stringsIn(document["fields"]);
   if (requested !== undefined) {
-    const declaring = outputsOf(operation).filter((output) => isJsonObject(output["fields"]));
+    const declaring = operation.document.outputs.filter((output) => output.fields !== undefined);
     const unknown = fieldsFailure(operation, declaring, requested);
     if (unknown !== undefined) return unknown;
   }
