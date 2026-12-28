@@ -11,7 +11,7 @@
 #   examples/{core,cli,http,mcp}/invalid/*    must be rejected, for the rule invalid/EXPECTED.tsv names
 #
 # Needs bun. scripts/check.ts runs in place with the zod installed in the root Bun workspace. When node_modules/zod,
-# node_modules/effect or node_modules/.bin/tsc is missing, it is installed from the root lockfile (bun install --frozen-lockfile), with
+# node_modules/effect or node_modules/.bin/effect-tsgo is missing, it is installed from the root lockfile (bun install --frozen-lockfile), with
 # Bun's cache in a scratch directory under $TMPDIR; point TMPDIR at a scratch volume if the default temporary directory is
 # not where it belongs. With cargo on PATH it also builds crates/regex-parity through the Cargo workspace (build output
 # where CARGO_TARGET_DIR points, default ./target; crates from the lock file) and checks the Rust column of
@@ -23,11 +23,11 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 export BUN_INSTALL_CACHE_DIR="${BUN_INSTALL_CACHE_DIR:-$work/bun-cache}"
 
-if [ ! -d "$repo/node_modules/zod" ] || [ ! -d "$repo/node_modules/effect" ] || [ ! -x "$repo/node_modules/.bin/tsc" ]; then
+if [ ! -d "$repo/node_modules/zod" ] || [ ! -d "$repo/node_modules/effect" ] || [ ! -x "$repo/node_modules/.bin/effect-tsgo" ]; then
   (cd "$repo" && bun install --frozen-lockfile >/dev/null)
 fi
-# bun runs the scripts without checking their types; scripts/tsconfig.json does, with the tsc installed in the workspace
-"$repo/node_modules/.bin/tsc" -p "$repo/scripts/tsconfig.json"
+# bun runs the scripts without checking their types; scripts/tsconfig.json does, with the compiler installed in the workspace
+"$repo/node_modules/.bin/effect-tsgo" tsc -p "$repo/scripts/tsconfig.json"
 bun run "$repo/scripts/check.ts" "$repo"
 
 echo

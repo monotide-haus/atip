@@ -43,6 +43,7 @@ test("handlers are typed by the declaration", () => {
   );
   defineOperation(spec, () => CoreErrors.UNVERIFIABLE.fail({ message: "nothing to examine" }));
   // @ts-expect-error an undeclared error is not in the handler's error channel
+  // @effect-diagnostics-next-line missingEffectError:off (the same error as the line above expects)
   defineOperation(spec, () => Undeclared.fail({ message: "no team" }));
   // @ts-expect-error the data follows the output schema
   defineOperation(spec, () => Effect.succeed({ title: "Ada" }));
