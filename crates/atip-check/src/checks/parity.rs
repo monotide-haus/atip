@@ -195,13 +195,22 @@ fn catalog(first: &mut Ctx<'_>, second: &Ctx<'_>) {
     }
 }
 
-/// The envelope as two bindings are compared. Where the operation remembers plans, the digest of the commit step is left
-/// out: a binding that knows the party omits it and one that does not keeps it (ATIP-0025 1.1). So is the digest of the
-/// data where the MCP server does not show it (`unshown`, ATIP-0041 1.7).
-fn comparable(envelope: &Value, remembers: bool, unshown: bool) -> Cow<'_, Value> {
+/// The envelope of a request of `operation` as two bindings are compared. Where the operation remembers plans, the digest
+/// of the commit step is left out: a binding that knows the party omits it and one that does not keeps it (ATIP-0025 1.1).
+/// So is the digest of the data where the MCP server does not show it (`unshown`, ATIP-0041 1.7). Where `schema` answers
+/// with its own operation document, that document is compared as the catalogs' are, without its `examples`.
+fn comparable<'e>(
+    envelope: &'e Value,
+    operation: &str,
+    remembers: bool,
+    unshown: bool,
+) -> Cow<'e, Value> {
     let step = remembers && !envelope["meta"]["next"][0]["arguments"][DIGEST].is_null();
     let data = unshown && !envelope["data"][DIGEST].is_null();
-    if !step && !data {
+    let own = operation == "schema"
+        && envelope["data"]["kind"] == "operation"
+        && envelope["data"]["operation"] == "schema";
+    if !step && !data && !own {
         return Cow::Borrowed(envelope);
     }
     let mut envelope = envelope.clone();
@@ -210,6 +219,10 @@ fn comparable(envelope: &Value, remembers: bool, unshown: bool) -> Cow<'_, Value
     }
     if data && let Some(data) = envelope["data"].as_object_mut() {
         data.remove(DIGEST);
+    }
+    if own {
+        let document = normalize_for_parity("schema", &envelope["data"], false, false);
+        envelope["data"] = document;
     }
     Cow::Owned(envelope)
 }
@@ -223,7 +236,7 @@ fn shows_no_digest(binding: atip::Binding, envelope: &Value) -> bool {
 
 /// `L1.parity-answers`: each request the fixture lists to succeed (`ok`, `paged`, `preview`, the `async` start) of an
 /// operation both catalogs hold answers the same envelope on both bindings, apart from the places where a second run on
-/// the first binding answers otherwise (ATIP-0025 1.1).
+/// the first binding answers otherwise, and from the `examples` where `schema` answers its own document (ATIP-0025 1.1).
 fn answers(first: &mut Ctx<'_>, second: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L1.parity-answers";
     let (a, b) = (first.binding.as_str(), second.binding.as_str());
@@ -285,8 +298,8 @@ fn answers(first: &mut Ctx<'_>, second: &mut Ctx<'_>) -> Res<()> {
         let unshown = remembers
             && (shows_no_digest(first.binding, one) || shows_no_digest(second.binding, other));
         let (one, other) = (
-            comparable(one, remembers, unshown),
-            comparable(other, remembers, unshown),
+            comparable(one, &request.operation, remembers, unshown),
+            comparable(other, &request.operation, remembers, unshown),
         );
         if differences(&one, &other).is_empty() {
             first.judged(ID);
@@ -295,9 +308,12 @@ fn answers(first: &mut Ctx<'_>, second: &mut Ctx<'_>) -> Res<()> {
         // Again from another process: what varies between two processes is not the binding's difference.
         first.driver.restart();
         let again = first.send(&request)?;
-        let varying = again
-            .envelope()
-            .map_or_default(|again| differences(&one, &comparable(again, remembers, unshown)));
+        let varying = again.envelope().map_or_default(|again| {
+            differences(
+                &one,
+                &comparable(again, &request.operation, remembers, unshown),
+            )
+        });
         if let Some(at) = beyond(&one, &other, &varying).first() {
             first.fail_at(
                 ID,
