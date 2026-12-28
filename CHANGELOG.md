@@ -37,6 +37,12 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
   tabs.
 - **A file operation that fails in `filePlanStore`, or in `readFile` and `readStdin` of `processIo()`, throws Effect's
   `PlatformError`** where it threw Node's error, which is its cause. `atip-client` reports the same messages.
+- **`skills.list` refuses as `CURSOR_INVALID` a cursor that is not base64url as a whole.** A character outside the
+  alphabet was skipped before.
+- **The fetch handler answers a `HEAD` without a body on failures too.** Its status and headers are unchanged.
+- **An event a handler emits after its run has ended is dropped.** It could follow the `end` line before.
+- **A body over `input.maxBytes` is answered even when its source's `cancel` never settles or rejects.** It held the
+  answer up, or turned it into a 500.
 
 ## TypeScript 0.19.0 (2026-12-28)
 
