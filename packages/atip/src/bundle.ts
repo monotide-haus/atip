@@ -10,6 +10,7 @@
  * not touched, and a tool's own schemas are copied as they are. The Rust crate does the same (`crates/atip/src/bundle.rs`);
  * the two derive one document.
  */
+import { Order } from "effect";
 // git ignores ./contract-schemas.ts: `bun run generate` in this directory writes it from the wire declarations
 import { CONTRACT_SCHEMAS } from "./contract-schemas.ts";
 import { walkRefs } from "./fields.ts";
@@ -179,7 +180,7 @@ export const contractComponents = (wanted: Wanted): Record<string, Json> => {
     out[name] = schema;
   }
   return Object.fromEntries(
-    Object.entries(out).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+    Object.entries(out).toSorted(Order.mapInput(Order.String, ([name]) => name)),
   );
 };
 
@@ -234,7 +235,6 @@ export type Selector = {
 };
 
 /** Compares strings by UTF-16 code units, the order of `<`; the Rust crate compares `encode_utf16` the same way. */
-const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /** The strings a property schema allows by a string `const` or a non-empty `enum` of strings; `undefined` for any other schema. */
 const valuesOf = (schema: unknown): ReadonlyArray<string> | undefined => {
@@ -273,7 +273,7 @@ export const selectorOf = (
   }
   const first = (schemas[0] as Record<string, Json>)["properties"];
   if (!isJsonObject(first)) return undefined;
-  for (const member of Object.keys(first).toSorted(byCodeUnit)) {
+  for (const member of Object.keys(first).toSorted(Order.String)) {
     const values: Array<ReadonlyArray<string>> = [];
     for (const schema of schemas) {
       const properties = schema["properties"];
@@ -385,7 +385,7 @@ export const markUnions = (document: Record<string, Json>): void => {
     : undefined;
   if (!isJsonObject(components)) return;
   const schemas = components as Record<string, Json>;
-  for (const name of Object.keys(schemas).toSorted(byCodeUnit))
+  for (const name of Object.keys(schemas).toSorted(Order.String))
     markIn(schemas[name] as Json, `${COMPONENTS}${token(name)}`, schemas, name);
 };
 

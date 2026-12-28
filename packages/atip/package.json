@@ -66,6 +66,7 @@
     "prepack": "bun run build"
   },
   "dependencies": {
+    "@effect/platform-node-shared": "^4.2.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -78,10 +79,10 @@
     "typescript": "7.1.2"
   },
   "peerDependencies": {
-    "effect": "^4.2.0"
+    "effect": "^4.2.2"
   },
   "engines": {
-    "node": ">=22.2.0"
+    "node": ">=22.19.0"
   },
   "packageManager": "bun@1.5.0"
 }

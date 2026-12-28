@@ -5,6 +5,7 @@
  * `builtin`, else last. R1 to R5 and the shape rules of the standard verbs (ATIP-0018 1) are checked here, when the tool is
  * defined.
  */
+import { Order } from "effect";
 import {
   type AnyDefinedError,
   coreErrors,
@@ -864,8 +865,7 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
       if (!registry.has(error.code) || Object.hasOwn(core, error.code))
         registry.set(error.code, error.entry);
   for (const error of spec.errors ?? []) registry.set(error.code, error.entry);
-  const byCode = (a: { readonly code: string }, b: { readonly code: string }): number =>
-    a.code < b.code ? -1 : a.code > b.code ? 1 : 0;
+  const byCode = Order.mapInput(Order.String, (entry: { readonly code: string }) => entry.code);
   const warnings = (spec.warnings ?? []).map((warning) => warning.entry).toSorted(byCode);
   const tree: JsonObject = {
     kind: "tree",

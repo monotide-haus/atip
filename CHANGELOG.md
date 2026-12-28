@@ -21,6 +21,29 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
 
+## TypeScript 0.20.0 (unreleased)
+
+- **More of `@monotide/atip` is Effect's own modules, and it asks for a newer Effect and Node.** The package now depends
+  on `@effect/platform-node-shared` for the Node and Bun file system, paths and stdin. The peer range of `effect` is
+  `^4.2.2` (it was `^4.2.0`) and `engines.node` is `>=22.19.0` (it was `>=22.2.0`).
+- **A decimal multiple passes `multipleOf` (ATIP-0020 2).** An argument with `multipleOf: 0.1` refused `0.3`, `0.7` and
+  `12.1`, because the division in binary floating point gives no integer. It is now checked in decimal.
+- **The frontmatter of a guide's `SKILL.md` is written as `encoding/Yaml` writes it (ATIP-0053 1).** For a description
+  that YAML reads plain, the bytes are as before. Any other may now be quoted or not where it was the other way, and one
+  of several lines is a block scalar, so that file's `digest` and `size` change with it.
+- **MCP over stdio answers a last line that has no line break**, which it dropped, and ends a line at a bare carriage
+  return too. A line that is no JSON is answered `-32700` by itself, as before.
+- **An NDJSON `--input` batch ends a line at a bare carriage return too**, and skips as blank only a line of spaces and
+  tabs.
+- **A file operation that fails in `filePlanStore`, or in `readFile` and `readStdin` of `processIo()`, throws Effect's
+  `PlatformError`** where it threw Node's error, which is its cause. `atip-client` reports the same messages.
+- **`skills.list` refuses as `CURSOR_INVALID` a cursor that is not base64url as a whole.** A character outside the
+  alphabet was skipped before.
+- **The fetch handler answers a `HEAD` without a body on failures too.** Its status and headers are unchanged.
+- **An event a handler emits after its run has ended is dropped.** It could follow the `end` line before.
+- **A body over `input.maxBytes` is answered even when its source's `cancel` never settles or rejects.** It held the
+  answer up, or turned it into a 500.
+
 ## TypeScript 0.19.0 (2026-12-28)
 
 - **A deployment chooses the `ttlMs` of `tools/list` and `server/discover` (ATIP-0012 3.1, ATIP-0040 4.1).** `mcpHandler`
