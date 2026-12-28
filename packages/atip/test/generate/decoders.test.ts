@@ -218,7 +218,7 @@ describe("F4: the first mismatch", () => {
   });
 });
 
-const META = { contract: "atip/2" };
+const META = { contract: "atip/2", schemaVersion: "1.0" };
 
 test("F3, F4: a client with the decoders answers what was sent, or malformed with the pointer", async () => {
   const folder = await mkdtemp(join(tmpdir(), "atip-checked-client-"));

@@ -507,12 +507,19 @@ export const clientSource = (catalog: SavedCatalog): string => {
 
     const repeatable =
       object["x-atip-effect"] === "read" || object["x-atip-idempotency"] === "replay-safe";
+    // the majors its answers may have (ATIP-0001 1.7): those of its outputs, `1` where none says one; `schema` answers
+    // the minor of the contract
+    const versions = ((document["outputs"] ?? []) as ReadonlyArray<JsonObject>).map((output) =>
+      parseInt((output["schemaVersion"] ?? "1.0") as string, 10),
+    );
+    const majors = id === "schema" ? [2] : [...new Set(versions.length > 0 ? versions : [1])];
     return {
       id,
       inputType: `export type ${Name}Input = ${inputType};`,
       codeType: `export type ${Name}Code = ${codes.map((code) => JSON.stringify(code)).join(" | ")};`,
       row: `${JSON.stringify(id)}: [${JSON.stringify(method)}, ${JSON.stringify(path)}, ${repeatable ? 1 : 0}, ${event === undefined ? 0 : 1}`,
       codes,
+      majors,
       stream: event !== undefined,
     };
   });
@@ -548,7 +555,8 @@ export const clientSource = (catalog: SavedCatalog): string => {
   const codeNames = [...new Set(operations.flatMap(({ codes }) => codes))].sort(byText);
   const indexes = new Map(codeNames.map((code, index) => [code, index]));
   const rows = operations.map(
-    ({ row, codes }) => `  ${row}, [${codes.map((code) => indexes.get(code)).join(", ")}]],`,
+    ({ row, codes, majors }) =>
+      `  ${row}, [${codes.map((code) => indexes.get(code)).join(", ")}], [${majors.join(", ")}]],`,
   );
 
   return `${[

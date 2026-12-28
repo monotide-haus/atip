@@ -89,20 +89,20 @@ export const TOKEN = "Bearer example-token";
 export const NAMES: ReadonlyArray<string> = ["MEMBER_NOT_FOUND", "BUILD_FAILED", "INPUT_INVALID"];
 
 export const ROWS: Readonly<Record<string, Row>> = {
-  "members.get": ["GET", "/v1/members/{id}", 1, 0, [0]],
-  "members.create": ["POST", "/v1/members", 0, 0, []],
-  "members.update": ["PATCH", "/v1/members/{id}", 1, 0, [0]],
-  "members.delete": ["DELETE", "/v1/members/{id}", 1, 0, [0]],
-  "members.purge": ["POST", "/v1/members/purge", 1, 0, []],
-  "work-items.get": ["GET", "/v1/work-items/{id}", 1, 0, []],
-  "pages.recent": ["GET", "/v1/pages/recent", 1, 0, []],
-  "comments.list": ["GET", "/v1/pages/{parent}/comments", 1, 0, []],
-  "comments.get": ["GET", "/v1/pages/{parent}/comments/{id}", 1, 0, []],
-  "comments.purge": ["POST", "/v1/pages/{parent}/comments/purge", 0, 0, []],
-  build: ["POST", "/v1/build", 0, 1, [1, 2]],
+  "members.get": ["GET", "/v1/members/{id}", 1, 0, [0], [1]],
+  "members.create": ["POST", "/v1/members", 0, 0, [], [1]],
+  "members.update": ["PATCH", "/v1/members/{id}", 1, 0, [0], [1]],
+  "members.delete": ["DELETE", "/v1/members/{id}", 1, 0, [0], [1]],
+  "members.purge": ["POST", "/v1/members/purge", 1, 0, [], [1]],
+  "work-items.get": ["GET", "/v1/work-items/{id}", 1, 0, [], [1]],
+  "pages.recent": ["GET", "/v1/pages/recent", 1, 0, [], [1]],
+  "comments.list": ["GET", "/v1/pages/{parent}/comments", 1, 0, [], [1]],
+  "comments.get": ["GET", "/v1/pages/{parent}/comments/{id}", 1, 0, [], [1]],
+  "comments.purge": ["POST", "/v1/pages/{parent}/comments/purge", 0, 0, [], [1]],
+  build: ["POST", "/v1/build", 0, 1, [1, 2], [1]],
 };
 
-export const META = { contract: "atip/2" } as const;
+export const META = { contract: "atip/2", schemaVersion: "1.0" } as const;
 
 export const success = (data: unknown) => ({ ok: true, data, meta: META });
 
@@ -135,9 +135,9 @@ export const event = (data: unknown, id?: string) => ({
 });
 export const end = (result: unknown) => ({ type: "end", result });
 /** An item as the HTTP binding frames it (ATIP-0050 1.1). */
-export const frame = (item: { readonly type: string }) =>
+export const frame = (item: { readonly type: string; readonly [member: string]: unknown }) =>
   `event: ${item.type}\ndata: ${JSON.stringify(item)}\n\n`;
-export const START = frame({ type: "start" });
+export const START = frame({ type: "start", schemaVersion: "1.0" });
 
 /** A stream reply of the given chunks; `open` leaves it unfinished until it is cancelled. */
 export const streamed = (chunks: ReadonlyArray<Uint8Array>, open = false) => {

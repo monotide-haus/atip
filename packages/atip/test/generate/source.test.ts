@@ -33,6 +33,17 @@ describe("F1: one file for every operation", () => {
     expect([...source.matchAll(/^  "([^"]+)": \[/gm)].map((row) => row[1])).toEqual(operations);
   });
 
+  test("a row ends in the majors of its outputs, and that of `schema` in the contract's", async () => {
+    const catalog = structuredClone(await readAcme());
+    const written = catalog.operations.find((one) => one["operation"] === "members.get");
+    const [output] = (written as { outputs: Array<{ schemaVersion?: string }> }).outputs;
+    output!.schemaVersion = "3.1";
+    const source = clientSource(catalog);
+    expect(source).toMatch(/^  "members\.get": \[.*, \[3\]\],$/m);
+    expect(source).toMatch(/^  "schema": \[.*, \[2\]\],$/m);
+    expect(source).toMatch(/^  "members\.create": \[.*, \[1\]\],$/m);
+  });
+
   test("a saved file and the running server give the same bytes", async () => {
     const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: acmeHandler() });
     try {
