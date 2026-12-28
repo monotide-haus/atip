@@ -7,6 +7,7 @@ import { type ClientOptions, connect } from "../../src/client/index.ts";
 import {
   type Fetch,
   memberOf,
+  META,
   NAMES,
   recorder,
   refusal,
@@ -180,7 +181,7 @@ describe("transport", () => {
 
 describe("answers", () => {
   test("a success is the data with its meta, and members the client does not know do not fail it", async () => {
-    const meta = { contract: "atip/2", page: { returned: 1 }, "x-acme-trace": "t" };
+    const meta = { ...META, page: { returned: 1 }, "x-acme-trace": "t" };
     const { fetch } = recorder(() => reply({ ok: true, data: { id: "7" }, meta, extra: 1 }));
     expect<unknown>(await clientOf({ fetch }).members.get({ id: "7" })).toEqual({
       ok: true,
@@ -249,6 +250,34 @@ describe("answers", () => {
       { signal: controller.signal },
     );
     expect(answer.error).toMatchObject({ code: "aborted", refused: false, retryable: false });
+  });
+});
+
+describe("the schemaVersion of an answer", () => {
+  const meta = (schemaVersion: string) => ({ ...META, schemaVersion });
+  const answered = (body: unknown) =>
+    clientOf({ fetch: recorder(() => reply(body)).fetch }).members.get({ id: "7" });
+  const unreadable = { ok: false, error: { code: "foreign", status: 200, refused: false } };
+
+  test("a newer minor of a known major is read", async () => {
+    const body = { ok: true, data: { added: true }, meta: meta("1.7") };
+    expect<unknown>(await answered(body)).toEqual(body);
+  });
+
+  test.each<[string, object]>([
+    ["a success", { ok: true, data: {}, meta: meta("2.0") }],
+    ["a failure with data", { ...refusal("MEMBER_NOT_FOUND"), data: {}, meta: meta("2.0") }],
+    ["a success that names none", { ok: true, data: {}, meta: { contract: "atip/2" } }],
+  ])("%s of output it cannot read is foreign", async (_, body) => {
+    expect<unknown>(await answered(body)).toMatchObject(unreadable);
+  });
+
+  test("a failure without data is read whatever major it names", async () => {
+    const body = { ...refusal("MEMBER_NOT_FOUND"), meta: meta("2.0") };
+    expect<unknown>(await answered(body)).toMatchObject({
+      ok: false,
+      error: { code: "MEMBER_NOT_FOUND" },
+    });
   });
 });
 

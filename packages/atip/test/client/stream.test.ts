@@ -237,3 +237,14 @@ describe("outcome", () => {
     expect(seen).toEqual(["INPUT_INVALID"]);
   });
 });
+
+test("a stream that starts with an unknown major yields no event and is foreign", async () => {
+  const wire = [
+    frame({ type: "start", schemaVersion: "2.0" } as const),
+    frame(event({ step: 1 })),
+    frame(end(success({ artifacts: 1 }))),
+  ].join("");
+  const answer = await build(streamed([bytes(wire)]).answer);
+  expect(answer.events).toEqual([]);
+  expect(answer.end).toMatchObject({ ok: false, error: { code: "foreign" } });
+});

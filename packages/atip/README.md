@@ -886,7 +886,7 @@ else
   | `unsent`    | nothing was sent: an `id` that cannot travel in a path, a malformed key               | `true`    |
   | `network`   | `fetch` failed; the thrown value is in `cause`                                        | `false`   |
   | `aborted`   | the caller's `signal` ended the call                                                  | `false`   |
-  | `foreign`   | the answer is no atip/2 envelope, such as a proxy's page; `status` has its status     | `false`   |
+  | `foreign`   | no atip/2 envelope (a proxy's page), or a `schemaVersion` major it cannot read        | `false`   |
   | `cut`       | a stream stopped before its `end`                                                     | `false`   |
   | `malformed` | the data has another shape ([Checked answers](#checked-answers)); `member` says where | `false`   |
 

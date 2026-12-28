@@ -53,7 +53,8 @@ interface Said {
 
 /**
  * A failure of the client's own, whose code is in small letters: `unsent` (nothing was sent), `network`, `aborted`,
- * `foreign` (no atip/2 envelope, `status` holds the HTTP status), `cut` (a stream without its `end`, ATIP-0045 1.2),
+ * `foreign` (no atip/2 envelope, or output of a `schemaVersion` major the client was not generated for, ATIP-0004;
+ * `status` holds the HTTP status), `cut` (a stream without its `end`, ATIP-0045 1.2),
  * `malformed` (the decoders refuse the data of a success or of a stream event) and `unlisted`: the server answered a
  * code the operation does not list, which `answered` holds (ATIP-0005 1.1).
  */
@@ -134,7 +135,7 @@ export interface ClientOptions {
 /**
  * A route of the generated table. `method` is `GET` for every read, which is sent as `QUERY` when it has body arguments
  * (ATIP-0037 2.1); `path` is the OpenAPI path template; `repeatable` marks a read or a `replay-safe` operation; `codes`
- * index into the table's code names.
+ * index into the table's code names; `majors` are the `schemaVersion` majors its outputs had.
  */
 export type Row = readonly [
   method: string,
@@ -142,6 +143,7 @@ export type Row = readonly [
   repeatable: 0 | 1,
   stream: 0 | 1,
   codes: ReadonlyArray<number>,
+  majors: ReadonlyArray<number>,
 ];
 
 /** The control arguments, which travel in the query string, in this order (ATIP-0037 Table T2). */
@@ -169,12 +171,34 @@ const parse = (text: string): unknown => {
   }
 };
 
+/**
+ * The failure of output whose `schemaVersion` has none of the `majors`, else nothing: within a major a newer minor only
+ * adds members (ATIP-0004).
+ */
+const unread = (
+  version: unknown,
+  majors: ReadonlyArray<number>,
+  status: number,
+  safe: boolean,
+): Failure<never> | undefined =>
+  majors.includes(parseInt(version as string, 10))
+    ? undefined
+    : failed(
+        "foreign",
+        `the answer (${status}) has a schemaVersion this client cannot read`,
+        safe,
+        {
+          status,
+        },
+      );
+
 /** The answer an envelope gives. Its data is not checked here. */
 const verdict = (
   envelope: unknown,
   status: number,
   listed: ReadonlyArray<number>,
   names: ReadonlyArray<string>,
+  majors: ReadonlyArray<number>,
   safe: boolean,
 ): Result => {
   const { ok, data, error, meta } = (envelope ?? {}) as {
@@ -188,6 +212,9 @@ const verdict = (
     (ok !== true && (ok !== false || typeof error?.code !== "string"))
   )
     return failed("foreign", `the answer (${status}) is no atip/2 envelope`, safe, { status });
+  // the version is that of `data`: a failure without it is read whatever it says
+  const other = data === undefined ? undefined : unread(meta.schemaVersion, majors, status, safe);
+  if (other) return other;
   if (ok === true) return { ok, data: data as Json, meta };
   const sent = error as WireError;
   const unlisted = { ...sent, code: "unlisted" as const, answered: sent.code };
@@ -218,7 +245,7 @@ export const connect = <Client>(
 
   const send = async (
     operation: string,
-    [method, path, repeatable, stream, codes]: Row,
+    [method, path, repeatable, stream, codes, majors]: Row,
     args: Args,
     per: CallOptions,
   ): Promise<StreamAnswer<unknown, Json, string> | Result> => {
@@ -325,7 +352,7 @@ export const connect = <Client>(
       );
     };
     const answerOf = (envelope: unknown, status: number): Result => {
-      const answer = verdict(envelope, status, codes, names, safe);
+      const answer = verdict(envelope, status, codes, names, majors, safe);
       return (answer.ok && misfit("data", answer.data, answer.meta)) || answer;
     };
 
@@ -356,12 +383,23 @@ export const connect = <Client>(
         try {
           for await (const data of frames(reply)) {
             const item = parse(data) as
-              | { type?: unknown; id?: string; data?: unknown; result?: unknown }
+              | {
+                  type?: unknown;
+                  id?: string;
+                  data?: unknown;
+                  result?: unknown;
+                  schemaVersion?: unknown;
+                }
               | null
               | undefined;
             // no JSON: not a stream of this contract
             if (!item) return void settle(answerOf(undefined, 200));
             if (item.type === "end") return void settle(answerOf(item.result, 200));
+            if (item.type === "start") {
+              // the version of every event after it (ATIP-0045 1.1)
+              const other = unread(item.schemaVersion, majors, 200, safe);
+              if (other) return void settle(other);
+            }
             if (item.type === "event") {
               const wrong = misfit("event", item.data);
               // leaving the loop cancels the request

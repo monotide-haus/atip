@@ -475,7 +475,10 @@ test("F3: operations the committed file lacks or has beyond the catalog are name
   expect(lacking.message).toBe("client.ts is out of date: added quota.get");
 
   const beyond = await checked(
-    edited(/^const ROWS.*\n/m, '$&  "members.ban": ["POST", "/v1/members/{id}/ban", 0, 0, [0]],\n'),
+    edited(
+      /^const ROWS.*\n/m,
+      '$&  "members.ban": ["POST", "/v1/members/{id}/ban", 0, 0, [0], [1]],\n',
+    ),
     url,
   );
   expect(beyond.message).toBe("client.ts is out of date: removed members.ban");

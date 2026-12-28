@@ -13,6 +13,7 @@ import {
   decoders,
   type Fetch,
   memberOf,
+  META,
   type Outcome,
   recorder,
   refusal,
@@ -248,7 +249,7 @@ export const cases: ReadonlyArray<readonly [name: string, run: (env: Env) => Pro
     "F7: a failure after a page is yielded and ends the pages",
     async (env) => {
       const answers = [
-        { ...success({ items: [] }), meta: { contract: "atip/2", page: { nextCursor: "c" } } },
+        { ...success({ items: [] }), meta: { ...META, page: { nextCursor: "c" } } },
         refusal("CURSOR_INVALID"),
       ];
       const { calls, fetch } = recorder(() => reply(answers.shift()));

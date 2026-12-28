@@ -25,6 +25,10 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 
 - **A deployment chooses the `ttlMs` of `tools/list` and `server/discover` (ATIP-0012 3.1, ATIP-0040 4.1).** `mcpHandler`
   of the TypeScript package takes `discoveryTtlMs`, in milliseconds, for both results. Without it they stay at 60000.
+- **The generated client refuses output of an unknown major (ATIP-0004).** An answer or stream whose `schemaVersion`
+  has a major that no output of the operation had when the client was generated is the failure `foreign`; a newer minor
+  is read, and so is a failure without `data`. A table row of `connect` now ends in those majors: generate the client
+  again.
 
 ## TypeScript 0.18.1 and crate atip 0.16.2 (2026-12-27)
 
