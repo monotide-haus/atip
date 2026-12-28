@@ -507,11 +507,11 @@
       "file": "D72-one-argument.md"
     },
     {
-      "id": "D73",
+      "id": "D74",
       "date": "2026-12-28",
       "version": "2.1 (open)",
       "title": "What a host and the package give each other is an Effect",
-      "file": "D73-effect-edges.md"
+      "file": "D74-effect-edges.md"
     }
   ]
 }

@@ -1,4 +1,4 @@
-# D73. What a host and the package give each other is an Effect
+# D74. What a host and the package give each other is an Effect
 
 Date: 2026-12-28 · Version: 2.1 (open) · Where: `packages/atip/src/`; TypeScript package only
 

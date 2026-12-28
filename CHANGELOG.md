@@ -23,7 +23,7 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 
 ## TypeScript 0.23.0 (2026-12-28)
 
-- **This breaks every host: hooks, stores and handlers are Effects (D73).** Each may need services of the host, and one
+- **This breaks every host: hooks, stores and handlers are Effects (D74).** Each may need services of the host, and one
   request is one Effect, so its services, its span and its interruption reach every hook. No `AsyncLocalStorage` is needed.
   What a tool serves is unchanged. The bindings:
 

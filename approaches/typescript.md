@@ -324,7 +324,7 @@ credential itself is `{ refused }` (`401`), and anything else is a defect (`500`
 
 ### 2.4 One Effect for a request
 
-What a host gives the package and what the package gives a host are Effects ([D73](../decisions/D73-effect-edges.md)).
+What a host gives the package and what the package gives a host are Effects ([D74](../decisions/D74-effect-edges.md)).
 `tool.handle`, the handler of `fetchHandler`, `McpHandler.handle` and `runCli` each answer an Effect that needs the
 services `R` of the code they run. The package runs none of them: only `toWebHandler` and the command `atip-client` do.
 

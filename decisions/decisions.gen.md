@@ -78,4 +78,4 @@
 | <a id="decisions-D70"></a>D70 | 2026-12-23 | 2.0 | The specifications are `candidate`, and the minor `2.0` is closed | D70-candidate-and-closed-minor.md |
 | <a id="decisions-D71"></a>D71 | 2026-12-23 | 2.0 | An app may have every answer of the generated client checked | D71-client-decoding.md |
 | <a id="decisions-D72"></a>D72 | 2026-12-28 | 2.1 (open) | An operation's code is given one object, by name | D72-one-argument.md |
-| <a id="decisions-D73"></a>D73 | 2026-12-28 | 2.1 (open) | What a host and the package give each other is an Effect | D73-effect-edges.md |
+| <a id="decisions-D74"></a>D74 | 2026-12-28 | 2.1 (open) | What a host and the package give each other is an Effect | D74-effect-edges.md |
