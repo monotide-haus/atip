@@ -362,6 +362,12 @@ fn condition<'d>(
     let invalid_at = |trail: &Trail<'_>, at: Option<usize>, why: String| {
         invalid("INVALID_VALUE", why).field(trail.pointer(at))
     };
+    // a refused value of a field whose values are a list is answered with the list; none lists nothing
+    let values = || {
+        list(&field["possibleValues"])
+            .iter()
+            .filter_map(Value::as_str)
+    };
     let members = match value {
         Value::Array(_) => {
             out.push(invalid_at(
@@ -383,11 +389,8 @@ fn condition<'d>(
                     .expected(declared),
                 );
             } else if !fits(field, scalar) {
-                out.push(invalid_at(
-                    trail,
-                    at,
-                    format!("the value is no value of {name}"),
-                ));
+                let why = format!("the value is no value of {name}");
+                out.push(invalid_at(trail, at, why).expected(values()));
             }
             return;
         }
@@ -438,7 +441,18 @@ fn condition<'d>(
             _ => (!fits(field, operand)).then(|| format!("{operator} takes one value of {name}")),
         };
         if let Some(why) = why {
-            out.push(invalid_at(trail, here, why));
+            // the operand of `$exists`, `$startsWith` and a substring `$contains` is no value of the field
+            let takes_values = match operator.as_str() {
+                "$exists" | "$startsWith" => false,
+                "$contains" => field["repeatable"] == true,
+                _ => true,
+            };
+            let error = invalid_at(trail, here, why);
+            out.push(if takes_values {
+                error.expected(values())
+            } else {
+                error
+            });
         }
     }
 }
@@ -927,6 +941,24 @@ mod tests {
         // `$lt` shares the `$` of every operator with those of `role`, and no more
         assert!(errors[3].suggested().is_empty());
         assert_eq!(errors[12].expected_values(), ["fields"]);
+    }
+
+    #[test]
+    fn a_value_a_field_with_a_list_of_values_does_not_take_is_answered_with_the_list() {
+        let catalog = catalog();
+        let expected = |filter: Value| {
+            let document = object(json!({ "where": filter }));
+            profile(&catalog, query(&catalog), with(&document))[0]
+                .expected_values()
+                .to_vec()
+        };
+        assert_eq!(expected(json!({"role": "boss"})), ["lead", "member"]);
+        assert_eq!(
+            expected(json!({"role": {"$in": ["lead", "boss"]}})),
+            ["lead", "member"]
+        );
+        assert!(expected(json!({"joinedAt": {"$exists": "yes"}})).is_empty());
+        assert!(expected(json!({"joinedAt": {"$gte": 5}})).is_empty());
     }
 
     #[test]

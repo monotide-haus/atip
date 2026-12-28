@@ -336,6 +336,16 @@ const scalarFits = (field: QueryField, value: Json): boolean =>
   typeof value !== "object" &&
   checkValue(value, scalarSchema(field)) === undefined;
 
+/** Whether the operand of `operator` is one or more values of the field itself. */
+const takesValues = (field: QueryField, operator: string): boolean =>
+  operator !== "$exists" &&
+  operator !== "$startsWith" &&
+  (operator !== "$contains" || field.repeatable === true);
+
+/** A refused value of a field whose values are a list is answered with the list. */
+const valuesOf = ({ possibleValues }: QueryField): { expected?: ReadonlyArray<string> } =>
+  possibleValues === undefined ? {} : { expected: possibleValues };
+
 /** What is wrong with the operand of an operator the field declares; `undefined` when it fits. */
 const operandProblem = (field: QueryField, operator: string, operand: Json): string | undefined => {
   if (operator === "$exists")
@@ -391,7 +401,14 @@ const checkCondition = (
         }),
       );
     else if (!scalarFits(field, value))
-      out.push(invalid("INVALID_VALUE", `the value is no value of ${field.name}`, pointer));
+      out.push(
+        invalid(
+          "INVALID_VALUE",
+          `the value is no value of ${field.name}`,
+          pointer,
+          valuesOf(field),
+        ),
+      );
     return;
   }
   const conditions = Object.entries(value);
@@ -406,7 +423,10 @@ const checkCondition = (
       continue;
     }
     const why = operandProblem(field, operator, operand);
-    if (why !== undefined) out.push(invalid("INVALID_VALUE", why, here));
+    if (why !== undefined)
+      out.push(
+        invalid("INVALID_VALUE", why, here, takesValues(field, operator) ? valuesOf(field) : {}),
+      );
   }
 };
 
