@@ -12,20 +12,24 @@
  * added or removed with its row, and changed when any of that differs, so a change of a shared type names every
  * operation that reaches it. A difference outside all operations (a hand edit) is named by its first line.
  */
-import { readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { resolve } from "node:path";
-import { Effect, Order } from "effect";
+import * as NodeFileSystem from "@effect/platform-node-shared/NodeFileSystem";
+import * as NodePath from "@effect/platform-node-shared/NodePath";
+import {
+  Config,
+  Effect,
+  FileSystem,
+  identity,
+  Layer,
+  Order,
+  Path,
+  type PlatformError,
+  Redacted,
+} from "effect";
 import { z } from "zod";
 import { runCli } from "../cli.ts";
 import { camel } from "../client/camel.ts";
-import {
-  CoreErrors,
-  type CoreFailure,
-  defineError,
-  type FailureOf,
-  ToolFailure,
-} from "../codes.ts";
+import { CoreErrors, type CoreFailure, defineError, type FailureOf } from "../codes.ts";
 import { isJsonObject } from "../json.ts";
 import { defineOperation, report } from "../operation.ts";
 import { defineTool } from "../tool.ts";
@@ -70,48 +74,69 @@ const REFUSALS = {
 const READ_ERRORS = [ServerUnavailable, CredentialRequired, CatalogInvalid] as const;
 type ReadFailure = FailureOf<(typeof READ_ERRORS)[number]> | CoreFailure;
 
-/** The handler of `work`: a refusal it throws is the operation's failure, anything else it throws is a defect. */
-const attempt = <A>(work: () => Promise<A>): Effect.Effect<A, ReadFailure> =>
-  Effect.tryPromise({ try: work, catch: (error) => error }).pipe(
-    Effect.catch((error) => {
-      if (error instanceof CatalogError)
-        return Effect.fail<ReadFailure>(REFUSALS[error.code].make({ message: error.message }));
-      return error instanceof ToolFailure ? Effect.fail(error as ReadFailure) : Effect.die(error);
-    }),
-  );
+/** A `CatalogError` as the operation's failure; anything else is a defect. */
+const refusal = (error: unknown): Effect.Effect<never, ReadFailure> =>
+  error instanceof CatalogError
+    ? REFUSALS[error.code].fail({ message: error.message })
+    : Effect.die(error);
+
+/** A check or a print of a catalog, which throws a `CatalogError` to refuse. */
+const refusing = <A>(work: () => A): Effect.Effect<A, ReadFailure> =>
+  Effect.try({ try: work, catch: identity }).pipe(Effect.catch(refusal));
 
 /** The `Authorization` value in the variable `name`; no message, output or file holds it. */
-const credential = (name: string | undefined): string | undefined => {
+const credential = Effect.fn("atip-client.credential")(function* (name: string | undefined) {
   if (name === undefined) return undefined;
-  // as `Headers` sends it
-  const value = process.env[name]?.trim();
-  if (value === undefined || value === "")
-    throw CredentialRequired.make({
+  const missing = () =>
+    CredentialRequired.make({
       message: `the environment variable ${name}, which --credential-env names, is not set`,
       field: "/credentialEnv",
     });
-  return value;
-};
+  const found = yield* Config.Redacted(name).pipe(Effect.mapError(missing));
+  // as `Headers` sends it
+  const value = Redacted.value(found).trim();
+  if (value === "") return yield* Effect.fail(missing());
+  return Redacted.make(value);
+});
 
 /** A source that is an address; any other is a saved file. `[/]`, since `source` writes a bare one `\/`, no escape of I-Regexp. */
 const ADDRESS = /^https?:[/]{2}[!-~]+$/;
 
-const load = async (source: string, secret: string | undefined): Promise<SavedCatalog> => {
+/** A file's text, a byte order mark included: a committed file that has one differs from what is printed. */
+const utf8 = new TextDecoder("utf-8", { ignoreBOM: true });
+
+const textOf = Effect.fn("atip-client.read")(function* (path: string) {
+  const files = yield* FileSystem.FileSystem;
+  return utf8.decode(yield* files.readFile(path));
+});
+
+/** The code Node gave a file operation that failed, such as `EACCES`. */
+const errnoOf = (error: PlatformError.PlatformError): string =>
+  (error.reason.cause as NodeJS.ErrnoException | undefined)?.code ?? "unknown error";
+
+const load = Effect.fn("atip-client.load")(function* (
+  source: string,
+  secret: Redacted.Redacted | undefined,
+) {
   if (ADDRESS.test(source))
-    return readCatalog({
-      url: source,
-      ...(secret === undefined ? {} : { headers: { authorization: secret } }),
-    });
-  let value: unknown;
-  try {
-    value = JSON.parse(await readFile(source, "utf8"));
-  } catch {
-    throw CatalogInvalid.make({
-      message: `${source} is no saved catalog: it cannot be read as JSON`,
-    });
-  }
-  return parseCatalog(value);
-};
+    return yield* Effect.tryPromise({
+      try: () =>
+        readCatalog({
+          url: source,
+          ...(secret === undefined ? {} : { headers: { authorization: Redacted.value(secret) } }),
+        }),
+      catch: identity,
+    }).pipe(Effect.catch(refusal));
+  const value = yield* textOf(source).pipe(
+    Effect.flatMap((text) => Effect.try(() => JSON.parse(text) as unknown)),
+    Effect.mapError(() =>
+      CatalogInvalid.make({
+        message: `${source} is no saved catalog: it cannot be read as JSON`,
+      }),
+    ),
+  );
+  return yield* refusing(() => parseCatalog(value));
+});
 
 /** A file the command writes or compares: where it is, the argument that names it and what it should hold. */
 interface Output {
@@ -120,55 +145,69 @@ interface Output {
   readonly text: string;
 }
 
-const unwritable = ({ out, field }: Output, code: string | undefined) =>
-  CoreErrors.INPUT_INVALID.make({
-    message: `cannot write ${out} (${code ?? "unknown error"})`,
-    field,
-  });
+const unwritable = ({ out, field }: Output, code: string) =>
+  CoreErrors.INPUT_INVALID.make({ message: `cannot write ${out} (${code})`, field });
 
 /**
  * Writes each text to a file beside its place, then renames them over: an old file or a new one, never a part, and no
  * file is replaced before every text is written. A place that is a directory takes no file, and is refused first.
  */
-const save = async (outputs: ReadonlyArray<Output>, secret: string | undefined): Promise<void> => {
+const save = Effect.fn("atip-client.save")(function* (
+  outputs: ReadonlyArray<Output>,
+  secret: Redacted.Redacted | undefined,
+) {
   // a server may echo what it was sent
   if (secret !== undefined)
     for (const { out, text } of outputs)
-      if (text.includes(secret))
-        throw CatalogInvalid.make({
+      if (text.includes(Redacted.value(secret)))
+        return yield* CatalogInvalid.fail({
           message: `the catalog holds the value of the credential; ${out} is not written`,
         });
-  for (const output of outputs)
-    if ((await stat(output.out).catch(() => undefined))?.isDirectory())
-      throw unwritable(output, "EISDIR");
-  const files = outputs.map((output) => ({
-    ...output,
+  const files = yield* FileSystem.FileSystem;
+  for (const output of outputs) {
+    const info = yield* files.stat(output.out).pipe(Effect.option);
+    if (info._tag === "Some" && info.value.type === "Directory")
+      return yield* Effect.fail(unwritable(output, "EISDIR"));
+  }
+  const staged = outputs.map((output) => ({
+    output,
     temporary: `${output.out}.${process.pid}.tmp`,
   }));
-  let current = files[0] as (typeof files)[number];
-  try {
-    for (current of files) await writeFile(current.temporary, current.text);
-    for (current of files) await rename(current.temporary, current.out);
-  } catch (error) {
+  type Staged = (typeof staged)[number];
+  const step = (act: (file: Staged) => Effect.Effect<void, PlatformError.PlatformError>) =>
+    Effect.forEach(
+      staged,
+      (file) => act(file).pipe(Effect.mapError((error) => unwritable(file.output, errnoOf(error)))),
+      { discard: true },
+    );
+  yield* step((file) => files.writeFileString(file.temporary, file.output.text)).pipe(
+    Effect.andThen(step((file) => files.rename(file.temporary, file.output.out))),
     // the write is what failed, and is what is reported
-    await Promise.all(files.map((file) => rm(file.temporary, { force: true }).catch(() => {})));
-    throw unwritable(current, (error as NodeJS.ErrnoException).code);
-  }
-};
+    Effect.tapError(() =>
+      Effect.forEach(
+        staged,
+        (file) => Effect.ignore(files.remove(file.temporary, { force: true })),
+        { concurrency: "unbounded", discard: true },
+      ),
+    ),
+  );
+});
 
 /** The text of the file at `out`; `undefined` when there is no such file. */
-const committedText = async ({ out, field }: Output): Promise<string | undefined> => {
-  try {
-    return await readFile(out, "utf8");
-  } catch (error) {
-    const { code } = error as NodeJS.ErrnoException;
-    if (code === "ENOENT") return undefined;
-    throw CoreErrors.INPUT_INVALID.make({
-      message: `cannot read ${out} (${code ?? "unknown error"})`,
-      field,
-    });
-  }
-};
+const committedText = ({ out, field }: Output) =>
+  textOf(out).pipe(
+    Effect.catch((error) =>
+      error.reason._tag === "NotFound"
+        ? Effect.succeed(undefined)
+        : CoreErrors.INPUT_INVALID.fail({
+            message: `cannot read ${out} (${errnoOf(error)})`,
+            field,
+          }),
+    ),
+  );
+
+/** The file system and paths of the Node or Bun process. */
+const platform = Layer.merge(NodeFileSystem.layer, NodePath.layer);
 
 // the forms `clientSource` prints, one line each
 const DECLARATION = /^export type (\w+) = .*$/gm;
@@ -338,56 +377,51 @@ const generate = defineOperation(
       return `${files} ${data.decoders === undefined ? "is" : "are"} up to date: ${data.operations} operations\n`;
     },
   },
-  (args) =>
-    attempt(async () => {
-      const { decoders } = args;
-      if (decoders !== undefined && resolve(decoders) === resolve(args.out))
-        throw CoreErrors.INPUT_INVALID.make({
-          message: "--decoders names the file --out names",
-          field: "/decoders",
+  Effect.fn("atip-client.generate")(function* (args) {
+    const paths = yield* Path.Path;
+    const { decoders } = args;
+    if (decoders !== undefined && paths.resolve(decoders) === paths.resolve(args.out))
+      return yield* CoreErrors.INPUT_INVALID.fail({
+        message: "--decoders names the file --out names",
+        field: "/decoders",
+      });
+    const secret = yield* credential(args.credentialEnv);
+    const catalog = yield* load(args.source, secret);
+    // every text is printed before a file is touched: a refusal of either leaves both
+    const client = yield* refusing(
+      () => ({ out: args.out, field: "/out", text: clientSource(catalog) }) as const,
+    );
+    const checking =
+      decoders === undefined
+        ? undefined
+        : yield* refusing(
+            () => ({ out: decoders, field: "/decoders", text: decoderSource(catalog) }) as const,
+          );
+    const check = args.check === true;
+    if (check) {
+      const differing: Array<string> = [];
+      for (const [file, operationsOf] of [
+        [client, clientOperations],
+        [checking, decoderOperations],
+      ] as const) {
+        if (file === undefined) continue;
+        const committed = yield* committedText(file);
+        if (committed !== file.text)
+          differing.push(difference(file.out, committed, file.text, operationsOf));
+      }
+      if (differing.length > 0)
+        return yield* ClientFailed.fail({
+          message: differing.join("; "),
+          hint: { text: "generate again without --check" },
         });
-      const secret = credential(args.credentialEnv);
-      const catalog = await load(args.source, secret);
-      // every text is printed before a file is touched: a refusal of either leaves both
-      const client = { out: args.out, field: "/out", text: clientSource(catalog) } as const;
-      const checking =
-        decoders === undefined
-          ? undefined
-          : ({ out: decoders, field: "/decoders", text: decoderSource(catalog) } as const);
-      const check = args.check === true;
-      let stale: string | undefined;
-      if (check) {
-        const differing: Array<string> = [];
-        for (const [file, operationsOf] of [
-          [client, clientOperations],
-          [checking, decoderOperations],
-        ] as const) {
-          if (file === undefined) continue;
-          const committed = await committedText(file);
-          if (committed !== file.text)
-            differing.push(difference(file.out, committed, file.text, operationsOf));
-        }
-        if (differing.length > 0) stale = differing.join("; ");
-      } else await save(checking === undefined ? [client] : [client, checking], secret);
-      return {
-        stale,
-        data: {
-          out: args.out,
-          ...(decoders === undefined ? {} : { decoders }),
-          operations: catalog.operations.length,
-          written: !check,
-        },
-      };
-    }).pipe(
-      Effect.flatMap(({ stale, data }) =>
-        stale === undefined
-          ? Effect.succeed(data)
-          : ClientFailed.fail({
-              message: stale,
-              hint: { text: "generate again without --check" },
-            }),
-      ),
-    ),
+    } else yield* save(checking === undefined ? [client] : [client, checking], secret);
+    return {
+      out: args.out,
+      ...(decoders === undefined ? {} : { decoders }),
+      operations: catalog.operations.length,
+      written: !check,
+    };
+  }, Effect.provide(platform)),
 );
 
 const pull = defineOperation(
@@ -413,26 +447,25 @@ const pull = defineOperation(
     examples: [{ url: "https://api.example.com/v1", out: "catalog.json" }],
     text: (data) => `saved ${data.out}: ${data.operations} operations\n`,
   },
-  (args) =>
-    attempt(async () => {
-      const secret = credential(args.credentialEnv);
-      const catalog = await load(args.url, secret);
-      // object members in name order, so that one catalog has one saved form
-      const text = JSON.stringify(
-        catalog,
-        (_key, value: unknown) =>
-          isJsonObject(value)
-            ? Object.fromEntries(
-                Object.entries(value).sort(
-                  Order.mapInput(Order.String, ([name]: [string, unknown]) => name),
-                ),
-              )
-            : value,
-        2,
-      );
-      await save([{ out: args.out, field: "/out", text: `${text}\n` }], secret);
-      return { out: args.out, operations: catalog.operations.length };
-    }),
+  Effect.fn("atip-client.pull")(function* (args) {
+    const secret = yield* credential(args.credentialEnv);
+    const catalog = yield* load(args.url, secret);
+    // object members in name order, so that one catalog has one saved form
+    const text = JSON.stringify(
+      catalog,
+      (_key, value: unknown) =>
+        isJsonObject(value)
+          ? Object.fromEntries(
+              Object.entries(value).sort(
+                Order.mapInput(Order.String, ([name]: [string, unknown]) => name),
+              ),
+            )
+          : value,
+      2,
+    );
+    yield* save([{ out: args.out, field: "/out", text: `${text}\n` }], secret);
+    return { out: args.out, operations: catalog.operations.length };
+  }, Effect.provide(platform)),
 );
 
 // from dist/generate/ and from src/generate/ alike

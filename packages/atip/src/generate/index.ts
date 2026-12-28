@@ -4,7 +4,10 @@
  * operation, which `schema` answers (ATIP-0022). `readCatalog` reads them, `clientSource` prints the client and
  * `decoderSource` the schemas that check its answers; the same catalog gives the same bytes.
  */
-import { Order } from "effect";
+import { Effect, identity, Order, Result } from "effect";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import { COMPONENTS } from "../bundle.ts";
 import { impliedCodes } from "../catalog.ts";
 import { camel } from "../client/camel.ts";
@@ -119,97 +122,142 @@ export const parseCatalog = (value: unknown): SavedCatalog => checked(value).sav
 /** How many operation documents are asked for at once. */
 const IN_FLIGHT = 4;
 
+type RequestHeaders = Readonly<Record<string, string>>;
+
+/** A check that throws its `CatalogError`, as an effect that fails with it. */
+const refusing = <A>(check: () => A): Effect.Effect<A, CatalogError> =>
+  Effect.try({ try: check, catch: identity }).pipe(
+    Effect.catch((error) =>
+      error instanceof CatalogError ? Effect.fail(error) : Effect.die(error),
+    ),
+  );
+
+/** One request: a `GET`, or with `body` a `QUERY`. What failed is left out of a failure: it may quote a header. */
+const ask = Effect.fn("atip.catalog.request")(function* (
+  headers: RequestHeaders,
+  url: string,
+  body?: JsonObject,
+  operation?: string,
+) {
+  const client = yield* HttpClient.HttpClient;
+  const request = (
+    body === undefined ? HttpClientRequest.get(url) : HttpClientRequest.make("QUERY")(url)
+  ).pipe(
+    HttpClientRequest.setHeaders(headers),
+    HttpClientRequest.acceptJson,
+    body === undefined ? identity : HttpClientRequest.bodyJsonUnsafe(body),
+  );
+  const { status, text } = yield* client.execute(request).pipe(
+    Effect.flatMap((response) =>
+      Effect.map(response.text, (text) => ({ status: response.status, text })),
+    ),
+    Effect.mapError(
+      () => new CatalogError("SERVER_UNAVAILABLE", `no answer from ${url}`, operation),
+    ),
+  );
+  if (status === 401 || status === 403)
+    return yield* Effect.fail(
+      new CatalogError(
+        "CREDENTIAL_REQUIRED",
+        `${url} answered ${status}: the server asks for a credential that may read this`,
+        operation,
+      ),
+    );
+  // what a gateway answers when the server does not
+  if (status === 429 || status === 502 || status === 503 || status === 504)
+    return yield* Effect.fail(
+      new CatalogError("SERVER_UNAVAILABLE", `${url} answered ${status}`, operation),
+    );
+  const answer = yield* Effect.try({
+    try: () => JSON.parse(text) as unknown,
+    catch: () => invalid(`${url} answered ${status} with no JSON`, operation),
+  });
+  return { status, answer };
+});
+
+/** The document of the operation `id`, as `schema` answers with it. */
+const documentOf = Effect.fn("atip.catalog.operation")(function* (
+  base: string,
+  headers: RequestHeaders,
+  id: string,
+) {
+  const { status, answer } = yield* ask(headers, `${base}/schema`, { operation: id }, id);
+  const data = at(answer, "data");
+  if (status !== 200 || at(answer, "ok") !== true) {
+    // only a code: the rest of an error is text of the server's
+    const code = at(answer, "error", "code");
+    const said = typeof code === "string" && /^[A-Z0-9_]{1,63}$/.test(code) ? ` ${code}` : "";
+    return yield* Effect.fail(
+      invalid(
+        `the OpenAPI document lists it, but schema gives no document for it (${status}${said})`,
+        id,
+      ),
+    );
+  }
+  if (
+    at(answer, "meta", "contract") !== "atip/2" ||
+    !isJsonObject(data) ||
+    data["kind"] !== "operation" ||
+    data["operation"] !== id
+  )
+    return yield* Effect.fail(
+      invalid("schema did not answer with its atip/2 operation document", id),
+    );
+  return data;
+});
+
+const catalogAt = Effect.fn("atip.catalog.read")(function* (url: string, headers: RequestHeaders) {
+  const base = url.replace(/\/$/, "");
+  const described = `${base}/openapi.json`;
+  const served = yield* ask(headers, described);
+  if (served.status !== 200)
+    return yield* Effect.fail(invalid(`${described} answered ${served.status}`));
+  const listed = yield* refusing(() => listedOperations(served.answer));
+
+  // After a failure no further operation is asked for, and those already asked for are waited for. They are asked for in
+  // id order, so every one before a failed one was, and the first failure in id order is the one reported.
+  let failed = false;
+  const answers = yield* Effect.forEach(
+    listed,
+    ({ id }) =>
+      Effect.suspend(() =>
+        failed
+          ? Effect.succeed(undefined)
+          : Effect.result(documentOf(base, headers, id)).pipe(
+              Effect.tap((result) =>
+                Effect.sync(() => {
+                  failed ||= Result.isFailure(result);
+                }),
+              ),
+            ),
+      ),
+    { concurrency: IN_FLIGHT },
+  );
+  const operations = yield* Effect.all(
+    answers.flatMap((result) => (result === undefined ? [] : [Effect.fromResult(result)])),
+  );
+  return { openapi: served.answer as JsonObject, operations };
+});
+
 /**
  * Reads the catalog a server serves at `url`, `https://host/base/v1`: `openapi.json`, then the document of each operation
  * it lists from `schema`. A `fetchHandler` passed as `fetch` reads a tool in memory by the same requests.
  */
-export const readCatalog = async (options: {
+export const readCatalog = (options: {
   readonly url: string;
   readonly fetch?: (request: Request) => Promise<Response>;
   /** Headers of every request, such as `authorization`. */
-  readonly headers?: Readonly<Record<string, string>>;
-}): Promise<SavedCatalog> => {
-  const base = options.url.replace(/\/$/, "");
-
-  /** One request: a `GET`, or with `body` a `QUERY`. What was thrown is left out of a failure: it may quote a header. */
-  const ask = async (url: string, body?: JsonObject, operation?: string) => {
-    let status: number;
-    let text: string;
-    try {
-      const headers = new Headers(options.headers);
-      headers.set("accept", "application/json");
-      if (body !== undefined) headers.set("content-type", "application/json");
-      const request = new Request(
-        url,
-        body === undefined ? { headers } : { method: "QUERY", headers, body: JSON.stringify(body) },
-      );
-      const response = await (options.fetch ?? fetch)(request);
-      status = response.status;
-      text = await response.text();
-    } catch {
-      throw new CatalogError("SERVER_UNAVAILABLE", `no answer from ${url}`, operation);
-    }
-    if (status === 401 || status === 403)
-      throw new CatalogError(
-        "CREDENTIAL_REQUIRED",
-        `${url} answered ${status}: the server asks for a credential that may read this`,
-        operation,
-      );
-    // what a gateway answers when the server does not
-    if (status === 429 || status === 502 || status === 503 || status === 504)
-      throw new CatalogError("SERVER_UNAVAILABLE", `${url} answered ${status}`, operation);
-    try {
-      return { status, answer: JSON.parse(text) as unknown };
-    } catch {
-      throw invalid(`${url} answered ${status} with no JSON`, operation);
-    }
-  };
-
-  const described = `${base}/openapi.json`;
-  const served = await ask(described);
-  if (served.status !== 200) throw invalid(`${described} answered ${served.status}`);
-  const listed = listedOperations(served.answer);
-
-  const documentOf = async (id: string): Promise<JsonObject> => {
-    const { status, answer } = await ask(`${base}/schema`, { operation: id }, id);
-    const data = at(answer, "data");
-    if (status !== 200 || at(answer, "ok") !== true) {
-      // only a code: the rest of an error is text of the server's
-      const code = at(answer, "error", "code");
-      const said = typeof code === "string" && /^[A-Z0-9_]{1,63}$/.test(code) ? ` ${code}` : "";
-      throw invalid(
-        `the OpenAPI document lists it, but schema gives no document for it (${status}${said})`,
-        id,
-      );
-    }
-    if (
-      at(answer, "meta", "contract") !== "atip/2" ||
-      !isJsonObject(data) ||
-      data["kind"] !== "operation" ||
-      data["operation"] !== id
-    )
-      throw invalid("schema did not answer with its atip/2 operation document", id);
-    return data;
-  };
-
-  const documents = new Array<JsonObject>(listed.length);
-  let next = 0;
-  // each failure by its place in id order: every one before a failed one was asked for, and is waited for
-  const failures = new Map<number, unknown>();
-  const reader = async () => {
-    while (failures.size === 0 && next < listed.length) {
-      const index = next++;
-      try {
-        documents[index] = await documentOf((listed[index] as Listed).id);
-      } catch (error) {
-        failures.set(index, error);
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: IN_FLIGHT }, reader));
-  if (failures.size > 0) throw failures.get(Math.min(...failures.keys()));
-  return { openapi: served.answer as JsonObject, operations: documents };
-};
+  readonly headers?: RequestHeaders;
+}): Promise<SavedCatalog> =>
+  catalogAt(options.url, options.headers ?? {}).pipe(
+    Effect.provide(FetchHttpClient.layer),
+    // the client fetches a URL and its options; `fetch` takes the one `Request` they make
+    Effect.provideService(FetchHttpClient.Fetch, ((input, init) =>
+      (options.fetch ?? fetch)(new Request(input, init))) as typeof fetch),
+    // a request holds the headers it was given and no trace context
+    Effect.provideService(HttpClient.TracerPropagationEnabled, false),
+    Effect.runPromise,
+  );
 
 /** Type names the client file imports or takes from the language, which no type of a catalog may have. */
 const TAKEN = [
