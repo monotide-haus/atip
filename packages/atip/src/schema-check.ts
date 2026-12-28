@@ -5,7 +5,7 @@
  * assert nothing.
  */
 import { Number as Numbers } from "effect";
-import { isJsonObject, type Json, type JsonObject, sameJson } from "./json.ts";
+import { isJsonObject, isString, type JsonObject, sameJson } from "./json.ts";
 
 const article = (type: string): string =>
   ({
@@ -18,7 +18,7 @@ const article = (type: string): string =>
     null: "null",
   })[type] ?? type;
 
-const typeOf = (value: Json): string =>
+const typeOf = (value: unknown): string =>
   value === null
     ? "null"
     : Array.isArray(value)
@@ -54,11 +54,11 @@ const under = (segment: string, shown: string, inner: Violation): Violation => (
  * The first break of `value` in `schema`, at the deepest member that is at fault, or nothing when it passes. A message
  * holds the schema's own names and numbers, never a piece of the value: the value may hold a secret.
  */
-export const violation = (value: Json, schema: JsonObject): Violation | undefined => {
+export const violation = (value: unknown, schema: JsonObject): Violation | undefined => {
   const at = (why: string): Violation => ({ path: [], shown: "", why, missing: false });
   const type = schema["type"];
   if (type !== undefined) {
-    const types = (Array.isArray(type) ? type : [type]) as ReadonlyArray<string>;
+    const types = Array.isArray(type) ? type.filter(isString) : [String(type)];
     const actual = typeOf(value);
     if (!types.includes(actual) && !(actual === "integer" && types.includes("number")))
       return at(`must be ${types.map(article).join(" or ")}`);
@@ -144,7 +144,7 @@ export const violation = (value: Json, schema: JsonObject): Violation | undefine
  * Why a value fails its schema, as the end of a sentence that starts with the argument's name, or nothing when it passes:
  * the break `violation` finds, said from the member it is at (`.harness must be a string`), for a check that only needs the words.
  */
-export const checkValue = (value: Json, schema: JsonObject): string | undefined => {
+export const checkValue = (value: unknown, schema: JsonObject): string | undefined => {
   const found = violation(value, schema);
   if (found === undefined) return undefined;
   return found.shown === "" ? found.why : `${found.shown} ${found.why}`;

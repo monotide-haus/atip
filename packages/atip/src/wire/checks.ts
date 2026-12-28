@@ -16,10 +16,8 @@ const keyword = <T>(
   Schema.makeFilter<T>(predicate, { expected, toJsonSchema: () => ({ ...fragment }) });
 
 /** Any JSON value, the schema `{}`. */
-export const json = Schema.Unknown.check(
-  keyword({}, isJson, "a JSON value"),
-  // the check is `isJson`, a type guard: only a JSON value passes
-) as Schema.Codec<Json>;
+// unchecked-cast: the check is `isJson`, a type guard: only a JSON value passes
+export const json = Schema.Unknown.check(keyword({}, isJson, "a JSON value")) as Schema.Codec<Json>;
 
 /** A JSON number is finite. */
 export const number = Schema.Finite;
@@ -73,7 +71,7 @@ export const open = <const F extends Schema.Struct.Fields>(fields: F) => {
   const schema: Schema.Schema<unknown> = Schema.StructWithRest(Schema.Struct(fields), [
     Schema.Record(Schema.String, Schema.Unknown),
   ]);
-  // the fields given are declarations of types alone, so the encoded form is the type
+  // unchecked-cast: the fields given are declarations of types alone, so the encoded form is the type
   return schema as Schema.Codec<Schema.Struct.Type<F>>;
 };
 

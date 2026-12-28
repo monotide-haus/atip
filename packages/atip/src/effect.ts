@@ -9,8 +9,16 @@
  * `null`), a default is `Schema.withDecodingDefaultKey`, a number is `Schema.Finite` (`Schema.Number` admits the
  * non-finite numbers as strings), and a pattern carries the `u` flag (Effect publishes no pattern without it).
  */
-import { Schema, SchemaAST, SchemaTransformation } from "effect";
-import { isJsonObject, type Json, type JsonObject } from "./json.ts";
+import { Schema, SchemaAST, SchemaTransformation, type StandardSchema } from "effect";
+import {
+  isJsonObject,
+  isRecord,
+  isString,
+  type Json,
+  type JsonObject,
+  objectIn,
+  objectsIn,
+} from "./json.ts";
 import type { CliFacts } from "./operation.ts";
 import {
   flagProblem,
@@ -25,6 +33,7 @@ import {
   type SchemaAdapter,
   TAG_KEY,
   type Tag,
+  tagIn,
 } from "./schema-adapter.ts";
 import { checkValue } from "./schema-check.ts";
 
@@ -33,21 +42,25 @@ const OPTIONS = {
   includeAnnotationKey: (key: string) => META_KEYS.includes(key) || key.startsWith("x-"),
 } as const;
 
-const standards = new WeakMap<
-  Schema.Top,
-  { readonly "~standard": { validate(value: unknown): unknown } }
->();
+const standards = new WeakMap<Schema.Top, StandardSchema.StandardSchemaV1<unknown, unknown>>();
 
-const astOf = (field: unknown): SchemaAST.AST => (field as Schema.Top).ast;
+/** The schema the adapter was handed: `owns` chose the adapter by it. */
+const schemaOf = (value: unknown): Schema.Top => {
+  if (!Schema.isSchema(value)) throw new Error("not an Effect schema");
+  return value;
+};
+
+/** A JSON Schema Effect made, as the package types one. */
+const jsonOf = (schema: object): Json =>
+  // unchecked-cast: a JSON Schema document is JSON, of whose members Effect's `JsonSchema` says `unknown`
+  schema as Json;
 
 /** The filters of a check, a group's members included. */
 const filtersOf = (check: SchemaAST.Check<unknown>): ReadonlyArray<SchemaAST.Filter<unknown>> =>
-  check._tag === "FilterGroup"
-    ? check.checks.flatMap((member) => filtersOf(member as SchemaAST.Check<unknown>))
-    : [check];
+  check._tag === "FilterGroup" ? check.checks.flatMap((member) => filtersOf(member)) : [check];
 
 const filtersOn = (node: SchemaAST.AST): ReadonlyArray<SchemaAST.Filter<unknown>> =>
-  ((node.checks ?? []) as ReadonlyArray<SchemaAST.Check<unknown>>).flatMap(filtersOf);
+  (node.checks ?? []).flatMap((check) => filtersOf(check));
 
 /** The schemas directly inside `node`, each with the member of a value it restricts. */
 const childrenOf = (node: SchemaAST.AST): ReadonlyArray<readonly [string, SchemaAST.AST]> => {
@@ -94,10 +107,13 @@ const nameOf = (filter: SchemaAST.Filter<unknown>): string => {
 const patternOf = (
   filter: SchemaAST.Filter<unknown>,
 ): { readonly source: string; readonly flags: string } | undefined => {
-  const representation = filter.annotations?.["representation"] as
-    | { readonly id: string; readonly payload: { source: string; flags: string } }
-    | undefined;
-  return representation?.id === "effect/schema/isPattern" ? representation.payload : undefined;
+  const representation: unknown = filter.annotations?.["representation"];
+  if (!isRecord(representation) || representation["id"] !== "effect/schema/isPattern")
+    return undefined;
+  const payload = representation["payload"];
+  if (!isRecord(payload)) return undefined;
+  const { source, flags } = payload;
+  return isString(source) && isString(flags) ? { source, flags } : undefined;
 };
 
 /**
@@ -139,7 +155,7 @@ const refusalIn = (
 ): Refusal | undefined => {
   if (open.has(node)) return undefined;
   const refuse = (reason: string): Refusal => ({ member, reason });
-  const tag = SchemaAST.resolve(node)?.[TAG_KEY] as Tag | undefined;
+  const tag = tagIn(SchemaAST.resolve(node));
   if (tag?.kind === "json" && tag.domain !== undefined)
     return refuse(leftOut("Effect Schema", "jsonArgument(domain)", "write the member as a schema"));
   const filters = filtersOn(node);
@@ -211,38 +227,36 @@ export const effectAdapter: SchemaAdapter = {
   library: "Effect Schema",
   owns: (value) => Schema.isSchema(value),
   decode: (schema, value) => {
-    const top = schema as Schema.Top;
+    const top = schemaOf(schema);
     let standard = standards.get(top);
     if (standard === undefined) {
       standard = Schema.toStandardSchemaV1(
+        // unchecked-cast: an operation's schemas decode without services, which `Schema.Top` does not say
         Schema.toCodecJson(top as Schema.Codec<unknown, unknown>),
       );
       standards.set(top, standard);
     }
-    return fromStandard(
-      "Effect Schema",
-      standard["~standard"].validate(value) as Parameters<typeof fromStandard>[1],
-    );
+    return fromStandard("Effect Schema", standard["~standard"].validate(value));
   },
   jsonSchema: (schema): JsonSchemaForm => {
-    const document = Schema.toJsonSchemaDocument(schema as Schema.Top, OPTIONS);
+    const document = Schema.toJsonSchemaDocument(schemaOf(schema), OPTIONS);
     return {
-      root: flattened(document.schema as JsonObject) as JsonObject,
-      defs: Object.fromEntries(
-        Object.entries(document.definitions).map(([name, def]) => [
-          name,
-          flattened(def as JsonObject) as JsonObject,
-        ]),
+      root: objectIn(flattened(jsonOf(document.schema))),
+      defs: objectsIn(
+        Object.fromEntries(
+          Object.entries(document.definitions).map(([name, def]) => [name, flattened(jsonOf(def))]),
+        ),
       ),
     };
   },
   fields: (schema) => {
     if (!Schema.isSchema(schema) || !("fields" in schema)) return undefined;
-    return Object.entries(schema.fields as Record<string, unknown>);
+    return isRecord(schema.fields) ? Object.entries(schema.fields) : undefined;
   },
-  objectOf: (name, field) => Schema.Struct({ [name]: field as Schema.Top }),
+  objectOf: (name, field) => Schema.Struct({ [name]: schemaOf(field) }),
   metadata: (field) => {
-    const annotations = (SchemaAST.resolve(astOf(field)) ?? {}) as Record<string, unknown>;
+    const annotations: Readonly<Record<string, unknown>> =
+      SchemaAST.resolve(schemaOf(field).ast) ?? {};
     return Object.fromEntries(
       META_KEYS.filter((key) => annotations[key] !== undefined).map((key) => [
         key,
@@ -250,7 +264,7 @@ export const effectAdapter: SchemaAdapter = {
       ]),
     );
   },
-  unpublished: (field) => refusalIn(Schema.toCodecJson(field as Schema.Top).ast, "", new Set()),
+  unpublished: (field) => refusalIn(Schema.toCodecJson(schemaOf(field)).ast, "", new Set()),
 };
 
 declare module "effect/Schema" {
@@ -265,7 +279,8 @@ declare module "effect/Schema" {
 }
 
 const tagged = <S extends Schema.Top>(schema: S, tag: Tag): S =>
-  schema.annotate({ [TAG_KEY]: tag } as Schema.Annotations.Annotations) as S;
+  // unchecked-cast: `annotate` answers the schema's `Rebuild`, the same schema with annotations, which no type names `S`
+  schema.annotate({ [TAG_KEY]: tag }) as S;
 
 /**
  * An argument shared by several operations (ATIP-0022 3.1 `tree.arguments`): every operation that uses it refers to it by
@@ -286,11 +301,11 @@ export function jsonArgument<S extends Schema.Top>(schema: S): S;
 export function jsonArgument(domain?: JsonObject): (typeof Schema.Json)["Rebuild"];
 export function jsonArgument(source: Schema.Top | JsonObject = {}): Schema.Top {
   if (Schema.isSchema(source)) return tagged(source, { kind: "json" });
-  const domain = source as JsonObject;
+  const domain = objectIn(source);
   return tagged(
     Schema.Json.check(
       Schema.makeFilter(
-        (value: unknown) => value !== null && checkValue(value as Json, domain) === undefined,
+        (value: unknown) => value !== null && checkValue(value, domain) === undefined,
         { toJsonSchema: () => ({}) },
       ),
     ),

@@ -3,7 +3,7 @@
  * 8785 (JCS) canonical JSON. Computed here, synchronously and without I/O, so the package runs anywhere a tool does.
  */
 
-import { writeSorted } from "./json.ts";
+import { isString, writeSorted } from "./json.ts";
 
 /** `sha256:` and 64 lower-case hex digits: the form ATIP-0041 1.2 recommends and {@link planDigest} computes. */
 export const PLAN_DIGEST_PATTERN = "^sha256:[0-9a-f]{64}$";
@@ -16,17 +16,9 @@ const canonicalNumber = (value: number): string => {
 };
 
 const canonicalScalar = (value: unknown): string => {
-  if (value === null) return "null";
-  switch (typeof value) {
-    case "boolean":
-      return value ? "true" : "false";
-    case "number":
-      return canonicalNumber(value);
-    case "string":
-      return JSON.stringify(value);
-    default:
-      throw new TypeError(`a plan holds only JSON values, not a ${typeof value}`);
-  }
+  if (value === null || typeof value === "boolean" || isString(value)) return JSON.stringify(value);
+  if (typeof value === "number") return canonicalNumber(value);
+  throw new TypeError(`a plan holds only JSON values, not a ${typeof value}`);
 };
 
 /**

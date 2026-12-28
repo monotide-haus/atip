@@ -320,8 +320,10 @@ const nullAt = (value: Json, pointer: string): string | undefined => {
     if (node === null) return at;
     // children go on the stack last first, so the first null in document order is the one found
     if (Array.isArray(node))
-      for (let index = node.length - 1; index >= 0; index--)
-        pending.push([node[index] as Json, `${at}/${index}`]);
+      for (let index = node.length - 1; index >= 0; index--) {
+        const element: Json | undefined = node[index];
+        if (element !== undefined) pending.push([element, `${at}/${index}`]);
+      }
     else if (isJsonObject(node))
       for (const [key, element] of Object.entries(node).toReversed())
         pending.push([element, `${at}/${pointerToken(key)}`]);
