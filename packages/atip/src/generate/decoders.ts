@@ -25,7 +25,6 @@ export interface Answered {
   readonly event: Json | undefined;
 }
 
-
 const ANY = "Schema.Unknown";
 const NEVER = "Schema.Never";
 const NON_NULL = "\0NonNull\0";

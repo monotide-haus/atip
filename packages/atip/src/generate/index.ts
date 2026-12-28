@@ -44,7 +44,6 @@ const at = (value: unknown, ...keys: ReadonlyArray<string>): Json | undefined =>
   return node as Json | undefined;
 };
 
-
 /** `[collection "."] verb`, each a kebab-case word (ATIP-0018 1.1). */
 const OPERATION_ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*(\.[a-z][a-z0-9]*(-[a-z0-9]+)*)?$/;
 

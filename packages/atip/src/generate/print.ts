@@ -129,7 +129,6 @@ const atom = (text: string, json = false): Printed => ({ text, level: 2, json })
 const JSON_TYPE = atom("Json", true);
 const NEVER = atom("never");
 
-
 /** `printed` where the text around it binds as tightly as `level`. */
 const wrap = (printed: Printed, level: 1 | 2): string =>
   printed.level < level ? `(${printed.text})` : printed.text;

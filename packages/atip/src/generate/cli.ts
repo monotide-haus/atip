@@ -424,8 +424,8 @@ const pull = defineOperation(
           isJsonObject(value)
             ? Object.fromEntries(
                 Object.entries(value).sort(
-                Order.mapInput(Order.String, ([name]: [string, unknown]) => name),
-              ),
+                  Order.mapInput(Order.String, ([name]: [string, unknown]) => name),
+                ),
               )
             : value,
         2,
