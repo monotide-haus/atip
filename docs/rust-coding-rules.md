@@ -42,13 +42,22 @@ A common starting lint set against this code, and what is kept:
 - pedantic, selected (`cast_*`, `map_unwrap_or`, `manual_let_else`, `uninlined_format_args`, …), 0 warnings on 1.99.1: on (already); see the bump below.
 - `unwrap_used`, 16 warnings, all in `#[cfg(test)]` modules: on, with `allow-unwrap-in-tests`: no `unwrap()` outside tests.
 - `redundant_clone` (nursery, performance), 22 warnings: on; fixed.
-- `cargo` group, 2 warnings: on; `multiple_crate_versions` allowed (cargo-deny's `bans` denies duplicates, with each known one listed and explained in `deny.toml`), `redundant_feature_names` allowed (the published feature `test-support` keeps its name).
-- The whole `pedantic` group, about 500 warnings (277 `must_use_candidate`, 68 `too_many_lines`, 58 `missing_errors_doc`, …): off: the selected pedantic lints are on; the rest would be a sweep of documentation and attributes with no defect behind it.
-- `too_long_first_doc_paragraph` (nursery), 102 warnings: off: the crates' doc comments open with one full paragraph on purpose.
+- clippy's default groups (`correctness`, `suspicious`, `complexity`, `perf`, `style`), 0 warnings: `warn` in `Cargo.toml`.
+- `cargo` group, 2 warnings: on, except the two lints in the table below.
 - `expect_used`, 969 warnings: off: `expect("why it cannot fail")` is how a deliberate panic says it is a bug.
 - `panic`, 106 warnings: off: the same, and almost all in tests and the fake tool.
 - `print_stdout` (40 warnings) and `exit` (10): off: one printing site, `app::main`, held by `tests/grammar.rs`; the fake tool is a test binary.
 - `unsafe_code`: `deny`: each FFI block (`libc::signal`, `waitid`, `clonefile`) has `#[expect(unsafe_code, reason)]` and a `SAFETY:` comment.
+
+CI runs the `rust` pack of `.agent-packs.yaml`, which also fails a source file over 1,500 lines outside its tests
+(ARCH-2). It reads this table for the lints left below its level:
+
+| Lint | Why it is off |
+|---|---|
+| `clippy::pedantic` | As a group, 672 warnings on 1.101.0, 361 of them `must_use_candidate`: the group is mostly a sweep of attributes and documentation. The pedantic lints kept are named one by one in `Cargo.toml`. |
+| `clippy::too_long_first_doc_paragraph` | 107 warnings: the crates' doc comments open with one full paragraph on purpose. |
+| `clippy::multiple_crate_versions` | cargo-deny's `bans` already denies a second version of a crate and lists each accepted one with its reason in `deny.toml`; this lint would need a second list of them. |
+| `clippy::redundant_feature_names` | It reports `test-support`, a published feature of `atip-check`: renaming it changes the crate's interface. |
 
 The 1.99.1 → 1.100.0 bump added 65 warnings with no code change: `map_unwrap_or` now covers
 `map(f).unwrap_or_default()` (64: the 59 outside `atip` rewritten as `map_or_default`; the 5 in `atip`

@@ -45,3 +45,22 @@ packs:
         - build
         - target
         - .canon
+  rust:
+    version: 8.2.0
+    # The reasons of the lints the workspace leaves below the guide's level.
+    decisions: docs/rust-coding-rules.md
+    config:
+      maxFileLines:
+        # Test items are not counted.
+        limit: 1500
+        # A list here replaces the pack's defaults, which are its first six rows.
+        exempt:
+          - "**/generated/**"
+          - "**/*.gen.rs"
+          - "**/tests/**"
+          - "**/tests.rs"
+          - "**/*_test.rs"
+          - "**/benches/**"
+          # The fake tool the checker's tests run against: test code, built only with the feature `test-support` and never
+          # shipped, that sits outside a `tests/` directory, so the pack would count it as product code.
+          - crates/atip-check/fake-tool/main.rs
