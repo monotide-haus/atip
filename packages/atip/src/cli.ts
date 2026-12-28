@@ -6,6 +6,7 @@
  * (ATIP-0047 2), `cli.env`, `--help` and `--version`, and text mode for a person.
  */
 import { readFile } from "node:fs/promises";
+import { Bytes } from "effect";
 import type { CatalogOperation } from "./catalog.ts";
 import { type FailureDetails, UndeclaredFailure } from "./codes.ts";
 import {
@@ -39,7 +40,7 @@ export const processIo = (): CliIo => ({
   readStdin: async () => {
     const chunks: Array<Uint8Array> = [];
     for await (const chunk of process.stdin) chunks.push(chunk as Uint8Array);
-    return Buffer.concat(chunks);
+    return Bytes.concat(chunks);
   },
   readFile: async (path) => readFile(path),
   stdout: (chunk) => process.stdout.write(chunk),

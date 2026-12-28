@@ -8,7 +8,7 @@
  * JSON Schema has no keyword for, `help`, the CLI facts and the package's own tags, travel as metadata: zod's
  * `.meta({...})` and Effect's `.annotate({...})` under the keys `description`, `cli`, `defaultNote` and `x-atip`.
  */
-import type { Schema } from "effect";
+import type { Schema, StandardSchema } from "effect";
 import type { z } from "zod";
 import { type Json, type JsonObject, sameJson } from "./json.ts";
 
@@ -116,20 +116,10 @@ export interface SchemaAdapter {
   unpublished(field: unknown): Refusal | undefined;
 }
 
-interface StandardResult {
-  readonly value?: unknown;
-  readonly issues?:
-    | ReadonlyArray<{
-        readonly message: string;
-        readonly path?: ReadonlyArray<PropertyKey | { readonly key: PropertyKey }> | undefined;
-      }>
-    | undefined;
-}
-
 /** A Standard Schema `validate` result as the package reads it; an asynchronous one is refused. */
 export const fromStandard = (
   library: string,
-  result: StandardResult | Promise<unknown>,
+  result: StandardSchema.StandardSchemaV1.Result<unknown> | Promise<unknown>,
 ): Decoded => {
   if (result instanceof Promise)
     throw new Error(`a ${library} schema of an operation decodes synchronously`);

@@ -13,6 +13,7 @@
  * A name a schema refers to is written `\0name\0` until the module is put together: only there is it known which
  * constants are reached, in what order they stand and which refer back to one that is not made yet.
  */
+import { Order } from "effect";
 import { COMPONENTS, type Selector } from "../bundle.ts";
 import type { Json, JsonObject } from "../json.ts";
 import { list, map, propertyKey, type Target, typeName, Unprintable, walk } from "./print.ts";
@@ -24,7 +25,6 @@ export interface Answered {
   readonly event: Json | undefined;
 }
 
-const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 const ANY = "Schema.Unknown";
 const NEVER = "Schema.Never";
@@ -149,7 +149,7 @@ export const decode: Decode = (operation, part, value) => {
 /** A union of schemas: one arm that takes any value takes the whole, and an arm that takes none adds nothing. */
 const either = (parts: ReadonlyArray<string>): string => {
   if (parts.includes(ANY)) return ANY;
-  const arms = [...new Set(parts)].filter((part) => part !== NEVER).sort(byText);
+  const arms = [...new Set(parts)].filter((part) => part !== NEVER).sort(Order.String);
   if (arms.length > 1) return `Schema.Union([${arms.join(", ")}])`;
   return arms[0] ?? NEVER;
 };
@@ -184,9 +184,9 @@ export const decoderModule = (
   const objectSchema = (schema: JsonObject): string => {
     const properties = map(schema, "properties");
     const required = new Set(list(schema, "required") as ReadonlyArray<string> | undefined);
-    const declared = Object.keys(properties).sort(byText);
+    const declared = Object.keys(properties).sort(Order.String);
     const fields: Array<string> = [];
-    for (const name of [...new Set([...declared, ...required])].sort(byText)) {
+    for (const name of [...new Set([...declared, ...required])].sort(Order.String)) {
       const value = Object.hasOwn(properties, name) ? walk(properties[name] as Json, target) : ANY;
       // in an object literal `__proto__` names the prototype unless it is computed
       const key = name === "__proto__" ? '["__proto__"]' : propertyKey(name);
@@ -199,7 +199,7 @@ export const decoderModule = (
     const patterns: Array<string> = [];
     const names = JSON.stringify(declared);
     const matching = map(schema, "patternProperties");
-    for (const pattern of Object.keys(matching).sort(byText)) {
+    for (const pattern of Object.keys(matching).sort(Order.String)) {
       try {
         new RegExp(pattern, "u");
       } catch {
@@ -255,11 +255,11 @@ export const decoderModule = (
   const selection = (arms: ReadonlyArray<Json>, { member, values, optional }: Selector): string => {
     const checks = arms
       .map((arm, index) => ({
-        values: [...(values[index] as ReadonlyArray<string>)].sort(byText),
+        values: [...(values[index] as ReadonlyArray<string>)].sort(Order.String),
         check: `SchemaParser.decodeUnknownResult(${walk(arm, target)})`,
         absent: index === optional,
       }))
-      .sort((a, b) => byText(a.values[0] as string, b.values[0] as string));
+      .sort(Order.mapInput(Order.String, (arm) => arm.values[0] as string));
     const without = checks.findIndex((arm) => arm.absent);
     const table = checks.map((arm) => `[${JSON.stringify(arm.values)}, ${arm.check}]`).join(", ");
     const rest = without < 0 ? "" : `, ${without}`;

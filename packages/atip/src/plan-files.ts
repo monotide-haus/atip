@@ -1,6 +1,7 @@
 /** The `PlanStore` in files, one per note, for a CLI: each call is a process of its own (ATIP-0041 1.6). */
 import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
+import { SecureRandom } from "effect/crypto";
 import type { PlanStore } from "./plan-memory.ts";
 
 /** A `directory` under `.git/`: what follows `.git` in it. */
@@ -48,14 +49,14 @@ export const filePlanStore = (directory: string): PlanStore => {
       const place = await placeOf(directory);
       if (place === undefined) throw new Error(`no repository is around to hold ${directory}`);
       await mkdir(place, { recursive: true, mode: 0o700 });
-      const written = join(place, `${key}.${crypto.randomUUID()}`);
+      const written = join(place, `${key}.${SecureRandom.uuidV4Unsafe()}`);
       await writeFile(written, digest, { mode: 0o600 });
       await rename(written, join(place, key));
     },
     take: async (key) => {
       const place = await placeOf(directory);
       if (place === undefined) return undefined;
-      const taken = join(place, `${key}.${crypto.randomUUID()}`);
+      const taken = join(place, `${key}.${SecureRandom.uuidV4Unsafe()}`);
       try {
         await rename(join(place, key), taken);
       } catch {

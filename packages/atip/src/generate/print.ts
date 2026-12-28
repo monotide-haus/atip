@@ -8,6 +8,7 @@
  * The members of an object, the arms of a union and the parts of an intersection are printed in text order, so the order
  * of the declarations they came from changes nothing.
  */
+import { Order } from "effect";
 import { type Selector, selectorOf } from "../bundle.ts";
 import { isJsonObject, type Json, type JsonObject } from "../json.ts";
 
@@ -128,7 +129,6 @@ const atom = (text: string, json = false): Printed => ({ text, level: 2, json })
 const JSON_TYPE = atom("Json", true);
 const NEVER = atom("never");
 
-const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /** `printed` where the text around it binds as tightly as `level`. */
 const wrap = (printed: Printed, level: 1 | 2): string =>
@@ -147,7 +147,7 @@ const union = (parts: ReadonlyArray<Printed>): Printed => {
     only = part;
   }
   if (arms.size <= 1) return only;
-  const sorted = [...arms].sort(byText);
+  const sorted = [...arms].sort(Order.String);
   return { text: sorted.join(" | "), level: 0, json, arms: sorted };
 };
 
@@ -163,7 +163,7 @@ const intersection = (parts: ReadonlyArray<Printed>): Printed => {
   return {
     text: [first, ...rest]
       .map((part) => wrap(part, 1))
-      .sort(byText)
+      .sort(Order.String)
       .join(" & "),
     level: 1,
     json: [first, ...rest].some((part) => part.json),
@@ -186,7 +186,7 @@ const literal = (value: Json): Printed => {
   if (!isJsonObject(value)) return atom(JSON.stringify(value));
   return object(
     Object.keys(value)
-      .sort(byText)
+      .sort(Order.String)
       .map((name) => `readonly ${propertyKey(name)}: ${literal(value[name] as Json).text}`),
     false,
   );
@@ -223,7 +223,7 @@ const objectType = (schema: JsonObject, target: Target<Printed>, scope: Scope): 
         ? JSON_TYPE
         : walk(extra, target);
   const fields = [...new Set([...Object.keys(properties), ...required])]
-    .sort(byText)
+    .sort(Order.String)
     .map((name) => ({
       name,
       type: Object.hasOwn(properties, name) ? walk(properties[name] as Json, target) : additional,

@@ -15,7 +15,7 @@
 import { readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
-import { Effect } from "effect";
+import { Effect, Order } from "effect";
 import { z } from "zod";
 import { runCli } from "../cli.ts";
 import { camel } from "../client/camel.ts";
@@ -423,7 +423,9 @@ const pull = defineOperation(
         (_key, value: unknown) =>
           isJsonObject(value)
             ? Object.fromEntries(
-                Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+                Object.entries(value).sort(
+                Order.mapInput(Order.String, ([name]: [string, unknown]) => name),
+              ),
               )
             : value,
         2,
