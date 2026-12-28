@@ -1,7 +1,12 @@
 name: CI
 
-# One job per OS, the steps `just ci` runs locally, in the same order. macOS runs clippy and the tests; the other steps read
-# files or cargo's graph and answer the same on every system, so ubuntu alone runs them:
+# The steps `just ci` runs locally, for ubuntu and macOS, split into jobs that run side by side so that a pull request
+# with a restored cache answers within five minutes: `lint (<os>)` runs everything but the tests, and
+# the tests run in two jobs per OS, `test seeds` (crates/atip-check/tests/seeds.rs, the longest test binary) and
+# `test rest` (every other test target, listed from `cargo metadata` so that a new one cannot be left out, and the
+# doctests). `validate, lint, test (<os>)` is the required check of the branch: it passes only when every lint and test
+# job passed, on both OSes. macOS runs clippy and the tests; the other steps read files or cargo's graph and answer the
+# same on every system, so ubuntu alone runs them:
 #   scripts/validate.sh                      the examples against the schemas, the spec's cross-references, the rules of ATIP-0000 11
 #                                            over spec/ (against SPECS_BASE), the schema files against their declarations
 #                                            (scripts/schemas.ts), the plan digest vectors and the Rust column of the pattern
@@ -22,14 +27,14 @@ name: CI
 #                                            other sources, in the restored `target/` cache, would be reused unbuilt.
 #                                            The packages are the same files on every OS, so one OS checks them.
 #
-# A second job checks the checker's own claim, ATIP 2.0 CLI L2, with the release binary (`just self-check`): every check
+# Another job checks the checker's own claim, ATIP 2.0 CLI L2, with the release binary (`just self-check`): every check
 # of L2 (`--deep`) against crates/atip-check/tests/self/atip.fixture.json, the binary's directory first on PATH, since
-# that fixture's `ok` request of `check` checks `atip` itself. A third job runs `cargo deny --locked check` (deny.toml): RustSec
-# advisories, licenses, bans and sources, with a pinned cargo-deny whose download is checked against its SHA-256. A fourth
-# job builds and tests the published library `atip` on its own floor, the `rust-version` of crates/atip/Cargo.toml (`just
-# msrv`; docs/rust-coding-rules.md). A fifth job checks the TypeScript package `@monotide/atip` (packages/atip): its
+# that fixture's `ok` request of `check` checks `atip` itself. Another runs `cargo deny --locked check` (deny.toml): RustSec
+# advisories, licenses, bans and sources, with a pinned cargo-deny whose download is checked against its SHA-256. Another
+# builds and tests the published library `atip` on its own floor, the `rust-version` of crates/atip/Cargo.toml (`just
+# msrv`; docs/rust-coding-rules.md). Another checks the TypeScript package `@monotide/atip` (packages/atip): its
 # frozen lockfile, `tsc --noEmit` over the sources and the type tests, `bun test` against the repository's
-# examples/, the build of dist/, and that build loaded by Node and by Bun (`bun run smoke`). A sixth job runs the
+# examples/, the build of dist/, and that build loaded by Node and by Bun (`bun run smoke`). The last runs the
 # checks of the packs .agent-packs.yaml declares, with the programs monotide-haus/ci commits beside its action.
 #
 # The Rust toolchain is the one `rust-toolchain.toml` pins, installed with rustup (never a floating `stable`); the job fails
@@ -72,10 +77,10 @@ jobs:
         with:
           pack: docs
 
-  ci:
-    name: validate, lint, test (${{ matrix.os }})
+  lint:
+    name: lint (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -133,8 +138,66 @@ jobs:
         if: runner.os == 'Linux'
         run: scripts/check_no_jsonschema.sh
 
-      - name: cargo test --workspace
-        run: cargo test --workspace --locked
+  test:
+    name: test ${{ matrix.tests }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, macos-26]
+        tests: [seeds, rest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust
+        uses: ./.github/actions/setup-rust
+
+      # both jobs of an OS restore one cache; `rest`, which builds the superset, saves it
+      - name: Cache Rust
+        id: rust-cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ matrix.tests == 'rest' }}
+
+      - name: Report cache hit
+        run: echo "rust-cache-hit=${{ steps.rust-cache.outputs.cache-hit }}"
+
+      - name: cargo fetch --locked
+        run: cargo fetch --locked
+
+      - name: cargo test (seeds)
+        if: matrix.tests == 'seeds'
+        run: cargo test --workspace --locked --test seeds
+
+      - name: cargo test (every other test target, then the doctests)
+        if: matrix.tests == 'rest'
+        shell: bash
+        run: |
+          others=$(cargo metadata --locked --no-deps --format-version 1 |
+            jq -r '.packages[].targets[] | select(.kind == ["test"] and .name != "seeds") | "--test " + .name')
+          # unquoted: one `--test <name>` pair per target
+          cargo test --workspace --locked --lib --bins --examples $others
+          cargo test --workspace --locked --doc
+
+  ci:
+    name: validate, lint, test (${{ matrix.os }})
+    needs: [lint, test]
+    # a skipped required check counts as passed, so this job runs whatever happened before it and fails itself
+    if: ${{ always() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        os: [ubuntu-26.04, macos-26]
+    steps:
+      - name: Every lint and test job passed
+        env:
+          LINT: ${{ needs.lint.result }}
+          TEST: ${{ needs.test.result }}
+        run: |
+          echo "lint=$LINT test=$TEST"
+          [ "$LINT" = success ] && [ "$TEST" = success ]
 
   deny:
     name: cargo deny
@@ -172,7 +235,7 @@ jobs:
       - name: cargo deny --locked check
         run: PATH="$HOME/.cargo/bin:$PATH" cargo deny --locked check
 
-      # here and not in the first job, which is the longest: it builds into a directory of its own, so no cache there helps it
+      # here and not in a lint or test job: it builds into a directory of its own, so no cache there helps it
       - name: cargo package (the published crates)
         run: cargo package -p atip -p atip-check --locked --target-dir "$RUNNER_TEMP/cargo-package"
 
