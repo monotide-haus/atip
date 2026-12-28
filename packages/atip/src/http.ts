@@ -12,12 +12,7 @@ import { conditionOf, type FailureDetails, ToolFailure, UndeclaredFailure } from
 import { type Envelope, failureOf, type HostContext, unresolved } from "./core.ts";
 import { answering, type Exchange, type Site } from "./http/answers.ts";
 import { type Body, bodyOf } from "./http/body.ts";
-import {
-  controlValue,
-  decodeQueryValue,
-  decodeSegmentOrUndefined,
-  sfString,
-} from "./http/input.ts";
+import { controlValue, percentDecoded, sfString } from "./http/input.ts";
 import { compact, isJsonObject, type Json, type JsonObject } from "./json.ts";
 import { openApi } from "./openapi.ts";
 import { canonicalJson, sha256Hex } from "./plan.ts";
@@ -446,7 +441,7 @@ export const fetchHandler = (
       for (const pair of url.search.slice(1).split("&")) {
         const at = pair.indexOf("=");
         const rawName = at < 0 ? pair : pair.slice(0, at);
-        const name = decodeSegmentOrUndefined(rawName) ?? rawName;
+        const name = percentDecoded(rawName) ?? rawName;
         const control = CONTROL_ORDER.includes(name);
         if (!control || !names.includes(name))
           return syntax(
@@ -458,7 +453,7 @@ export const fetchHandler = (
         if (Object.hasOwn(document, name))
           return syntax(`${name} is given more than once`, `/${name}`, operation, queryable);
         const text = at < 0 ? undefined : pair.slice(at + 1);
-        const value = text === undefined ? undefined : decodeQueryValue(text);
+        const value = text === undefined ? undefined : percentDecoded(text);
         const parsed = value === undefined ? undefined : controlValue(name, value);
         if (parsed === undefined)
           return syntax(
@@ -578,7 +573,8 @@ export const fetchHandler = (
     const answer = yield* Effect.promise(() =>
       tool.handle("http", { operation: id, arguments: args }, context),
     );
-    if (answer.kind === "stream") return sse(answer.lines, (status) => notify(exchange, status));
+    if (answer.kind === "stream")
+      return yield* sse(answer.lines, (status) => notify(exchange, status));
     return answerEnvelope(route, operation, args, answer.envelope, url);
   });
 

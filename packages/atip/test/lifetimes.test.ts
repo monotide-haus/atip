@@ -8,6 +8,7 @@ import { describe, expect, test } from "bun:test";
 import { Effect } from "effect";
 import { z } from "zod";
 import {
+  answer,
   type AuthorizeAnswer,
   CoreErrors,
   defineError,
@@ -322,6 +323,135 @@ test("an event emitted after the run is dropped: the end line stays the last", a
   const types: Array<unknown> = [];
   for await (const line of answer.lines) types.push(line["type"]);
   expect(types).toEqual(["start", "event", "event", "end"]);
+});
+
+describe("a stream nobody reads to its end", () => {
+  /** A read whose stream says one event, waits for `gate`, then ends as `end` says. */
+  const watching = (end: () => Effect.Effect<unknown, never>) => {
+    const gate = Promise.withResolvers<void>();
+    const tool = defineTool({
+      name: "watching",
+      version: "1.0.0",
+      level: "L1",
+      surface: "v1",
+      operations: [
+        defineOperation(
+          {
+            operation: "watch",
+            summary: "Watch",
+            effect: "read",
+            input: z.object({}),
+            outputs: [stream("Watched", z.object({}), "Seen", z.object({}))],
+            examples: [{}],
+          },
+          (_args, context) =>
+            Effect.promise(async () => {
+              await context.emit({});
+              await gate.promise;
+            }).pipe(Effect.andThen(Effect.suspend(end)), Effect.as({})),
+        ),
+      ],
+    });
+    const seen: Array<Observation> = [];
+    const observed = Promise.withResolvers<void>();
+    const observe = (event: Observation) => {
+      seen.push(event);
+      observed.resolve();
+    };
+    const http = fetchHandler(tool, { observe });
+    const ask = (method: string) => http(new Request("https://jobs.example/v1/watch", { method }));
+    return { gate, seen, observed: observed.promise, ask };
+  };
+  const boom = new Error("boom");
+
+  test("a HEAD is answered at the start, and observed with how the run ended", async () => {
+    const { ask, gate, observed, seen } = watching(() => Effect.die(boom));
+    const head = await ask("HEAD");
+    expect([head.status, head.headers.get("content-type"), head.body]).toEqual([
+      200,
+      "text/event-stream",
+      null,
+    ]);
+    await settled();
+    expect(seen).toBeEmpty();
+    gate.resolve();
+    await observed;
+    await settled();
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({
+      operation: "watch",
+      status: 200,
+      code: "INTERNAL",
+      error: boom,
+    });
+  });
+
+  test("a client that stops reading but stays delays no observation, and still reads the rest", async () => {
+    const { ask, gate, observed, seen } = watching(() => Effect.void);
+    const reader = ((await ask("GET")).body as ReadableStream<Uint8Array>).getReader();
+    await reader.read();
+    await settled();
+    expect(seen).toBeEmpty();
+    gate.resolve();
+    await observed;
+    await settled();
+    expect(seen).toHaveLength(1);
+    const rest: Array<string> = [];
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      rest.push(new TextDecoder().decode(value));
+    }
+    expect(rest.join("")).toContain("event: end\n");
+    expect(seen).toHaveLength(1);
+  });
+});
+
+test("a defect of the answer itself reaches the hook after the reader of the stream left", async () => {
+  const boom = new Error("boom");
+  const gate = Promise.withResolvers<void>();
+  const tool = defineTool({
+    name: "watching",
+    version: "1.0.0",
+    level: "L1",
+    surface: "v1",
+    operations: [
+      defineOperation(
+        {
+          operation: "watch",
+          summary: "Watch",
+          effect: "read",
+          input: z.object({}),
+          outputs: [stream("Watched", z.object({}), "Seen", z.object({}))],
+          examples: [{}],
+        },
+        (_args, context) =>
+          Effect.promise(async () => {
+            await context.emit({});
+            await gate.promise;
+            return answer(
+              {},
+              {
+                get next(): never {
+                  throw boom;
+                },
+              },
+            );
+          }),
+      ),
+    ],
+  });
+  const defects: Array<unknown> = [];
+  const watched = await tool.handle(
+    "http",
+    { operation: "watch", arguments: {} },
+    { defect: (error) => void defects.push(error) },
+  );
+  if (watched.kind !== "stream") throw new Error("watch answers a stream");
+  for await (const _line of watched.lines) break;
+  gate.resolve();
+  await settled();
+  expect(defects).toEqual([boom]);
 });
 
 describe("a stream a caller resumes", () => {

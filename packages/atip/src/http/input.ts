@@ -11,19 +11,17 @@ export const sfString = (value: string): string | undefined => {
   return match === null ? undefined : (match[1] as string).replace(/\\(["\\])/gu, "$1");
 };
 
-/** A percent-decoded path or query piece; `undefined` when it is not UTF-8 percent-encoding. */
-export const decodeSegmentOrUndefined = (segment: string | undefined): string | undefined => {
-  if (segment === undefined) return undefined;
+/**
+ * A path segment, or a name or value of a query string, percent-decoded once (RFC 3986: `+` is a plus sign);
+ * `undefined` when it is not UTF-8 percent-encoding.
+ */
+export const percentDecoded = (text: string): string | undefined => {
   try {
-    return decodeURIComponent(segment);
+    return decodeURIComponent(text);
   } catch {
     return undefined;
   }
 };
-
-/** A query value percent-decoded once (RFC 3986: `+` is a plus sign); `undefined` when the encoding is invalid. */
-export const decodeQueryValue = (text: string): string | undefined =>
-  decodeSegmentOrUndefined(text);
 
 /** A control argument's value from its URL text form (ATIP-0037 3.1); `undefined` for a syntax error. */
 export const controlValue = (name: string, text: string): Json | undefined => {

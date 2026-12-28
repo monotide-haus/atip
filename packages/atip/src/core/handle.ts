@@ -1,7 +1,7 @@
 /**
  * One request on a binding's catalog (ATIP-0024 1.1), to one envelope or a stream of lines (ATIP-0045 1).
  */
-import { type Cause, Deferred, Effect, Exit, Queue, Stream } from "effect";
+import { Cause, Deferred, Effect, Exit, Queue, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { type Catalog, type CatalogOperation, withoutPlanDigest } from "../catalog.ts";
 import { ToolFailure } from "../codes.ts";
@@ -31,7 +31,7 @@ import { schemaAnswer, skillsGetAnswer, skillsListAnswer, unlisted } from "./bui
 import { validate } from "./check.ts";
 import { executeOnce } from "./once.ts";
 import { CurrentHost } from "./services.ts";
-import { authorizeFailure, resolveArguments, resolveContext } from "./user-code.ts";
+import { authorizeFailure, reportDefect, resolveArguments, resolveContext } from "./user-code.ts";
 
 /**
  * A request with the key its MCP server gives it (ATIP-0043 1 step 9): a fresh one, or one of the operation, the payload
@@ -202,8 +202,11 @@ export const handle = Effect.fnUntraced(function* (
       Queue.offerUnsafe(lines, { type: "end", result: envelope });
       return Queue.end(lines);
     }),
+    // a request still waiting fails with it; once the stream has started its reader may be gone, so the hook is told too
     Effect.catchCause((cause) =>
-      Effect.andThen(Deferred.failCause(first, cause), Queue.failCause(lines, cause)),
+      Deferred.doneUnsafe(first, Exit.failCause(cause))
+        ? Effect.void
+        : Effect.andThen(reportDefect(Cause.squash(cause)), Queue.failCause(lines, cause)),
     ),
     Effect.forkDetach({ startImmediately: true }),
   );

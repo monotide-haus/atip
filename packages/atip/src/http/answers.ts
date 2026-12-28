@@ -2,7 +2,7 @@
  * The responses of the HTTP binding: an envelope as JSON or inside an RFC 9457 problem with its status (ATIP-0014 Table T3), a
  * cacheable discovery answer, a stream as Server-Sent Events, and the 404 of a path that matches no route.
  */
-import { Cause, type Effect, Exit, Stream } from "effect";
+import { Cause, Effect, Exit, Fiber, Queue, Stream } from "effect";
 import { Sse } from "effect/encoding";
 import { HttpServerResponse, ProblemDetails } from "effect/http";
 import type { Catalog, CatalogOperation } from "../catalog.ts";
@@ -21,7 +21,7 @@ import { splitId } from "../operation.ts";
 import { encodeSegment, renderPath, type Route, unresolvedPrefix } from "../routes.ts";
 import { renderHttpStep } from "../steps.ts";
 import { isValidStreamEventId } from "../wire/index.ts";
-import { decodeSegmentOrUndefined } from "./input.ts";
+import { percentDecoded } from "./input.ts";
 
 /** What one request leaves for `requestMeta` and `observe` while it is answered. */
 export interface Exchange {
@@ -252,27 +252,38 @@ export const answering = (
 
   /**
    * A started stream as Server-Sent Events (ATIP-0050 1.1). Its response is built before its last line, so it is `ended`
-   * once: at its end, at a throw of it, which its client's stream errors with, or when its client goes away.
+   * once: when the run ends or throws, which its client's stream errors with, or when its client goes away. The lines are
+   * taken as they come, not as they are read: a client that stops reading, or a HEAD, which reads none, delays no end.
    */
-  const sse = (
+  const sse = Effect.fnUntraced(function* (
     lines: AsyncIterable<JsonObject>,
     ended: (status: number) => Effect.Effect<void>,
-  ): HttpServerResponse.HttpServerResponse => {
-    // the answer to a HEAD holds no line: it is over with its headers
-    exchange.streaming = exchange.request.method !== "HEAD";
-    return HttpServerResponse.stream(
-      Stream.fromAsyncIterable(lines, (thrown) => thrown).pipe(
-        Stream.map(sent),
-        Stream.encodeText,
-        Stream.onExit((exit) => {
-          if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause))
-            exchange.defects.push(Cause.squash(exit.cause));
-          return ended(200);
+  ): Effect.fn.Return<HttpServerResponse.HttpServerResponse> {
+    exchange.streaming = true;
+    const unread = exchange.request.method === "HEAD";
+    const events = yield* Queue.unbounded<string, unknown>();
+    const taking = yield* Stream.fromAsyncIterable(lines, (thrown) => thrown).pipe(
+      Stream.runForEach((line) =>
+        Effect.sync(() => {
+          const event = sent(line);
+          if (!unread) Queue.offerUnsafe(events, event);
         }),
       ),
+      Effect.onExit((exit) => {
+        if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause))
+          exchange.defects.push(Cause.squash(exit.cause));
+        return Effect.andThen(
+          Exit.isSuccess(exit) ? Queue.end(events) : Queue.failCause(events, exit.cause),
+          ended(200),
+        );
+      }),
+      Effect.forkDetach({ startImmediately: true }),
+    );
+    return HttpServerResponse.stream(
+      Stream.fromQueue(events).pipe(Stream.encodeText, Stream.ensuring(Fiber.interrupt(taking))),
       { headers: { "content-type": "text/event-stream", "cache-control": "no-store" } },
     );
-  };
+  });
 
   /** The 404 of a path that matches no route (ATIP-0037 1.3), with the deepest collection it resolved. */
   const notFound = (path: string): HttpServerResponse.HttpServerResponse => {
@@ -281,7 +292,7 @@ export const answering = (
       const rest = path.startsWith(`${surfacePath}/`)
         ? path.slice(surfacePath.length + 1).split("/")
         : [];
-      const only = clean && rest.length === 1 ? decodeSegmentOrUndefined(rest[0]) : undefined;
+      const only = clean && rest.length === 1 ? percentDecoded(rest[0] as string) : undefined;
       const envelope = unresolved(core, catalog, only ?? "~");
       const error = envelope["error"] as JsonObject;
       return respond(

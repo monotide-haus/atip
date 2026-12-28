@@ -6,6 +6,7 @@
 import { FindMyWay, type HttpMethod } from "effect/http";
 import { type Catalog, type CatalogOperation, isItemOperation } from "./catalog.ts";
 import type { CollectionSpec } from "./collection.ts";
+import { percentDecoded } from "./http/input.ts";
 import type { JsonObject } from "./json.ts";
 import { ID_PATTERN, STANDARD_VERBS, splitId } from "./operation.ts";
 
@@ -144,16 +145,6 @@ export const routes = (catalog: Catalog): ReadonlyArray<Route> => {
   });
 };
 
-/** A path segment percent-decoded; `undefined` when absent, empty, or not UTF-8 percent-encoding: it matches nothing. */
-export const decodeSegment = (segment: string | undefined): string | undefined => {
-  if (segment === undefined || segment === "") return undefined;
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return undefined;
-  }
-};
-
 export type Resolved =
   | { readonly kind: "route"; readonly route: Route; readonly params: JsonObject }
   | { readonly kind: "required" }
@@ -220,22 +211,26 @@ export const unresolvedPrefix = (catalog: Catalog, base: string, path: string): 
   const parts = path.startsWith(`${base}/`) ? path.slice(base.length).split("/").slice(1) : [];
   if (parts[0] !== catalog.surface) return { clean: false };
   const segments = parts.slice(1);
-  const decodable = segments.every((segment) => decodeSegment(segment) !== undefined);
+  // a segment that is empty or no UTF-8 names nothing
+  const decoded = segments.map((segment) => (segment === "" ? undefined : percentDecoded(segment)));
   let deepest: string | undefined;
   for (let index = 0; ; index += 2) {
-    const name = decodeSegment(segments[index]);
+    const name = decoded[index];
     const collection = collectionOf(catalog, name);
     if (name === undefined || collection === undefined || collection.parent !== deepest) break;
     deepest = name;
     if (index + 1 >= segments.length) break;
-    const id = decodeSegment(segments[index + 1]);
+    const id = decoded[index + 1];
     if (
       id === undefined ||
       catalog.operations.get(`${name}.${id}`)?.document["on"] === "collection"
     )
       return { collection: name, clean: false };
   }
-  return { ...(deepest === undefined ? {} : { collection: deepest }), clean: decodable };
+  return {
+    ...(deepest === undefined ? {} : { collection: deepest }),
+    clean: !decoded.includes(undefined),
+  };
 };
 
 /** A path segment: `encodeURIComponent` but for `:` and `@`, which RFC 3986 3.3 allows in a segment (`pchar`) and ATIP-0018 1.4 admits in an `id`. */
