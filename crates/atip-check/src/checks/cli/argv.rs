@@ -90,7 +90,7 @@ fn add_cases(
 /// an option of each value type show it.
 pub(crate) fn malformed_argv(ctx: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L1.malformed-argv";
-    let operations = read_operations(ctx);
+    let operations = ctx.of_whole(read_operations);
     if operations.is_empty() {
         ctx.set(ID, CheckResult::Unsupported);
         return Ok(());
@@ -176,7 +176,7 @@ pub(crate) fn malformed_argv(ctx: &mut Ctx<'_>) -> Res<()> {
 /// kind of required argument the missing one.
 pub(crate) fn argv_order(ctx: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L1.argv-order";
-    let operations = read_operations(ctx);
+    let operations = ctx.of_whole(read_operations);
     let unnamed = send_calls(ctx, &[Call::new(["--bogus-xyz", "--json"])])?.remove(0);
     if unnamed.code() != Some("OPERATION_REQUIRED") {
         ctx.fail_at(
@@ -382,8 +382,9 @@ pub(crate) fn argv_grammar(ctx: &mut Ctx<'_>) -> Res<()> {
     Ok(())
 }
 
-/// One comma list of a covered request: the flag, its pointer and the three forms of it.
+/// One comma list of a covered request: its operation, the flag, its pointer and the three forms of it.
 struct CommaList {
+    id: String,
     flag: String,
     pointer: String,
     split: Call,
@@ -400,7 +401,7 @@ struct CommaList {
 fn comma_lists(ctx: &mut Ctx<'_>, tried: &mut bool) -> Res<()> {
     const ID: &str = "L1.argv-grammar";
     let mut lists = Vec::new();
-    let mut covered = ctx.covered();
+    let mut covered = ctx.of_whole(Ctx::covered);
     covered.sort_unstable_by(|a, b| a.0.cmp(&b.0));
     for (id, base) in covered {
         let full = ctx.arguments(&id);
@@ -430,6 +431,7 @@ fn comma_lists(ctx: &mut Ctx<'_>, tried: &mut bool) -> Res<()> {
             let flag = flag_of(argument);
             let one = format!("{flag}={piece}");
             lists.push(CommaList {
+                id: id.clone(),
                 split: before_json(&prefix, [format!("{one},{piece}")]),
                 repeated: before_json(&prefix, [one.clone(), one.clone()]),
                 empty: before_json(&prefix, [format!("{one},")]),
@@ -440,12 +442,18 @@ fn comma_lists(ctx: &mut Ctx<'_>, tried: &mut bool) -> Res<()> {
         }
     }
     *tried |= !lists.is_empty();
+    // Which write shows the split form is picked from every part's lists; each part then sends its own.
     let one_write = lists.iter().all(|list| !list.still);
+    let part = ctx.operation_ids();
     let paired: Vec<&CommaList> = lists
         .iter()
         .enumerate()
-        .filter(|(at, list)| list.still || (one_write && *at == 0))
+        .filter(|(at, list)| (list.still || (one_write && *at == 0)) && part.contains(&list.id))
         .map(|(_, list)| list)
+        .collect();
+    let lists: Vec<&CommaList> = lists
+        .iter()
+        .filter(|list| part.contains(&list.id))
         .collect();
     let mut calls: Vec<Call> = lists.iter().map(|list| list.empty.clone()).collect();
     for list in &paired {

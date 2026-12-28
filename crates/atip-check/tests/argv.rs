@@ -72,6 +72,7 @@ fn an_undeclared_option_is_named_and_lists_the_declared_arguments() {
                 "spec",
                 "check",
                 "toolOperation",
+                "shard",
                 "jobs",
                 "quiet"
             ])

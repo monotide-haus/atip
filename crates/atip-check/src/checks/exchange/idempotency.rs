@@ -168,10 +168,14 @@ pub(crate) fn idempotency(ctx: &mut Ctx<'_>) -> Res<()> {
         }
     }
     if !any {
-        missing(
-            ctx,
+        ctx.no_subject(
             ID,
             "the fixture lists no ok request of a write operation",
+            |whole| {
+                whole.operation_ids().iter().any(|op| {
+                    whole.effect(op) == "write" && !whole.fixture.entries(op).ok.is_empty()
+                })
+            },
         );
     }
     Ok(())

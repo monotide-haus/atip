@@ -61,12 +61,16 @@ pub fn run(ctx: &mut Ctx<'_>) {
         );
     }
     if ctx.runs("L1.output-data") && !ctx.was_judged("L1.output-data") {
-        ctx.unprovided(
+        let here = ctx.operation_ids();
+        ctx.no_subject(
             "L1.output-data",
-            Detail::new(
-                "missing-fixture-entry",
-                "no request of an operation other than schema succeeded with data",
-            ),
+            "no request of an operation other than schema succeeded with data",
+            |whole| {
+                whole
+                    .covered()
+                    .iter()
+                    .any(|(id, _)| id != "schema" && !here.contains(id))
+            },
         );
     }
     let unanswered: Vec<String> = ctx

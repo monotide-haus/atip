@@ -620,10 +620,10 @@ fn resolution(ctx: &mut Ctx<'_>) -> Res<()> {
         }
     }
     // The order: each pair answered for its earlier step.
-    let other = ids
-        .iter()
+    let other = ctx
+        .asked_ids()
+        .into_iter()
         .find(|id| tool_of(ctx, id) != "read")
-        .cloned()
         .unwrap_or_else(|| "schema".to_string());
     let through = if tool_of(ctx, &other) == "read" {
         "write"

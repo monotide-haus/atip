@@ -15,6 +15,7 @@ use crate::output::{self, Answer, TOOL};
 use crate::platform;
 use crate::progress::{self, Pace};
 use crate::report::{Mode, Only, Report};
+use crate::shard::Shard;
 
 /// Runs `atip` with `args` (the words after the program name) and returns its exit status: 0, 1 or 2.
 pub fn main(args: &[OsString]) -> ExitCode {
@@ -143,7 +144,10 @@ pub struct CheckArgs {
 
 impl CheckArgs {
     /// The arguments of the document `arguments`, validated against `check`'s `Input`.
-    pub fn of(arguments: &Map<String, Value>) -> Self {
+    ///
+    /// # Errors
+    /// A `shard` that names no part: what its pattern cannot say (`4/3`).
+    pub fn of(arguments: &Map<String, Value>) -> Result<Self, Error> {
         let text = |name: &str| {
             arguments
                 .get(name)
@@ -156,7 +160,19 @@ impl CheckArgs {
                 .filter_map(|item| item.as_str().map(str::to_string))
                 .collect()
         };
-        Self {
+        let shard = text("shard")
+            .map(|given| {
+                Shard::parse(&given).ok_or_else(|| {
+                    output::error(
+                        "INPUT_INVALID",
+                        format!("shard is part I of N, 1 <= I <= N, not {given}"),
+                    )
+                    .reason("INVALID_VALUE")
+                    .field("/shard")
+                })
+            })
+            .transpose()?;
+        Ok(Self {
             bin: text("bin").unwrap_or_default(),
             fixture: PathBuf::from(text("fixture").unwrap_or_default()),
             spec: text("spec").map(PathBuf::from),
@@ -184,8 +200,9 @@ impl CheckArgs {
             only: Only {
                 checks: listed("check"),
                 operations: listed("toolOperation"),
+                shard,
             },
-        }
+        })
     }
 }
 
@@ -210,7 +227,7 @@ pub fn check_reporting(
 ) -> Result<Report, Error> {
     let quiet = arguments.get("quiet") == Some(&Value::Bool(true));
     let _reporter = (!quiet).then(|| progress::start(pace, out));
-    check_binary(&CheckArgs::of(arguments))
+    check_binary(&CheckArgs::of(arguments)?)
 }
 
 fn check(arguments: &Map<String, Value>) -> Answer {

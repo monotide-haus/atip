@@ -334,13 +334,47 @@ impl<'a> Ctx<'a> {
         }
     }
 
-    /// The operation ids the run probes, in tree order: those it was asked for, else every one of the catalog.
+    /// The operation ids the run probes, in tree order: those it was asked for, else every one of the catalog, and of
+    /// those the ones of its part (`--shard`).
     pub fn operation_ids(&self) -> Vec<String> {
+        let mut ids = self.asked_ids();
+        if let Some(shard) = self.only.shard {
+            shard.retain(&mut ids);
+        }
+        ids
+    }
+
+    /// [`Ctx::operation_ids`] of every part together: those the run was asked for, else every one of the catalog.
+    pub fn asked_ids(&self) -> Vec<String> {
         let mut ids = self.catalog_ids();
         if !self.only.operations.is_empty() {
             ids.retain(|id| self.only.operations.contains(id));
         }
         ids
+    }
+
+    /// What `pick` reads as a run of no part (`--shard`) does: the sample that shows a rule of the parser, which every
+    /// part picks as the whole run picks it, and whether another part has a subject this one lacks.
+    pub fn of_whole<T>(&mut self, pick: impl FnOnce(&Self) -> T) -> T {
+        let shard = self.only.shard.take();
+        let picked = pick(self);
+        self.only.shard = shard;
+        picked
+    }
+
+    /// `id` met no subject: `unprovided`, naming `message`. A part of the operations without one does not say so where
+    /// `elsewhere` finds one in the whole catalog: it is another part's to judge.
+    pub fn no_subject(
+        &mut self,
+        id: &'static str,
+        message: &str,
+        elsewhere: impl FnOnce(&Self) -> bool,
+    ) {
+        if self.only.shard.is_some() && self.of_whole(elsewhere) {
+            self.skip(id, "no operation of this part gives it a subject");
+            return;
+        }
+        self.unprovided(id, Detail::new("missing-fixture-entry", message));
     }
 
     /// The operation ids of the catalog, in tree order.

@@ -16,6 +16,7 @@ use atip::{ArgRow, Catalog, Error, Op, Projection, Table};
 
 use crate::output::{ERRORS, TOOL, VERSION, WARNINGS};
 use crate::report::Report;
+use crate::shard;
 
 /// The level `atip` claims on the CLI.
 pub const LEVEL: Level = Level::L2;
@@ -51,6 +52,7 @@ fn table() -> Table {
         .constraint(Constraint::requires("spec", Vec::new(), ["static"]))
         .constraint(Constraint::requires("check", Vec::new(), ["deep"]))
         .constraint(Constraint::requires("toolOperation", Vec::new(), ["deep"]))
+        .constraint(Constraint::requires("shard", Vec::new(), ["deep"]))
         .argument(
             "level",
             ArgRow::new().default_note(
@@ -68,6 +70,12 @@ fn table() -> Table {
             ArgRow::new()
                 .value_type(ValueType::String)
                 .domain(json!({"minLength": 1})),
+        )
+        .argument(
+            "shard",
+            ArgRow::new()
+                .value_type(ValueType::String)
+                .domain(json!({"pattern": shard::PATTERN})),
         )
         .argument(
             "jobs",

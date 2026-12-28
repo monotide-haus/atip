@@ -234,6 +234,16 @@
             "repeatable": true
           },
           {
+            "cli": {
+              "valueName": "PART"
+            },
+            "domain": {
+              "pattern": "^[1-9][0-9]*/[1-9][0-9]*$"
+            },
+            "help": "Probe only part I of N of the tool's operations (3/10), each judged as a run of all of them judges it (requires --deep)",
+            "name": "shard"
+          },
+          {
             "defaultNote": "half the processors atip may use, at most 4 and at least 1",
             "domain": {
               "maximum": 9007199254740991,
@@ -254,6 +264,13 @@
             "names": [
               "deep",
               "static"
+            ],
+            "rule": "atMostOne"
+          },
+          {
+            "names": [
+              "toolOperation",
+              "shard"
             ],
             "rule": "atMostOne"
           },
@@ -285,6 +302,15 @@
           {
             "if": {
               "name": "toolOperation"
+            },
+            "require": [
+              "deep"
+            ],
+            "rule": "requires"
+          },
+          {
+            "if": {
+              "name": "shard"
             },
             "require": [
               "deep"
@@ -634,6 +660,11 @@
                 "description": "Write no progress lines on stderr",
                 "type": "boolean"
               },
+              "shard": {
+                "description": "Probe only part I of N of the tool's operations (3/10), each judged as a run of all of them judges it (requires --deep)",
+                "pattern": "^[1-9][0-9]*/[1-9][0-9]*$",
+                "type": "string"
+              },
               "spec": {
                 "description": "Read the tool's checked-in schema spec (<tool>.cli.json) instead of spawning the binary (requires --static)",
                 "type": "string"
@@ -681,6 +712,10 @@
                   "type": "string"
                 },
                 "type": "array"
+              },
+              "shard": {
+                "description": "The part of the operations the run probes, `i/n`.",
+                "type": "string"
               }
             },
             "type": "object"

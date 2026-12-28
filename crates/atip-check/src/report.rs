@@ -4,6 +4,8 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::shard::Shard;
+
 /// Whether a failure of the check fails the level.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "UPPERCASE")]
@@ -204,12 +206,16 @@ pub struct Only {
     /// The operations of the tool to probe.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub operations: Vec<String>,
+    /// The part of the operations the run probes, `i/n`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "String")]
+    pub shard: Option<Shard>,
 }
 
 impl Only {
     /// Whether nothing is named, so that everything runs.
     pub fn is_empty(&self) -> bool {
-        self.checks.is_empty() && self.operations.is_empty()
+        self.checks.is_empty() && self.operations.is_empty() && self.shard.is_none()
     }
 }
 
@@ -488,6 +494,7 @@ mod tests {
         let selected = report.with_only(Only {
             checks: vec!["L2.work".to_string()],
             operations: Vec::new(),
+            shard: None,
         });
         let summary = selected.summary();
         assert!(

@@ -217,6 +217,54 @@ fn a_run_of_named_checks_and_operations_judges_those_alone() {
     }
 }
 
+/// `--shard i/n`: every part of a conforming tool passes, a part without a request of some kind saying nothing where
+/// another part has it, and the parts together probe every operation once; a value that names no part is a usage error.
+#[test]
+fn the_parts_of_a_deep_run_pass_as_the_whole_does() {
+    let dir = scratch();
+    let bin = seeded_fake(dir.path(), &[]);
+    let run = |more: &[&str]| {
+        let file = fixture();
+        let mut words = vec![
+            "check",
+            "--bin",
+            bin.to_str().expect("a UTF-8 path"),
+            "--fixture",
+            file.to_str().expect("a UTF-8 path"),
+            "--json",
+        ];
+        words.extend(more);
+        check(dir.path(), &words)
+    };
+    // more parts than some kinds of operation have members, so that parts without one of a kind are run
+    for index in 1..=4 {
+        let shard = format!("{index}/4");
+        let part = run(&["--deep", "--shard", &shard]);
+        assert_eq!(part.code, Some(0), "{shard}: {}", part.stdout);
+        assert_eq!(part.envelope()["data"]["only"]["shard"], json!(shard));
+    }
+    for (more, field) in [
+        (&["--deep", "--shard", "0/3"][..], Some("/shard")),
+        (&["--deep", "--shard", "4/3"], Some("/shard")),
+        (&["--deep", "--shard", "three"], Some("/shard")),
+        // as `--check` without `--deep`: clap names no one argument of a requirement
+        (&["--shard", "1/3"], None),
+        (
+            &["--deep", "--shard", "1/3", "--tool-operation", "items.get"],
+            Some("/shard"),
+        ),
+    ] {
+        let refused = run(more);
+        assert_eq!(refused.code, Some(2), "{more:?}: {}", refused.stdout);
+        let error = &refused.envelope()["error"];
+        assert_eq!(
+            (error["code"].as_str(), error["field"].as_str()),
+            (Some("INPUT_INVALID"), field),
+            "{more:?}"
+        );
+    }
+}
+
 #[test]
 fn a_failed_level_exits_1_with_the_report() {
     let dir = scratch();
