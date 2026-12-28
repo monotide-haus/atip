@@ -3,6 +3,7 @@
  * arguments, the `planDigest` of the last preview that party was shown, so that it may commit without sending it.
  * No limit of time or number applies: a digest that no longer fits is `PLAN_STALE`.
  */
+import { Effect, HashMap, Option, Ref } from "effect";
 
 /** The notes of the plans shown. A key is 64 lower-case hex digits; what a method throws goes to the `defect` hook. */
 export interface PlanStore {
@@ -16,16 +17,14 @@ export interface PlanStore {
 
 /** A `PlanStore` in memory, for one process; the default of HTTP and MCP. */
 export const memoryPlanStore = (): PlanStore => {
-  const notes = new Map<string, string>();
+  const notes = Ref.makeUnsafe(HashMap.empty<string, string>());
+  const noted = (held: HashMap.HashMap<string, string>, key: string): string | undefined =>
+    Option.getOrUndefined(HashMap.get(held, key));
   return {
-    read: async (key) => notes.get(key),
-    write: async (key, digest) => {
-      notes.set(key, digest);
-    },
-    take: async (key) => {
-      const digest = notes.get(key);
-      notes.delete(key);
-      return digest;
-    },
+    read: (key) => Effect.runPromise(Effect.map(Ref.get(notes), (held) => noted(held, key))),
+    write: (key, digest) =>
+      Effect.runPromise(Ref.update(notes, (held) => HashMap.set(held, key, digest))),
+    take: (key) =>
+      Effect.runPromise(Ref.modify(notes, (held) => [noted(held, key), HashMap.remove(held, key)])),
   };
 };

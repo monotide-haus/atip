@@ -1,34 +1,87 @@
 /** The `PlanStore` in files, one per note, for a CLI: each call is a process of its own (ATIP-0041 1.6). */
-import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import * as NodeFileSystem from "@effect/platform-node-shared/NodeFileSystem";
+import * as NodePath from "@effect/platform-node-shared/NodePath";
+import { Data, Effect, FileSystem, Layer, Option, Path } from "effect";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import type { PlanStore } from "./plan-memory.ts";
 
 /** A `directory` under `.git/`: what follows `.git` in it. */
 const UNDER_GIT = /^(?:\.\/)?\.git(?:\/(.*))?$/;
 
+/** A note cannot be written: its directory is under `.git/`, and no repository is around the working directory. */
+class NoRepository extends Data.TaggedError("NoRepository")<{ readonly message: string }> {}
+
 /**
  * Where `directory` is. `.git/…` lies in the git directory of the repository around the working directory, which in a
  * linked worktree or a submodule is the one the file `.git` names; `undefined` where no repository is around.
  */
-const placeOf = async (directory: string): Promise<string | undefined> => {
+const placeOf = Effect.fn("atip.plans.place")(function* (directory: string) {
   const under = UNDER_GIT.exec(directory);
   if (under === null) return directory;
+  const files = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
   const rest = under[1] ?? "";
   let at = process.cwd();
   for (;;) {
-    const dot = join(at, ".git");
-    const found = await stat(dot).catch(() => undefined);
-    if (found?.isDirectory() === true) return join(dot, rest);
-    if (found?.isFile() === true) {
-      const named = /^gitdir: (.*\S)/m.exec(await readFile(dot, "utf8"))?.[1];
-      return named === undefined ? undefined : join(resolve(at, named), rest);
+    const dot = path.join(at, ".git");
+    const found = Option.getOrUndefined(yield* Effect.option(files.stat(dot)));
+    if (found?.type === "Directory") return path.join(dot, rest);
+    if (found?.type === "File") {
+      const named = /^gitdir: (.*\S)/m.exec(yield* files.readFileString(dot))?.[1];
+      return named === undefined ? undefined : path.join(path.resolve(at, named), rest);
     }
-    const parent = dirname(at);
+    const parent = path.dirname(at);
     if (parent === at) return undefined;
     at = parent;
   }
-};
+});
+
+/** The text of the note at `file`, none where it cannot be read. */
+const textOf = Effect.fn("atip.plans.text")(function* (file: string) {
+  const files = yield* FileSystem.FileSystem;
+  return yield* files.readFileString(file).pipe(Effect.orElseSucceed(() => undefined));
+});
+
+const read = Effect.fn("atip.plans.read")(function* (directory: string, key: string) {
+  const path = yield* Path.Path;
+  const place = yield* placeOf(directory);
+  return place === undefined ? undefined : yield* textOf(path.join(place, key));
+});
+
+const write = Effect.fn("atip.plans.write")(function* (
+  directory: string,
+  key: string,
+  digest: string,
+) {
+  const files = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const place = yield* placeOf(directory);
+  if (place === undefined)
+    return yield* new NoRepository({ message: `no repository is around to hold ${directory}` });
+  yield* files.makeDirectory(place, { recursive: true, mode: 0o700 });
+  const written = path.join(place, `${key}.${SecureRandom.uuidV4Unsafe()}`);
+  yield* files.writeFileString(written, digest, { mode: 0o600 });
+  yield* files.rename(written, path.join(place, key));
+});
+
+const take = Effect.fn("atip.plans.take")(function* (directory: string, key: string) {
+  const files = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const place = yield* placeOf(directory);
+  if (place === undefined) return undefined;
+  const taken = path.join(place, `${key}.${SecureRandom.uuidV4Unsafe()}`);
+  const moved = yield* Effect.option(files.rename(path.join(place, key), taken));
+  if (Option.isNone(moved)) return undefined;
+  const digest = yield* textOf(taken);
+  yield* Effect.ignore(files.remove(taken, { force: true }));
+  return digest;
+});
+
+/** The file system and paths of the Node or Bun process. */
+const platform = Layer.merge(NodeFileSystem.layer, NodePath.layer);
+
+const run = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem | Path.Path>): Promise<A> =>
+  Effect.runPromise(Effect.provide(effect, platform));
 
 /**
  * The notes under `directory`, readable by their owner alone. A note is written beside its file and renamed over it, and
@@ -36,35 +89,8 @@ const placeOf = async (directory: string): Promise<string | undefined> => {
  * hold notes remembers nothing: `read` and `take` find none, so a commit with its digest still runs, and `write` throws,
  * so the commit step keeps the digest.
  */
-export const filePlanStore = (directory: string): PlanStore => {
-  /** The text of the note `key` at `file`, none where it cannot be read. */
-  const textOf = (file: string): Promise<string | undefined> =>
-    readFile(file, "utf8").catch(() => undefined);
-  return {
-    read: async (key) => {
-      const place = await placeOf(directory);
-      return place === undefined ? undefined : textOf(join(place, key));
-    },
-    write: async (key, digest) => {
-      const place = await placeOf(directory);
-      if (place === undefined) throw new Error(`no repository is around to hold ${directory}`);
-      await mkdir(place, { recursive: true, mode: 0o700 });
-      const written = join(place, `${key}.${SecureRandom.uuidV4Unsafe()}`);
-      await writeFile(written, digest, { mode: 0o600 });
-      await rename(written, join(place, key));
-    },
-    take: async (key) => {
-      const place = await placeOf(directory);
-      if (place === undefined) return undefined;
-      const taken = join(place, `${key}.${SecureRandom.uuidV4Unsafe()}`);
-      try {
-        await rename(join(place, key), taken);
-      } catch {
-        return undefined;
-      }
-      const digest = await textOf(taken);
-      await rm(taken, { force: true }).catch(() => {});
-      return digest;
-    },
-  };
-};
+export const filePlanStore = (directory: string): PlanStore => ({
+  read: (key) => run(read(directory, key)),
+  write: (key, digest) => run(write(directory, key, digest)),
+  take: (key) => run(take(directory, key)),
+});
