@@ -86,7 +86,7 @@ export const isItemOperation = (
 
 /** The `fields` a collection's items declare: its list output's, else its get output's (ATIP-0032 2 rule 2). */
 const itemFields = (
-  operations: ReadonlyArray<AnyOperation>,
+  operations: ReadonlyArray<AnyOperation<unknown>>,
   collection: string,
 ): FieldsDeclaration | undefined => {
   for (const verb of ["list", "get"]) {
@@ -103,7 +103,7 @@ const itemFields = (
 export interface Context {
   readonly shared: ReadonlyMap<string, ArgumentDocument>;
   readonly collections: ReadonlyMap<string, CollectionSpec>;
-  readonly operations: ReadonlyArray<AnyOperation>;
+  readonly operations: ReadonlyArray<AnyOperation<unknown>>;
 }
 
 /** The registry scope of a collection's operations (ATIP-0031 and ATIP-0032), when the collection declares `query`. */
@@ -130,7 +130,10 @@ const scopeOf = (
 };
 
 /** One defined operation in the CLI catalog. */
-export const catalogOperation = (definition: AnyOperation, context: Context): CatalogOperation => {
+export const catalogOperation = (
+  definition: AnyOperation<unknown>,
+  context: Context,
+): CatalogOperation => {
   const spec = definition.spec;
   const id: string = spec.operation;
   const { collection: name, verb } = splitId(id);

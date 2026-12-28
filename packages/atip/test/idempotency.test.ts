@@ -13,11 +13,13 @@ import {
   type IdempotencyStore,
   type JsonObject,
   memoryIdempotencyStore,
+  StoreFailure,
   planDigest as planDigestOf,
   type Reconciled,
   report,
 } from "../src/index.ts";
 import { reserved } from "../src/zod.ts";
+import { told } from "./support.ts";
 
 const error = (answer: { kind: string; envelope?: JsonObject }) =>
   answer.kind === "envelope" ? answer.envelope?.["error"] : undefined;
@@ -95,8 +97,8 @@ describe("a replay-safe operation", () => {
       () => outcomes.shift() ?? "run",
       gate.promise,
     );
-    const first = jobs.handle("http", start);
-    const waiter = jobs.handle("http", start);
+    const first = Effect.runPromise(jobs.handle("http", start));
+    const waiter = Effect.runPromise(jobs.handle("http", start));
     gate.resolve();
     expect(error(await first)).toMatchObject({ code: "QUEUE_UNAVAILABLE", refused: true });
     expect(data(await waiter)).toEqual({ tool: "jobs" });
@@ -112,27 +114,30 @@ describe("a replay-safe operation", () => {
       undefined,
       entered,
     );
-    expect(error(await jobs.handle("http", start))).toMatchObject({
+    expect(error(await Effect.runPromise(jobs.handle("http", start)))).toMatchObject({
       code: "INTERNAL",
       refused: false,
     });
-    expect(data(await jobs.handle("http", start))).toEqual({ tool: "jobs" });
+    expect(data(await Effect.runPromise(jobs.handle("http", start)))).toEqual({ tool: "jobs" });
     expect(entered.count).toBe(2);
   });
 
   describe("a store that fails (issue #241)", () => {
     const query = new Error("SELECT secret FROM keys");
-    /** One request on a store whose methods `broken` throw, with what the defect hook received and how often the work ran. */
+    /** One request on a store whose methods `broken` fail, or die, with what the defect hook received and how often the work ran. */
     const requested = async (
       broken: ReadonlyArray<keyof IdempotencyStore>,
       outcome: "refuse" | "throw" | "run",
       store: IdempotencyStore = memoryIdempotencyStore(),
+      breaks: Effect.Effect<never, StoreFailure> = Effect.fail(new StoreFailure({ cause: query })),
     ) => {
       const entered = { count: 0 };
       const defects: Array<unknown> = [];
-      const failing = Object.fromEntries(broken.map((name) => [name, () => Promise.reject(query)]));
+      const failing = Object.fromEntries(broken.map((name) => [name, () => breaks]));
       const jobs = tool("jobs", { ...store, ...failing }, () => outcome, undefined, entered);
-      const answer = await jobs.handle("http", start, { defect: (error) => defects.push(error) });
+      const answer = await Effect.runPromise(
+        jobs.handle("http", start, { defect: told((error) => defects.push(error)) }),
+      );
       expect(JSON.stringify(answer)).not.toContain("SELECT");
       return { answer, defects, runs: entered.count, store };
     };
@@ -177,6 +182,40 @@ describe("a replay-safe operation", () => {
       expect(error(answer)).toMatchObject({ code: "QUEUE_UNAVAILABLE", refused: true });
       expect(defects).toEqual([query, query]);
     });
+
+    test("a store that dies is a defect like any other, and a key it held is unknown: nobody waits on it", async () => {
+      const died = Effect.die(query);
+      const reserving = await requested(["reserve"], "run", undefined, died);
+      expect(error(reserving.answer)).toMatchObject({
+        code: "INTERNAL",
+        message: "the idempotency key could not be looked up; this request started nothing",
+      });
+      expect([reserving.defects, reserving.runs]).toEqual([[query], 0]);
+      const settling = await requested(["settle"], "run", undefined, died);
+      expect(error(settling.answer)).toMatchObject({
+        code: "INTERNAL",
+        message:
+          "the outcome could not be recorded under the idempotency key; whether the work was applied is unknown",
+        refused: false,
+      });
+      expect([settling.defects, settling.runs]).toEqual([[query], 1]);
+      expect(data((await requested([], "run", settling.store)).answer)).toEqual({ tool: "jobs" });
+    });
+
+    test("a store that interrupts itself broke like one that dies: it is answered and reported, and nobody waits on its key", async () => {
+      for (const [broken, runs, message] of [
+        ["reserve", 0, "this request started nothing"],
+        ["settle", 1, "whether the work was applied is unknown"],
+      ] as const) {
+        const met = await requested([broken], "run", undefined, Effect.interrupt);
+        expect(error(met.answer)).toMatchObject({
+          code: "INTERNAL",
+          message: expect.stringContaining(message),
+        });
+        expect([met.defects.length, met.runs]).toEqual([1, runs]);
+        expect(data((await requested([], "run", met.store)).answer)).toEqual({ tool: "jobs" });
+      }
+    });
   });
 
   test("after a handler that broke, the key stays bound to its payload: another payload is refused and nothing runs", async () => {
@@ -189,13 +228,17 @@ describe("a replay-safe operation", () => {
       undefined,
       entered,
     );
-    expect(error(await jobs.handle("http", start))).toMatchObject({ code: "INTERNAL" });
+    expect(error(await Effect.runPromise(jobs.handle("http", start)))).toMatchObject({
+      code: "INTERNAL",
+    });
     expect(
       error(
-        await jobs.handle("http", {
-          operation: "start",
-          arguments: { idempotencyKey: "k1", size: 2 },
-        }),
+        await Effect.runPromise(
+          jobs.handle("http", {
+            operation: "start",
+            arguments: { idempotencyKey: "k1", size: 2 },
+          }),
+        ),
       ),
     ).toMatchObject({
       code: "IDEMPOTENCY_KEY_CONFLICT",
@@ -215,12 +258,12 @@ describe("a replay-safe operation", () => {
       entered,
     );
     const [first, waiter] = await Promise.all([
-      jobs.handle("http", start),
-      jobs.handle("http", start),
+      Effect.runPromise(jobs.handle("http", start)),
+      Effect.runPromise(jobs.handle("http", start)),
     ]);
     expect(error(first)).toMatchObject({ code: "INTERNAL", refused: false });
     expect(data(waiter)).toEqual({ tool: "jobs" });
-    expect(data(await jobs.handle("http", start))).toEqual({ tool: "jobs" });
+    expect(data(await Effect.runPromise(jobs.handle("http", start)))).toEqual({ tool: "jobs" });
     expect(entered.count).toBe(2);
   });
 
@@ -236,19 +279,23 @@ describe("a replay-safe operation", () => {
     let reservesAfterClaim = 0;
     const store: IdempotencyStore = {
       ...base,
-      claim: async (scope) => {
-        const won = await base.claim(scope);
-        if (won) claimed = true;
-        return won;
-      },
-      reserve: async (scope, fingerprint) => {
-        if (claimed && ++reservesAfterClaim === 4) waiting.resolve();
-        return base.reserve(scope, fingerprint);
-      },
+      claim: (scope) =>
+        Effect.tap(base.claim(scope), (won) =>
+          Effect.sync(() => {
+            if (won) claimed = true;
+          }),
+        ),
+      reserve: (scope, fingerprint) =>
+        Effect.suspend(() => {
+          if (claimed && ++reservesAfterClaim === 4) waiting.resolve();
+          return base.reserve(scope, fingerprint);
+        }),
     };
     const jobs = tool("jobs", store, () => outcomes.shift() ?? "run", gate.promise, entered);
-    expect(error(await jobs.handle("http", start))).toMatchObject({ code: "INTERNAL" });
-    const repeats = Array.from({ length: 5 }, () => jobs.handle("http", start));
+    expect(error(await Effect.runPromise(jobs.handle("http", start)))).toMatchObject({
+      code: "INTERNAL",
+    });
+    const repeats = Array.from({ length: 5 }, () => Effect.runPromise(jobs.handle("http", start)));
     await waiting.promise;
     gate.resolve();
     // a repeat that arrives while the second run is in flight waits for it and replays its answer (ATIP-0043 1 step 3)
@@ -258,10 +305,14 @@ describe("a replay-safe operation", () => {
 
   test("a key is scoped to the tool: two tools on one store do not replay each other", async () => {
     const store = memoryIdempotencyStore();
-    expect(data(await tool("alpha", store, () => "run").handle("http", start))).toEqual({
+    expect(
+      data(await Effect.runPromise(tool("alpha", store, () => "run").handle("http", start))),
+    ).toEqual({
       tool: "alpha",
     });
-    expect(data(await tool("beta", store, () => "run").handle("http", start))).toEqual({
+    expect(
+      data(await Effect.runPromise(tool("beta", store, () => "run").handle("http", start))),
+    ).toEqual({
       tool: "beta",
     });
   });
@@ -269,12 +320,12 @@ describe("a replay-safe operation", () => {
   test("a key is scoped to the caller: another caller with the same key and payload runs, and replays nothing of the first", async () => {
     const entered = { count: 0 };
     const jobs = tool("jobs", memoryIdempotencyStore(), () => "run", Promise.resolve(), entered);
-    const first = await jobs.handle("http", start, { caller: "a" });
-    const other = await jobs.handle("http", start, { caller: "b" });
+    const first = await Effect.runPromise(jobs.handle("http", start, { caller: "a" }));
+    const other = await Effect.runPromise(jobs.handle("http", start, { caller: "b" }));
     expect([error(first), error(other)]).toEqual([undefined, undefined]);
     expect(entered.count).toBe(2);
     // the first caller's repeat replays its own answer
-    await jobs.handle("http", start, { caller: "a" });
+    await Effect.runPromise(jobs.handle("http", start, { caller: "a" }));
     expect(entered.count).toBe(2);
   });
 });
@@ -318,9 +369,9 @@ describe("a key is scoped to the resolved context (ATIP-0043 1 step 1, ATIP-0001
     const environment = { account: "north" };
     const entered = { count: 0 };
     const jobs = contextual(environment, entered);
-    const north = await jobs.handle("http", start, { caller: "a" });
+    const north = await Effect.runPromise(jobs.handle("http", start, { caller: "a" }));
     environment.account = "south";
-    const south = await jobs.handle("http", start, { caller: "a" });
+    const south = await Effect.runPromise(jobs.handle("http", start, { caller: "a" }));
     expect([data(north), data(south)]).toEqual([
       { run: 1, account: "north" },
       { run: 2, account: "south" },
@@ -331,7 +382,7 @@ describe("a key is scoped to the resolved context (ATIP-0043 1 step 1, ATIP-0001
     ]);
     // each context's repeat replays its own answer
     environment.account = "north";
-    expect(data(await jobs.handle("http", start, { caller: "a" }))).toEqual({
+    expect(data(await Effect.runPromise(jobs.handle("http", start, { caller: "a" })))).toEqual({
       run: 1,
       account: "north",
     });
@@ -339,10 +390,12 @@ describe("a key is scoped to the resolved context (ATIP-0043 1 step 1, ATIP-0001
   });
 
   test("an answer before the context was resolved carries none", async () => {
-    const answer = await contextual({ account: "north" }, { count: 0 }).handle("http", {
-      operation: "start",
-      arguments: { size: "big" },
-    });
+    const answer = await Effect.runPromise(
+      contextual({ account: "north" }, { count: 0 }).handle("http", {
+        operation: "start",
+        arguments: { size: "big" },
+      }),
+    );
     expect(error(answer)).toMatchObject({ code: "INPUT_INVALID" });
     expect(meta(answer)).not.toHaveProperty("context");
   });
@@ -414,13 +467,13 @@ describe("an unknown outcome keeps the key (ATIP-0043 1 step 5)", () => {
   test("a repeat after a handler that broke past its effect is the REQUIRED refusal, and the effect ran once", async () => {
     const world = { effects: 0, broken: true };
     const jobs = jobsTool(world);
-    expect(error(await jobs.handle("http", start))).toMatchObject({
+    expect(error(await Effect.runPromise(jobs.handle("http", start)))).toMatchObject({
       code: "INTERNAL",
       refused: false,
     });
     world.broken = false;
     for (const _ of [1, 2]) {
-      const repeat = await jobs.handle("http", start);
+      const repeat = await Effect.runPromise(jobs.handle("http", start));
       expect(error(repeat)).toEqual({
         code: "JOB_RECONCILIATION_REQUIRED",
         message:
@@ -437,7 +490,11 @@ describe("an unknown outcome keeps the key (ATIP-0043 1 step 5)", () => {
     expect(world.effects).toBe(1);
     // another key is another request
     expect(
-      data(await jobs.handle("http", { operation: "start", arguments: { idempotencyKey: "k2" } })),
+      data(
+        await Effect.runPromise(
+          jobs.handle("http", { operation: "start", arguments: { idempotencyKey: "k2" } }),
+        ),
+      ),
     ).toEqual({ job: 2 });
   });
 
@@ -445,8 +502,11 @@ describe("an unknown outcome keeps the key (ATIP-0043 1 step 5)", () => {
     const gate = Promise.withResolvers<void>();
     const world = { effects: 0, broken: true, gate: gate.promise };
     const jobs = jobsTool(world);
-    const first = jobs.handle("http", start);
-    const waiters = [jobs.handle("http", start), jobs.handle("http", start)];
+    const first = Effect.runPromise(jobs.handle("http", start));
+    const waiters = [
+      Effect.runPromise(jobs.handle("http", start)),
+      Effect.runPromise(jobs.handle("http", start)),
+    ];
     gate.resolve();
     expect(error(await first)).toMatchObject({ code: "INTERNAL" });
     for (const waiter of await Promise.all(waiters))
@@ -461,9 +521,11 @@ describe("an unknown outcome keeps the key (ATIP-0043 1 step 5)", () => {
       asked += 1;
       return { outcome: "done", data: { job: world.effects } };
     });
-    expect(error(await jobs.handle("http", start))).toMatchObject({ code: "INTERNAL" });
-    expect(data(await jobs.handle("http", start))).toEqual({ job: 1 });
-    expect(data(await jobs.handle("http", start))).toEqual({ job: 1 });
+    expect(error(await Effect.runPromise(jobs.handle("http", start)))).toMatchObject({
+      code: "INTERNAL",
+    });
+    expect(data(await Effect.runPromise(jobs.handle("http", start)))).toEqual({ job: 1 });
+    expect(data(await Effect.runPromise(jobs.handle("http", start)))).toEqual({ job: 1 });
     expect([world.effects, asked]).toEqual([1, 1]);
   });
 
@@ -473,17 +535,19 @@ describe("an unknown outcome keeps the key (ATIP-0043 1 step 5)", () => {
       world.effects -= 1;
       return { outcome: "not-started" };
     });
-    expect(error(await jobs.handle("http", start))).toMatchObject({ code: "INTERNAL" });
+    expect(error(await Effect.runPromise(jobs.handle("http", start)))).toMatchObject({
+      code: "INTERNAL",
+    });
     world.broken = false;
-    expect(data(await jobs.handle("http", start))).toEqual({ job: 1 });
-    expect(data(await jobs.handle("http", start))).toEqual({ job: 1 });
+    expect(data(await Effect.runPromise(jobs.handle("http", start)))).toEqual({ job: 1 });
+    expect(data(await Effect.runPromise(jobs.handle("http", start)))).toEqual({ job: 1 });
     expect(world.effects).toBe(1);
   });
 
   test("a reconciler that still cannot tell is the REQUIRED refusal", async () => {
     const jobs = jobsTool({ effects: 0, broken: true }, () => ({ outcome: "unknown" }));
-    await jobs.handle("http", start);
-    expect(error(await jobs.handle("http", start))).toMatchObject({
+    await Effect.runPromise(jobs.handle("http", start));
+    expect(error(await Effect.runPromise(jobs.handle("http", start)))).toMatchObject({
       code: "JOB_RECONCILIATION_REQUIRED",
     });
   });
@@ -495,9 +559,13 @@ describe("an unknown outcome keeps the key (ATIP-0043 1 step 5)", () => {
       asked += 1;
       return { outcome: "not-started" };
     });
-    expect(error(await jobs.handle("http", start))).toMatchObject({ code: "INTERNAL" });
+    expect(error(await Effect.runPromise(jobs.handle("http", start)))).toMatchObject({
+      code: "INTERNAL",
+    });
     world.broken = false;
-    const repeats = await Promise.all(Array.from({ length: 6 }, () => jobs.handle("http", start)));
+    const repeats = await Promise.all(
+      Array.from({ length: 6 }, () => Effect.runPromise(jobs.handle("http", start))),
+    );
     for (const repeat of repeats) expect(data(repeat)).toEqual({ job: 1 });
     expect([world.effects, asked]).toEqual([1, 1]);
   });
@@ -505,9 +573,11 @@ describe("an unknown outcome keeps the key (ATIP-0043 1 step 5)", () => {
   test("concurrent repeats a reconciler cannot settle are each answered, and none starts the work", async () => {
     const world = { effects: 0, broken: true };
     const jobs = jobsTool(world, () => ({ outcome: "unknown" }));
-    await jobs.handle("http", start);
+    await Effect.runPromise(jobs.handle("http", start));
     world.broken = false;
-    const repeats = await Promise.all(Array.from({ length: 6 }, () => jobs.handle("http", start)));
+    const repeats = await Promise.all(
+      Array.from({ length: 6 }, () => Effect.runPromise(jobs.handle("http", start))),
+    );
     for (const repeat of repeats)
       expect(error(repeat)).toMatchObject({ code: "JOB_RECONCILIATION_REQUIRED" });
     expect(world.effects).toBe(1);
@@ -574,9 +644,17 @@ describe("a destructive operation's plan makes no effect (ATIP-0008 2)", () => {
       operation: "purge",
       arguments: { commit: true, planDigest, idempotencyKey: "k1" },
     };
-    expect(error(await tool.handle("http", commit))).toMatchObject({ code: "INTERNAL" });
-    expect(data(await tool.handle("http", commit))).toMatchObject({ committed: true, deleted: 1 });
-    expect(data(await tool.handle("http", commit))).toMatchObject({ committed: true, deleted: 1 });
+    expect(error(await Effect.runPromise(tool.handle("http", commit)))).toMatchObject({
+      code: "INTERNAL",
+    });
+    expect(data(await Effect.runPromise(tool.handle("http", commit)))).toMatchObject({
+      committed: true,
+      deleted: 1,
+    });
+    expect(data(await Effect.runPromise(tool.handle("http", commit)))).toMatchObject({
+      committed: true,
+      deleted: 1,
+    });
     expect(deleted).toBe(1);
   });
 });
@@ -629,7 +707,8 @@ describe("a refused second run keeps an unknown key (ATIP-0043 1 steps 5 and 8)"
         ),
       ],
     });
-    const call = (args: JsonObject) => tool.handle("http", { operation: "purge", arguments: args });
+    const call = (args: JsonObject) =>
+      Effect.runPromise(tool.handle("http", { operation: "purge", arguments: args }));
     const first = data(await call({})) as { planDigest: string };
     const commit = { commit: true, planDigest: first.planDigest, idempotencyKey: "k1" };
     expect(error(await call(commit))).toMatchObject({ code: "INTERNAL", refused: false });
@@ -712,7 +791,9 @@ describe("a request that changes nothing uses no key, and a refused one leaves i
       ],
     });
     const call = (operation: string, args: JsonObject = {}) =>
-      acme.handle("http", { operation, arguments: { idempotencyKey: "k1", ...args } });
+      Effect.runPromise(
+        acme.handle("http", { operation, arguments: { idempotencyKey: "k1", ...args } }),
+      );
     return { writes, call, acme };
   };
 
@@ -758,10 +839,14 @@ describe("a request that changes nothing uses no key, and a refused one leaves i
     test(`a commit takes a key its preview did not carry, and another than its preview carried, over ${binding} (issue #231)`, async () => {
       for (const given of [{}, { idempotencyKey: "preview" }]) {
         const { writes, acme } = tool();
-        const preview = await acme.handle(binding, { operation: "drop", arguments: given });
+        const preview = await Effect.runPromise(
+          acme.handle(binding, { operation: "drop", arguments: given }),
+        );
         const { planDigest } = data(preview) as { planDigest: string };
         const commit = { commit: true, planDigest, idempotencyKey: "commit" };
-        const committed = await acme.handle(binding, { operation: "drop", arguments: commit });
+        const committed = await Effect.runPromise(
+          acme.handle(binding, { operation: "drop", arguments: commit }),
+        );
         expect(data(committed)).toMatchObject({ committed: true });
         expect(writes.dropped).toBe(1);
       }

@@ -101,7 +101,7 @@ export {
 } from "./steps.ts";
 export {
   type Answer_ as CoreAnswer,
-  type AuthorizeAnswer,
+  type Authorize,
   type AuthorizeRequest,
   CONTRACT,
   CONTRACT_VERSION,
@@ -110,9 +110,11 @@ export {
   type IdempotencyStore,
   type Request,
   type RequestContext,
+  type Reservation,
+  StoreFailure,
 } from "./core.ts";
 export { memoryIdempotencyStore } from "./core/memory-keys.ts";
-export { defineTool, type Tool, type ToolOptions } from "./tool.ts";
+export { defineTool, type ServicesOf, type Tool, type ToolOptions } from "./tool.ts";
 export { type CliIo, processIo, runCli } from "./cli.ts";
 export {
   type Authentication,
@@ -120,6 +122,7 @@ export {
   type FetchHandlerOptions,
   fetchHandler,
   type Observation,
+  toWebHandler,
 } from "./http.ts";
 export { type JsonRpcMessage, type McpHandler, type McpHandlerOptions, mcpHandler } from "./mcp.ts";
 export {

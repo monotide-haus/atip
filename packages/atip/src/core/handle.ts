@@ -1,8 +1,8 @@
 /**
  * One request on a binding's catalog (ATIP-0024 1.1), to one envelope or a stream of lines (ATIP-0045 1).
  */
-import { Cause, Deferred, Effect, Exit, Queue, Stream } from "effect";
-import { SecureRandom } from "effect/crypto";
+import { Cause, Context, Deferred, Effect, Exit, Queue, Stream } from "effect";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import { type Catalog, definitionOf, operationOf } from "../catalog.ts";
 import { withoutPlanDigest } from "../catalog/projection.ts";
 import { ToolFailure } from "../codes.ts";
@@ -43,7 +43,7 @@ const withServerKey = Effect.fnUntraced(function* (
   catalog: Catalog,
   id: string,
   validated: Validated,
-): Effect.fn.Return<Validated, never, SecureRandom.SecureRandom> {
+): Effect.fn.Return<Validated> {
   if (catalog.binding !== "mcp" || !catalog.mcpFillsKeys) return validated;
   const declaration = operationOf(core.catalog, id);
   if (!declaration.arguments.some((argument) => argument.name === "idempotencyKey"))
@@ -51,7 +51,7 @@ const withServerKey = Effect.fnUntraced(function* (
   const { callIdentity } = yield* CurrentHost;
   const key = `mcp:${
     callIdentity === undefined
-      ? yield* (yield* SecureRandom.SecureRandom).uuidV4()
+      ? SecureRandom.uuidV4Unsafe()
       : sha256Hex(
           new TextEncoder().encode(
             JSON.stringify([callIdentity, id, fingerprintOf(declaration, validated)]),
@@ -66,7 +66,7 @@ export const handle = Effect.fnUntraced(function* (
   core: Core,
   catalog: Catalog,
   request: Request,
-): Effect.fn.Return<CoreReply, never, SecureRandom.SecureRandom> {
+): Effect.fn.Return<CoreReply, never, unknown> {
   const context = yield* CurrentHost;
   const operation = catalog.operations.get(request.operation);
   if (operation === undefined) return single(unresolved(core, catalog, request.operation));
@@ -151,34 +151,39 @@ export const handle = Effect.fnUntraced(function* (
     if (Deferred.doneUnsafe(first, Exit.succeed("stream" as const)))
       Queue.offerUnsafe(lines, startLine);
   };
+  const services = yield* Effect.context<unknown>();
+  const { progress } = context;
   const handlerContext: OperationContext<unknown> = {
     ...request_,
     ...(resolved === undefined ? {} : { context: resolved }),
     // a report, not a control channel: whatever the binding does with it never reaches the handler
-    progress: (message) => {
-      try {
-        context.progress?.(message);
-      } catch {
-        // failure-policy: a report the binding could not deliver is dropped, as the CLI and HTTP drop every one
-      }
-    },
+    progress: (message) =>
+      progress === undefined
+        ? Effect.void
+        : Effect.suspend(() => progress(message)).pipe(
+            // failure-policy: a report the binding could not deliver is dropped, as the CLI and HTTP drop every one
+            Effect.catchDefect(() => Effect.void),
+            // the binding's services are the request's; what the handler reports from keeps its own span
+            Effect.updateContext((own: Context.Context<never>) => Context.merge(services, own)),
+          ),
     emit: (event, options) => {
       if (streamOutput === undefined)
-        return Promise.reject(new Error(`${id} has no stream output to emit an event on`));
+        return Effect.die(new Error(`${id} has no stream output to emit an event on`));
       if (options?.id !== undefined && !isValidStreamEventId(options.id))
-        return Promise.reject(
+        return Effect.die(
           new Error(
             `stream event id must be a non-empty single-line string without CR, LF, or NUL`,
           ),
         );
-      start();
-      Queue.offerUnsafe(
-        lines,
-        options?.id !== undefined
-          ? { type: "event", id: options.id, data: asSent(event) }
-          : { type: "event", data: asSent(event) },
-      );
-      return Promise.resolve();
+      return Effect.sync(() => {
+        start();
+        Queue.offerUnsafe(
+          lines,
+          options?.id !== undefined
+            ? { type: "event", id: options.id, data: asSent(event) }
+            : { type: "event", data: asSent(event) },
+        );
+      });
     },
   };
   const keyed = yield* withServerKey(core, catalog, id, validated);
@@ -206,10 +211,10 @@ export const handle = Effect.fnUntraced(function* (
     ),
     Effect.forkDetach({ startImmediately: true }),
   );
-  const answer = yield* Deferred.await(first);
+  const answer = yield* context.interruptible(Deferred.await(first));
   if (answer !== "stream") return single(answer);
   return {
     kind: "stream",
-    lines: Stream.toAsyncIterable(Stream.ensuring(Stream.fromQueue(lines), Queue.shutdown(lines))),
+    lines: Stream.ensuring(Stream.fromQueue(lines), Queue.shutdown(lines)),
   };
 });

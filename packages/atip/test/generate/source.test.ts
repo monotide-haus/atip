@@ -13,11 +13,18 @@ import {
   parseCatalog,
   readCatalog,
 } from "../../src/generate/index.ts";
-import { defineOperation, defineTool, fetchHandler, report } from "../../src/index.ts";
+import {
+  defineOperation,
+  defineTool,
+  fetchHandler,
+  toWebHandler,
+  report,
+} from "../../src/index.ts";
 import type { JsonObject } from "../../src/json.ts";
 import { acme } from "../acme.ts";
 import { newWorld } from "../acme-common.ts";
 import { acmeHandler, catalogOf, readAcme, refusal } from "./support.ts";
+import { plain } from "../support.ts";
 
 const EXAMPLES = new URL("../../../../examples/", import.meta.url);
 const example = (path: string) => JSON.parse(readFileSync(new URL(path, EXAMPLES), "utf8"));
@@ -192,16 +199,18 @@ describe("F2: reading a server", () => {
   });
 
   test("a closed server is read with its credential and refuses without it", async () => {
-    const closed = fetchHandler(acme(newWorld()), {
-      authenticate: (request) => {
-        const presented = request.headers.get("authorization");
-        if (presented === "Bearer right") return { caller: "example" };
-        const message = "not a credential of acme";
-        return presented === null
-          ? { missing: { message, reason: "MISSING" } }
-          : { refused: { message, reason: "INVALID" } };
-      },
-    });
+    const closed = toWebHandler(
+      fetchHandler(acme(newWorld()), {
+        authenticate: plain((request) => {
+          const presented = request.headers.get("authorization");
+          if (presented === "Bearer right") return { caller: "example" };
+          const message = "not a credential of acme";
+          return presented === null
+            ? { missing: { message, reason: "MISSING" } }
+            : { refused: { message, reason: "INVALID" } };
+        }),
+      }),
+    );
     const read = (headers?: Record<string, string>) => () =>
       readCatalog({
         url: "http://acme.test/v1",
@@ -285,7 +294,7 @@ describe("F3: the same catalog, the same bytes", () => {
   const sourceOf = async (version: string, reversed: boolean) => {
     const catalog = await readCatalog({
       url: "http://notes.test/v1",
-      fetch: fetchHandler(notes(version, reversed)),
+      fetch: toWebHandler(fetchHandler(notes(version, reversed))),
     });
     return [clientSource(catalog), decoderSource(catalog)];
   };

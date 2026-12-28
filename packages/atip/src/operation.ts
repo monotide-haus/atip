@@ -349,9 +349,12 @@ export interface OperationContext<Event = never> {
    * Reports how a wait on accepted work goes, such as the work's state each time it changes (ATIP-0054 2.1): MCP
    * sends each report as a `notifications/progress` when the caller gave a `progressToken`; the CLI and HTTP drop it.
    */
-  readonly progress: (message: string) => void;
-  /** Emits one stream `event` (ATIP-0045 1); only on an operation with a stream output. */
-  readonly emit: (event: Event, options?: EmitOptions) => Promise<void>;
+  readonly progress: (message: string) => Effect.Effect<void>;
+  /**
+   * Emits one stream `event` (ATIP-0045 1). On an operation without a stream output, or with an `id` no event can have,
+   * it is a defect.
+   */
+  readonly emit: (event: Event, options?: EmitOptions) => Effect.Effect<void>;
 }
 
 /** The call before the handler runs, as `context` and `resolve` see it. */
@@ -371,9 +374,10 @@ export interface AskedEarly<Input> {
   readonly input: Input;
 }
 
-export type Handler<Input, D, F, Event = never> = (
+/** The code of an operation that is not destructive. `R` is the services it needs, which the host provides per request. */
+export type Handler<Input, D, F, Event = never, R = never> = (
   asked: Asked<Input, Event>,
-) => Effect.Effect<D | Answer<D>, F>;
+) => Effect.Effect<D | Answer<D>, F, R>;
 
 /** What a `commit` is given: what its `plan` was given, and the `plan` that was previewed. */
 export interface AskedCommit<Input, D> extends Asked<Input> {
@@ -398,13 +402,14 @@ export interface Plan<D> {
  * A destructive operation's two halves: `plan` makes no effect; `commit` carries out the plan that was previewed and
  * answers the report without `committed` and `planDigest`, which the package sets.
  */
-export interface DestructiveHandler<Input, D, F> {
-  readonly plan: (asked: Asked<Input>) => Effect.Effect<Plan<D>, F>;
+export interface DestructiveHandler<Input, D, F, RPlan = never, RCommit = RPlan> {
+  readonly plan: (asked: Asked<Input>) => Effect.Effect<Plan<D>, F, RPlan>;
   readonly commit: (
     asked: AskedCommit<Input, D>,
   ) => Effect.Effect<
     Unset<D, "committed" | "planDigest"> | Answer<Unset<D, "committed" | "planDigest">>,
-    F
+    F,
+    RCommit
   >;
 }
 
@@ -436,10 +441,10 @@ export type Reconciled<D> =
  * "the same work" (ATIP-0043 1 step 5) is a fact of the system that holds the effect, not of the key store: the handler
  * checks that system (a deployment already recorded for the environment) before it starts work under a new key.
  */
-export interface Reconciliation<Input, D, F> {
+export interface Reconciliation<Input, D, F, R = never> {
   readonly error: AnyDefinedError;
   readonly inspect: (input: Input) => Step;
-  readonly reconcile?: (asked: Asked<Input>) => Effect.Effect<Reconciled<D>, F>;
+  readonly reconcile?: (asked: Asked<Input>) => Effect.Effect<Reconciled<D>, F, R>;
 }
 
 // ---------------------------------------------------------------------------------------------------- operations
@@ -448,6 +453,9 @@ export interface OperationSpec<
   I extends InputSchema,
   O extends ReadonlyArray<AnyOutput>,
   E extends AnyDefinedError,
+  RContext = never,
+  RResolve = RContext,
+  RReconcile = RContext,
 > {
   /** The operation id, `[collection "."] verb` (ATIP-0018 1.1): `members.get`, `members.tag`, `lint`. */
   readonly operation: string;
@@ -497,7 +505,7 @@ export interface OperationSpec<
    */
   readonly context?: (
     asked: AskedEarly<ArgumentsOf<I>>,
-  ) => Effect.Effect<JsonObject, FailureOf<E> | CoreFailure>;
+  ) => Effect.Effect<JsonObject, FailureOf<E> | CoreFailure, RContext>;
   /**
    * Gives an argument that takes an identifier's digits (ATIP-0056) its whole value, with `matchShort`. It runs at step 4
    * of ATIP-0024 1.1, after validation and authentication and before everything else: `authorize`, `context`, the key,
@@ -509,7 +517,7 @@ export interface OperationSpec<
   readonly resolve?: (
     asked: AskedEarly<ArgumentsOf<I>>,
     // an `object`, not `ArgumentsOf<I>`: a spec spread from a base with a looser input must stay assignable
-  ) => Effect.Effect<object, FailureOf<E> | CoreFailure>;
+  ) => Effect.Effect<object, FailureOf<E> | CoreFailure, RResolve>;
   /**
    * A repeat of a key whose first request ended with an unknown outcome (ATIP-0043 1 step 5). Required of an operation
    * that takes `idempotencyKey` unless it is `replay-safe` (or `read`): such an operation needs no reconciler, because
@@ -518,24 +526,26 @@ export interface OperationSpec<
   readonly reconciliation?: Reconciliation<
     ArgumentsOf<I>,
     OutputData<O>,
-    FailureOf<E> | CoreFailure
+    FailureOf<E> | CoreFailure,
+    RReconcile
   >;
 }
 
-/** A defined operation. */
+/** A defined operation; `R` is the services its code needs. */
 export interface Operation<
   I extends InputSchema = InputSchema,
   O extends ReadonlyArray<AnyOutput> = ReadonlyArray<AnyOutput>,
   E extends AnyDefinedError = AnyDefinedError,
+  R = never,
 > {
-  readonly spec: OperationSpec<I, O, E>;
+  readonly spec: OperationSpec<I, O, E, R>;
   readonly handler:
-    | Handler<ArgumentsOf<I>, OutputData<O>, FailureOf<E> | CoreFailure, EventData<O>>
-    | DestructiveHandler<ArgumentsOf<I>, OutputData<O>, FailureOf<E> | CoreFailure>;
+    | Handler<ArgumentsOf<I>, OutputData<O>, FailureOf<E> | CoreFailure, EventData<O>, R>
+    | DestructiveHandler<ArgumentsOf<I>, OutputData<O>, FailureOf<E> | CoreFailure, R>;
 }
 
 /** The one handler of an operation that is not destructive; throws for a `{ plan, commit }`. */
-export const singleHandlerOf = (definition: AnyOperation) => {
+export const singleHandlerOf = (definition: AnyOperation<unknown>) => {
   const { handler, spec } = definition;
   if (typeof handler !== "function")
     throw new Error(`${spec.operation}: a destructive operation has no single handler`);
@@ -543,49 +553,71 @@ export const singleHandlerOf = (definition: AnyOperation) => {
 };
 
 /** The two halves of a destructive operation; throws for a single handler. */
-export const destructiveHandlerOf = (definition: AnyOperation) => {
+export const destructiveHandlerOf = (definition: AnyOperation<unknown>) => {
   const { handler, spec } = definition;
   if (typeof handler === "function")
     throw new Error(`${spec.operation}: only a destructive operation has { plan, commit }`);
   return handler;
 };
 
-/** An operation of any input, outputs and errors. */
+/** An operation of any input, outputs and errors, whose code needs the services `R`. */
 // biome-ignore lint/suspicious/noExplicitAny: the list of a tool's operations holds every shape
-export type AnyOperation = Operation<any, any, any>;
+export type AnyOperation<R = never> = Operation<any, any, any, R>;
 
+// `NoInfer`: the services are those of the code given, not what the place the operation stands in would allow
 /**
  * One operation (ATIP-0018 1, ATIP-0019 1, ATIP-0022 5). A `destructive` operation takes `{ plan, commit }`; any other takes one handler.
  * The handler's error channel is the declared errors' failures and the core codes' (`CoreErrors`). The operation answers a
  * code only when it lists it in `errors`, its validators, constraints or reconciliation, or implies it (ATIP-0022 5.2); any
- * other, and a returned `INTERNAL`, is answered `INTERNAL` and reported as an `UndeclaredFailure`.
+ * other, and a returned `INTERNAL`, is answered `INTERNAL` and reported as an `UndeclaredFailure`. The services its code
+ * needs are the operation's, and those of the tool that serves it.
  */
 export function defineOperation<
   const I extends InputSchema,
   const O extends ReadonlyArray<AnyOutput>,
   E extends AnyDefinedError = never,
+  RContext = never,
+  RResolve = never,
+  RReconcile = never,
+  RPlan = never,
+  RCommit = never,
 >(
-  spec: OperationSpec<I, O, E> & { readonly effect: "destructive" },
-  handler: DestructiveHandler<ArgumentsOf<I>, OutputData<O>, FailureOf<E> | CoreFailure>,
-): Operation<I, O, E>;
+  spec: OperationSpec<I, O, E, RContext, RResolve, RReconcile> & {
+    readonly effect: "destructive";
+  },
+  handler: DestructiveHandler<
+    ArgumentsOf<I>,
+    OutputData<O>,
+    FailureOf<E> | CoreFailure,
+    RPlan,
+    RCommit
+  >,
+): Operation<I, O, E, NoInfer<RContext | RResolve | RReconcile | RPlan | RCommit>>;
 export function defineOperation<
   const I extends InputSchema,
   const O extends ReadonlyArray<AnyOutput>,
   E extends AnyDefinedError = never,
+  RContext = never,
+  RResolve = never,
+  RReconcile = never,
+  R = never,
 >(
-  spec: OperationSpec<I, O, E> & { readonly effect: "read" | "write" },
-  handler: Handler<ArgumentsOf<I>, OutputData<O>, FailureOf<E> | CoreFailure, EventData<O>>,
-): Operation<I, O, E>;
+  spec: OperationSpec<I, O, E, RContext, RResolve, RReconcile> & {
+    readonly effect: "read" | "write";
+  },
+  handler: Handler<ArgumentsOf<I>, OutputData<O>, FailureOf<E> | CoreFailure, EventData<O>, R>,
+): Operation<I, O, E, NoInfer<RContext | RResolve | RReconcile | R>>;
 export function defineOperation<
   const I extends InputSchema,
   const O extends ReadonlyArray<AnyOutput>,
   E extends AnyDefinedError = never,
+  R = never,
 >(
-  spec: OperationSpec<I, O, E>,
+  spec: OperationSpec<I, O, E, R>,
   handler:
-    | Handler<ArgumentsOf<I>, OutputData<O>, FailureOf<E> | CoreFailure, EventData<O>>
-    | DestructiveHandler<ArgumentsOf<I>, OutputData<O>, FailureOf<E> | CoreFailure>,
-): Operation<I, O, E> {
+    | Handler<ArgumentsOf<I>, OutputData<O>, FailureOf<E> | CoreFailure, EventData<O>, R>
+    | DestructiveHandler<ArgumentsOf<I>, OutputData<O>, FailureOf<E> | CoreFailure, R>,
+): Operation<I, O, E, R> {
   const id = spec.operation;
   if (!OPERATION_ID.test(id) || id.length > 64)
     throw new Error(

@@ -13,6 +13,7 @@ import {
   defineOperation,
   defineTool,
   type JsonObject,
+  type McpHandler,
   mcpHandler,
   report,
 } from "../src/index.ts";
@@ -90,13 +91,15 @@ const tool = (...parts: ReadonlyArray<ReturnType<typeof workCollection>>) =>
     ],
   });
 
-const taskGet = async (handler: ReturnType<typeof mcpHandler>, taskId: string) =>
-  (await handler.handle({
-    jsonrpc: "2.0",
-    id: 1,
-    method: "tasks/get",
-    params: { taskId, _meta: META },
-  })) as JsonObject;
+const taskGet = async (handler: McpHandler, taskId: string) =>
+  (await Effect.runPromise(
+    handler.handle({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tasks/get",
+      params: { taskId, _meta: META },
+    }),
+  )) as JsonObject;
 
 test("a work id that is a verb of the first monitor's collection is the task of the monitor that issued it", async () => {
   const jobs = workCollection(

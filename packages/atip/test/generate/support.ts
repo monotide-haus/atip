@@ -4,13 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Decode } from "../../src/client/index.ts";
 import { CatalogError, readCatalog, type SavedCatalog } from "../../src/generate/index.ts";
-import { fetchHandler } from "../../src/index.ts";
+import { fetchHandler, toWebHandler } from "../../src/index.ts";
 import type { Json, JsonObject } from "../../src/json.ts";
 import { acme } from "../acme.ts";
 import { newWorld } from "../acme-common.ts";
 
 /** The reference tool under `/api`, without a credential. */
-export const acmeHandler = () => fetchHandler(acme(newWorld()), { base: "/api" });
+export const acmeHandler = () => toWebHandler(fetchHandler(acme(newWorld()), { base: "/api" }));
 
 export const readAcme = (): Promise<SavedCatalog> =>
   readCatalog({ url: "http://acme.test/api/v1", fetch: acmeHandler() });

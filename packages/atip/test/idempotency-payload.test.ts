@@ -10,6 +10,7 @@ import {
   defineOperation,
   defineTool,
   fetchHandler,
+  toWebHandler,
   type IdempotencyStore,
   type InputSchema,
   type JsonObject,
@@ -21,6 +22,7 @@ import {
 } from "../src/index.ts";
 import * as effect from "../src/effect.ts";
 import * as zod from "../src/zod.ts";
+import { told } from "./support.ts";
 
 const BINDINGS = ["cli", "http", "mcp"] as const;
 type Binding = (typeof BINDINGS)[number];
@@ -74,7 +76,7 @@ const send = async (tool: Tool, binding: Binding, doc: JsonObject): Promise<Json
   const { fields, ...rest } = doc;
   if (binding === "http") {
     const query = fields === undefined ? "" : `?fields=${(fields as Array<string>).join(",")}`;
-    const response = await fetchHandler(tool)(
+    const response = await toWebHandler(fetchHandler(tool))(
       new Request(`https://p.example/v1/put${query}`, {
         method: "POST",
         headers: { "content-type": "application/json", "idempotency-key": '"k"' },
@@ -84,41 +86,45 @@ const send = async (tool: Tool, binding: Binding, doc: JsonObject): Promise<Json
     return (await response.json()) as JsonObject;
   }
   if (binding === "mcp") {
-    const reply = await mcpHandler(tool).handle({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "tools/call",
-      params: {
-        name: "write",
-        arguments: { operation: "put", arguments: { ...doc, idempotencyKey: "k" } },
-        _meta: {
-          "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-          "io.modelcontextprotocol/clientCapabilities": {},
+    const reply = await Effect.runPromise(
+      mcpHandler(tool).handle({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: {
+          name: "write",
+          arguments: { operation: "put", arguments: { ...doc, idempotencyKey: "k" } },
+          _meta: {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {},
+          },
         },
-      },
-    });
+      }),
+    );
     return ((reply as JsonObject)["result"] as JsonObject)["structuredContent"] as JsonObject;
   }
   let out = "";
-  await runCli(
-    tool,
-    [
-      "put",
-      "--input",
-      JSON.stringify({ ...rest, idempotencyKey: "k" }),
-      ...(fields === undefined ? [] : ["--fields", (fields as Array<string>).join(",")]),
-      "--json",
-    ],
-    {
-      env: {},
-      stdinIsTty: true,
-      readStdin: async () => new Uint8Array(),
-      readFile: async () => new Uint8Array(),
-      stdout: (chunk) => {
-        out += String(chunk);
+  await Effect.runPromise(
+    runCli(
+      tool,
+      [
+        "put",
+        "--input",
+        JSON.stringify({ ...rest, idempotencyKey: "k" }),
+        ...(fields === undefined ? [] : ["--fields", (fields as Array<string>).join(",")]),
+        "--json",
+      ],
+      {
+        env: {},
+        stdinIsTty: true,
+        readStdin: Effect.sync(() => new Uint8Array()),
+        readFile: () => Effect.succeed(new Uint8Array()),
+        stdout: told((chunk) => {
+          out += String(chunk);
+        }),
+        stderr: () => Effect.void,
       },
-      stderr: () => {},
-    },
+    ),
   );
   return JSON.parse(out) as JsonObject;
 };
@@ -369,14 +375,16 @@ describe("a document from an operand, flags and an environment variable", () => 
   for (const library of LIBRARIES)
     test(`${library}: is bound as the same document from HTTP and MCP`, async () => {
       const { tool, rows, entered } = putting(worded[library]);
-      await runCli(tool, ["put", "s", "--n", "3", "--b", "--idempotency-key", "k", "--json"], {
-        env: { PUT_X: "1.50" },
-        stdinIsTty: true,
-        readStdin: async () => new Uint8Array(),
-        readFile: async () => new Uint8Array(),
-        stdout: () => {},
-        stderr: () => {},
-      });
+      await Effect.runPromise(
+        runCli(tool, ["put", "s", "--n", "3", "--b", "--idempotency-key", "k", "--json"], {
+          env: { PUT_X: "1.50" },
+          stdinIsTty: true,
+          readStdin: Effect.sync(() => new Uint8Array()),
+          readFile: () => Effect.succeed(new Uint8Array()),
+          stdout: () => Effect.void,
+          stderr: () => Effect.void,
+        }),
+      );
       const doc = { a: "s", n: 3, b: true, x: 1.5 };
       for (const binding of ["http", "mcp"] as const)
         expect(outcome(await send(tool, binding, doc))).toBe("ok");
@@ -458,14 +466,14 @@ describe("a key stored by 0.6.0", () => {
     let seeded = false;
     return {
       ...kept,
-      reserve: async (scope, next) => {
+      reserve: Effect.fnUntraced(function* (scope, next) {
         if (!seeded) {
           seeded = true;
-          await kept.reserve(scope, fingerprint);
-          await kept.settle(scope, { ok: true, data: { id: "0.6.0" }, meta: {} });
+          yield* kept.reserve(scope, fingerprint);
+          yield* kept.settle(scope, { ok: true, data: { id: "0.6.0" }, meta: {} });
         }
-        return kept.reserve(scope, next);
-      },
+        return yield* kept.reserve(scope, next);
+      }),
     };
   };
   const repeat = async (input: InputSchema, stored: string, doc: JsonObject) => {

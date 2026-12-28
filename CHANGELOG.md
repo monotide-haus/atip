@@ -25,6 +25,68 @@ binding.
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
 
+## TypeScript 0.23.0 (2026-12-28)
+
+- **This breaks every host: hooks, stores and handlers are Effects (D74).** Each may need services of the host, and one
+  request is one Effect, so its services, its span and its interruption reach every hook. No `AsyncLocalStorage` is needed.
+  What a tool serves is unchanged. The bindings:
+
+  ```ts
+  // before
+  export const fetch = fetchHandler(acme);
+  process.exitCode = await runCli(acme, argv);
+  await mcpHandler(acme, { stdio: true }).serveStdio(process.stdin, (line) => process.stdout.write(line));
+  // after
+  export const fetch = toWebHandler(fetchHandler(acme));
+  process.exitCode = await Effect.runPromise(runCli(acme, argv));
+  await Effect.runPromise(
+    mcpHandler(acme, { stdio: true }).serveStdio(
+      Stream.fromAsyncIterable(process.stdin, (cause) => cause),
+      (line) => Effect.sync(() => void process.stdout.write(line)),
+    ),
+  );
+  ```
+
+  A host on Effect runs `fetchHandler(acme)(request)` in its own Effect and provides the request's services around it.
+- **`authorize` succeeds to proceed and fails to refuse; `authenticate` fails where it answered `{ failure }`:**
+
+  ```ts
+  // before
+  authorize: async ({ caller }) => ((await allowed(caller)) ? undefined : Denied.make({ message: "not yours" })),
+  authenticate: async (request) => ({ failure: IssuerDown.make({ message: "try again" }) }),
+  // after
+  authorize: ({ caller }) =>
+    Effect.flatMap(Effect.promise(() => allowed(caller)), (yes) =>
+      yes ? Effect.void : Denied.fail({ message: "not yours" }),
+    ),
+  authenticate: (request) => IssuerDown.fail({ message: "try again" }),
+  ```
+
+  A hook that returned a promise wraps it: `Effect.promise(() => …)`. `requestMeta`, `session` and `observe` of
+  `fetchHandler`, the `defect` hook of `handle`, `notify` of `McpHandler.handle` and the members of a `CliIo` answer
+  Effects too; `readStdin` is an Effect, not a function.
+- **The methods of `IdempotencyStore` and `PlanStore` are Effects that fail with the new `StoreFailure`,** and so is the
+  `outcome` of a held key:
+
+  ```ts
+  // before
+  settle: async (scope, answer) => { await database.settle(scope, answer); },
+  // after
+  settle: (scope, answer) =>
+    Effect.tryPromise({
+      try: () => database.settle(scope, answer),
+      catch: (cause) => new StoreFailure({ cause }),
+    }),
+  ```
+
+- **`call.emit` and `call.progress` are Effects:** write `yield* call.emit(event)`. Search for both names: `call.emit(event)`
+  and `call.progress(message)` without `yield*`, and `await call.emit(event)`, compile and drop what they were given.
+- **`tool.handle` and `tool.handleBatch` are Effects,** and the `lines` of a stream are a `Stream`.
+- **A caller that leaves now stops its request:** the hooks, the read of the body, a read operation, a `plan` and the wait on
+  a key. `observe` sees status `499`. A write or a `commit` that was entered runs to its end and finishes its key.
+- **New exports:** `toWebHandler`, `StoreFailure` and the types `Authorize`, `Reservation` and `ServicesOf`.
+  `AuthorizeAnswer` is gone.
+
 ## TypeScript 0.22.1, crate atip 0.16.3 and checker atip-check 0.22.3 (2026-12-28)
 
 - **A `TIMEOUT` is answered `503` with its body, where it was `504` (D73).** Behind a CDN the `504` reached the caller as

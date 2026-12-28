@@ -14,6 +14,7 @@ import {
   defineOperation,
   defineTool,
   fetchHandler,
+  toWebHandler,
   report,
   type Tool,
 } from "../../src/index.ts";
@@ -21,6 +22,7 @@ import { decoderSource, parseCatalog } from "../../src/generate/index.ts";
 import { reserved } from "../../src/zod.ts";
 import { acmeTool, newWorld } from "../acme-common.ts";
 import { acme, operations } from "../acme.ts";
+import { plain } from "../support.ts";
 
 const CLI = new URL("../../src/generate/cli.ts", import.meta.url).pathname;
 const TOKEN = "Bearer example-token";
@@ -37,17 +39,20 @@ const serve = (handler: Handler): string => {
   servers.push(server);
   return `${server.url.origin}/api/v1`;
 };
-const served = (tool: Tool): string => serve(fetchHandler(tool, { base: "/api" }));
+const served = (tool: Tool): string => serve(toWebHandler(fetchHandler(tool, { base: "/api" })));
 
 /** `acme` where every request needs the credential. */
 const closed = (): Handler =>
-  fetchHandler(acme(newWorld()), {
-    base: "/api",
-    authenticate: (request) =>
-      request.headers.get("authorization") === TOKEN
-        ? { caller: "example" }
-        : { missing: { message: "the request has no credential of acme's", reason: "MISSING" } },
-  });
+  toWebHandler(
+    fetchHandler(acme(newWorld()), {
+      base: "/api",
+      authenticate: plain((request) =>
+        request.headers.get("authorization") === TOKEN
+          ? { caller: "example" }
+          : { missing: { message: "the request has no credential of acme's", reason: "MISSING" } },
+      ),
+    }),
+  );
 
 const directory = async (): Promise<string> => {
   const path = await mkdtemp(join(tmpdir(), "atip-client-cli-"));

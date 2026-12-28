@@ -21,7 +21,7 @@ import { asSent, stringsIn } from "../json.ts";
 import { Answer, type AnswerExtras, type AnyOperation } from "../operation.ts";
 
 /** The operations of a catalog that are a monitor, with the start operation's async declaration. */
-const startOf = (catalog: Catalog, monitor: string): AnyOperation | undefined =>
+const startOf = (catalog: Catalog, monitor: string): AnyOperation<unknown> | undefined =>
   [...catalog.operations.values()].find(
     (operation) => operation.definition?.spec.async?.monitor === monitor,
   )?.definition;

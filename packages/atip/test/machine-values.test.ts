@@ -19,6 +19,7 @@ import {
   runCli,
 } from "../src/index.ts";
 import { reserved } from "../src/zod.ts";
+import { noFile, told } from "./support.ts";
 
 const work = mkdtempSync(join(tmpdir(), "atip-plans-"));
 afterAll(() => rmSync(work, { recursive: true, force: true }));
@@ -98,18 +99,18 @@ const cliOf = (directory: string) => {
   const { tool, world } = purger(directory);
   const run = async (session: string | undefined, ...flags: ReadonlyArray<string>) => {
     let stdout = "";
-    await runCli(tool, ["purge", ...flags, "--json"], {
-      env: session === undefined ? {} : { PURGER_SESSION: session },
-      stdinIsTty: false,
-      readStdin: async () => new Uint8Array(),
-      readFile: async () => {
-        throw new Error("no file");
-      },
-      stdout: (chunk) => {
-        stdout += String(chunk);
-      },
-      stderr: () => {},
-    });
+    await Effect.runPromise(
+      runCli(tool, ["purge", ...flags, "--json"], {
+        env: session === undefined ? {} : { PURGER_SESSION: session },
+        stdinIsTty: false,
+        readStdin: Effect.sync(() => new Uint8Array()),
+        readFile: noFile,
+        stdout: told((chunk) => {
+          stdout += String(chunk);
+        }),
+        stderr: () => Effect.void,
+      }),
+    );
     return JSON.parse(stdout) as Answered;
   };
   return { run, world };
@@ -186,10 +187,12 @@ describe("a remembered plan on the CLI", () => {
 test("over HTTP the party is what the embedder names, not the caller", async () => {
   const { tool, world } = purger(join(work, "http"));
   const call = async (args: object, session?: string) => {
-    const answer = await tool.handle(
-      "http",
-      { operation: "purge", arguments: args },
-      { caller: "team", ...(session === undefined ? {} : { session }) },
+    const answer = await Effect.runPromise(
+      tool.handle(
+        "http",
+        { operation: "purge", arguments: args },
+        { caller: "team", ...(session === undefined ? {} : { session }) },
+      ),
     );
     if (answer.kind !== "envelope") throw new Error("a stream");
     return answer.envelope as unknown as Answered;
@@ -206,22 +209,24 @@ describe("a key the MCP server gives", () => {
     const { tool, world } = purger(join(work, "mcp"));
     const mcp = mcpHandler(tool);
     const call = async (id: number, args: object, callIdentity?: string, operation = "add") => {
-      const response = await mcp.handle(
-        {
-          jsonrpc: "2.0",
-          id,
-          method: "tools/call",
-          params: {
-            name: "write",
-            arguments: { operation, arguments: args },
-            _meta: {
-              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-              "io.modelcontextprotocol/clientCapabilities": {},
+      const response = await Effect.runPromise(
+        mcp.handle(
+          {
+            jsonrpc: "2.0",
+            id,
+            method: "tools/call",
+            params: {
+              name: "write",
+              arguments: { operation, arguments: args },
+              _meta: {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientCapabilities": {},
+              },
             },
           },
-        },
-        () => {},
-        callIdentity === undefined ? {} : { callIdentity },
+          () => Effect.void,
+          callIdentity === undefined ? {} : { callIdentity },
+        ),
       );
       // the shape of a tools/call result (ATIP-0013 1)
       const answered = response as unknown as {
@@ -265,21 +270,23 @@ test("an MCP party that is shown no planDigest previews and commits without one"
   const connect = (options: Parameters<typeof mcpHandler>[1]) => {
     const mcp = mcpHandler(tool, options);
     return async (name: "read" | "destructive", operation: string, args: object) => {
-      const response = await mcp.handle(
-        {
-          jsonrpc: "2.0",
-          id: 1,
-          method: "tools/call",
-          params: {
-            name,
-            arguments: { operation, arguments: args },
-            _meta: {
-              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-              "io.modelcontextprotocol/clientCapabilities": {},
+      const response = await Effect.runPromise(
+        mcp.handle(
+          {
+            jsonrpc: "2.0",
+            id: 1,
+            method: "tools/call",
+            params: {
+              name,
+              arguments: { operation, arguments: args },
+              _meta: {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientCapabilities": {},
+              },
             },
           },
-        },
-        () => {},
+          () => Effect.void,
+        ),
       );
       // the shape of a tools/call result (ATIP-0013 1)
       const answered = response as unknown as {
@@ -361,7 +368,9 @@ test("digits and the whole identifier are one plan and one key", async () => {
     ],
   });
   const call = async (args: object) => {
-    const answer = await tool.handle("http", { operation: "cancel", arguments: args });
+    const answer = await Effect.runPromise(
+      tool.handle("http", { operation: "cancel", arguments: args }),
+    );
     if (answer.kind !== "envelope") throw new Error("a stream");
     return answer.envelope as unknown as Answered;
   };
@@ -393,8 +402,8 @@ test("`authorize` and `context` decide on the whole identifier that digits were 
     authorize: ({ caller, arguments: args }) => {
       asked.push(args["id"]);
       return owners.get(String(args["id"])) === caller
-        ? undefined
-        : Denied.make({ message: "not the caller's order" });
+        ? Effect.void
+        : Denied.fail({ message: "not the caller's order" });
     },
     operations: [
       defineOperation(
@@ -423,10 +432,8 @@ test("`authorize` and `context` decide on the whole identifier that digits were 
     ],
   });
   const call = async (caller: string) => {
-    const answer = await tool.handle(
-      "http",
-      { operation: "show", arguments: { id: "c6edb0b7" } },
-      { caller },
+    const answer = await Effect.runPromise(
+      tool.handle("http", { operation: "show", arguments: { id: "c6edb0b7" } }, { caller }),
     );
     if (answer.kind !== "envelope") throw new Error("a stream");
     return answer.envelope as unknown as Answered & { readonly meta: { readonly context: object } };

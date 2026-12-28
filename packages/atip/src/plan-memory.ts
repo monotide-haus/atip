@@ -4,15 +4,19 @@
  * No limit of time or number applies: a digest that no longer fits is `PLAN_STALE`.
  */
 import { Effect, HashMap, Option, Ref } from "effect";
+import type { StoreFailure } from "./core.ts";
 
-/** The notes of the plans shown. A key is 64 lower-case hex digits; what a method throws goes to the `defect` hook. */
-export interface PlanStore {
+/**
+ * The notes of the plans shown. A key is 64 lower-case hex digits. Each method runs inside the request that needs it,
+ * with the services `R` the host provided to it; the `cause` of its `StoreFailure` goes to the `defect` hook.
+ */
+export interface PlanStore<R = never> {
   /** The digest noted under `key`. */
-  read(key: string): Promise<string | undefined>;
+  readonly read: (key: string) => Effect.Effect<string | undefined, StoreFailure, R>;
   /** Notes `digest` under `key`, in place of an earlier one. */
-  write(key: string, digest: string): Promise<void>;
+  readonly write: (key: string, digest: string) => Effect.Effect<void, StoreFailure, R>;
   /** Removes the note of `key` and answers the digest it held, in one step: of two concurrent calls, one gets it. */
-  take(key: string): Promise<string | undefined>;
+  readonly take: (key: string) => Effect.Effect<string | undefined, StoreFailure, R>;
 }
 
 /** A `PlanStore` in memory, for one process; the default of HTTP and MCP. */
@@ -20,17 +24,12 @@ export const memoryPlanStore = (): PlanStore => {
   const notes = Ref.makeUnsafe(HashMap.empty<string, string>());
   return {
     read: (key) =>
-      Effect.runPromise(
-        Effect.map(Ref.get(notes), (held) => Option.getOrUndefined(HashMap.get(held, key))),
-      ),
-    write: (key, digest) =>
-      Effect.runPromise(Ref.update(notes, (held) => HashMap.set(held, key, digest))),
+      Effect.map(Ref.get(notes), (held) => Option.getOrUndefined(HashMap.get(held, key))),
+    write: (key, digest) => Ref.update(notes, (held) => HashMap.set(held, key, digest)),
     take: (key) =>
-      Effect.runPromise(
-        Ref.modify(notes, (held) => [
-          Option.getOrUndefined(HashMap.get(held, key)),
-          HashMap.remove(held, key),
-        ]),
-      ),
+      Ref.modify(notes, (held) => [
+        Option.getOrUndefined(HashMap.get(held, key)),
+        HashMap.remove(held, key),
+      ]),
   };
 };

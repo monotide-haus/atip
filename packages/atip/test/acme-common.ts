@@ -517,7 +517,7 @@ export const acmeOperations = (world: AcmeWorld) => ({
         Effect.gen(function* () {
           if (input.quiet === true) return { artifacts: 2 };
           if (input.verbose === 0) {
-            yield* Effect.promise(() => call.emit({ step: "compile", status: "done" }));
+            yield* call.emit({ step: "compile", status: "done" });
             return yield* BuildFailed.fail({
               message: "step link failed: undefined symbol",
               data: { artifacts: 0 },
@@ -529,11 +529,9 @@ export const acmeOperations = (world: AcmeWorld) => ({
             { step: "link", status: "done" },
           ];
           for (const [index, event] of events.entries())
-            yield* Effect.promise(() =>
-              call.emit(
-                event,
-                world.streamEventIds ? { id: `evt-${String(index + 1)}` } : undefined,
-              ),
+            yield* call.emit(
+              event,
+              world.streamEventIds ? { id: `evt-${String(index + 1)}` } : undefined,
             );
           return { artifacts: 2 };
         }),
@@ -742,24 +740,26 @@ export const acmeOperations = (world: AcmeWorld) => ({
             ? done()
             : answer(running, { work: workOf(id, "working", "2026-12-01T09:00:12Z") }),
         );
-      // the wait reports the work's state when it starts and each time it changes
-      call.progress("working");
-      if (world.worker === "failed") {
-        call.progress("failed");
-        return DeploymentFailed.fail({
-          message: "the deployment failed: the health check timed out",
-          data: { id, environment: "staging", state: "failed" },
-          work: workOf(id, "failed", "2026-12-01T09:05:00Z"),
-        });
-      }
-      if (world.worker === "timeout" || timeout === "30s")
-        return DeploymentTimeout.fail({
-          message: `the deployment had not ended after ${timeout}`,
-          data: running,
-          work: workOf(id, "working", "2026-12-01T09:00:30Z"),
-        });
-      call.progress("done");
-      return Effect.succeed(done());
+      return Effect.gen(function* () {
+        // the wait reports the work's state when it starts and each time it changes
+        yield* call.progress("working");
+        if (world.worker === "failed") {
+          yield* call.progress("failed");
+          return yield* DeploymentFailed.fail({
+            message: "the deployment failed: the health check timed out",
+            data: { id, environment: "staging", state: "failed" },
+            work: workOf(id, "failed", "2026-12-01T09:05:00Z"),
+          });
+        }
+        if (world.worker === "timeout" || timeout === "30s")
+          return yield* DeploymentTimeout.fail({
+            message: `the deployment had not ended after ${timeout}`,
+            data: running,
+            work: workOf(id, "working", "2026-12-01T09:00:30Z"),
+          });
+        yield* call.progress("done");
+        return done();
+      });
     }),
   },
   "deploys.history": {

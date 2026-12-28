@@ -10,9 +10,11 @@ import {
   defineOperation,
   defineTool,
   fetchHandler,
+  toWebHandler,
   type Observation,
   report,
 } from "../src/index.ts";
+import { plain, told } from "./support.ts";
 
 const build = () => {
   const calls: Array<string> = [];
@@ -80,16 +82,42 @@ const post = (
 
 const settled = () => new Promise<void>((resolve) => setImmediate(resolve));
 
+test("a caller that leaves while its body is read: the reader is cancelled and nothing runs", async () => {
+  for (const chunks of [[], ['{"te']]) {
+    const { tool, calls } = build();
+    const handler = toWebHandler(fetchHandler(tool, { base: "/api" }));
+    const { body, cancelled } = stalled(chunks);
+    const client = new AbortController();
+    const left = handler(
+      new Request("https://slow.example/api/v1/record", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body,
+        duplex: "half",
+        signal: client.signal,
+      } as RequestInit),
+    );
+    await settled();
+    client.abort();
+    expect((await left).status).toBe(499);
+    await settled();
+    expect(cancelled()).toBe(true);
+    expect(calls).toEqual([]);
+  }
+});
+
 describe("a body that is not complete in time", () => {
   test("a body that stops after some bytes is 408 with Connection: close, INPUT_INVALID BODY_TIMEOUT, and its reader is cancelled", async () => {
     const { tool, calls } = build();
     const events: Array<Observation> = [];
-    const handler = fetchHandler(tool, {
-      base: "/api",
-      bodyTimeout: 50,
-      requestMeta: () => ({ "x-request-id": "r-1" }),
-      observe: (event) => events.push(event),
-    });
+    const handler = toWebHandler(
+      fetchHandler(tool, {
+        base: "/api",
+        bodyTimeout: 50,
+        requestMeta: plain(() => ({ "x-request-id": "r-1" })),
+        observe: told((event) => events.push(event)),
+      }),
+    );
     const source = stalled(['{"text":"sec', "ret-bytes"]);
     // a declared length: the body is read to its end, which never comes
     const answer = await post(handler, source.body, { "content-length": "40" });
@@ -112,7 +140,10 @@ describe("a body that is not complete in time", () => {
   test("a body with no length that never sends a byte is 408 as well", async () => {
     const { tool, calls } = build();
     const source = stalled([]);
-    const answer = await post(fetchHandler(tool, { base: "/api", bodyTimeout: 50 }), source.body);
+    const answer = await post(
+      toWebHandler(fetchHandler(tool, { base: "/api", bodyTimeout: 50 })),
+      source.body,
+    );
     expect(answer.status).toBe(408);
     expect(answer.headers.get("connection")).toBe("close");
     expect(await answer.json()).toMatchObject({
@@ -135,16 +166,20 @@ describe("a body that is not complete in time", () => {
         clearInterval(timer);
       },
     });
-    const answer = await post(fetchHandler(tool, { base: "/api", bodyTimeout: 80 }), body, {
-      "content-length": "1000",
-    });
+    const answer = await post(
+      toWebHandler(fetchHandler(tool, { base: "/api", bodyTimeout: 80 })),
+      body,
+      {
+        "content-length": "1000",
+      },
+    );
     expect(answer.status).toBe(408);
     expect(calls).toEqual([]);
   }, 2000);
 
   test("the framing checks that need no body come first: a stalled body is 415 with the wrong media type and 400 without one", async () => {
     const { tool, calls } = build();
-    const handler = fetchHandler(tool, { base: "/api", bodyTimeout: 50 });
+    const handler = toWebHandler(fetchHandler(tool, { base: "/api", bodyTimeout: 50 }));
     const wrongType = stalled([]);
     const unsupported = await post(handler, wrongType.body, { "content-type": "text/plain" });
     expect(unsupported.status).toBe(415);
@@ -171,7 +206,7 @@ describe("a body that is not complete in time", () => {
   test("a body that is complete in time passes and the handler runs", async () => {
     const { tool, calls } = build();
     const answer = await post(
-      fetchHandler(tool, { base: "/api", bodyTimeout: 1000 }),
+      toWebHandler(fetchHandler(tool, { base: "/api", bodyTimeout: 1000 })),
       late('{"text":"fine"}', 20),
     );
     expect(answer.status).toBe(200);
@@ -185,7 +220,10 @@ describe("bodyTimeout", () => {
     const spy = spyOn(globalThis, "setTimeout");
     try {
       const { tool } = build();
-      const answer = await post(fetchHandler(tool, { base: "/api" }), late('{"text":"fine"}', 0));
+      const answer = await post(
+        toWebHandler(fetchHandler(tool, { base: "/api" })),
+        late('{"text":"fine"}', 0),
+      );
       expect(answer.status).toBe(200);
       const delays = spy.mock.calls.map(([, ms]) => ms as number).filter((ms) => ms > 20_000);
       expect(delays).not.toBeEmpty();
@@ -202,7 +240,7 @@ describe("bodyTimeout", () => {
     const cleared = spyOn(globalThis, "clearTimeout");
     try {
       const { tool } = build();
-      const handler = fetchHandler(tool, { base: "/api" });
+      const handler = toWebHandler(fetchHandler(tool, { base: "/api" }));
       const deadlines = () =>
         started.mock.results
           .filter((_, at) => (started.mock.calls[at]?.[1] as number) > 20_000)
@@ -231,7 +269,7 @@ describe("bodyTimeout", () => {
     const spy = spyOn(globalThis, "setTimeout");
     try {
       const { tool } = build();
-      const answer = await fetchHandler(tool, { base: "/api" })(
+      const answer = await toWebHandler(fetchHandler(tool, { base: "/api" }))(
         new Request("https://slow.example/api/v1/nowhere"),
       );
       expect(answer.status).toBe(404);
@@ -250,11 +288,11 @@ describe("bodyTimeout", () => {
       Number.POSITIVE_INFINITY,
       "5000" as unknown as number,
     ]) {
-      expect(() => fetchHandler(tool, { bodyTimeout })).toThrow(
+      expect(() => toWebHandler(fetchHandler(tool, { bodyTimeout }))).toThrow(
         "bodyTimeout is a positive number of milliseconds",
       );
     }
-    expect(() => fetchHandler(tool, { bodyTimeout: 1 })).not.toThrow();
+    expect(() => toWebHandler(fetchHandler(tool, { bodyTimeout: 1 }))).not.toThrow();
   });
 
   test("BODY_TIMEOUT is a reason of INPUT_INVALID in the registry the tool serves", () => {

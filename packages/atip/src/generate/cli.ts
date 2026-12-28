@@ -478,13 +478,15 @@ if (!isRecord(manifest) || !isString(manifest["version"]))
   throw new Error("package.json states no version");
 const version = manifest["version"];
 
-process.exitCode = await runCli(
-  defineTool({
-    name: "atip-client",
-    version,
-    level: "L1",
-    surface: "v1",
-    operations: [generate, pull],
-  }),
-  process.argv.slice(2),
+process.exitCode = await Effect.runPromise(
+  runCli(
+    defineTool({
+      name: "atip-client",
+      version,
+      level: "L1",
+      surface: "v1",
+      operations: [generate, pull],
+    }),
+    process.argv.slice(2),
+  ),
 );

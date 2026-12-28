@@ -20,7 +20,7 @@ outputs are zod schemas, Effect schemas or JSON Schemas as they stand ([D51](../
 wire shapes of the package itself (`Wire`) are declared in Effect Schema in `src/wire/`, and the files of `schema/` are
 generated from them ([D68](../decisions/D68-schemas-from-declarations.md)). Effect 4 is also used where
 execution needs typed error channels and effects: a handler returns
-`Effect.Effect<D | Answer<D>, FailureOf<E> | CoreFailure>`, so failing with an error code absent from `errors` (other
+`Effect.Effect<D | Answer<D>, FailureOf<E> | CoreFailure, R>`, `R` the services of the host it needs, so failing with an error code absent from `errors` (other
 than a core code in `CoreErrors`) is a compile-time type error (`test/define-types.test.ts`). The handler is
 given one object, `{ call, input }` ([D72](../decisions/D72-one-argument.md)). `input` has the input's decoded type
 (zod's output type, Effect's `Type`); the data the handler answers is what the published output schema describes and
@@ -250,18 +250,17 @@ a handler, a stream or accepted work starts. It is given `{ operation, binding, 
 refused item leaves nothing written and the failure names the item (`field` `/<index>`). `runCli`, `fetchHandler` and
 `mcpHandler` all go through `handle` and `handleBatch`, and so does a monitor called by accepted work.
 
-The answer is `undefined` to proceed, or a `ToolFailure` of a code in the tool's registry (`Denied.make({ message })` of a
+It is an Effect that succeeds to proceed, or fails with a `ToolFailure` of a code in the tool's registry (`Denied.fail({ message })` of a
 defined error the operations list in `errors`). A refusal is an operation-level failure (ATIP-0002), after validation:
 its envelope, HTTP status (ATIP-0014 Table T3: a `DENIED` code is `403`), MCP result and CLI exit (`2` for a refusal) are
 those of a handler that refused before any effect. The spec needs no change: the order of ATIP-0038 and the failure model
 of ATIP-0002 already hold it.
 
-Nothing but `undefined` proceeds. A throw or a rejection of `authorize` is `INTERNAL` (as for a handler that throws; `500`, exit
-`1`); so is no answer within `authorizeTimeout` ms (optional; when set, a slower
-answer is a failure, and the late answer is dropped and runs nothing), an answer that is no `ToolFailure`, and a failure
-of a code in no registry. `INTERNAL` is the one core code for this: ATIP-0002 4.1 has no core
+Nothing but a success without a value proceeds. A defect of `authorize` is `INTERNAL` (as for a handler that throws; `500`, exit
+`1`); so is no answer within `authorizeTimeout` ms (optional; when set, a slower `authorize` is interrupted and nothing
+runs), a value, a failure that is no `ToolFailure`, and one of a code in no registry. `INTERNAL` is the one core code for this: ATIP-0002 4.1 has no core
 `UNAVAILABLE`, only the condition, which a tool names itself (`AUTHZ_UNAVAILABLE`). A tool that wants a `503` when its
-authorization service is unreachable catches that error in `authorize` and returns its own `*_UNAVAILABLE` failure; the
+authorization service is unreachable catches that error in `authorize` and fails with its own `*_UNAVAILABLE` failure; the
 core's `INTERNAL` is the net under it, never a way through. The discovery builtins `schema`, `skills.list` and
 `skills.get` are not passed to `authorize` unless `authorizeDiscovery: true`. `tool.authorizes` says whether the tool has
 an `authorize`, so a host can refuse to start without one. `authorizeTimeout` and `authorizeDiscovery` without `authorize`
@@ -279,7 +278,7 @@ on every binding, because the others drop `input.batch`. Any other code, and a r
 throw is; the hook receives an `UndeclaredFailure` (`operation`, `code`, `cause`, `requestId`), and without a hook its
 message is one line on stderr. `authorize` and `authenticate` are tool-wide policy and are not judged.
 
-`fetchHandler({ requestMeta, observe })` takes two hooks. `requestMeta(request)` returns `x-` members that the handler adds to the
+`fetchHandler({ requestMeta, observe })` takes two hooks. `requestMeta(request)` answers `x-` members that the handler adds to the
 `meta` of every envelope and problem of that request, a stream's `end` result included (`meta` allows the extension
 members `^x-[a-z][a-z0-9-]*$`, ATIP-0001 1.5): `x-request-id` from a header, say. A function's keys cannot be checked when
 the handler is defined, so a key outside the pattern, or a throw, answers that request `500` `INTERNAL` without the members and
@@ -287,9 +286,10 @@ is observed. `observe(event)` is called once per request when its response is bu
 with `{ request, operation?, status, code?, error? }`: the access log. `operation` is there once the route and method select
 one, `code` is the `error.code` of a failure envelope, and `error` is the first value a handler, `context` resolver,
 `authorize`, `authenticate` or `requestMeta` threw, which the answer reduces to `INTERNAL`: the defect log. `observe`
-cannot change the response. A throw of `observe` is not swallowed silently and not rethrown (a rejection would lose the
-response the caller is owed): it is written to `console.error` and the response goes out. A throw of `authenticate` is
-answered `500` `INTERNAL` (ATIP-0038 1.2) and observed, not left to the host.
+cannot change the response. A defect of `observe` is not swallowed silently and does not go on (it would lose the
+response the caller is owed): it is written to `console.error` and the response goes out. A defect of `authenticate` is
+answered `500` `INTERNAL` (ATIP-0038 1.2) and observed, not left to the host. A request whose caller left before it was
+answered is observed with status `499`.
 
 ATIP-0019 6.1 bounds every request body at L0; once a tool serves operation documents the bound
 is the operation's `input.maxBytes` (ATIP-0022 5.1 requires it in every operation document). An operation that declares no
@@ -316,13 +316,28 @@ directory are down, answering `401` tells a caller with a good credential to fet
 one without a caller serves it as anonymous on an open route. ATIP-0038 1.4 gives that case its own answer at step 1: the
 failure of a registered code whose condition is `UNAVAILABLE`, with that code's status (`503`, `Retry-After`), no
 `meta.operation`, no `WWW-Authenticate`. The caller reads the failure's `message` as written, unlike a thrown defect, which is
-reduced to a fixed message: the tool builds it without the cause (no host name or secret). In `fetchHandler`, `authenticate` answers `{ failure }` with a `ToolFailure` (the
-type `authorize` answers); `fetchHandler` accepts only a failure of such a code the tool registered, since a refusal of the
+reduced to a fixed message: the tool builds it without the cause (no host name or secret). In `fetchHandler`, `authenticate` fails with a `ToolFailure` (as
+`authorize` does); `fetchHandler` accepts only a failure of such a code the tool registered, since a refusal of the
 credential itself is `{ refused }` (`401`), and anything else is a defect (`500` `INTERNAL`, the fixed message, the value to
 `observe`). `authenticate` is called for every request as before, and its answer applies to every route; `requestMeta` and
 `observe` see the answer like any other.
 
-### 2.4 The client generator
+### 2.4 One Effect for a request
+
+What a host gives the package and what the package gives a host are Effects ([D74](../decisions/D74-effect-edges.md)).
+`tool.handle`, the handler of `fetchHandler`, `McpHandler.handle` and `runCli` each answer an Effect that needs the
+services `R` of the code they run. The package runs none of them: only `toWebHandler` and the command `atip-client` do.
+
+- **Services and spans.** A hook runs in the fiber of its request, so what the host provides around the request reaches it,
+  a span and a service of that one request included. No hook is told of the request by another way.
+- **Typed failure.** `authorize` and `authenticate` fail with a `ToolFailure`, and a store with a `StoreFailure`, whose
+  `cause` goes to the `defect` hook. A defect stays a defect at every edge.
+- **Interruption.** The core runs a request uninterruptible and opens the places where stopping loses nothing: the hooks,
+  the read of a body, a read operation, `plan`, `reconcile` and the wait on a held key. A handler or a `commit` that was
+  entered with an effect to make runs to its end, and its key is settled, released or marked unknown in the same region. A
+  key is therefore never left `in-flight` by a caller that left.
+
+### 2.5 The client generator
 
 `@monotide/atip/generate` and the command `atip-client` make a typed client from what a server serves
 ([D69](../decisions/D69-typescript-client.md), [D71](../decisions/D71-client-decoding.md)). Nothing in it reads a tool's

@@ -4,6 +4,7 @@
  * zod schemas (test/acme.ts) and with Effect Schema (test/acme-effect.ts). The Effect acme's output schemas say what
  * the recorded ones say as Effect Schema writes it; `EFFECT_OUTPUT_SCHEMAS` names each place where its words differ.
  */
+import { Effect } from "effect";
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { type Json, sortedJson } from "../src/json.ts";
@@ -161,10 +162,12 @@ for (const [library, make] of [
       data: Record<string, Json> & { schemas?: Record<string, Json> };
     };
     const tool = make();
-    const answer = await tool.handle("cli", {
-      operation: "schema",
-      arguments: SELECTOR[kind as string]?.(selector ?? "", expected) ?? {},
-    });
+    const answer = await Effect.runPromise(
+      tool.handle("cli", {
+        operation: "schema",
+        arguments: SELECTOR[kind as string]?.(selector ?? "", expected) ?? {},
+      }),
+    );
     expect(answer.kind).toBe("envelope");
     const envelope =
       answer.kind === "envelope" ? (answer.envelope as { data: Record<string, Json> }) : undefined;
@@ -174,7 +177,9 @@ for (const [library, make] of [
     if (expected.data["query"] !== undefined) {
       // which operations a search answers and their order are the tool's choice (ATIP-0026 1.1), as check.ts judges them:
       // every entry is the tree's own, unchanged, and the rest of the answer is the recorded one
-      const tree = await tool.handle("cli", { operation: "schema", arguments: {} });
+      const tree = await Effect.runPromise(
+        tool.handle("cli", { operation: "schema", arguments: {} }),
+      );
       const entries = (
         (tree.kind === "envelope"
           ? (tree.envelope as { data: Record<string, Json> }).data["operations"]

@@ -11,7 +11,7 @@
  * `resultType: "complete"`; at L2 also the Skills extension and the guides' resources, and the Tasks extension when an
  * operation accepts work. `serveStdio` runs it over newline-delimited stdin and stdout.
  */
-import { Duration, Effect, Option, Result, Stream } from "effect";
+import { Deferred, Duration, Effect, Option, Result, Stream } from "effect";
 import * as McpSchema from "effect/ai/McpSchema";
 import * as Yaml from "effect/encoding/Yaml";
 import { type CatalogOperation, MCP_TOOLS } from "./catalog.ts";
@@ -27,7 +27,6 @@ import {
 import { asSent, compact, isJsonObject, type Json, type JsonObject, objectIn } from "./json.ts";
 import { jsonText } from "./json-text.ts";
 import { sha256Hex } from "./plan.ts";
-import { orDefect } from "./thrown.ts";
 import type { Tool } from "./tool.ts";
 
 /** The MCP revision the binding speaks (ATIP-0012 1.1). */
@@ -95,24 +94,30 @@ const MISSING_REQUIRED_CLIENT_CAPABILITY = -32021;
 /** A JSON-RPC message the server sends: a response, or a notification before it. */
 export type JsonRpcMessage = JsonObject;
 
-export interface McpHandler {
+/** Sends a message to the client before the response to its request. */
+type Notify<R> = (notification: JsonRpcMessage) => Effect.Effect<void, never, R>;
+
+/** The MCP server of a tool, whose code needs the services `R`. */
+export interface McpHandler<R = never> {
   /**
    * Answers one JSON-RPC message (a parsed object, or the text of one): the response, or `undefined` for a notification.
-   * `notify` receives the `notifications/progress` of a stream before the response. `delivery.callIdentity` is an identity
+   * It is an Effect for each message: a host provides the services `R` around it, one value per message if it likes, and
+   * every hook, store and operation of that message runs with them, under the span it was run under. Interrupted, it stops
+   * as `Tool.handle` does. `notify` receives the `notifications/progress` of a stream before the response. `delivery.callIdentity` is an identity
    * of this `tools/call` that is never used again, when the embedder has one of its own (not the JSON-RPC `id`, and
    * nothing the request says): for a tool whose MCP server gives idempotency keys, the same call delivered twice then
    * runs once (ATIP-0043 1 step 9).
    */
-  handle(
+  handle<RNotify = never>(
     message: unknown,
-    notify?: (notification: JsonRpcMessage) => void,
+    notify?: Notify<RNotify>,
     delivery?: { readonly callIdentity?: string },
-  ): Promise<JsonRpcMessage | undefined>;
-  /** Serves newline-delimited JSON-RPC on a readable and a writer (MCP stdio transport). */
-  serveStdio(
-    input: AsyncIterable<Uint8Array | string>,
-    write: (line: string) => void,
-  ): Promise<void>;
+  ): Effect.Effect<JsonRpcMessage | undefined, never, R | RNotify>;
+  /** Serves the newline-delimited JSON-RPC of `input` until it ends, each line with `write` (MCP stdio transport). */
+  serveStdio<EInput = never, RInput = never, EWrite = never, RWrite = never>(
+    input: Stream.Stream<Uint8Array | string, EInput, RInput>,
+    write: (line: string) => Effect.Effect<void, EWrite, RWrite>,
+  ): Effect.Effect<void, EInput | EWrite, R | RInput | RWrite>;
 }
 
 const rpcError = (id: Json, code: number, message: string, data?: Json): JsonRpcMessage => ({
@@ -122,7 +127,10 @@ const rpcError = (id: Json, code: number, message: string, data?: Json): JsonRpc
 });
 
 /** The MCP server of a tool. */
-export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHandler => {
+export const mcpHandler = <R = never>(
+  tool: Tool<R>,
+  options: McpHandlerOptions = {},
+): McpHandler<R> => {
   const stdio = options.stdio ?? false;
   const ttlMs = options.tasks?.ttlMs ?? null;
   const pollIntervalMs = options.tasks?.pollIntervalMs;
@@ -264,11 +272,13 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
    * that id. When none does, the id is unknown only if every monitor said it is no work of its; any other failure means
    * the server could not look (ATIP-0055 2.4).
    */
-  const lookup = async (taskId: Json | undefined): Promise<Lookup> => {
+  const lookup = Effect.fnUntraced(function* (
+    taskId: Json | undefined,
+  ): Effect.fn.Return<Lookup, never, R> {
     if (typeof taskId !== "string") return { kind: "unknown" };
     let unreachable: Lookup | undefined;
     for (const monitor of monitors) {
-      const answered = await tool.handle(
+      const answered = yield* tool.handle(
         "mcp",
         { operation: monitor, arguments: { id: taskId } },
         context,
@@ -283,25 +293,25 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
       if (!notMine(envelope)) unreachable ??= { kind: "unreachable", envelope };
     }
     return unreachable ?? { kind: "unknown" };
-  };
+  });
   /** A task method (ATIP-0055 2.4), for a client that declared the Tasks extension. */
-  const taskMethod = async (
+  const taskMethod = Effect.fnUntraced(function* <RNotify>(
     id: Json,
     method: string,
     params: JsonObject,
-    notify: (notification: JsonRpcMessage) => void,
-  ): Promise<JsonRpcMessage> => {
+    notify: Notify<RNotify>,
+  ): Effect.fn.Return<JsonRpcMessage, never, R | RNotify> {
     if (method === "subscriptions/listen") {
       // MCP `2026-07-28` subscriptions: the acknowledgement first, listing the task ids agreed to (none: this binding sends
       // no `notifications/tasks`), then the graceful closure as the response (ATIP-0055 2.4)
-      notify({
+      yield* notify({
         jsonrpc: "2.0",
         method: "notifications/subscriptions/acknowledged",
         params: { _meta: { [SUBSCRIPTION_ID]: id }, notifications: { taskIds: [] } },
       });
       return answer(id, { _meta: { [SUBSCRIPTION_ID]: id } });
     }
-    const found = await lookup(params["taskId"]);
+    const found = yield* lookup(params["taskId"]);
     if (found.kind === "unknown")
       return rpcError(id, McpSchema.INVALID_PARAMS_ERROR_CODE, "Invalid params: unknown taskId");
     if (found.kind === "unreachable") {
@@ -314,7 +324,7 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
     const state = work["state"];
     if (state === "working" || state === "cancelled") return answer(id, taskOf(work, state));
     // an ended work: the result is the monitor's answer to a wait, which ends at once (ATIP-0055 2.3)
-    const waited = await tool.handle(
+    const waited = yield* tool.handle(
       "mcp",
       { operation: found.monitor, arguments: { id: work["id"], wait: true } },
       context,
@@ -327,7 +337,7 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
       ...taskOf(isJsonObject(ended) ? ended : work, "completed"),
       result: callResult(envelope),
     });
-  };
+  });
   const discover = { operation: "schema", arguments: {} };
   const refusal = (
     operation: string | undefined,
@@ -354,13 +364,13 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
   const versionOf = (operation: CatalogOperation): string =>
     operation.document.outputs[0]?.schemaVersion ?? "1.0";
   /** A `tools/call`, resolved in the order of ATIP-0039 1.1: the tool, the operation, its effect, the size, the document. */
-  const call = async (
+  const call = Effect.fnUntraced(function* <RNotify>(
     id: Json,
     params: JsonObject,
-    notify: (notification: JsonRpcMessage) => void,
+    notify: Notify<RNotify>,
     tasksOn: boolean,
     callIdentity: string | undefined,
-  ): Promise<JsonRpcMessage> => {
+  ): Effect.fn.Return<JsonRpcMessage, never, R | RNotify> {
     const name = params["name"];
     if (typeof name !== "string" || !MCP_TOOLS.some((known) => known === name))
       return rpcError(
@@ -440,15 +450,17 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
     const token = asTask ? undefined : meta["progressToken"];
     // one `notifications/progress` per stream event or wait report, only for a caller that gave a token (ATIP-0054 1.2 and 2.1)
     let count = 0;
-    const progress = (message: string) => {
-      if (typeof token === "string" || typeof token === "number")
-        notify({
-          jsonrpc: "2.0",
-          method: "notifications/progress",
-          params: { progressToken: token, progress: ++count, message },
-        });
-    };
-    const answered = await tool.handle(
+    const progress = (message: string) =>
+      typeof token === "string" || typeof token === "number"
+        ? Effect.suspend(() =>
+            notify({
+              jsonrpc: "2.0",
+              method: "notifications/progress",
+              params: { progressToken: token, progress: ++count, message },
+            }),
+          )
+        : Effect.void;
+    const answered = yield* tool.handle(
       "mcp",
       { operation: operationId, arguments: given ?? {} },
       { ...context, progress, ...(callIdentity === undefined ? {} : { callIdentity }) },
@@ -461,13 +473,17 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
       return result(id, envelope);
     }
     let last: JsonObject = {};
-    for await (const line of answered.lines) {
+    yield* Stream.runForEach(answered.lines, (line) => {
       last = line;
-      if (line["type"] === "event") progress(compact(line["data"]));
-    }
+      return line["type"] === "event" ? progress(compact(line["data"])) : Effect.void;
+    });
     return result(id, built(objectIn(last["result"])));
-  };
-  const handle: McpHandler["handle"] = async (message, notify = () => {}, delivery = {}) => {
+  });
+  const handle = Effect.fnUntraced(function* <RNotify = never>(
+    message: unknown,
+    notify: Notify<RNotify> = () => Effect.void,
+    delivery: { readonly callIdentity?: string } = {},
+  ): Effect.fn.Return<JsonRpcMessage | undefined, never, R | RNotify> {
     let parsed: unknown = message;
     if (typeof message === "string") {
       const read = jsonText(message);
@@ -530,7 +546,7 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
           cacheScope: "public",
         });
       case "tools/call":
-        return call(id, params, notify, tasksOn, delivery.callIdentity);
+        return yield* call(id, params, notify, tasksOn, delivery.callIdentity);
       case "tasks/get":
       case "tasks/update":
       case "tasks/cancel":
@@ -546,7 +562,7 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
               requiredCapabilities: { extensions: { [TASKS]: {} } },
             },
           );
-        return taskMethod(id, parsed["method"], params, notify);
+        return yield* taskMethod(id, parsed["method"], params, notify);
       case "skills/list":
       case "skills/get":
       case "resources/list":
@@ -558,15 +574,23 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
       default:
         return rpcError(id, McpSchema.METHOD_NOT_FOUND_ERROR_CODE, "Method not found");
     }
-  };
+  });
   return {
     handle,
     // Lines, not `encoding/Ndjson`: its decoder fails the stream at the first bad line, and here each bad line is
     // answered with `-32700` while the next one is served.
-    serveStdio: (input, write) => {
+    serveStdio: Effect.fnUntraced(function* <EInput, RInput, EWrite, RWrite>(
+      input: Stream.Stream<Uint8Array | string, EInput, RInput>,
+      write: (line: string) => Effect.Effect<void, EWrite, RWrite>,
+    ): Effect.fn.Return<void, EInput | EWrite, R | RInput | RWrite> {
       const decoder = new TextDecoder();
       const send = (message: JsonRpcMessage) => write(`${compact(message)}\n`);
-      return Stream.fromAsyncIterable(input, (error) => error).pipe(
+      /** A notification that could not be written, which ends the server as a response that could not be does. */
+      const cut = yield* Deferred.make<never, EWrite>();
+      const notify = (message: JsonRpcMessage) =>
+        // failure-policy: the failure is not lost: `cut` ends the server with it
+        Effect.catch(send(message), (error) => Effect.asVoid(Deferred.fail(cut, error)));
+      const serving = input.pipe(
         Stream.map((chunk) =>
           typeof chunk === "string" ? chunk : decoder.decode(chunk, { stream: true }),
         ),
@@ -574,14 +598,12 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
         Stream.map((line) => line.trim()),
         Stream.filter((line) => line !== ""),
         Stream.runForEach((line) =>
-          // a rejection of the handler or of `write` ends the server, as what it is
-          orDefect(async () => {
-            const response = await handle(line, send);
-            if (response !== undefined) send(response);
-          }),
+          Effect.flatMap(handle(line, notify), (response) =>
+            response === undefined ? Effect.void : send(response),
+          ),
         ),
-        Effect.runPromise,
       );
-    },
+      return yield* Effect.raceFirst(serving, Deferred.await(cut));
+    }),
   };
 };

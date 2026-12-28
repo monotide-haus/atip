@@ -1,7 +1,7 @@
 /**
  * A run under an idempotency key (ATIP-0043 1): replay, conflict, the wait on a key in flight, reconciliation, and how a run leaves its key.
  */
-import { Effect, Option } from "effect";
+import { Effect } from "effect";
 import { type Catalog, type CatalogOperation, definitionOf, operationOf } from "../catalog.ts";
 import {
   type AnswerEnvelope,
@@ -9,6 +9,7 @@ import {
   type Core,
   failureEnvelope,
   failureOf,
+  type IdempotencyStore,
   schemaVersionOf,
   type Validated,
 } from "../core.ts";
@@ -17,8 +18,8 @@ import { sortedJson } from "../json.ts";
 import type { OperationContext } from "../operation.ts";
 import { answerOf, changesNothing, refusal } from "./answer.ts";
 import { committedReport, execute, type Finish, type Ran, storeFailure } from "./execute.ts";
-import { IdempotencyKeys } from "./services.ts";
-import { DEFECT_MESSAGE, reportDefect, run } from "./user-code.ts";
+import { asked, awaited, CurrentHost, DEFECT_MESSAGE } from "./services.ts";
+import { reportDefect, run } from "./user-code.ts";
 
 /**
  * The idempotency key a request reserves (ATIP-0043 1): none for a request without one, of a tool without a store, or
@@ -51,13 +52,17 @@ interface Held {
   readonly operation: CatalogOperation;
   readonly validated: Validated;
   readonly context: OperationContext<unknown>;
-  readonly keys: IdempotencyKeys["Service"];
+  readonly keys: IdempotencyStore<unknown>;
   readonly scope: string;
 }
 
 /** Marks the key unknown. A store that cannot changes no answer: one that says so is true either way. */
-const markUnknown = ({ keys, scope }: Held): Effect.Effect<void> =>
-  Effect.catchTag(keys.markUnknown(scope), "StoreFailure", ({ cause }) => reportDefect(cause));
+const markUnknown = ({ keys, scope }: Held): Effect.Effect<void, never, unknown> =>
+  Effect.catchTag(
+    asked(KEY_NOT_WRITTEN, () => keys.markUnknown(scope)),
+    "StoreBroke",
+    ({ cause }) => reportDefect(cause),
+  );
 
 /**
  * Finishes the key and gives the answer of the request. When the store cannot settle it, the answer is `INTERNAL`: a
@@ -68,13 +73,15 @@ const finishKey = (
   held: Held,
   finish: Finish,
   envelope: AnswerEnvelope,
-): Effect.Effect<AnswerEnvelope> => {
+): Effect.Effect<AnswerEnvelope, never, unknown> => {
   const { core, keys, operation, scope } = held;
   if (finish === "unknown") return Effect.as(markUnknown(held), envelope);
-  return (finish === "settle" ? keys.settle(scope, envelope) : keys.release(scope)).pipe(
+  return asked(KEY_NOT_WRITTEN, () =>
+    finish === "settle" ? keys.settle(scope, envelope) : keys.release(scope),
+  ).pipe(
     Effect.as(envelope),
-    Effect.catchTag("StoreFailure", (error) =>
-      storeFailure(core, operation, error, KEY_NOT_WRITTEN).pipe(
+    Effect.catchTag("StoreBroke", (error) =>
+      storeFailure(core, operation, error).pipe(
         Effect.tap(markUnknown(held)),
         Effect.map((failure) => (finish === "settle" ? failure : envelope)),
       ),
@@ -88,13 +95,13 @@ const finishKey = (
  * to its payload (ATIP-0043 1 steps 4 and 5): a repeat with another payload is refused, and one with the same payload
  * reconciles, or runs again once when the operation is `replay-safe` without a reconciliation. `nothingDone` is how a run
  * that did nothing leaves the key: `release`, or `unknown` for that second run, which says nothing of the first one
- * (step 8).
+ * (step 8). A caller that leaves interrupts only what comes before the work, so then nothing was done either.
  */
 const executeHeld = (
   held: Held,
   nothingDone: "release" | "unknown" = "release",
-): Effect.Effect<AnswerEnvelope> => {
-  const { catalog, context, core, operation, validated } = held;
+): Effect.Effect<AnswerEnvelope, never, unknown> => {
+  const { catalog, context, core, keys, operation, scope, validated } = held;
   return execute(core, catalog, operation, validated, context).pipe(
     // the operation's own code has answered for its defects already: this is one of what stands around it
     // failure-policy: a defect around the operation's code goes to the `defect` hook and is answered as `INTERNAL`
@@ -108,6 +115,15 @@ const executeHeld = (
         ),
         finish: "unknown",
       } satisfies Ran),
+    ),
+    Effect.onInterrupt(() =>
+      nothingDone === "unknown"
+        ? markUnknown(held)
+        : Effect.catchTag(
+            asked(KEY_NOT_WRITTEN, () => keys.release(scope)),
+            "StoreBroke",
+            ({ cause }) => Effect.andThen(reportDefect(cause), markUnknown(held)),
+          ),
     ),
     Effect.flatMap(({ envelope, finish }) =>
       finishKey(held, finish === "release" ? nothingDone : finish, envelope),
@@ -126,9 +142,9 @@ export const executeOnce = Effect.fnUntraced(function* (
   operation: CatalogOperation,
   validated: Validated,
   context: OperationContext<unknown>,
-): Effect.fn.Return<AnswerEnvelope> {
+): Effect.fn.Return<AnswerEnvelope, never, unknown> {
   const key = keyOf(core, operation, validated);
-  const keys = Option.getOrUndefined(yield* Effect.serviceOption(IdempotencyKeys));
+  const keys = core.idempotency;
   if (key === undefined || keys === undefined)
     return (yield* execute(core, catalog, operation, validated, context)).envelope;
   const id = operation.document.operation;
@@ -143,8 +159,9 @@ export const executeOnce = Effect.fnUntraced(function* (
   const held: Held = { core, catalog, operation, validated, context, keys, scope };
   const declaration = operationOf(core.catalog, id);
   const fingerprint = fingerprintOf(declaration, validated);
+  const { interruptible } = yield* CurrentHost;
   const attempt = Effect.gen(function* () {
-    const hold = yield* keys.reserve(scope, fingerprint);
+    const hold = yield* asked(KEY_NOT_READ, () => keys.reserve(scope, fingerprint));
     if (hold.kind === "reserved") return yield* executeHeld(held);
     if (!samePayload(declaration, hold.fingerprint, fingerprint))
       return failureEnvelope(
@@ -157,19 +174,19 @@ export const executeOnce = Effect.fnUntraced(function* (
           hint: { text: "use a new key" },
         }),
       );
-    const outcome = yield* hold.outcome;
+    const outcome = yield* awaited(KEY_NOT_READ, interruptible, hold.outcome);
     if (outcome.state === "settled") return built(outcome.answer);
     // the key's request refused, so nothing happened: this request reserves the key anew and runs. An unknown key is
     // taken by the one repeat that claims it, and the others wait on that one as on any key in flight: it reconciles, or,
     // for a `replay-safe` operation without a reconciliation (`defineOperation` allows no other keyed operation without
     // one), runs the work again (ATIP-0043 1 step 5), and the key stays unknown if that run does nothing (step 8)
-    if (outcome.state === "released" || !(yield* keys.claim(scope))) return undefined;
+    if (outcome.state === "released" || !(yield* asked(KEY_NOT_READ, () => keys.claim(scope))))
+      return undefined;
     return yield* operation.definition?.spec.reconciliation === undefined
       ? executeHeld(held, "unknown")
-      : reconcile(held);
-  }).pipe(
-    Effect.catchTag("StoreFailure", (error) => storeFailure(core, operation, error, KEY_NOT_READ)),
-  );
+      : // a caller that leaves while the reconciler asks, or a defect around it, leaves the key as it was found
+        Effect.onError(reconcile(held), () => markUnknown(held));
+  }).pipe(Effect.catchTag("StoreBroke", (error) => storeFailure(core, operation, error)));
   let answer: AnswerEnvelope | undefined;
   while (answer === undefined) answer = yield* attempt;
   return answer;
@@ -181,7 +198,9 @@ export const executeOnce = Effect.fnUntraced(function* (
  * under the claim; otherwise the key goes back to unknown and the repeat is refused with the operation's `REQUIRED`
  * code, naming the inspection step.
  */
-const reconcile = Effect.fnUntraced(function* (held: Held): Effect.fn.Return<AnswerEnvelope> {
+const reconcile = Effect.fnUntraced(function* (
+  held: Held,
+): Effect.fn.Return<AnswerEnvelope, never, unknown> {
   const { catalog, context, core, operation, validated } = held;
   const definition = definitionOf(operation);
   const { reconciliation } = definition.spec;

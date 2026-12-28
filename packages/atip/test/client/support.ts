@@ -6,26 +6,29 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { clientSource, readCatalog } from "../../src/generate/index.ts";
-import { fetchHandler } from "../../src/index.ts";
+import { fetchHandler, toWebHandler } from "../../src/index.ts";
 import { newWorld } from "../acme-common.ts";
 import { acme } from "../acme.ts";
 import { type CreateClient, TOKEN } from "./hand.ts";
+import { plain } from "../support.ts";
 
 /** `acme` behind its HTTP binding, as test/serve.ts serves it, with a fresh world. */
 export const acmeHandler = () =>
-  fetchHandler(acme(newWorld()), {
-    base: "/api",
-    open: ["schema", "skills.list", "skills.get"],
-    challenge: 'Bearer realm="acme"',
-    authenticate: (request) => {
-      const presented = request.headers.get("authorization");
-      if (presented === null)
-        return { missing: { message: "the request has no credential", reason: "MISSING" } };
-      return presented === TOKEN
-        ? { caller: "example" }
-        : { refused: { message: "the credential is not one acme issued", reason: "INVALID" } };
-    },
-  });
+  toWebHandler(
+    fetchHandler(acme(newWorld()), {
+      base: "/api",
+      open: ["schema", "skills.list", "skills.get"],
+      challenge: 'Bearer realm="acme"',
+      authenticate: plain((request) => {
+        const presented = request.headers.get("authorization");
+        if (presented === null)
+          return { missing: { message: "the request has no credential", reason: "MISSING" } };
+        return presented === TOKEN
+          ? { caller: "example" }
+          : { refused: { message: "the credential is not one acme issued", reason: "INVALID" } };
+      }),
+    }),
+  );
 
 /** A fresh `acme` on a free port of the loopback interface. */
 export const serveAcme = () => {

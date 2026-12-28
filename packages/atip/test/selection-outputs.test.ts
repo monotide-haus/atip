@@ -10,6 +10,7 @@ import {
   defineOperation,
   defineTool,
   fetchHandler,
+  toWebHandler,
   type JsonObject,
   memoryIdempotencyStore,
   report,
@@ -94,7 +95,7 @@ const acme = () => {
 
 /** The envelope `handle` answers. */
 const ask = async (tool: Tool, operation: string, args: JsonObject): Promise<JsonObject> => {
-  const answered = await tool.handle("http", { operation, arguments: args });
+  const answered = await Effect.runPromise(tool.handle("http", { operation, arguments: args }));
   if (answered.kind !== "envelope") throw new Error("a stream");
   return answered.envelope;
 };
@@ -107,7 +108,7 @@ const send = async (
   body: JsonObject,
   headers: Record<string, string> = {},
 ) => {
-  const response = await fetchHandler(tool)(
+  const response = await toWebHandler(fetchHandler(tool))(
     new Request(`https://acme.example${path}`, {
       method,
       headers: { "content-type": "application/json", ...headers },

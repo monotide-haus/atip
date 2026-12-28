@@ -19,6 +19,7 @@ import {
   defineOperation,
   defineTool,
   fetchHandler,
+  toWebHandler,
   type JsonObject,
   type JsonSchema,
   memoryIdempotencyStore,
@@ -76,7 +77,7 @@ const Item = z.object({ id: z.string(), name: z.string() });
 /** The `201` of a `POST` to the collection, asking `query`. */
 const post = async (fields: Parameters<typeof report>[2], query = "") => {
   const tool = toolOf(creation([report("Thing", Item, fields)], {}, { id: "t1", name: "Ada" }));
-  const response = await fetchHandler(tool)(
+  const response = await toWebHandler(fetchHandler(tool))(
     new Request(`https://acme.example/v1/things${query}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -235,10 +236,12 @@ describe("a composed answer is an object with a required string id in every case
     };
     const tool = toolOf(creation([report("Thing", schema)], {}, { id: "t1" }));
     expect(
-      await tool.handle("http", {
-        operation: "schema",
-        arguments: { operation: "things.create", schemas: true },
-      }),
+      await Effect.runPromise(
+        tool.handle("http", {
+          operation: "schema",
+          arguments: { operation: "things.create", schemas: true },
+        }),
+      ),
     ).toMatchObject({
       envelope: {
         data: {
@@ -249,7 +252,7 @@ describe("a composed answer is an object with a required string id in every case
         },
       },
     });
-    const response = await fetchHandler(tool)(
+    const response = await toWebHandler(fetchHandler(tool))(
       new Request("https://acme.example/v1/things", {
         method: "POST",
         headers: { "content-type": "application/json" },
