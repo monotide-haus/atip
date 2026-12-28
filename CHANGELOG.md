@@ -21,11 +21,13 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
 
-## TypeScript, unreleased
+## TypeScript 0.22.0 (2026-12-28)
 
 - **`Catalog` and `CatalogOperation` say what their documents hold.** `tree`, `collections`, `document` and `schemas`
   are typed documents instead of `JsonObject`, and `deriveInput` answers an input document. Code that reads them
   compiles as before; code that builds a `Catalog` by hand needs the named members. What a tool serves is unchanged.
+- **The client gives a stream event an `id` only when the server sent a string.** An `id` of another kind, which its
+  type never allowed, is left out; before, it was passed on as sent.
 
 ## TypeScript 0.21.0 (2026-12-28)
 
