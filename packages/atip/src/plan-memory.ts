@@ -26,6 +26,11 @@ export const memoryPlanStore = (): PlanStore => {
     write: (key, digest) =>
       Effect.runPromise(Ref.update(notes, (held) => HashMap.set(held, key, digest))),
     take: (key) =>
-      Effect.runPromise(Ref.modify(notes, (held) => [noted(held, key), HashMap.remove(held, key)])),
+      Effect.runPromise(
+        Ref.modify(notes, (held) => [
+          Option.getOrUndefined(HashMap.get(held, key)),
+          HashMap.remove(held, key),
+        ]),
+      ),
   };
 };
