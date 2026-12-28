@@ -18,7 +18,7 @@ import { sortedJson } from "../json.ts";
 import type { OperationContext } from "../operation.ts";
 import { answerOf, changesNothing, refusal } from "./answer.ts";
 import { committedReport, execute, type Finish, type Ran, storeFailure } from "./execute.ts";
-import { asked, CurrentHost, DEFECT_MESSAGE } from "./services.ts";
+import { asked, awaited, CurrentHost, DEFECT_MESSAGE } from "./services.ts";
 import { reportDefect, run } from "./user-code.ts";
 
 /**
@@ -174,7 +174,7 @@ export const executeOnce = Effect.fnUntraced(function* (
           hint: { text: "use a new key" },
         }),
       );
-    const outcome = yield* asked(KEY_NOT_READ, () => interruptible(hold.outcome));
+    const outcome = yield* awaited(KEY_NOT_READ, interruptible, hold.outcome);
     if (outcome.state === "settled") return built(outcome.answer);
     // the key's request refused, so nothing happened: this request reserves the key anew and runs. An unknown key is
     // taken by the one repeat that claims it, and the others wait on that one as on any key in flight: it reconciles, or,

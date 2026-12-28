@@ -247,6 +247,8 @@ export const execute = Effect.fnUntraced(function* (
     // failure-policy: a store that cannot give the note up is answered below as `unread`, its cause reported
     const taken = yield* Effect.result(asked(NOTE_NOT_READ, () => note.notes.take(note.key)));
     if (Result.isFailure(taken)) return yield* unread(taken.failure);
+    // for a caller that left meanwhile the commit does not start: its repeat, without a digest, previews again
+    yield* interruptible(Effect.void);
     if (given === undefined && taken.success !== digest) return nothingShown();
   }
   const committed = yield* run(

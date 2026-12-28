@@ -186,7 +186,7 @@ export class StoreFailure extends Data.TaggedError("StoreFailure")<{ readonly ca
  *
  * Each method runs inside the request that needs it: under its span, with the services `R` the host provided to it. A
  * caller that leaves interrupts the wait on `outcome` and nothing else here, so that no row stays `in-flight` for a
- * request that is gone. A defect is no `StoreFailure`: the caller gets `INTERNAL`, `an unexpected defect`.
+ * request that is gone. A defect, or a method that interrupts itself, is answered and reported as a `StoreFailure` is.
  */
 export interface IdempotencyStore<R = never> {
   /**

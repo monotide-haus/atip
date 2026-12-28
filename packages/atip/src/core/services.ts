@@ -40,13 +40,39 @@ export class StoreBroke extends Data.TaggedError("StoreBroke")<{
   readonly message: string;
 }> {}
 
-/** Asks a store; `message` is what a failure of it is answered with. */
+/** What a store said, or `StoreBroke` for a failure or a defect of it, which is answered with `message`. */
+const answered = <A, R>(
+  message: string,
+  answer: Effect.Effect<A, StoreFailure, R>,
+): Effect.Effect<A, StoreBroke, R> =>
+  answer.pipe(
+    Effect.mapError(({ cause }) => new StoreBroke({ cause, message })),
+    // failure-policy: a defect of a store is reported and answered `INTERNAL` as its failure is, and the key is finished
+    Effect.catchDefect((cause) => Effect.fail(new StoreBroke({ cause, message }))),
+  );
+
+/**
+ * Asks a store; `message` is what a failure of it is answered with. No caller interrupts this, so a method that ends
+ * interrupted did it by itself: it broke, and the key is finished all the same.
+ */
 export const asked = <A, R>(
   message: string,
   method: () => Effect.Effect<A, StoreFailure, R>,
 ): Effect.Effect<A, StoreBroke, R> =>
-  Effect.suspend(method).pipe(
-    Effect.mapError(({ cause }) => new StoreBroke({ cause, message })),
-    // failure-policy: a defect of a store is reported and answered `INTERNAL` like any other, and the key is finished
-    Effect.catchDefect((cause) => Effect.fail(new StoreBroke({ cause, message: DEFECT_MESSAGE }))),
+  answered(
+    message,
+    Effect.catchCauseIf(Effect.suspend(method), Cause.hasInterruptsOnly, (cause) =>
+      Effect.die(Cause.squash(cause)),
+    ),
+  );
+
+/** Waits on what a store watches, which the request's caller interrupts when it leaves; `message` as in `asked`. */
+export const awaited = <A, R>(
+  message: string,
+  interruptible: Interruptible,
+  outcome: Effect.Effect<A, StoreFailure, R>,
+): Effect.Effect<A, StoreBroke, R> =>
+  answered(
+    message,
+    hooked(interruptible, () => outcome),
   );

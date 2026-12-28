@@ -39,13 +39,16 @@ export const bodyOf = (
     ),
     { startImmediately: true },
   );
-  const expired = Effect.andThen(cancel, Effect.fail(new BodyExpired()));
   const inTime = <A, E>(reading: Effect.Effect<A, E>): Effect.Effect<A, E | BodyExpired> =>
     Effect.flatMap(Clock.currentTimeNanos, (now) => {
       const left = Duration.subtract(time, Duration.nanos(now - started));
       return Duration.isGreaterThan(left, Duration.zero)
-        ? Effect.timeoutOrElse(reading, { duration: left, orElse: () => expired })
-        : expired;
+        ? Effect.timeoutOrElse(
+            // the time is over, or the caller left
+            Effect.onInterrupt(reading, () => cancel),
+            { duration: left, orElse: () => Effect.fail(new BodyExpired()) },
+          )
+        : Effect.andThen(cancel, Effect.fail(new BodyExpired()));
     });
   return {
     first: inTime(

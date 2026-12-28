@@ -512,6 +512,58 @@ describe("a caller that leaves", () => {
   });
 });
 
+test("a caller that leaves while the note of its plan is taken: the commit does not start", async () => {
+  const kept = memoryPlanStore();
+  const entered = Deferred.makeUnsafe<void>();
+  const gate = Deferred.makeUnsafe<void>();
+  const world = { commits: 0 };
+  const purge = defineTool({
+    name: "taken",
+    version: "1.0.0",
+    level: "L1",
+    surface: "v1",
+    plans: {
+      ...kept,
+      take: (key) =>
+        Deferred.succeed(entered, undefined).pipe(
+          Effect.andThen(Deferred.await(gate)),
+          Effect.andThen(kept.take(key)),
+        ),
+    },
+    operations: [
+      defineOperation(
+        {
+          operation: "purge",
+          summary: "Purge",
+          effect: "destructive",
+          idempotency: "replay-safe",
+          planMemory: {},
+          input: z.object({ commit: reserved.commit, planDigest: reserved.planDigest }),
+          outputs: [report("Purged", { type: "object" })],
+          examples: [{}],
+        },
+        {
+          plan: () => Effect.succeed({ data: {}, effects: [] }),
+          commit: () => Effect.sync(() => ({ commits: ++world.commits })),
+        },
+      ),
+    ],
+  });
+  const ask = (args: JsonObject) =>
+    purge.handle("http", { operation: "purge", arguments: args }, { session: "s" });
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      yield* ask({});
+      const left = yield* Effect.forkChild(ask({ commit: true }));
+      yield* Deferred.await(entered);
+      left.interruptUnsafe();
+      yield* Deferred.succeed(gate, undefined);
+      expect(Exit.isFailure(yield* Fiber.await(left))).toBe(true);
+    }),
+  );
+  expect(world.commits).toBe(0);
+});
+
 test("a hook that interrupts itself is a defect of the hook: the request is answered", async () => {
   const seen: Array<Observation> = [];
   const web = toWebHandler(

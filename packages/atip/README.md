@@ -758,7 +758,7 @@ const settle: IdempotencyStore<Database>["settle"] = (scope, answer) =>
 ```
 
 The caller then gets `INTERNAL` without the text of the store, and the `cause` goes to the `defect` hook (`observe` on
-HTTP). A defect of a store stays one: it goes to the same hook, and the caller is told only `an unexpected defect`. When the key could not be looked up, the message says that the request started nothing. When the
+HTTP). A defect of a store, and a method that interrupts itself, are answered and reported the same way. When the key could not be looked up, the message says that the request started nothing. When the
 answer could not be settled, it says that nobody knows whether the work was applied, since a store may keep its row in the
 transaction of the work; the key is marked unknown. A refusal is answered as it is.
 
@@ -906,7 +906,23 @@ const served = (request: Request) =>
 - **A caller that leaves** interrupts the request (`toWebHandler` does it from the request's `signal`): the hooks, the
   read of the body, a read operation, a `plan`, and the wait on a key another request holds. A write, or a `commit`, that
   was entered runs to its end and finishes its key, so a repeat finds its answer. The run of an operation with a stream
-  output is not interrupted either: it goes on without its reader, and what it still emits is dropped. To cut a write short, bound it in its handler (`Effect.timeout`).
+  output is not interrupted either: it goes on without its reader, and what it still emits is dropped. To cut a write
+  short, bound it in its handler (`Effect.timeout`).
+- **A resource with an end** (a pooled transaction, a layer with a finalizer) that you provide around the handler is
+  released when the `Response` is made. An answer that is no stream is complete by then, and so is a write whose caller
+  left. The run behind a stream is not: it still emits, and goes on when its reader left. For an operation with a stream
+  output, provide what lives as long as the server, such as the pool, and open the resource inside the handler, which
+  then holds it until the run ends:
+
+  ```ts
+  ({ call }) =>
+    Effect.gen(function* () {
+      const pool = yield* Pool;
+      const connection = yield* pool.connect; // released when this scope closes, after the last event
+      for (const row of yield* connection.rows) yield* call.emit(row);
+      return { done: true };
+    }).pipe(Effect.scoped);
+  ```
 
 ## A TypeScript client for a server
 

@@ -52,7 +52,9 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
   authenticate: async (request) => ({ failure: IssuerDown.make({ message: "try again" }) }),
   // after
   authorize: ({ caller }) =>
-    Effect.flatMap(allowed(caller), (yes) => (yes ? Effect.void : Denied.fail({ message: "not yours" }))),
+    Effect.flatMap(Effect.promise(() => allowed(caller)), (yes) =>
+      yes ? Effect.void : Denied.fail({ message: "not yours" }),
+    ),
   authenticate: (request) => IssuerDown.fail({ message: "try again" }),
   ```
 
@@ -73,8 +75,8 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
     }),
   ```
 
-- **`call.emit` and `call.progress` are Effects:** write `yield* call.emit(event)`. `call.progress(…)` without `yield*`
-  compiles and reports nothing, so search for it.
+- **`call.emit` and `call.progress` are Effects:** write `yield* call.emit(event)`. Search for both names: `call.emit(event)`
+  and `call.progress(message)` without `yield*`, and `await call.emit(event)`, compile and drop what they were given.
 - **`tool.handle` and `tool.handleBatch` are Effects,** and the `lines` of a stream are a `Stream`.
 - **A caller that leaves now stops its request:** the hooks, the read of the body, a read operation, a `plan` and the wait on
   a key. `observe` sees status `499`. A write or a `commit` that was entered runs to its end and finishes its key.

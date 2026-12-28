@@ -82,6 +82,30 @@ const post = (
 
 const settled = () => new Promise<void>((resolve) => setImmediate(resolve));
 
+test("a caller that leaves while its body is read: the reader is cancelled and nothing runs", async () => {
+  for (const chunks of [[], ['{"te']]) {
+    const { tool, calls } = build();
+    const handler = toWebHandler(fetchHandler(tool, { base: "/api" }));
+    const { body, cancelled } = stalled(chunks);
+    const client = new AbortController();
+    const left = handler(
+      new Request("https://slow.example/api/v1/record", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body,
+        duplex: "half",
+        signal: client.signal,
+      } as RequestInit),
+    );
+    await settled();
+    client.abort();
+    expect((await left).status).toBe(499);
+    await settled();
+    expect(cancelled()).toBe(true);
+    expect(calls).toEqual([]);
+  }
+});
+
 describe("a body that is not complete in time", () => {
   test("a body that stops after some bytes is 408 with Connection: close, INPUT_INVALID BODY_TIMEOUT, and its reader is cancelled", async () => {
     const { tool, calls } = build();

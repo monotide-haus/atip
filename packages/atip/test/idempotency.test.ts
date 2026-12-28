@@ -188,17 +188,33 @@ describe("a replay-safe operation", () => {
       const reserving = await requested(["reserve"], "run", undefined, died);
       expect(error(reserving.answer)).toMatchObject({
         code: "INTERNAL",
-        message: "an unexpected defect",
+        message: "the idempotency key could not be looked up; this request started nothing",
       });
       expect([reserving.defects, reserving.runs]).toEqual([[query], 0]);
       const settling = await requested(["settle"], "run", undefined, died);
       expect(error(settling.answer)).toMatchObject({
         code: "INTERNAL",
-        message: "an unexpected defect",
+        message:
+          "the outcome could not be recorded under the idempotency key; whether the work was applied is unknown",
         refused: false,
       });
       expect([settling.defects, settling.runs]).toEqual([[query], 1]);
       expect(data((await requested([], "run", settling.store)).answer)).toEqual({ tool: "jobs" });
+    });
+
+    test("a store that interrupts itself broke like one that dies: it is answered and reported, and nobody waits on its key", async () => {
+      for (const [broken, runs, message] of [
+        ["reserve", 0, "this request started nothing"],
+        ["settle", 1, "whether the work was applied is unknown"],
+      ] as const) {
+        const met = await requested([broken], "run", undefined, Effect.interrupt);
+        expect(error(met.answer)).toMatchObject({
+          code: "INTERNAL",
+          message: expect.stringContaining(message),
+        });
+        expect([met.defects.length, met.runs]).toEqual([1, runs]);
+        expect(data((await requested([], "run", met.store)).answer)).toEqual({ tool: "jobs" });
+      }
     });
   });
 
