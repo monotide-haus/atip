@@ -16,7 +16,7 @@ revisions:
   - {rev: "2.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: BriefReview, summary: "3.2: every `401 Unauthorized` is exempt from `Accept-Query`, whatever its reason, as `ATIP-0037` 2.2 says"}
   - {rev: "2.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CoverageReview, summary: "2: how the `Location` of a `201` is read when `get` requires an argument besides `id` and `parent` (issue #243)"}
   - {rev: "2.2", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "2: the `Location` of a `201` identifies the item whether or not the collection declares a `get` (issue #248); candidate"}
-  - {rev: "2.3", date: "2026-12-28", class: minor, author: atip-COL, status: candidate, decision: decisions/D73-timeout-503.md, summary: "3: a `TIMEOUT` of a tool that declares `2.1` is answered `503`, which keeps its body through a gateway; a tool that declares `2.0` keeps `504`; candidate"}
+  - {rev: "2.3", date: "2026-12-28", class: minor, author: atip-COL, reviewer: Read022, status: candidate, decision: decisions/D73-timeout-503.md, summary: "3: a `TIMEOUT` of a tool that declares `2.1` is answered `503`, which keeps its body through a gateway; a tool that declares `2.0` keeps `504`; candidate"}
 ---
 
 # ATIP-0014: HTTP status

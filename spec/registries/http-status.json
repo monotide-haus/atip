@@ -588,9 +588,13 @@
       "spec": "ATIP-0014",
       "anchor": "ATIP-0014 3",
       "state": "active",
-      "stability": "alpha",
+      "stability": "beta",
       "levels": {
         "alpha": {
+          "date": "2026-12-28",
+          "rev": "2.3"
+        },
+        "beta": {
           "date": "2026-12-28",
           "rev": "2.3"
         }

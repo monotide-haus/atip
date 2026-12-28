@@ -117,9 +117,9 @@
 
 ## Minor changes
 
-- 2026-12-28 · ATIP-0014@2.3 · 3: a `TIMEOUT` of a tool that declares `2.1` is answered `503`, which keeps its body through a gateway; a tool that declares `2.0` keeps `504`; candidate (author atip-COL; reviewer ; status candidate; decision decisions/D73-timeout-503.md)
-- 2026-12-28 · ATIP-0051@1.2 · 1.2: a wait that runs out is `503` of a tool that declares `2.1`, `504` of one that declares `2.0` (ATIP-0014 3); candidate (author atip-COL; reviewer ; status candidate; decision decisions/D73-timeout-503.md)
-- 2026-12-28 · ATIP-0052@3.3 · 1.1: a `TIMEOUT` of a tool that declares `2.1` is listed under `503`, whose description also says what `UNAVAILABLE` says where the operation has both (ATIP-0014 3); candidate (author atip-COL; reviewer ; status candidate; decision decisions/D73-timeout-503.md)
+- 2026-12-28 · ATIP-0014@2.3 · 3: a `TIMEOUT` of a tool that declares `2.1` is answered `503`, which keeps its body through a gateway; a tool that declares `2.0` keeps `504`; candidate (author atip-COL; reviewer Read022; status candidate; decision decisions/D73-timeout-503.md)
+- 2026-12-28 · ATIP-0051@1.2 · 1.2: a wait that runs out is `503` of a tool that declares `2.1`, `504` of one that declares `2.0` (ATIP-0014 3); candidate (author atip-COL; reviewer Read022; status candidate; decision decisions/D73-timeout-503.md)
+- 2026-12-28 · ATIP-0052@3.3 · 1.1: a `TIMEOUT` of a tool that declares `2.1` is listed under `503`, whose description also says what `UNAVAILABLE` says where the operation has both (ATIP-0014 3); candidate (author atip-COL; reviewer Read022; status candidate; decision decisions/D73-timeout-503.md)
 - 2026-12-26 · ATIP-0025@1.5 · 2.1: the built-in operations are entries of the tree with nothing left out, so the short MCP answer of ATIP-0022 3.1 may leave out those of `skills` (author atip-COL; reviewer McpShortTreeReview)
 - 2026-12-26 · ATIP-0026@1.2 · 1.1: a `search` answer's entries are those of the tree with nothing left out (ATIP-0022 3.1), on MCP too (author atip-COL; reviewer McpShortTreeReview)
 - 2026-12-25 · ATIP-0023@1.2 · 1.1: the pairing of `commit` and `planDigest`, which the two arguments imply (ATIP-0041 1.3), need not be declared (author atip-COL; reviewer ReplayTextReview)

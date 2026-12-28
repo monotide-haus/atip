@@ -13,7 +13,7 @@ x-level: L2
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how accepted work answers `202` with `Location`, and how a monitor's wait maps to a status, moved from the HTTP binding without a change of rule"}
   - {rev: "1.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
-  - {rev: "1.2", date: "2026-12-28", class: minor, author: atip-COL, status: candidate, decision: decisions/D73-timeout-503.md, summary: "1.2: a wait that runs out is `503` of a tool that declares `2.1`, `504` of one that declares `2.0` (ATIP-0014 3); candidate"}
+  - {rev: "1.2", date: "2026-12-28", class: minor, author: atip-COL, reviewer: Read022, status: candidate, decision: decisions/D73-timeout-503.md, summary: "1.2: a wait that runs out is `503` of a tool that declares `2.1`, `504` of one that declares `2.0` (ATIP-0014 3); candidate"}
 ---
 
 # ATIP-0051: HTTP accepted work
