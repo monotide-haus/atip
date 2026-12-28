@@ -1,8 +1,9 @@
 /**
  * JSON values as the protocol's documents hold them, and the few operations on them every module needs: equality
  * independent of member order, RFC 6901 pointers, and the compact text every binding prints (ATIP-0001 1).
+ *
+ * It imports nothing: the types of `./client` come from here, and what compiles a generated client compiles this file.
  */
-import { JsonPointer, Predicate } from "effect";
 
 /** A JSON value. */
 export type Json =
@@ -19,7 +20,8 @@ export type JsonObject = { readonly [key: string]: Json };
 /** A JSON Schema (draft 2020-12) as a JSON object. */
 export type JsonSchema = JsonObject;
 
-export const isJsonObject = (value: unknown): value is JsonObject => Predicate.isObject(value);
+export const isJsonObject = (value: unknown): value is JsonObject =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** Gives `object` a member of its own: an assignment to `__proto__` would set the object's prototype instead. */
 export const setMember = (object: Record<string, Json>, name: string, value: Json): void => {
@@ -103,7 +105,7 @@ export const compact = (value: unknown): string => JSON.stringify(value);
 
 /** One RFC 6901 reference token, escaped. */
 export const pointerToken = (token: string | number): string =>
-  JsonPointer.escapeToken(String(token));
+  String(token).replaceAll("~", "~0").replaceAll("/", "~1");
 
 /** The RFC 6901 pointer of a path of tokens (`[]` is `""`, the whole document). */
 export const pointer = (...tokens: ReadonlyArray<string | number>): string =>
@@ -111,7 +113,12 @@ export const pointer = (...tokens: ReadonlyArray<string | number>): string =>
 
 /** The tokens of an RFC 6901 pointer, unescaped. */
 export const pointerTokens = (value: string): ReadonlyArray<string> =>
-  value === "" ? [] : value.slice(1).split("/").map(JsonPointer.unescapeToken);
+  value === ""
+    ? []
+    : value
+        .slice(1)
+        .split("/")
+        .map((token) => token.replaceAll("~1", "/").replaceAll("~0", "~"));
 
 /** `object` without the members `keys` names. */
 export const omitKeys = <T extends JsonObject>(

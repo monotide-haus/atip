@@ -4,6 +4,7 @@
  * the argument's name (`must be an integer`), or nothing when it passes. Annotations (`format`, `description`, …)
  * assert nothing.
  */
+import { Number as Numbers } from "effect";
 import { isJsonObject, type Json, type JsonObject, sameJson } from "./json.ts";
 
 const article = (type: string): string =>
@@ -77,7 +78,8 @@ export const violation = (value: Json, schema: JsonObject): Violation | undefine
       return at(`must be more than ${exclusiveMinimum}`);
     if (typeof exclusiveMaximum === "number" && value >= exclusiveMaximum)
       return at(`must be less than ${exclusiveMaximum}`);
-    if (typeof multipleOf === "number" && !Number.isInteger(value / multipleOf))
+    // decimal arithmetic: 0.3 is a multiple of 0.1, though 0.3 / 0.1 is no integer
+    if (typeof multipleOf === "number" && Numbers.remainder(value, multipleOf) !== 0)
       return at(`must be a multiple of ${multipleOf}`);
   }
   if (typeof value === "string") {
