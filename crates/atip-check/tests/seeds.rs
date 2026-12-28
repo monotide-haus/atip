@@ -393,6 +393,54 @@ fn schema_examples_may_differ_across_bindings_in_parity_catalog() {
     );
 }
 
+/// The document of any operation that `schema` answers with may differ between two bindings in what the catalogs may
+/// (ATIP-0025 1.1, 2.1, issue #308): the `cli` of an argument, and over MCP a key the server gives or a digest it does not
+/// show. Any other difference of the document still fails.
+#[test]
+fn the_document_schema_answers_with_may_differ_as_the_catalogs_may() {
+    let failed = |seeds: &[&str], operations: &[&str]| -> Vec<String> {
+        let dir = scratch();
+        let bin = seeded_fake(dir.path(), seeds);
+        let text = std::fs::read_to_string(fixture()).expect("the fixture");
+        let mut listed: Value = serde_json::from_str(&text).expect("the fixture is JSON");
+        let asked: Vec<Value> = operations
+            .iter()
+            .map(|id| json!({"operation": "schema", "arguments": {"operation": id}}))
+            .collect();
+        listed["operations"]["schema"] = json!({"ok": asked});
+        let path = dir.path().join("fixture.json");
+        std::fs::write(&path, listed.to_string()).expect("write the fixture");
+        check_deep_with(dir.path(), &bin, &path, "L1", "cli,mcp")
+            .results()
+            .into_iter()
+            .filter(|(_, _, result)| result == "fail")
+            .map(|(id, _, _)| id)
+            .collect()
+    };
+    let asked = ["items.list", "items.create", "items.purge"];
+    let conforming: [&[&str]; 3] = [&[], &["fillsKeys"], &["remembers", "digestHidden"]];
+    for seeds in conforming {
+        assert_eq!(failed(seeds, &asked), Vec::<String>::new(), "{seeds:?}");
+    }
+    assert_eq!(
+        failed(&["paritySchemaSummaryDiffers"], &["schema"]),
+        vec!["L1.parity-catalog", "L1.parity-answers"]
+    );
+}
+
+/// The commit of an operation that `appends` may leave the plan of the same preview as it was, for a repeat makes the
+/// effect again (ATIP-0008 3.1): a comment posted where no snapshot reaches. `commitNoop` stands for that place.
+#[test]
+fn a_commit_that_appends_out_of_reach_may_answer_the_same_plan() {
+    for binding in ["cli", "http", "mcp"] {
+        let dir = scratch();
+        let bin = seeded_fake(dir.path(), &["purgeAppends", "commitNoop"]);
+        let output = check_deep_on(dir.path(), &bin, "L2", binding);
+        let commit = output.check("L2.destructive-commit");
+        assert_eq!(commit["result"], "pass", "{binding}: {commit}");
+    }
+}
+
 /// Over MCP the tree may leave out the entries of collections' operations, all of them (ATIP-0022 3.1). The conforming
 /// fake does, and one that answers the whole tree passes too; every other leaving out is found. A root operation the
 /// tree lacks is found where `tools/list` and the `expected` of a refusal name it.

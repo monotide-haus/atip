@@ -727,7 +727,12 @@ fn table() -> Table {
         )
         .op("items.check", check_op())
         .op("items.purge", {
-            let purge = Op::destructive(Idempotency::ReplaySafe)
+            // seeded `purgeAppends`: the class of an operation whose repeat makes its effect again (ATIP-0008 3.1)
+            let purge = Op::destructive(if seeded("purgeAppends") {
+                Idempotency::Appends
+            } else {
+                Idempotency::ReplaySafe
+            })
                 .on(On::Collection)
                 .report("Preview")
                 .schema("Preview", atip::plan::preview_schema());

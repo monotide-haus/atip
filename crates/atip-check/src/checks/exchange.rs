@@ -620,7 +620,8 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
                 );
             } else if beyond_notes(&committed.changes, notes.as_deref()).is_empty() {
                 // The effects may live where no snapshot reaches (a server's memory, a database): the plan the same
-                // preview answers after the commit is then the evidence that the commit did something.
+                // preview answers after the commit is then the evidence that the commit did something. A repeat of an
+                // `appends` operation makes its effect again (ATIP-0008 3.1), so there the same plan is no such evidence.
                 let again = ctx.send_after(
                     &preview,
                     &Request::new(op.clone(), preview.arguments.clone()),
@@ -632,8 +633,16 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
                         after["planDigest"] != data["planDigest"]
                     }
                 });
+                let appends = ctx
+                    .op(&op)
+                    .is_some_and(|document| document["idempotency"] == "appends");
                 if !replanned {
-                    if unnamed && again.data().is_some() {
+                    if appends && again.data().is_some() {
+                        ctx.note(
+                            IDS[3],
+                            format!("{op} appends: the same plan after its commit is right, and the commit is taken at its word"),
+                        );
+                    } else if unnamed && again.data().is_some() {
                         // nothing the run sees tells a commit that did nothing from one that changed the digest alone
                         ctx.note(
                             IDS[3],
