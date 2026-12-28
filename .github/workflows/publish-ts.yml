@@ -9,8 +9,10 @@ run-name: "publish @monotide/atip ${{ inputs.version || github.ref_name }}"
 # version=X.Y.Z`); `version` must equal packages/atip/package.json's at that ref.
 #
 # Before publishing, the job runs what CI's `typescript` job runs (frozen lockfile, typecheck, tests, build, smoke), so
-# a tag on a commit that does not pass publishes nothing. A version with a hyphen (`0.2.0-rc.1`) is published under the
-# dist-tag `next`, never `latest`. Re-runnable: a version already on npm is skipped, never published again.
+# a tag on a commit that does not pass publishes nothing. What is published is the tarball .github/scripts/pack-ts.sh
+# packs, never the folder: the manifest takes its ranges from the root catalog. A version with a hyphen (`0.2.0-rc.1`) is
+# published under the dist-tag `next`, never `latest`. Re-runnable: a version already on npm is skipped, never published
+# again.
 
 on:
   push:
@@ -98,6 +100,9 @@ jobs:
           bun run build
           bun run smoke
 
+      - name: Pack (bun pm pack, no catalog or workspace range left)
+        run: ../../.github/scripts/pack-ts.sh "$RUNNER_TEMP/atip.tgz"
+
       # Fails closed: only npm's E404 (never published) counts as absent; any other failure of `npm view` stops the
       # release rather than being read as "not published".
       - name: Publish (skipped when the version is on npm)
@@ -120,7 +125,7 @@ jobs:
             exit 1
           fi
           if [[ "$VERSION" == *-* ]]; then
-            npm publish --provenance --access public --tag next
+            npm publish "$RUNNER_TEMP/atip.tgz" --provenance --access public --tag next
           else
-            npm publish --provenance --access public
+            npm publish "$RUNNER_TEMP/atip.tgz" --provenance --access public
           fi

@@ -293,8 +293,9 @@ A release is a version bump on main and a tag. Each tag must name its package's 
 | `vX.Y` | nothing: it marks the text of the closed minor `X.Y` (ATIP-0004 5.2) | |
 
 A checker release that needs a new `atip` waits for it on crates.io, so push the crate tag first or together. The
-TypeScript workflow checks, tests, builds and runs `npm publish --provenance --access public`; a version with a hyphen
-goes to the dist-tag `next`. The workflows are in `.github/workflows/`.
+TypeScript workflow checks, tests and builds, packs with `bun pm pack` (which writes the root catalog's ranges into the
+manifest) and runs `npm publish <tarball> --provenance --access public`; a version with a hyphen goes to the dist-tag
+`next`. The workflows are in `.github/workflows/`.
 
 ## The checker's own claim
 
