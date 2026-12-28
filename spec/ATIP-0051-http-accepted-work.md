@@ -13,6 +13,7 @@ x-level: L2
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how accepted work answers `202` with `Location`, and how a monitor's wait maps to a status, moved from the HTTP binding without a change of rule"}
   - {rev: "1.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
+  - {rev: "1.2", date: "2026-12-28", class: minor, author: atip-COL, status: candidate, decision: decisions/D73-timeout-503.md, summary: "1.2: a wait that runs out is `503` of a tool that declares `2.1`, `504` of one that declares `2.0` (ATIP-0014 3); candidate"}
 ---
 
 # ATIP-0051: HTTP accepted work
@@ -41,5 +42,5 @@ updatedAt}`, and `meta.next[0]` pointing to the monitor operation with `"wait": 
 | With `"wait": true` (and optional `"timeout": "<DURATION>"`), work reaches `"done"` | `QUERY` | `200 OK` | `true` | `meta.work.state: "done"`, `data` is the work's report |
 | With `"wait": true`, work reaches `"failed"` | `QUERY` | `422 Unprocessable Content` when the tool's `<SUBJECT>_FAILED` code has `verdict: true`, else `500 Internal Server Error` | `false` | Problem body carrying the tool's `<SUBJECT>_FAILED` code (`refused: false`), `meta.work.state: "failed"` |
 | With `"wait": true`, work reaches `"cancelled"` | `QUERY` | `500 Internal Server Error` | `false` | Problem body carrying the tool's `<SUBJECT>_INCOMPLETE` (or non-verdict `<SUBJECT>_FAILED`) code (`refused: false`), `meta.work.state: "cancelled"` |
-| With `"wait": true`, wait times out while still `"working"` | `QUERY` | `504 Gateway Timeout` | `false` | Problem body carrying the tool's `<SUBJECT>_TIMEOUT` code (`refused: false`, `retryable: true`), `meta.work.state: "working"`, `meta.next[0]` repeats the wait step |
+| With `"wait": true`, wait times out while still `"working"` | `QUERY` | `503 Service Unavailable`, or `504 Gateway Timeout` from a tool that declares `2.0` (ATIP-0014 3) | `false` | Problem body carrying the tool's `<SUBJECT>_TIMEOUT` code (`refused: false`, `retryable: true`), `meta.work.state: "working"`, `meta.next[0]` repeats the wait step |
 | Unknown work identifier (with or without `"wait"`) | `GET` or `QUERY` | `404 Not Found` | `false` | Problem body carrying the tool's `<SUBJECT>_NOT_FOUND` code (`refused: true`) |

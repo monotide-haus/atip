@@ -35,7 +35,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"MEMBER_NOT_FOUND\",\"reason\":\"NEVER_EXISTED\",\"message\":\"no member has id 41\",\"field\":\"/id\",\"hint\":{\"text\":\"list the members of the team\",\"operation\":\"members.list\",\"arguments\":{},\"missing\":[\"team\"]},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"MEMBER_NOT_FOUND\",\"reason\":\"NEVER_EXISTED\",\"message\":\"no member has id 41\",\"field\":\"/id\",\"hint\":{\"text\":\"list the members of the team\",\"operation\":\"members.list\",\"arguments\":{},\"missing\":[\"team\"]},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -59,7 +59,7 @@
             "meta": {
               "operation": "members.get",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"

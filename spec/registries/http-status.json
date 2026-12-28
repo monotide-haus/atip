@@ -584,6 +584,26 @@
       }
     },
     {
+      "key": "timeout-503",
+      "spec": "ATIP-0014",
+      "anchor": "ATIP-0014 3",
+      "state": "active",
+      "stability": "alpha",
+      "levels": {
+        "alpha": {
+          "date": "2026-12-28",
+          "rev": "2.3"
+        }
+      },
+      "data": {
+        "outcome": "`TIMEOUT` (monitor with `wait: true` whose wait timed out, ATIP-0051 1.2), from a tool that declares `2.1`",
+        "refused": false,
+        "status": 503,
+        "phrase": "Service Unavailable",
+        "headers": "`Content-Type: application/problem+json`, `Cache-Control: no-store`; `Retry-After: <error.retryAfter>` when `error.retryAfter` is present"
+      }
+    },
+    {
       "key": "timeout",
       "spec": "ATIP-0014",
       "anchor": "ATIP-0014 3",
@@ -600,7 +620,7 @@
         }
       },
       "data": {
-        "outcome": "`TIMEOUT` (monitor with `wait: true` whose wait timed out, ATIP-0051 1.2)",
+        "outcome": "`TIMEOUT`, from a tool that declares `2.0`",
         "refused": false,
         "status": 504,
         "phrase": "Gateway Timeout",

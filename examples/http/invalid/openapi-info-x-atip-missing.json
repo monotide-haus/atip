@@ -827,7 +827,7 @@
                       }
                     }
                   },
-                  "504": {
+                  "503": {
                     "description": "The wait ran out of time",
                     "content": {
                       "application/problem+json": {
@@ -1016,7 +1016,7 @@
                       }
                     }
                   },
-                  "504": {
+                  "503": {
                     "description": "The wait ran out of time",
                     "content": {
                       "application/problem+json": {

@@ -16,7 +16,7 @@ const SEEDS: [(&str, &str); 89] = [
     ("extraMember", "L0.envelope"),
     ("nullHint", "L0.no-null"),
     ("indented", "L0.compact"),
-    ("contractVersion21", "L0.contract"),
+    ("contractVersion20", "L0.contract"),
     ("refusalExit1", "L0.outcome"),
     ("inputRetryable", "L0.error-class"),
     ("refusalEchoes", "L0.no-echo"),
@@ -110,9 +110,10 @@ const SEEDS: [(&str, &str); 89] = [
 const WITHOUT_TREE: [(&str, &str); 1] = [("helpNamesSchema", "L0.help-schema")];
 
 /// Each seed of the fake tool's HTTP binding and the one check it fails.
-const HTTP_SEEDS: [(&str, &str); 22] = [
+const HTTP_SEEDS: [(&str, &str); 23] = [
     ("httpRefusalOk", "L0.outcome"),
     ("httpStaleStatus400", "L0.http-status"),
+    ("httpTimeout504", "L0.http-status"),
     ("httpTextContentType", "L0.http-content-type"),
     ("httpNoAllow", "L0.http-method"),
     ("httpOptionsNoLink", "L1.http-method"),
@@ -533,6 +534,31 @@ fn a_fake_tool_that_remembers_plans_passes_and_each_flaw_of_its_memory_is_found(
         wanted.sort_unstable();
         assert_eq!(found, wanted, "{flaw}:\n{why}");
     }
+}
+
+/// A `TIMEOUT` is `503` of a tool that declares `2.1` and `504` of one that declares `2.0` (ATIP-0014 Table T3): a 2.0
+/// tool that keeps `504` passes, and a 2.1 tool that still answers it is told once what to do, however many waits ran
+/// out of time.
+#[test]
+fn a_timeout_answered_504_passes_at_2_0_and_is_said_once_at_2_1() {
+    let run = |seed: &str| {
+        let dir = scratch();
+        let bin = seeded_fake(dir.path(), &[seed]);
+        check_deep_on(dir.path(), &bin, "L2", "http")
+    };
+    let old = run("httpDeclares20");
+    for id in ["L0.http-status", "L0.contract", "L1.http-openapi"] {
+        assert_eq!(old.check(id)["result"], "pass", "{}", old.check(id));
+    }
+    let late = run("httpTimeout504").check("L0.http-status");
+    let findings = late["findings"].as_array().expect("findings");
+    assert_eq!(findings.len(), 1, "{late}");
+    assert!(
+        findings[0]["message"]
+            .as_str()
+            .is_some_and(|message| message.ends_with(atip::check::TIMEOUT_504_FIX)),
+        "{late}"
+    );
 }
 
 /// A tool may declare `2.1` with no operation that remembers a plan, for the keys its MCP server gives (ATIP-0043 1

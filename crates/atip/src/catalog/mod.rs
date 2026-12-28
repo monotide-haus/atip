@@ -28,6 +28,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
 
+use crate::condition::{Condition, condition_of};
 use crate::id;
 use crate::schema::{CONTRACT_VERSION, MINORS};
 
@@ -233,20 +234,29 @@ impl Catalog {
     }
 
     /// The contract minor the tool of this catalog declares (ATIP-0004 2.4): `2.1` where an operation remembers the plan
-    /// it showed (`planMemory`, ATIP-0041 1.6) or the MCP server gives idempotency keys
-    /// ([`Catalog::mcp_fills_keys`]), else [`CONTRACT_VERSION`]. A tool writes it into each
-    /// [`Meta::contract_version`](crate::Meta).
+    /// it showed (`planMemory`, ATIP-0041 1.6), the registry holds a `TIMEOUT` code, which is answered `503`
+    /// (ATIP-0014 3), or the MCP server gives idempotency keys ([`Catalog::mcp_fills_keys`]), else
+    /// [`CONTRACT_VERSION`]. A tool writes it into each [`Meta::contract_version`](crate::Meta).
     pub fn contract_version(&self) -> &'static str {
         if self.mcp_fills_keys
+            || self.remembers_plans()
             || self
-                .operations
-                .values()
-                .any(|operation| operation["planMemory"].is_object())
+                .errors
+                .iter()
+                .any(|row| row["code"].as_str().and_then(condition_of) == Some(Condition::Timeout))
         {
             MINORS[1]
         } else {
             CONTRACT_VERSION
         }
+    }
+
+    /// Whether an operation remembers the plan it showed (`planMemory`, ATIP-0041 1.6), which only a tool of the minor
+    /// `2.1` may declare.
+    pub fn remembers_plans(&self) -> bool {
+        self.operations
+            .values()
+            .any(|operation| operation["planMemory"].is_object())
     }
 
     /// The `meta.schemaVersion` of an answer of `operation` (ATIP-0001 1.7): the contract minor for `schema`, else the

@@ -1,1 +1,1 @@
-{"ok":true,"data":{"deployments":[{"id":"d-7f3a","environment":"production","state":"succeeded"}]},"meta":{"operation":"deploys.history","contract":"atip/2","contractVersion":"2.0","schemaVersion":"1.0","tool":"acme","toolVersion":"1.0.0"}}
+{"ok":true,"data":{"deployments":[{"id":"d-7f3a","environment":"production","state":"succeeded"}]},"meta":{"operation":"deploys.history","contract":"atip/2","contractVersion":"2.1","schemaVersion":"1.0","tool":"acme","toolVersion":"1.0.0"}}

@@ -16,6 +16,7 @@ revisions:
   - {rev: "3.0", date: "2026-12-06", class: major, author: atip-COL, reviewer: Pr86Review, summary: "1.1 item 5: the derived document marks its selector unions so that a generated client reads a selector value a later minor adds: a oneOf whose arms are selected by a string member carries a discriminator with a default arm (Unknown, which allows only a selector no arm names, so the arms stay exclusive); enums stay closed and typed and a note names the generator options that keep unknown enum values open; the StreamItem arms are titled; the served document of an existing tool no longer equals the derivation (L1.http-openapi), so a major"}
   - {rev: "3.1", date: "2026-12-10", class: minor, author: atip-COL, reviewer: ReplayedDocsReview, summary: "1.2: a replayed credential answers `401` on the discovery routes too (ATIP-0038 Table T10 step 1)"}
   - {rev: "3.2", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
+  - {rev: "3.3", date: "2026-12-28", class: minor, author: atip-COL, status: candidate, decision: decisions/D73-timeout-503.md, summary: "1.1: a `TIMEOUT` of a tool that declares `2.1` is listed under `503`, whose description also says what `UNAVAILABLE` says where the operation has both (ATIP-0014 3); candidate"}
 ---
 
 # ATIP-0052: Derived OpenAPI document
@@ -91,8 +92,9 @@ contract's schemas it carries, item 5) of the schemas of the contract version th
      (`AUTHENTICATION_REQUIRED`), `404` (`OPERATION_NOT_FOUND`), `410` (when the operation has an `EXPIRED` code and item
      `id`), `413` (`INPUT_TOO_LARGE`), `415` (on `query`, `post` and `patch` methods), `422` (`INPUT_INVALID`, and any
      `FAILED` code with `verdict: true` or `UNVERIFIABLE`), `429` (when the operation has a `LIMITED` code), `500`
-     (`INTERNAL`, `CORRUPT`, non-verdict `FAILED`, `INCOMPLETE`), `501` (`UNSUPPORTED`), `503` (`UNAVAILABLE`), and `504`
-     (`TIMEOUT`); each has the fixed `description` of Table T12 and
+     (`INTERNAL`, `CORRUPT`, non-verdict `FAILED`, `INCOMPLETE`), `501` (`UNSUPPORTED`), `503` (`UNAVAILABLE`, and
+     `TIMEOUT` of a tool that declares `2.1`), and `504` (`TIMEOUT` of a tool that declares `2.0`); each
+     has the fixed `description` of Table T12 and
      `"content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/FailureProblem"}}}`.
 4. **Status descriptions (Table T12).** The `description` of every response is fixed by its status:
 
@@ -113,7 +115,7 @@ contract's schemas it carries, item 5) of the schemas of the contract version th
    | `429` | `Refused: rate or quota limit exceeded; repeat after Retry-After` |
    | `500` | `The operation failed, or the tool did` |
    | `501` | `Refused: not supported here` |
-   | `503` | `Refused: unavailable now; repeat later` |
+   | `503` | `Refused: unavailable now; repeat later` (`UNAVAILABLE`); `The wait ran out of time` (`TIMEOUT`); `Refused: unavailable now; repeat later. The wait ran out of time` (both) |
    | `504` | `The wait ran out of time` |
 
 5. **Components (`components.schemas`)**: holds `FailureProblem`

@@ -37,7 +37,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"INTERNAL\",\"message\":\"an unexpected defect\",\"refused\":false,\"retryable\":false},\"meta\":{\"operation\":\"deploys.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"INTERNAL\",\"message\":\"an unexpected defect\",\"refused\":false,\"retryable\":false},\"meta\":{\"operation\":\"deploys.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -51,7 +51,7 @@
             "meta": {
               "operation": "deploys.create",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -94,7 +94,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"RECONCILIATION_REQUIRED\",\"message\":\"the outcome of the first request with this key is unknown, so the key stays reserved; nothing was started again\",\"field\":\"/idempotencyKey\",\"hint\":{\"text\":\"see whether the deployment was recorded\",\"operation\":\"deploys.history\",\"arguments\":{\"group\":\"production\"}},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"deploys.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"next\":[{\"operation\":\"deploys.history\",\"arguments\":{\"group\":\"production\"},\"reason\":\"see whether the deployment was recorded\"}]}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"RECONCILIATION_REQUIRED\",\"message\":\"the outcome of the first request with this key is unknown, so the key stays reserved; nothing was started again\",\"field\":\"/idempotencyKey\",\"hint\":{\"text\":\"see whether the deployment was recorded\",\"operation\":\"deploys.history\",\"arguments\":{\"group\":\"production\"}},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"deploys.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"next\":[{\"operation\":\"deploys.history\",\"arguments\":{\"group\":\"production\"},\"reason\":\"see whether the deployment was recorded\"}]}}"
             }
           ],
           "structuredContent": {
@@ -116,7 +116,7 @@
             "meta": {
               "operation": "deploys.create",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0",
@@ -171,7 +171,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":true,\"data\":{\"deployments\":[{\"id\":\"d-7f3a\",\"environment\":\"production\",\"state\":\"succeeded\"}]},\"meta\":{\"operation\":\"deploys.history\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":true,\"data\":{\"deployments\":[{\"id\":\"d-7f3a\",\"environment\":\"production\",\"state\":\"succeeded\"}]},\"meta\":{\"operation\":\"deploys.history\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -188,7 +188,7 @@
             "meta": {
               "operation": "deploys.history",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"

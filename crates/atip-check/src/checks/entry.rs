@@ -135,6 +135,7 @@ fn context<'a>(
         answers: Vec::new(),
         schema_answers: Vec::new(),
         completed_tree: false,
+        told_timeout_504: false,
         verdicts: BTreeMap::new(),
         tool: String::new(),
         executable: bin

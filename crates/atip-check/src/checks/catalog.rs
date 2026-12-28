@@ -532,7 +532,7 @@ fn catalog(ctx: &mut Ctx<'_>) {
     let Some(catalog) = &ctx.catalog else {
         return;
     };
-    let later = catalog.contract_version() != atip::CONTRACT_VERSION;
+    let later = catalog.remembers_plans();
     for problem in atip::check::catalog_problems(catalog) {
         ctx.fail(ID, Detail::new("catalog", problem));
     }

@@ -16,6 +16,7 @@ revisions:
   - {rev: "2.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: BriefReview, summary: "3.2: every `401 Unauthorized` is exempt from `Accept-Query`, whatever its reason, as `ATIP-0037` 2.2 says"}
   - {rev: "2.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CoverageReview, summary: "2: how the `Location` of a `201` is read when `get` requires an argument besides `id` and `parent` (issue #243)"}
   - {rev: "2.2", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "2: the `Location` of a `201` identifies the item whether or not the collection declares a `get` (issue #248); candidate"}
+  - {rev: "2.3", date: "2026-12-28", class: minor, author: atip-COL, status: candidate, decision: decisions/D73-timeout-503.md, summary: "3: a `TIMEOUT` of a tool that declares `2.1` is answered `503`, which keeps its body through a gateway; a tool that declares `2.0` keeps `504`; candidate"}
 ---
 
 # ATIP-0014: HTTP status
@@ -86,10 +87,16 @@ its registered `verdict` (ATIP-0002 2, 4, 5), and is never chosen ad hoc at a ca
 | `FAILED` (without `verdict: true`), `INCOMPLETE`, `INTERNAL` | `false` | `500 Internal Server Error` | `Content-Type: application/problem+json`, `Cache-Control: no-store` |
 | `UNSUPPORTED` | `true` | `501 Not Implemented` | `Content-Type: application/problem+json`, `Cache-Control: no-store` |
 | `UNAVAILABLE` (temporary overload, maintenance, held lock, unreachable backend) | `true` | `503 Service Unavailable` | `Content-Type: application/problem+json`, `Cache-Control: no-store`; `Retry-After: <error.retryAfter>` when `error.retryAfter` is present |
-| `TIMEOUT` (monitor with `wait: true` whose wait timed out, ATIP-0051 1.2) | `false` | `504 Gateway Timeout` | `Content-Type: application/problem+json`, `Cache-Control: no-store`; `Retry-After: <error.retryAfter>` when `error.retryAfter` is present |
+| `TIMEOUT` (monitor with `wait: true` whose wait timed out, ATIP-0051 1.2), from a tool that declares `2.1` | `false` | `503 Service Unavailable` | `Content-Type: application/problem+json`, `Cache-Control: no-store`; `Retry-After: <error.retryAfter>` when `error.retryAfter` is present |
+| `TIMEOUT`, from a tool that declares `2.0` | `false` | `504 Gateway Timeout` | `Content-Type: application/problem+json`, `Cache-Control: no-store`; `Retry-After: <error.retryAfter>` when `error.retryAfter` is present |
 
 3.2. Every response from a route that accepts `QUERY`, except a `401 Unauthorized` response, `AUTHENTICATION_REQUIRED`
 with any reason (ATIP-0038 1 steps 1, 3 and 5), also includes `Accept-Query: application/json` (ATIP-0037 2.2).
+
+3.3. A tool that registers a `TIMEOUT` code SHOULD declare `2.1` (ATIP-0004 2.4). A gateway or CDN in front of a
+server can replace the body of a `504` with a page of its own, as Cloudflare documents for a `502` or `504` of an
+origin, and the caller then reads neither `error.code` and `error.retryable` nor `meta.next`. A `503` passes with its
+body. It is not `408`, which some clients send again by themselves.
 
 ## 4. Status and header semantics notes
 
@@ -100,8 +107,8 @@ with any reason (ATIP-0038 1 steps 1, 3 and 5), also includes `Accept-Query: app
    returns `422 Unprocessable Content` (RFC 9110 §15.5.21, RFC 10008 §2.1).
 2. **`error.refused` is authoritative over 4xx vs. 5xx.** Because `FAILED` with `verdict: true` and `UNVERIFIABLE` map
    to `422` (`error.refused: false`), while `UNSUPPORTED` (`501`), `CORRUPT` (`500`) and `UNAVAILABLE` (`503`) map to
-   5xx (`error.refused: true`), a caller MUST inspect `error.refused` in the envelope, never the 4xx/5xx class alone, to
-   know whether the operation refused before starting.
+   5xx (`error.refused: true`), and `TIMEOUT` to `503` (`error.refused: false`), a caller MUST inspect `error.refused`
+   in the envelope, never the 4xx/5xx class alone, to know whether the operation refused before starting.
 3. **`Retry-After` and rate-limit headers.** On a `429`, `503` or `504` response, the server MUST emit
    `Retry-After: <error.retryAfter>` in the integer `delay-seconds` form (RFC 9110 §10.2.3) exactly when
    `error.retryAfter` (ATIP-0002 1.1) is present, with the same value. A deployment MAY also emit `RateLimit` and

@@ -111,7 +111,9 @@ export const defineTool = (options: ToolOptions): Tool => {
     catalog,
     registry,
     ...(options.idempotency === undefined ? {} : { idempotency: options.idempotency }),
-    ...(catalog.contractVersion === "2.0" ? {} : { plans: options.plans ?? memoryPlanStore() }),
+    ...([...catalog.operations.values()].some(({ document }) => document.planMemory !== undefined)
+      ? { plans: options.plans ?? memoryPlanStore() }
+      : {}),
     ...(options.authorize === undefined
       ? {}
       : {

@@ -21,7 +21,7 @@ The working list of each wire contract's open minor, generated from the headers 
 | `ATIP-0011` | 1.1 | candidate | CLI exit status |
 | `ATIP-0012` | 2.2 | candidate | MCP revision |
 | `ATIP-0013` | 2.1 | candidate | MCP result |
-| `ATIP-0014` | 2.2 | candidate | HTTP status |
+| `ATIP-0014` | 2.3 | candidate | HTTP status |
 | `ATIP-0015` | 2.2 | candidate | HTTP problem details |
 | `ATIP-0016` | 1.1 | candidate | HTTP caching |
 | `ATIP-0017` | 1.3 | candidate | HTTP authentication |
@@ -58,8 +58,8 @@ The working list of each wire contract's open minor, generated from the headers 
 | `ATIP-0048` | 1.1 | candidate | CLI streams |
 | `ATIP-0049` | 1.1 | candidate | HTTP Idempotency-Key header |
 | `ATIP-0050` | 2.1 | candidate | HTTP streams |
-| `ATIP-0051` | 1.1 | candidate | HTTP accepted work |
-| `ATIP-0052` | 3.2 | candidate | Derived OpenAPI document |
+| `ATIP-0051` | 1.2 | candidate | HTTP accepted work |
+| `ATIP-0052` | 3.3 | candidate | Derived OpenAPI document |
 | `ATIP-0053` | 1.1 | candidate | MCP Skills extension |
 | `ATIP-0054` | 1.1 | candidate | MCP progress notifications |
 | `ATIP-0055` | 1.1 | candidate | MCP Tasks extension |

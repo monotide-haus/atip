@@ -264,6 +264,10 @@ fn seeded_response(response: &mut Response, value: &Value) {
     if seeded("httpStaleStatus400") && code == "PLAN_STALE" {
         status = 400;
     }
+    // `httpTimeout504`: a package from before 2.1 answered `503`; `httpDeclares20`: a tool of 2.0, which keeps `504`
+    if (seeded("httpTimeout504") || seeded("httpDeclares20")) && code == "JOB_TIMEOUT" {
+        status = 504;
+    }
     if seeded("httpAccepted200") && status == 202 {
         status = 200;
     }
@@ -307,6 +311,19 @@ fn process(received: &Received, reader: &mut BufReader<TcpStream>) -> Response {
         },
     };
     let mut response = respond(&server, received, reader);
+    // `httpDeclares20`: every answer, and the OpenAPI document, of a tool that declares 2.0
+    if seeded("httpDeclares20") {
+        let path = received.target.split('?').next().unwrap_or_default();
+        if path.ends_with("/openapi.json") && response.status == 200 && !response.body.is_empty() {
+            response.body = atip::line(&catalog.openapi_for(atip::CONTRACT_VERSION));
+        }
+        for member in ["contractVersion", "schemaVersion"] {
+            response.body = response.body.replace(
+                &format!("\"{member}\":\"2.1\""),
+                &format!("\"{member}\":\"2.0\""),
+            );
+        }
+    }
     if seeded("httpNoChallenge") {
         response
             .headers

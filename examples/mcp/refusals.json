@@ -36,7 +36,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"MEMBER_NOT_FOUND\",\"reason\":\"NEVER_EXISTED\",\"message\":\"no member has id 41\",\"field\":\"/id\",\"hint\":{\"text\":\"list the members of the team\",\"operation\":\"members.list\",\"arguments\":{},\"missing\":[\"team\"]},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"MEMBER_NOT_FOUND\",\"reason\":\"NEVER_EXISTED\",\"message\":\"no member has id 41\",\"field\":\"/id\",\"hint\":{\"text\":\"list the members of the team\",\"operation\":\"members.list\",\"arguments\":{},\"missing\":[\"team\"]},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -60,7 +60,7 @@
             "meta": {
               "operation": "members.get",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -102,7 +102,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"INVALID_VALUE\",\"message\":\"id is the verb of an action on members and names no item\",\"field\":\"/id\",\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"INVALID_VALUE\",\"message\":\"id is the verb of an action on members and names no item\",\"field\":\"/id\",\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -118,7 +118,7 @@
             "meta": {
               "operation": "members.get",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -160,7 +160,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"INVALID_VALUE\",\"message\":\"id is a dot-segment and names no item\",\"field\":\"/id\",\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"INVALID_VALUE\",\"message\":\"id is a dot-segment and names no item\",\"field\":\"/id\",\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -176,7 +176,7 @@
             "meta": {
               "operation": "members.get",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -218,7 +218,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"INVALID_VALUE\",\"message\":\"id must match ^[A-Za-z0-9._~:@-]+$\",\"field\":\"/id\",\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"INVALID_VALUE\",\"message\":\"id must match ^[A-Za-z0-9._~:@-]+$\",\"field\":\"/id\",\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -234,7 +234,7 @@
             "meta": {
               "operation": "members.get",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -277,7 +277,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"UNKNOWN_ARGUMENT\",\"message\":\"an argument the operation does not declare\",\"field\":\"/bogus\",\"expected\":[\"team\",\"limit\",\"cursor\",\"all\",\"where\",\"sort\",\"include\",\"fields\"],\"hint\":{\"text\":\"the schema operation lists the arguments\",\"operation\":\"schema\",\"arguments\":{\"operation\":\"members.list\"}},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"UNKNOWN_ARGUMENT\",\"message\":\"an argument the operation does not declare\",\"field\":\"/bogus\",\"expected\":[\"team\",\"limit\",\"cursor\",\"all\",\"where\",\"sort\",\"include\",\"fields\"],\"hint\":{\"text\":\"the schema operation lists the arguments\",\"operation\":\"schema\",\"arguments\":{\"operation\":\"members.list\"}},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -310,7 +310,7 @@
             "meta": {
               "operation": "members.list",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -350,7 +350,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"MISSING_ARGUMENT\",\"message\":\"team is required\",\"field\":\"/team\",\"expected\":[\"team\",\"limit\",\"cursor\",\"all\",\"where\",\"sort\",\"include\",\"fields\"],\"hint\":{\"text\":\"give the team\"},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"MISSING_ARGUMENT\",\"message\":\"team is required\",\"field\":\"/team\",\"expected\":[\"team\",\"limit\",\"cursor\",\"all\",\"where\",\"sort\",\"include\",\"fields\"],\"hint\":{\"text\":\"give the team\"},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -379,7 +379,7 @@
             "meta": {
               "operation": "members.list",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -421,7 +421,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"MISSING_ARGUMENT\",\"message\":\"the request has 2 problems\",\"field\":\"/team\",\"expected\":[\"team\",\"limit\",\"cursor\",\"all\",\"where\",\"sort\",\"include\",\"fields\"],\"details\":[{\"code\":\"INPUT_INVALID\",\"reason\":\"MISSING_ARGUMENT\",\"message\":\"team is required\",\"field\":\"/team\",\"expected\":[\"team\",\"limit\",\"cursor\",\"all\",\"where\",\"sort\",\"include\",\"fields\"]},{\"code\":\"INPUT_INVALID\",\"reason\":\"UNKNOWN_ARGUMENT\",\"message\":\"an argument the operation does not declare\",\"field\":\"/bogus\",\"expected\":[\"team\",\"limit\",\"cursor\",\"all\",\"where\",\"sort\",\"include\",\"fields\"]}],\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"MISSING_ARGUMENT\",\"message\":\"the request has 2 problems\",\"field\":\"/team\",\"expected\":[\"team\",\"limit\",\"cursor\",\"all\",\"where\",\"sort\",\"include\",\"fields\"],\"details\":[{\"code\":\"INPUT_INVALID\",\"reason\":\"MISSING_ARGUMENT\",\"message\":\"team is required\",\"field\":\"/team\",\"expected\":[\"team\",\"limit\",\"cursor\",\"all\",\"where\",\"sort\",\"include\",\"fields\"]},{\"code\":\"INPUT_INVALID\",\"reason\":\"UNKNOWN_ARGUMENT\",\"message\":\"an argument the operation does not declare\",\"field\":\"/bogus\",\"expected\":[\"team\",\"limit\",\"cursor\",\"all\",\"where\",\"sort\",\"include\",\"fields\"]}],\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -481,7 +481,7 @@
             "meta": {
               "operation": "members.list",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -524,7 +524,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"CURSOR_INVALID\",\"reason\":\"ARGUMENTS_CHANGED\",\"message\":\"the cursor was printed for another team\",\"field\":\"/cursor\",\"hint\":{\"text\":\"start again from the first page\",\"operation\":\"members.list\",\"arguments\":{\"team\":\"ops\"}},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"next\":[{\"operation\":\"members.list\",\"arguments\":{\"team\":\"ops\"},\"reason\":\"the first page\"}]}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"CURSOR_INVALID\",\"reason\":\"ARGUMENTS_CHANGED\",\"message\":\"the cursor was printed for another team\",\"field\":\"/cursor\",\"hint\":{\"text\":\"start again from the first page\",\"operation\":\"members.list\",\"arguments\":{\"team\":\"ops\"}},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"next\":[{\"operation\":\"members.list\",\"arguments\":{\"team\":\"ops\"},\"reason\":\"the first page\"}]}}"
             }
           ],
           "structuredContent": {
@@ -547,7 +547,7 @@
             "meta": {
               "operation": "members.list",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0",
@@ -601,7 +601,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"UNKNOWN_FIELD\",\"message\":\"a key is no queryable field of members\",\"field\":\"/where/nickname\",\"expected\":[\"name\",\"joinedAt\",\"profile.timezone\",\"tags\",\"active\"],\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"UNKNOWN_FIELD\",\"message\":\"a key is no queryable field of members\",\"field\":\"/where/nickname\",\"expected\":[\"name\",\"joinedAt\",\"profile.timezone\",\"tags\",\"active\"],\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -624,7 +624,7 @@
             "meta": {
               "operation": "members.list",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -671,7 +671,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"OPERATOR_NOT_ALLOWED\",\"message\":\"an operator that is none of those of name\",\"field\":\"/where/name/$lt\",\"expected\":[\"$eq\",\"$ne\",\"$in\",\"$contains\",\"$startsWith\"],\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"OPERATOR_NOT_ALLOWED\",\"message\":\"an operator that is none of those of name\",\"field\":\"/where/name/$lt\",\"expected\":[\"$eq\",\"$ne\",\"$in\",\"$contains\",\"$startsWith\"],\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -694,7 +694,7 @@
             "meta": {
               "operation": "members.list",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -749,7 +749,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_TOO_LARGE\",\"reason\":\"TOO_COMPLEX\",\"message\":\"the where is 3 logical operators deep; the limit is 2\",\"field\":\"/where\",\"expected\":[\"2\"],\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_TOO_LARGE\",\"reason\":\"TOO_COMPLEX\",\"message\":\"the where is 3 logical operators deep; the limit is 2\",\"field\":\"/where\",\"expected\":[\"2\"],\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -768,7 +768,7 @@
             "meta": {
               "operation": "members.list",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -813,7 +813,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"SORT_NOT_ALLOWED\",\"message\":\"a path of sort is not sortable\",\"field\":\"/sort/0\",\"expected\":[\"id\",\"name\",\"joinedAt\"],\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"SORT_NOT_ALLOWED\",\"message\":\"a path of sort is not sortable\",\"field\":\"/sort/0\",\"expected\":[\"id\",\"name\",\"joinedAt\"],\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -834,7 +834,7 @@
             "meta": {
               "operation": "members.list",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -879,7 +879,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"RELATION_NOT_ALLOWED\",\"message\":\"a key of include is no relation of members\",\"field\":\"/include/friends\",\"expected\":[\"owners\"],\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"RELATION_NOT_ALLOWED\",\"message\":\"a key of include is no relation of members\",\"field\":\"/include/friends\",\"expected\":[\"owners\"],\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -898,7 +898,7 @@
             "meta": {
               "operation": "members.list",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -941,7 +941,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"INVALID_VALUE\",\"message\":\"limit is over the page size of 100\",\"field\":\"/limit\",\"expected\":[\"100\"],\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"INVALID_VALUE\",\"message\":\"limit is over the page size of 100\",\"field\":\"/limit\",\"expected\":[\"100\"],\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -960,7 +960,7 @@
             "meta": {
               "operation": "members.list",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -1003,7 +1003,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"TAG_INVALID\",\"reason\":\"RESERVED\",\"message\":\"admin is reserved for the directory\",\"field\":\"/tag\",\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.tag\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"TAG_INVALID\",\"reason\":\"RESERVED\",\"message\":\"admin is reserved for the directory\",\"field\":\"/tag\",\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.tag\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -1019,7 +1019,7 @@
             "meta": {
               "operation": "members.tag",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -1064,7 +1064,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"STORE_UNAVAILABLE\",\"message\":\"the page store did not answer\",\"retryable\":true,\"retryAfter\":5,\"hint\":{\"text\":\"try again in a few seconds\"},\"refused\":true},\"meta\":{\"operation\":\"pages.label\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"STORE_UNAVAILABLE\",\"message\":\"the page store did not answer\",\"retryable\":true,\"retryAfter\":5,\"hint\":{\"text\":\"try again in a few seconds\"},\"refused\":true},\"meta\":{\"operation\":\"pages.label\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -1082,7 +1082,7 @@
             "meta": {
               "operation": "pages.label",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -1125,7 +1125,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"PAGE_NOT_FOUND\",\"message\":\"no page has the slug nope\",\"field\":\"/parent\",\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"comments.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"PAGE_NOT_FOUND\",\"message\":\"no page has the slug nope\",\"field\":\"/parent\",\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"comments.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -1140,7 +1140,7 @@
             "meta": {
               "operation": "comments.create",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -1182,7 +1182,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"SKILL_NOT_FOUND\",\"message\":\"no guide has this id\",\"field\":\"/id\",\"expected\":[\"acme\",\"deploy\"],\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"skills.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"SKILL_NOT_FOUND\",\"message\":\"no guide has this id\",\"field\":\"/id\",\"expected\":[\"acme\",\"deploy\"],\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"skills.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -1201,7 +1201,7 @@
             "meta": {
               "operation": "skills.get",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -1244,7 +1244,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"INVALID_VALUE\",\"message\":\"idempotencyKey must match ^[!-~]{1,255}$\",\"field\":\"/idempotencyKey\",\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"deploys.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"INVALID_VALUE\",\"message\":\"idempotencyKey must match ^[!-~]{1,255}$\",\"field\":\"/idempotencyKey\",\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"deploys.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -1260,7 +1260,7 @@
             "meta": {
               "operation": "deploys.create",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -1298,7 +1298,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"OPERATION_NOT_FOUND\",\"message\":\"no operation of the collection has this id\",\"expected\":[\"members.create\",\"members.delete\",\"members.export\",\"members.find\",\"members.get\",\"members.list\",\"members.purge\",\"members.roster\",\"members.select\",\"members.tag\",\"members.update\"],\"suggestions\":[\"members.list\"],\"hint\":{\"text\":\"the schema operation lists the operations of the collection\",\"operation\":\"schema\",\"arguments\":{\"collection\":\"members\"}},\"retryable\":false,\"refused\":true},\"meta\":{\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"OPERATION_NOT_FOUND\",\"message\":\"no operation of the collection has this id\",\"expected\":[\"members.create\",\"members.delete\",\"members.export\",\"members.find\",\"members.get\",\"members.list\",\"members.purge\",\"members.roster\",\"members.select\",\"members.tag\",\"members.update\"],\"suggestions\":[\"members.list\"],\"hint\":{\"text\":\"the schema operation lists the operations of the collection\",\"operation\":\"schema\",\"arguments\":{\"collection\":\"members\"}},\"retryable\":false,\"refused\":true},\"meta\":{\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -1334,7 +1334,7 @@
             },
             "meta": {
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -1372,7 +1372,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"OPERATION_NOT_FOUND\",\"message\":\"no operation or collection has this id\",\"expected\":[\"build\",\"lint\",\"schema\",\"deploys\",\"filters\",\"members\",\"pages\",\"skills\",\"comments\",\"quota\",\"users\"],\"hint\":{\"text\":\"the schema operation lists the operations\",\"operation\":\"schema\",\"arguments\":{}},\"retryable\":false,\"refused\":true},\"meta\":{\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"OPERATION_NOT_FOUND\",\"message\":\"no operation or collection has this id\",\"expected\":[\"build\",\"lint\",\"schema\",\"deploys\",\"filters\",\"members\",\"pages\",\"skills\",\"comments\",\"quota\",\"users\"],\"hint\":{\"text\":\"the schema operation lists the operations\",\"operation\":\"schema\",\"arguments\":{}},\"retryable\":false,\"refused\":true},\"meta\":{\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -1403,7 +1403,7 @@
             },
             "meta": {
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -1441,7 +1441,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"OPERATION_REQUIRED\",\"message\":\"this is a collection, not an operation\",\"expected\":[\"members.create\",\"members.delete\",\"members.export\",\"members.find\",\"members.get\",\"members.list\",\"members.purge\",\"members.roster\",\"members.select\",\"members.tag\",\"members.update\"],\"hint\":{\"text\":\"pick one of the operations of the collection\"},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"OPERATION_REQUIRED\",\"message\":\"this is a collection, not an operation\",\"expected\":[\"members.create\",\"members.delete\",\"members.export\",\"members.find\",\"members.get\",\"members.list\",\"members.purge\",\"members.roster\",\"members.select\",\"members.tag\",\"members.update\"],\"hint\":{\"text\":\"pick one of the operations of the collection\"},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -1471,7 +1471,7 @@
             "meta": {
               "operation": "members",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -1512,7 +1512,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"retryable\":false,\"refused\":true,\"code\":\"INPUT_INVALID\",\"reason\":\"WRONG_TOOL\",\"message\":\"deploys.create has effect write: call it through the write tool\",\"field\":\"/operation\",\"hint\":{\"text\":\"call it through the write tool\",\"operation\":\"deploys.create\"}},\"meta\":{\"operation\":\"deploys.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"retryable\":false,\"refused\":true,\"code\":\"INPUT_INVALID\",\"reason\":\"WRONG_TOOL\",\"message\":\"deploys.create has effect write: call it through the write tool\",\"field\":\"/operation\",\"hint\":{\"text\":\"call it through the write tool\",\"operation\":\"deploys.create\"}},\"meta\":{\"operation\":\"deploys.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -1532,7 +1532,7 @@
             "meta": {
               "operation": "deploys.create",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -1574,7 +1574,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"retryable\":false,\"refused\":true,\"code\":\"INPUT_INVALID\",\"reason\":\"WRONG_TOOL\",\"message\":\"members.purge has effect destructive: call it through the destructive tool\",\"field\":\"/operation\",\"hint\":{\"text\":\"call it through the destructive tool\",\"operation\":\"members.purge\"}},\"meta\":{\"operation\":\"members.purge\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"retryable\":false,\"refused\":true,\"code\":\"INPUT_INVALID\",\"reason\":\"WRONG_TOOL\",\"message\":\"members.purge has effect destructive: call it through the destructive tool\",\"field\":\"/operation\",\"hint\":{\"text\":\"call it through the destructive tool\",\"operation\":\"members.purge\"}},\"meta\":{\"operation\":\"members.purge\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -1594,7 +1594,7 @@
             "meta": {
               "operation": "members.purge",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -1633,7 +1633,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"retryable\":false,\"refused\":true,\"code\":\"INPUT_INVALID\",\"reason\":\"NOT_OBJECT\",\"message\":\"arguments is not an object\",\"field\":\"/arguments\"},\"meta\":{\"operation\":\"members.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"retryable\":false,\"refused\":true,\"code\":\"INPUT_INVALID\",\"reason\":\"NOT_OBJECT\",\"message\":\"arguments is not an object\",\"field\":\"/arguments\"},\"meta\":{\"operation\":\"members.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -1649,7 +1649,7 @@
             "meta": {
               "operation": "members.get",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -1691,7 +1691,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"retryable\":false,\"refused\":true,\"code\":\"INPUT_TOO_LARGE\",\"reason\":\"TOO_MANY_BYTES\",\"message\":\"the arguments are over input.maxBytes\",\"field\":\"\"},\"meta\":{\"operation\":\"members.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"retryable\":false,\"refused\":true,\"code\":\"INPUT_TOO_LARGE\",\"reason\":\"TOO_MANY_BYTES\",\"message\":\"the arguments are over input.maxBytes\",\"field\":\"\"},\"meta\":{\"operation\":\"members.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -1707,7 +1707,7 @@
             "meta": {
               "operation": "members.get",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -1743,7 +1743,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"retryable\":false,\"refused\":true,\"code\":\"INPUT_INVALID\",\"reason\":\"MISSING_ARGUMENT\",\"message\":\"operation is required\",\"field\":\"/operation\"},\"meta\":{\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"retryable\":false,\"refused\":true,\"code\":\"INPUT_INVALID\",\"reason\":\"MISSING_ARGUMENT\",\"message\":\"operation is required\",\"field\":\"/operation\"},\"meta\":{\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -1758,7 +1758,7 @@
             },
             "meta": {
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -1814,7 +1814,7 @@
             },
             "meta": {
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -1888,7 +1888,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"INVALID_VALUE\",\"message\":\"a path is not a selectable path of owners\",\"field\":\"/include/owners/fields/0\",\"expected\":[\"name\",\"email\",\"id\"],\"suggestions\":[\"name\"],\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"INVALID_VALUE\",\"message\":\"a path is not a selectable path of owners\",\"field\":\"/include/owners/fields/0\",\"expected\":[\"name\",\"email\",\"id\"],\"suggestions\":[\"name\"],\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -1912,7 +1912,7 @@
             "meta": {
               "operation": "members.list",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -1953,7 +1953,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"retryable\":false,\"refused\":true,\"code\":\"INPUT_INVALID\",\"reason\":\"WRONG_TOOL\",\"message\":\"members.get has effect read: call it through the read tool\",\"field\":\"/operation\",\"hint\":{\"text\":\"call it through the read tool\",\"operation\":\"members.get\"}},\"meta\":{\"operation\":\"members.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"retryable\":false,\"refused\":true,\"code\":\"INPUT_INVALID\",\"reason\":\"WRONG_TOOL\",\"message\":\"members.get has effect read: call it through the read tool\",\"field\":\"/operation\",\"hint\":{\"text\":\"call it through the read tool\",\"operation\":\"members.get\"}},\"meta\":{\"operation\":\"members.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -1973,7 +1973,7 @@
             "meta": {
               "operation": "members.get",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -2012,7 +2012,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"retryable\":false,\"refused\":true,\"code\":\"INPUT_INVALID\",\"reason\":\"WRONG_TOOL\",\"message\":\"schema has effect read: call it through the read tool\",\"field\":\"/operation\",\"hint\":{\"text\":\"call it through the read tool\",\"operation\":\"schema\"}},\"meta\":{\"operation\":\"schema\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"retryable\":false,\"refused\":true,\"code\":\"INPUT_INVALID\",\"reason\":\"WRONG_TOOL\",\"message\":\"schema has effect read: call it through the read tool\",\"field\":\"/operation\",\"hint\":{\"text\":\"call it through the read tool\",\"operation\":\"schema\"}},\"meta\":{\"operation\":\"schema\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -2032,7 +2032,7 @@
             "meta": {
               "operation": "schema",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -2071,7 +2071,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"retryable\":false,\"refused\":true,\"code\":\"INPUT_INVALID\",\"reason\":\"NOT_OBJECT\",\"message\":\"arguments is not an object\",\"field\":\"/arguments\"},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"retryable\":false,\"refused\":true,\"code\":\"INPUT_INVALID\",\"reason\":\"NOT_OBJECT\",\"message\":\"arguments is not an object\",\"field\":\"/arguments\"},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -2087,7 +2087,7 @@
             "meta": {
               "operation": "members.list",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -2126,7 +2126,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"retryable\":false,\"refused\":true,\"code\":\"INPUT_INVALID\",\"reason\":\"NOT_OBJECT\",\"message\":\"arguments is not an object\",\"field\":\"/arguments\"},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"retryable\":false,\"refused\":true,\"code\":\"INPUT_INVALID\",\"reason\":\"NOT_OBJECT\",\"message\":\"arguments is not an object\",\"field\":\"/arguments\"},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -2142,7 +2142,7 @@
             "meta": {
               "operation": "members.list",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -2183,7 +2183,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"MEMBER_NOT_FOUND\",\"reason\":\"NEVER_EXISTED\",\"message\":\"no member has id sha256:9f2c1ab4\",\"field\":\"/id\",\"hint\":{\"text\":\"list the members of the team\",\"operation\":\"members.list\",\"arguments\":{},\"missing\":[\"team\"]},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"MEMBER_NOT_FOUND\",\"reason\":\"NEVER_EXISTED\",\"message\":\"no member has id sha256:9f2c1ab4\",\"field\":\"/id\",\"hint\":{\"text\":\"list the members of the team\",\"operation\":\"members.list\",\"arguments\":{},\"missing\":[\"team\"]},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -2207,7 +2207,7 @@
             "meta": {
               "operation": "members.get",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -2248,7 +2248,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"MEMBER_NOT_FOUND\",\"reason\":\"NEVER_EXISTED\",\"message\":\"no member has id name@1.0\",\"field\":\"/id\",\"hint\":{\"text\":\"list the members of the team\",\"operation\":\"members.list\",\"arguments\":{},\"missing\":[\"team\"]},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"MEMBER_NOT_FOUND\",\"reason\":\"NEVER_EXISTED\",\"message\":\"no member has id name@1.0\",\"field\":\"/id\",\"hint\":{\"text\":\"list the members of the team\",\"operation\":\"members.list\",\"arguments\":{},\"missing\":[\"team\"]},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -2272,7 +2272,7 @@
             "meta": {
               "operation": "members.get",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -2314,7 +2314,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"PAGE_NOT_FOUND\",\"message\":\"no page has the slug team:core@1.0\",\"field\":\"/parent\",\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"comments.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"PAGE_NOT_FOUND\",\"message\":\"no page has the slug team:core@1.0\",\"field\":\"/parent\",\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"comments.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -2329,7 +2329,7 @@
             "meta": {
               "operation": "comments.create",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"

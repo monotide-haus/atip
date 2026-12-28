@@ -147,6 +147,7 @@ stream-cache-control.json	http.cache-control
 stream-content-type-json.json	http.body-is-not-one-envelope
 stream-end-failure-status-500.json	http.sse-status
 success-as-problem-json.json	http.content-type
+timeout-504-on-2.1.json	http.status
 timeout-with-500.json	http.status
 tree-binding-cli.json	schema.answer-differs
 unavailable-without-retry-after.json	http.retry-after

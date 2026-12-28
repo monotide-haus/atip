@@ -1,0 +1,83 @@
+{
+  "binding": "http",
+  "tool": "acme",
+  "title": "A 2.1 tool that answers a wait which ran out of time 504, where Table T3 says 503",
+  "base": "/api",
+  "authentication": {
+    "credentials": [
+      "Bearer example-token"
+    ],
+    "open": [
+      "schema",
+      "skills.list",
+      "skills.get"
+    ]
+  },
+  "exchanges": [
+    {
+      "request": {
+        "method": "QUERY",
+        "path": "/api/v1/deploys/d-7f3a",
+        "headers": {
+          "authorization": "Bearer example-token",
+          "content-type": "application/json"
+        },
+        "body": {
+          "wait": true,
+          "timeout": "30s"
+        }
+      },
+      "response": {
+        "status": 504,
+        "headers": {
+          "content-type": "application/problem+json",
+          "cache-control": "no-store",
+          "accept-query": "application/json"
+        },
+        "body": {
+          "type": "/api/v1/schema/errors/DEPLOYMENT_TIMEOUT",
+          "title": "The deployment had not ended when timeout passed",
+          "status": 504,
+          "detail": "the deployment had not ended after 30s",
+          "ok": false,
+          "error": {
+            "code": "DEPLOYMENT_TIMEOUT",
+            "message": "the deployment had not ended after 30s",
+            "retryable": true,
+            "refused": false
+          },
+          "data": {
+            "id": "d-7f3a",
+            "environment": "staging",
+            "state": "running"
+          },
+          "meta": {
+            "operation": "deploys.get",
+            "contract": "atip/2",
+            "contractVersion": "2.1",
+            "schemaVersion": "1.0",
+            "tool": "acme",
+            "toolVersion": "1.0.0",
+            "work": {
+              "id": "d-7f3a",
+              "state": "working",
+              "createdAt": "2026-12-01T09:00:00Z",
+              "updatedAt": "2026-12-01T09:00:30Z"
+            },
+            "next": [
+              {
+                "operation": "deploys.get",
+                "arguments": {
+                  "id": "d-7f3a",
+                  "wait": true,
+                  "timeout": "30s"
+                },
+                "reason": "wait again"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

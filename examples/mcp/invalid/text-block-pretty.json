@@ -35,7 +35,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\n  \"ok\": true,\n  \"data\": {\n    \"id\": \"7\",\n    \"name\": \"Ada Lovelace\",\n    \"profile\": {\n      \"name\": \"Ada Lovelace\",\n      \"email\": \"ada@example.org\",\n      \"timezone\": \"Europe/Berlin\"\n    },\n    \"tags\": [\n      \"core\"\n    ]\n  },\n  \"meta\": {\n    \"operation\": \"members.get\",\n    \"contract\": \"atip/2\",\n    \"contractVersion\": \"2.0\",\n    \"schemaVersion\": \"1.0\",\n    \"tool\": \"acme\",\n    \"toolVersion\": \"1.0.0\"\n  }\n}"
+              "text": "{\n  \"ok\": true,\n  \"data\": {\n    \"id\": \"7\",\n    \"name\": \"Ada Lovelace\",\n    \"profile\": {\n      \"name\": \"Ada Lovelace\",\n      \"email\": \"ada@example.org\",\n      \"timezone\": \"Europe/Berlin\"\n    },\n    \"tags\": [\n      \"core\"\n    ]\n  },\n  \"meta\": {\n    \"operation\": \"members.get\",\n    \"contract\": \"atip/2\",\n    \"contractVersion\": \"2.1\",\n    \"schemaVersion\": \"1.0\",\n    \"tool\": \"acme\",\n    \"toolVersion\": \"1.0.0\"\n  }\n}"
             }
           ],
           "structuredContent": {
@@ -55,7 +55,7 @@
             "meta": {
               "operation": "members.get",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"

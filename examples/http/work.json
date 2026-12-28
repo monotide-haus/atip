@@ -45,7 +45,7 @@
           "meta": {
             "operation": "deploys.create",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0",
@@ -95,7 +95,7 @@
           "meta": {
             "operation": "deploys.get",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0",
@@ -153,7 +153,7 @@
           "meta": {
             "operation": "deploys.get",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0",
@@ -207,7 +207,7 @@
           "meta": {
             "operation": "deploys.get",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0",
@@ -271,7 +271,7 @@
           "meta": {
             "operation": "deploys.get",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0",
@@ -300,7 +300,7 @@
         }
       },
       "response": {
-        "status": 504,
+        "status": 503,
         "headers": {
           "content-type": "application/problem+json",
           "cache-control": "no-store",
@@ -309,7 +309,7 @@
         "body": {
           "type": "/api/v1/schema/errors/DEPLOYMENT_TIMEOUT",
           "title": "The deployment had not ended when timeout passed",
-          "status": 504,
+          "status": 503,
           "detail": "the deployment had not ended after 30s",
           "ok": false,
           "error": {
@@ -326,7 +326,7 @@
           "meta": {
             "operation": "deploys.get",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0",
@@ -387,7 +387,7 @@
           "meta": {
             "operation": "deploys.get",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0"
@@ -430,7 +430,7 @@
           "meta": {
             "operation": "deploys.create",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0",

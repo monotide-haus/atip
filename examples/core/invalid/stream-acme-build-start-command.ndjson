@@ -1,5 +1,5 @@
-{"type":"start","contract":"atip/2","contractVersion":"2.0","tool":"acme","toolVersion":"1.0.0","schemaVersion":"1.0","command":["build"]}
+{"type":"start","contract":"atip/2","contractVersion":"2.1","tool":"acme","toolVersion":"1.0.0","schemaVersion":"1.0","command":["build"]}
 {"type":"event","data":{"step":"compile","status":"started"}}
 {"type":"event","data":{"step":"compile","status":"done"}}
 {"type":"event","data":{"step":"link","status":"done"}}
-{"type":"end","result":{"ok":true,"data":{"artifacts":2},"meta":{"operation":"build","contract":"atip/2","contractVersion":"2.0","schemaVersion":"1.0","tool":"acme","toolVersion":"1.0.0"}}}
+{"type":"end","result":{"ok":true,"data":{"artifacts":2},"meta":{"operation":"build","contract":"atip/2","contractVersion":"2.1","schemaVersion":"1.0","tool":"acme","toolVersion":"1.0.0"}}}

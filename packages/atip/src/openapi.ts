@@ -57,7 +57,8 @@ const CONDITION_STATUS = {
   CORRUPT: 500,
   FAILED: 500,
   INCOMPLETE: 500,
-  TIMEOUT: 504,
+  // a TIMEOUT code makes a tool declare 2.1, which answers it 503; 504 is what a 2.0 tool answers
+  TIMEOUT: 503,
 } as const satisfies Record<Condition, number>;
 
 /** The statuses a code maps to (ATIP-0014 Table T3), over the instances that can differ (`EXPIRED` on `/id` is 410). */
@@ -209,18 +210,33 @@ const surfaceSchemas = (
   );
 };
 
-/** The failure statuses of an operation's route: its declared and implied codes (CLI-only ones excepted), 415 with a body. */
+/** The codes an operation's route answers with: its declared and implied ones, the CLI-only ones excepted. */
+const routeCodes = (operation: CatalogOperation): ReadonlyArray<string> => [
+  ...(operation.document.errors ?? []),
+  ...impliedCodes(operation.document, operation.arguments).filter(
+    (code) => code !== "INPUT_CONFLICT" && code !== "BATCH_INCOMPLETE",
+  ),
+];
+
+/**
+ * The description of the `503` of a route (ATIP-0052 1.1, Table T12): it answers `UNAVAILABLE` and `TIMEOUT`, and the
+ * text of a wait that ran out is the one of `504`.
+ */
+const unavailableText = (codes: ReadonlyArray<string>): string => {
+  const conditions = new Set(codes.map(conditionOf));
+  if (!conditions.has("TIMEOUT")) return statusText("503");
+  return conditions.has("UNAVAILABLE")
+    ? `${statusText("503")}. ${statusText("504")}`
+    : statusText("504");
+};
+
+/** The failure statuses of an operation's route: those of `codes`, and 415 with a body. */
 const failureStatuses = (
   catalog: Catalog,
   operation: CatalogOperation,
+  codes: ReadonlyArray<string>,
   hasBody: boolean,
 ): ReadonlyArray<number> => {
-  const codes = [
-    ...(operation.document.errors ?? []),
-    ...impliedCodes(operation.document, operation.arguments).filter(
-      (code) => code !== "INPUT_CONFLICT" && code !== "BATCH_INCOMPLETE",
-    ),
-  ];
   const item = onItem(catalog, operation);
   const statuses = new Set(codes.flatMap((code) => codeStatuses(catalog, code, item)));
   if (hasBody) statuses.add(415);
@@ -343,6 +359,8 @@ export const openApi = (catalog: Catalog): JsonObject => {
               },
             },
           };
+    const codes = routeCodes(operation);
+    const unavailable = unavailableText(codes);
     for (const method of ["get", "query", "post", "patch", "delete"]) {
       if (!methods.includes(method)) continue;
       const hasBody = method === "query" || method === "post" || method === "patch";
@@ -357,12 +375,12 @@ export const openApi = (catalog: Catalog): JsonObject => {
       const responses: Record<string, Json> = {};
       for (const status of [
         ...ok,
-        ...failureStatuses(catalog, operation, hasBody).map(String),
+        ...failureStatuses(catalog, operation, codes, hasBody).map(String),
       ].toSorted((a, b) => Number(a) - Number(b)))
         responses[status] = ok.includes(status)
           ? success(status)
           : {
-              description: statusText(status),
+              description: status === "503" ? unavailable : statusText(status),
               content: {
                 "application/problem+json": {
                   schema: { $ref: "#/components/schemas/FailureProblem" },

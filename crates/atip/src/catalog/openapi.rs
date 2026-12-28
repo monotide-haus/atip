@@ -8,7 +8,8 @@ use super::Catalog;
 use super::arguments::{is_required, list, name_of};
 use super::routes::{BODYLESS, RouteSegment};
 use super::schemas::{data_refs, name_of_ref, walk_schemas_mut};
-use crate::outcome::status_description;
+use crate::condition::{Condition, condition_of};
+use crate::outcome::{status_description, timeout_status};
 use crate::schema::CONTRACT;
 use crate::step::CONTROL_ARGUMENTS;
 use crate::{bundle, id};
@@ -35,6 +36,12 @@ impl Catalog {
     /// The OpenAPI 3.2.1 document of this (HTTP) catalog (ATIP-0052 1.1): a pure function of the catalog, in
     /// catalog order.
     pub fn openapi(&self) -> Value {
+        self.openapi_for(self.contract_version())
+    }
+
+    /// [`Catalog::openapi`] of a tool that declares the contract `minor`, which may not be the one this build would
+    /// declare ([`Catalog::contract_version`]): a reader of another tool's answers takes what that tool declares.
+    pub fn openapi_for(&self, minor: &str) -> Value {
         let mut paths = Map::new();
         let mut components = Map::new();
         let mut contract = BTreeSet::new();
@@ -109,6 +116,16 @@ impl Catalog {
             } else {
                 vec![own]
             };
+            // `503` answers `UNAVAILABLE` and, from 2.1 on, `TIMEOUT`, which a 2.0 tool answers `504` (ATIP-0014 3)
+            let (mut timeout, mut unavailable) = (false, false);
+            for code in self.route_codes(operation) {
+                match condition_of(code) {
+                    Some(Condition::Timeout) => timeout = true,
+                    Some(Condition::Unavailable) => unavailable = true,
+                    _ => {}
+                }
+            }
+            let wait_status = timeout_status(minor);
             let success = |status: &str| {
                 let description =
                     status_description(status.parse().unwrap_or_default()).unwrap_or_default();
@@ -167,6 +184,12 @@ impl Catalog {
                 let mut statuses: Vec<u16> =
                     ok.iter().filter_map(|status| status.parse().ok()).collect();
                 statuses.extend(self.failure_statuses(operation, has_body));
+                if timeout {
+                    statuses.push(wait_status);
+                    if wait_status != 503 && !unavailable {
+                        statuses.retain(|status| *status != 503);
+                    }
+                }
                 statuses.sort_unstable();
                 statuses.dedup();
                 let mut responses = Map::new();
@@ -175,7 +198,16 @@ impl Catalog {
                     let response = if ok.contains(&key.as_str()) {
                         success(&key)
                     } else {
-                        json!({"description": status_description(status).unwrap_or_default(),
+                        let text = |status| status_description(status).unwrap_or_default();
+                        // the description of `504` is the wait's, on either status that answers it (Table T12)
+                        let description = match status {
+                            503 if timeout && wait_status == 503 && unavailable => {
+                                format!("{}. {}", text(503), text(504))
+                            }
+                            503 if timeout && wait_status == 503 => text(504).to_string(),
+                            _ => text(status).to_string(),
+                        };
+                        json!({"description": description,
                             "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/FailureProblem"}}}})
                     };
                     responses.insert(key, response);
@@ -196,7 +228,7 @@ impl Catalog {
                 "title": self.tool,
                 "version": self.tool_version,
                 "description": format!("{} over HTTP: operations under /{surface}. The operation schema describes every collection, operation, argument and error{guides}.", self.tool),
-                "x-atip": {"contract": CONTRACT, "contractVersion": self.contract_version(), "surface": surface, "level": self.level()},
+                "x-atip": {"contract": CONTRACT, "contractVersion": minor, "surface": surface, "level": self.level()},
             },
             "paths": paths,
             "components": {"schemas": components},

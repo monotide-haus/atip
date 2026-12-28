@@ -123,18 +123,26 @@ impl Catalog {
         }]
     }
 
-    /// The HTTP statuses an operation's failures map to (ATIP-0052 1.1, ATIP-0014 Table T3): those of its declared codes and
-    /// its implied ones, the CLI-only `INPUT_CONFLICT` and `BATCH_INCOMPLETE` excepted, and `415` for a method with a
-    /// body, ascending.
-    pub fn failure_statuses(&self, operation: &Value, has_body: bool) -> Vec<u16> {
+    /// The codes an operation's route answers with as failures: its declared codes and its implied ones, the CLI-only
+    /// `INPUT_CONFLICT` and `BATCH_INCOMPLETE` excepted.
+    pub(crate) fn route_codes<'a>(&self, operation: &'a Value) -> impl Iterator<Item = &'a str> {
         let arguments = self.full_arguments(operation);
-        let item = self.is_item_operation(operation);
-        let declared = list(&operation["errors"]).iter().filter_map(Value::as_str);
         let implied = implied_codes(operation, &arguments)
             .into_iter()
             .filter(|code| !matches!(*code, "INPUT_CONFLICT" | "BATCH_INCOMPLETE"));
+        list(&operation["errors"])
+            .iter()
+            .filter_map(Value::as_str)
+            .chain(implied)
+    }
+
+    /// The HTTP statuses an operation's failures map to (ATIP-0052 1.1, ATIP-0014 Table T3): those of
+    /// its declared and implied codes (`INPUT_CONFLICT` and `BATCH_INCOMPLETE` excepted), and `415` for a method with a
+    /// body, ascending.
+    pub fn failure_statuses(&self, operation: &Value, has_body: bool) -> Vec<u16> {
+        let item = self.is_item_operation(operation);
         let mut statuses: BTreeSet<u16> = BTreeSet::new();
-        for code in declared.chain(implied) {
+        for code in self.route_codes(operation) {
             let verdict = self
                 .error_entry(code)
                 .is_some_and(|entry| entry["verdict"] == json!(true));

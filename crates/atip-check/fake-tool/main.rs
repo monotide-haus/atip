@@ -2535,8 +2535,8 @@ fn postprocess(envelope: &mut Value) {
         if seeded("extraMember") {
             envelope["extra"] = json!(1);
         }
-        if seeded("contractVersion21") {
-            envelope["meta"]["contractVersion"] = json!("2.1");
+        if seeded("contractVersion20") {
+            envelope["meta"]["contractVersion"] = json!("2.0");
         }
     }
     if seeded("statusNoOperation")

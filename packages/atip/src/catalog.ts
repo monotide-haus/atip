@@ -17,6 +17,7 @@ import type {
 import { treeEntry } from "./catalog/search.ts";
 import {
   type AnyDefinedError,
+  conditionOf,
   type CoreCode,
   coreErrors,
   type DefinedWarning,
@@ -123,6 +124,13 @@ export interface Catalog {
 
 // ---------------------------------------------------------------------------------------------------- the catalog
 
+/** The errors an operation's code, its validators and its reconciliation can raise. */
+const raisedBy = ({ spec }: AnyOperation): ReadonlyArray<AnyDefinedError> => [
+  ...(spec.errors ?? []),
+  ...(spec.validators ?? []).map((validator: { error: AnyDefinedError }) => validator.error),
+  ...(spec.reconciliation === undefined ? [] : [spec.reconciliation.error]),
+];
+
 /** The CLI catalog of a tool: every operation and collection in declared order, `cli` members included. */
 export const buildCatalog = (spec: ToolSpec): Catalog => {
   if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(spec.name))
@@ -202,8 +210,13 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
   const context: Context = { shared, collections: collectionSpecs, operations: defined };
   const exampleId = spec.schemaExample ?? defined[0]?.spec.operation ?? "schema";
   const exampleCollection = splitId(exampleId).collection ?? collectionOrder[0]?.collection;
+  // 2.1: a plan remembered, keys the MCP server gives, or a TIMEOUT code, which is answered 503 (ATIP-0014 3)
   const contractVersion =
-    spec.mcpFillsKeys === true || defined.some((entry) => entry.spec.planMemory !== undefined)
+    spec.mcpFillsKeys === true ||
+    defined.some((entry) => entry.spec.planMemory !== undefined) ||
+    [...defined.flatMap(raisedBy), ...(spec.errors ?? [])].some(
+      (error) => conditionOf(error.code) === "TIMEOUT",
+    )
       ? "2.1"
       : "2.0";
   if (spec.mcpFillsKeys === true)
@@ -303,18 +316,9 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
       featureCodes.add(code);
   for (const code of featureCodes) registry.set(code, core[code].entry);
   if (l2) registry.set(SkillNotFound.code, SkillNotFound.entry);
-  for (const operation of defined) {
-    const raised: ReadonlyArray<AnyDefinedError> = [
-      ...(operation.spec.errors ?? []),
-      ...(operation.spec.validators ?? []).map(
-        (validator: { error: AnyDefinedError }) => validator.error,
-      ),
-      ...(operation.spec.reconciliation === undefined ? [] : [operation.spec.reconciliation.error]),
-    ];
-    for (const error of raised)
-      if (!registry.has(error.code) || Object.hasOwn(core, error.code))
-        registry.set(error.code, error.entry);
-  }
+  for (const error of defined.flatMap(raisedBy))
+    if (!registry.has(error.code) || Object.hasOwn(core, error.code))
+      registry.set(error.code, error.entry);
   for (const error of spec.errors ?? []) registry.set(error.code, error.entry);
   const byCode = Order.mapInput(Order.String, (entry: { readonly code: string }) => entry.code);
   const warnings = (spec.warnings ?? []).map((warning) => warning.entry).toSorted(byCode);
