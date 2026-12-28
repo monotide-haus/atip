@@ -15,7 +15,22 @@ import {
   schemaVersionOf,
   unresolved,
 } from "./core.ts";
-import { splitFieldList } from "./fields.ts";
+import {
+  type BodyReader,
+  EXPIRED,
+  type Expiry,
+  firstChunk,
+  type Read,
+  readBody,
+  readerOf,
+  startExpiry,
+} from "./http/body.ts";
+import {
+  controlValue,
+  decodeQueryValue,
+  decodeSegmentOrUndefined,
+  sfString,
+} from "./http/input.ts";
 import { compact, isJsonObject, type Json, type JsonObject } from "./json.ts";
 import { splitId } from "./operation.ts";
 import { failureStatus, openApi } from "./openapi.ts";
@@ -184,78 +199,6 @@ const listed = (words: ReadonlyArray<string>): string =>
   words.length <= 1
     ? (words[0] ?? "")
     : `${words.slice(0, -1).join(", ")} and ${words.at(-1) as string}`;
-
-/** An RFC 9651 Structured Field String, unquoted; `undefined` when the value is not one. */
-const sfString = (value: string): string | undefined => {
-  const match = /^"((?:[\x20\x21\x23-\x5B\x5D-\x7E]|\\["\\])*)"$/u.exec(value.trim());
-  return match === null ? undefined : (match[1] as string).replace(/\\(["\\])/gu, "$1");
-};
-
-/** The default reader of a request's body stream. */
-const readerOf = (body: NonNullable<Request["body"]>) => body.getReader();
-type BodyReader = ReturnType<typeof readerOf>;
-
-/** What a read of the body answers when the deadline came first. */
-const EXPIRED = Symbol("the body deadline");
-
-/** The deadline of one request's body: a promise that resolves to `EXPIRED` when its time is over, and the call that stops its timer. */
-interface Expiry {
-  readonly promise: Promise<typeof EXPIRED>;
-  clear(): void;
-}
-
-/** A deadline `ms` from now; one already over when `ms` is not positive. */
-const startExpiry = (ms: number): Expiry => {
-  if (ms <= 0) return { promise: Promise.resolve(EXPIRED), clear: () => {} };
-  const { promise, resolve } = Promise.withResolvers<typeof EXPIRED>();
-  const timer = setTimeout(() => resolve(EXPIRED), ms);
-  return { promise, clear: () => clearTimeout(timer) };
-};
-
-/** One read of a request body, or `EXPIRED` when its deadline passed first. */
-type Read = () => Promise<Awaited<ReturnType<BodyReader["read"]>> | typeof EXPIRED>;
-
-/** Reads a stream until its first byte or its end: the first chunk that holds a byte, `undefined` for an empty stream. */
-const firstChunk = async (read: Read): Promise<Uint8Array | undefined | typeof EXPIRED> => {
-  for (;;) {
-    const result = await read();
-    if (result === EXPIRED) return EXPIRED;
-    if (result.done) return undefined;
-    if (result.value.length > 0) return result.value;
-  }
-};
-
-/** A request body read up to `max` bytes (4.4), from `first` on; `undefined` as soon as it holds more, without reading the rest. */
-const readBody = async (
-  reader: BodyReader,
-  read: Read,
-  first: Uint8Array | undefined,
-  max: number,
-): Promise<Uint8Array | undefined | typeof EXPIRED> => {
-  const chunks: Array<Uint8Array> = [];
-  let length = 0;
-  for (let chunk = first; ;) {
-    if (chunk !== undefined) {
-      length += chunk.length;
-      if (length > max) {
-        await reader.cancel();
-        return undefined;
-      }
-      chunks.push(chunk);
-    }
-    const result = await read();
-    if (result === EXPIRED) return EXPIRED;
-    if (result.done) break;
-    chunk = result.value;
-  }
-  const body = new Uint8Array(length);
-  let offset = 0;
-  for (const chunk of chunks) {
-    body.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return body;
-};
 
 /** The fetch handler of a tool's HTTP binding. */
 export const fetchHandler = (
@@ -974,31 +917,4 @@ export const fetchHandler = (
     if (!scope.streaming) notify(scope, response.status);
     return response;
   };
-};
-
-/** A percent-decoded path or query piece; `undefined` when it is not UTF-8 percent-encoding. */
-const decodeSegmentOrUndefined = (segment: string | undefined): string | undefined => {
-  if (segment === undefined) return undefined;
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return undefined;
-  }
-};
-
-/** A query value percent-decoded once (RFC 3986: `+` is a plus sign); `undefined` when the encoding is invalid. */
-const decodeQueryValue = (text: string): string | undefined => decodeSegmentOrUndefined(text);
-
-/** A control argument's value from its URL text form (ATIP-0037 3.1); `undefined` for a syntax error. */
-const controlValue = (name: string, text: string): Json | undefined => {
-  if (name === "limit") {
-    if (!/^(0|[1-9][0-9]*)$/u.test(text)) return undefined;
-    const value = Number(text);
-    return Number.isSafeInteger(value) ? value : undefined;
-  }
-  if (name === "all" || name === "commit")
-    return text === "true" ? true : text === "false" ? false : undefined;
-  if (name === "fields")
-    return text === "" ? [""] : ([...(splitFieldList(text) ?? [text])] as Array<Json>);
-  return text;
 };
