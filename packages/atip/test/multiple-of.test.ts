@@ -25,9 +25,14 @@ const probe = (input: InputSchema) =>
     ],
   });
 
+const help = { description: "The step" };
+
 const libraries: ReadonlyArray<readonly [string, InputSchema]> = [
-  ["zod", z.object({ step: z.number().multipleOf(0.1) })],
-  ["Effect Schema", Schema.Struct({ step: Schema.Finite.check(Schema.isMultipleOf(0.1)) })],
+  ["zod", z.object({ step: z.number().multipleOf(0.1).meta(help) })],
+  [
+    "Effect Schema",
+    Schema.Struct({ step: Schema.Finite.check(Schema.isMultipleOf(0.1)).annotate(help) }),
+  ],
 ];
 
 describe.each(libraries)("a number argument with multipleOf 0.1 (%s)", (_library, input) => {
