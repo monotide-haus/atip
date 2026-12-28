@@ -1,18 +1,9 @@
 schema: agent-packs/1
 packs:
   stack-standard:
-    version: 8.6.0
-    config:
-      stackPolicy:
-        waivers:
-          - package: zod
-            reason: "Public library exposes both @monotide/atip/zod and @monotide/atip/effect entrypoints via Standard Schema (decisions/D51-schema-libraries.md)."
-            issue: monotide-haus/atip#191
-            expires: "2027-06-17"
-            observed: "stack-single-schema|package.json|devDependencies|zod|second-schema-tool; stack-single-schema|packages/atip/package.json|dependencies|zod|second-schema-tool"
-            rawFailures: 2
+    version: 9.1.2
   docs:
-    version: 12.3.0
+    version: 13.0.2
     config:
       include:
         - docs/**/*.json
@@ -30,7 +21,7 @@ packs:
         - decisions/D12-revision-2-questions.md
         - decisions/D16-revision-3-questions.md
   writing:
-    version: 2.5.0
+    version: 3.0.2
     config:
       exclude:
         # One changelog for three products (the TypeScript package, the crate and the checker), each with its own version
@@ -46,7 +37,7 @@ packs:
         - target
         - .canon
   rust:
-    version: 8.2.0
+    version: 9.0.2
     # The reasons of the lints the workspace leaves below the guide's level.
     decisions: docs/rust-coding-rules.md
     config:

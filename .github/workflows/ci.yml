@@ -65,19 +65,19 @@ jobs:
         with:
           bun-version-file: packages/atip/package.json
 
-      - uses: monotide-haus/ci/actions/pack-check@975ef876b2d48d44cdef31cccd12128ff46cca6b # v1.9.0
+      - uses: monotide-haus/ci/actions/pack-check@bc3667b3994f1a97c429a2ef56408b309f2d1fd8 # v1.12.0
         with:
           pack: stack-standard
 
-      - uses: monotide-haus/ci/actions/pack-check@975ef876b2d48d44cdef31cccd12128ff46cca6b # v1.9.0
+      - uses: monotide-haus/ci/actions/pack-check@bc3667b3994f1a97c429a2ef56408b309f2d1fd8 # v1.12.0
         with:
           pack: writing
 
-      - uses: monotide-haus/ci/actions/pack-check@975ef876b2d48d44cdef31cccd12128ff46cca6b # v1.9.0
+      - uses: monotide-haus/ci/actions/pack-check@bc3667b3994f1a97c429a2ef56408b309f2d1fd8 # v1.12.0
         with:
           pack: docs
 
-      - uses: monotide-haus/ci/actions/pack-check@975ef876b2d48d44cdef31cccd12128ff46cca6b # v1.9.0
+      - uses: monotide-haus/ci/actions/pack-check@bc3667b3994f1a97c429a2ef56408b309f2d1fd8 # v1.12.0
         with:
           pack: rust
 
