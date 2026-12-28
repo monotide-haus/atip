@@ -3,24 +3,26 @@
  */
 import { Result } from "effect";
 import { Base64Url } from "effect/encoding";
-import { type Catalog, type CatalogOperation, expectedAt, search } from "../catalog.ts";
+import { type Catalog, type CatalogOperation, expectedAt } from "../catalog.ts";
+import { search } from "../catalog/search.ts";
 import { ToolFailure } from "../codes.ts";
 import {
-  type Answer_,
+  type AnswerEnvelope,
   baseMeta,
   type Core,
-  type Envelope,
+  type CoreReply,
+  type FailureEnvelope,
   failureEnvelope,
   failureOf,
   single,
   type Validated,
 } from "../core.ts";
 import { answerOf, operationFailure } from "./answer.ts";
-import type { Json, JsonObject } from "../json.ts";
+import { isJsonObject, type Json, type JsonObject } from "../json.ts";
 import { Answer, splitId } from "../operation.ts";
 import { suggest } from "../suggest.ts";
 
-const schemaFailure = (core: Core, failure: ToolFailure): Answer_ =>
+const schemaFailure = (core: Core, failure: ToolFailure): CoreReply =>
   single(failureEnvelope(core, "schema", core.catalog.contractVersion, failure));
 
 const refusedSelector = (field: string): ToolFailure =>
@@ -31,8 +33,8 @@ const refusedSelector = (field: string): ToolFailure =>
   });
 
 /** The `schema` operation (ATIP-0022 1) over a binding's catalog. */
-export const schemaAnswer = (core: Core, catalog: Catalog, args: JsonObject): Answer_ => {
-  const answer = (data: JsonObject, meta?: JsonObject): Answer_ => ({
+export const schemaAnswer = (core: Core, catalog: Catalog, args: JsonObject): CoreReply => {
+  const answer = (data: JsonObject, meta?: JsonObject): CoreReply => ({
     kind: "envelope",
     envelope: {
       ok: true,
@@ -54,14 +56,14 @@ export const schemaAnswer = (core: Core, catalog: Catalog, args: JsonObject): An
       ? schemaFailure(core, refusedSelector("/warning"))
       : answer({ kind: "warning", warning: entry });
   }
-  const selector =
+  const selected =
     typeof args["collection"] === "string"
-      ? "collection"
+      ? ({ selector: "collection", id: args["collection"] } as const)
       : typeof args["operation"] === "string"
-        ? "operation"
+        ? ({ selector: "operation", id: args["operation"] } as const)
         : undefined;
-  if (selector !== undefined) {
-    const id = args[selector] as string;
+  if (selected !== undefined) {
+    const { selector, id } = selected;
     const operation = selector === "operation" ? catalog.operations.get(id) : undefined;
     const collection = catalog.collections.get(id);
     if (args["schemas"] === true) {
@@ -104,8 +106,8 @@ export const schemaAnswer = (core: Core, catalog: Catalog, args: JsonObject): An
   return answer(
     {
       ...catalog.tree,
-      operations: (catalog.tree["operations"] as ReadonlyArray<JsonObject>).filter(
-        (entry) => splitId(entry["operation"] as string).collection === undefined,
+      operations: catalog.tree.operations.filter(
+        (entry) => splitId(entry.operation).collection === undefined,
       ),
     },
     {
@@ -121,13 +123,13 @@ export const schemaAnswer = (core: Core, catalog: Catalog, args: JsonObject): An
 };
 
 /** `error` without `planDigest` among the argument names it lists, its `details` too. */
-const unlistedNames = (error: JsonObject): JsonObject => {
+const unlistedNames = <E extends JsonObject>(error: E): E => {
   const lists = ["expected", "suggestions", "details"].flatMap((member) => {
     const list = error[member];
     if (!Array.isArray(list)) return [];
     const kept =
       member === "details"
-        ? list.map((detail: Json) => unlistedNames(detail as JsonObject))
+        ? list.map((detail: Json) => (isJsonObject(detail) ? unlistedNames(detail) : detail))
         : list.filter((name: Json) => name !== "planDigest");
     return [[member, kept] as const];
   });
@@ -135,9 +137,9 @@ const unlistedNames = (error: JsonObject): JsonObject => {
 };
 
 /** `refused` as a party that is shown no `planDigest` reads it (ATIP-0041 1.7). */
-export const unlisted = (refused: Envelope): Envelope => ({
+export const unlisted = (refused: FailureEnvelope): FailureEnvelope => ({
   ...refused,
-  error: unlistedNames(refused["error"] as JsonObject),
+  error: unlistedNames(refused.error),
 });
 
 /** The cursor of `skills.list` at `offset`: base64url of `skill:<offset>`, without padding. */
@@ -156,7 +158,7 @@ export const skillsListAnswer = (
   catalog: Catalog,
   operation: CatalogOperation,
   validated: Validated,
-): Envelope => {
+): AnswerEnvelope => {
   const args = validated.echo;
   const guides = catalog.guides;
   let offset = 0;
@@ -177,10 +179,8 @@ export const skillsListAnswer = (
     }
     offset = decoded;
   }
-  const limit =
-    args["all"] === true
-      ? guides.length
-      : (((validated.values as JsonObject)["limit"] as number | undefined) ?? guides.length);
+  const given = validated.values["limit"];
+  const limit = args["all"] === true || typeof given !== "number" ? guides.length : given;
   const page = guides.slice(offset, offset + limit);
   const end = offset + page.length;
   const paged = args["limit"] !== undefined || args["cursor"] !== undefined;
@@ -203,7 +203,7 @@ export const skillsGetAnswer = (
   catalog: Catalog,
   operation: CatalogOperation,
   validated: Validated,
-): Envelope => {
+): AnswerEnvelope => {
   const args = validated.echo;
   const ids = catalog.guides.map((guide) => guide.id);
   const guide = catalog.guides.find((candidate) => candidate.id === args["id"]);

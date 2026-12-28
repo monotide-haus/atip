@@ -7,7 +7,7 @@
  */
 import { type Catalog, type CatalogOperation, expectedAt } from "./catalog.ts";
 import { type FailureDetails, type RegistryEntry, type Step, ToolFailure } from "./codes.ts";
-import { type Json, type JsonObject, pointer } from "./json.ts";
+import { asSent, type Json, type JsonObject, pointer } from "./json.ts";
 import { type ContextRequest, splitId } from "./operation.ts";
 import type { PlanStore } from "./plan-memory.ts";
 import { suggest } from "./suggest.ts";
@@ -71,9 +71,58 @@ export interface HostContext extends RequestContext {
 /** The envelope (ATIP-0001 1). */
 export type Envelope = JsonObject;
 
+/** The `error` member of a failure envelope (ATIP-0002 1). */
+export type ErrorObject = JsonObject & {
+  readonly code: string;
+  readonly message: string;
+  readonly retryable: boolean;
+  readonly refused: boolean;
+  readonly retryAfter?: number;
+  readonly field?: string;
+};
+
+/** The `meta` member of an envelope (ATIP-0001 1.5). */
+export type EnvelopeMeta = JsonObject & {
+  readonly schemaVersion: string;
+  readonly context?: JsonObject;
+  readonly next?: ReadonlyArray<Step>;
+};
+
+/** A success envelope as the core builds it; `unchanged` is the mark a batch report reads and `handle` takes out. */
+export type SuccessEnvelope = JsonObject & {
+  readonly ok: true;
+  readonly data: Json;
+  readonly meta: EnvelopeMeta;
+  readonly unchanged?: true;
+};
+
+/** A failure envelope as the core builds it. */
+export type FailureEnvelope = JsonObject & {
+  readonly ok: false;
+  readonly error: ErrorObject;
+  readonly data?: Json;
+  readonly meta: EnvelopeMeta;
+};
+
+/** An envelope the core answers with: an `Envelope` whose members are typed. */
+export type AnswerEnvelope = SuccessEnvelope | FailureEnvelope;
+
+/**
+ * An envelope that a `Tool` or a store hands back, with its members typed: the public signatures say a JSON object, and
+ * only the core makes these envelopes (a store gives back what `settle` got).
+ */
+export const built = (envelope: Envelope): AnswerEnvelope =>
+  // unchecked-cast: the public type is a JSON object, and what it holds is an envelope the core built
+  envelope as AnswerEnvelope;
+
 /** The answer of `handle`: one envelope, or a stream of lines (ATIP-0045 1) whose last line holds the envelope. */
 export type Answer_ =
   | { readonly kind: "envelope"; readonly envelope: Envelope }
+  | { readonly kind: "stream"; readonly lines: AsyncIterable<JsonObject> };
+
+/** The `Answer_` of the core itself, its envelope typed. */
+export type CoreReply =
+  | { readonly kind: "envelope"; readonly envelope: AnswerEnvelope }
   | { readonly kind: "stream"; readonly lines: AsyncIterable<JsonObject> };
 
 /**
@@ -178,7 +227,7 @@ export const baseMeta = (
   catalog: Catalog,
   operation: string | undefined,
   schemaVersion: string,
-): JsonObject => ({
+): EnvelopeMeta => ({
   ...(operation === undefined ? {} : { operation }),
   contract: CONTRACT,
   contractVersion: catalog.contractVersion,
@@ -197,8 +246,9 @@ export const failureOf = <Code extends string>(
  * The `error` object of a failure (ATIP-0002 1): `refused` and `retryable` from the registry, `reason` only when
  * registered, `retryAfter` only on a retryable code.
  */
-export const errorObject = (core: Core, failure: ToolFailure): JsonObject => {
-  const entry = core.registry.get(failure.code) ?? (core.registry.get("INTERNAL") as RegistryEntry);
+export const errorObject = (core: Core, failure: ToolFailure): ErrorObject => {
+  const entry = core.registry.get(failure.code) ?? core.registry.get("INTERNAL");
+  if (entry === undefined) throw new Error("the registry has no INTERNAL code");
   const details = failure.details;
   const registered = (reason: string | undefined) =>
     reason !== undefined && (entry.reasons ?? []).some((row) => row.reason === reason)
@@ -258,15 +308,15 @@ export const failureEnvelope = (
   schemaVersion: string,
   failure: ToolFailure,
   extra: { readonly next?: ReadonlyArray<Step>; readonly output?: string } = {},
-): Envelope => {
+): FailureEnvelope => {
   const error = errorObject(core, failure);
-  const refused = error["refused"] === true;
+  const { refused } = error;
   const details = failure.details;
   const next = [...(extra.next ?? []), ...(details.next ?? [])];
-  const envelope: Envelope = {
+  return {
     ok: false,
     error,
-    ...(refused || details.data === undefined ? {} : { data: details.data as Json }),
+    ...(refused || details.data === undefined ? {} : { data: asSent(details.data) }),
     meta: {
       ...baseMeta(core.catalog, operation, schemaVersion),
       ...(refused || details.data === undefined || extra.output === undefined
@@ -279,23 +329,23 @@ export const failureEnvelope = (
       ...(next.length === 0 ? {} : { next: next }),
     },
   };
-  return envelope;
 };
 
 /** One envelope as the answer of `handle`. */
-export const single = (envelope: Envelope): Answer_ => ({ kind: "envelope", envelope });
+export const single = (envelope: AnswerEnvelope): CoreReply => ({ kind: "envelope", envelope });
 
 /** `envelope` with `meta.context` (ATIP-0001 1.6) when the operation's resolver gave one. */
-export const withContext = (envelope: Envelope, context: JsonObject | undefined): Envelope =>
-  context === undefined
-    ? envelope
-    : { ...envelope, meta: { ...(envelope["meta"] as JsonObject), context } };
+export const withContext = (
+  envelope: AnswerEnvelope,
+  context: JsonObject | undefined,
+): AnswerEnvelope =>
+  context === undefined ? envelope : { ...envelope, meta: { ...envelope.meta, context } };
 
 /**
  * The failure of a request that names no operation of the catalog (ATIP-0018 1.2): nothing or a collection is
  * `OPERATION_REQUIRED`, anything else `OPERATION_NOT_FOUND`; `expected` lists the ids valid where it stopped.
  */
-export const unresolved = (core: Core, catalog: Catalog, id: string): Envelope => {
+export const unresolved = (core: Core, catalog: Catalog, id: string): FailureEnvelope => {
   if (id === "")
     return failureEnvelope(
       core,
@@ -319,25 +369,32 @@ export const unresolved = (core: Core, catalog: Catalog, id: string): Envelope =
       }),
     );
   const collection = splitId(id).collection;
-  const known = collection !== undefined && catalog.collections.has(collection);
-  const expected = expectedAt(catalog, known ? id : undefined);
+  const known =
+    collection !== undefined && catalog.collections.has(collection) ? collection : undefined;
+  const expected = expectedAt(catalog, known === undefined ? undefined : id);
   return failureEnvelope(
     core,
     undefined,
     "1.0",
     failureOf("OPERATION_NOT_FOUND", {
-      message: known
-        ? "no operation of the collection has this id"
-        : "no operation or collection has this id",
+      message:
+        known === undefined
+          ? "no operation or collection has this id"
+          : "no operation of the collection has this id",
       expected,
       suggestions: suggest(id, expected),
-      hint: known
-        ? {
-            text: "the schema operation lists the operations of the collection",
-            operation: "schema",
-            arguments: { collection: collection as string },
-          }
-        : { text: "the schema operation lists the operations", operation: "schema", arguments: {} },
+      hint:
+        known === undefined
+          ? {
+              text: "the schema operation lists the operations",
+              operation: "schema",
+              arguments: {},
+            }
+          : {
+              text: "the schema operation lists the operations of the collection",
+              operation: "schema",
+              arguments: { collection: known },
+            },
     }),
   );
 };
@@ -345,21 +402,20 @@ export const unresolved = (core: Core, catalog: Catalog, id: string): Envelope =
 /** A document that passed steps 1-3 of ATIP-0024 1.1. */
 export interface Validated {
   /** The handler's arguments: the input schema's decoded document, with its defaults. */
-  readonly values: unknown;
+  readonly values: Readonly<Record<string, unknown>>;
   /** The arguments as given (no defaults): what a step that repeats the request carries. */
   readonly echo: JsonObject;
   /** The idempotency key an MCP server gave this request (ATIP-0043 1 step 9): no argument of it, so no step repeats it. */
   readonly key?: string;
 }
 
-export const outputsOf = (operation: CatalogOperation): ReadonlyArray<JsonObject> =>
-  operation.document["outputs"] as ReadonlyArray<JsonObject>;
-
 /** The version of the output a request answers with (ATIP-0001 1.7): the batch output's, else the first other one's. */
 export const schemaVersionOf = (operation: CatalogOperation, batch = false): string => {
   if (operation.version !== undefined) return operation.version;
-  const output = outputsOf(operation).find((candidate) => (candidate["batch"] === true) === batch);
-  return typeof output?.["schemaVersion"] === "string" ? output["schemaVersion"] : "1.0";
+  const output = operation.document.outputs.find(
+    (candidate) => (candidate.batch === true) === batch,
+  );
+  return output?.schemaVersion ?? "1.0";
 };
 
 /** An argument the operation does not declare (ATIP-0002 1.1): `expected` lists the declared ones, `suggestions` the nearest. */
@@ -385,12 +441,12 @@ export const tooLarge = (
   core: Core,
   operation: CatalogOperation,
   bytes: number,
-): Envelope | undefined => {
-  const max = (operation.document["input"] as JsonObject)["maxBytes"] as number;
+): FailureEnvelope | undefined => {
+  const max = operation.document.input.maxBytes;
   if (bytes <= max) return undefined;
   return failureEnvelope(
     core,
-    operation.document["operation"] as string,
+    operation.document.operation,
     schemaVersionOf(operation),
     failureOf("INPUT_TOO_LARGE", {
       message: `the input is ${bytes} bytes, over input.maxBytes ${max}`,

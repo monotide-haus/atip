@@ -8,7 +8,7 @@ import type { Json } from "../json.ts";
 /** An RFC 9651 Structured Field String, unquoted; `undefined` when the value is not one. */
 export const sfString = (value: string): string | undefined => {
   const match = /^"((?:[\x20\x21\x23-\x5B\x5D-\x7E]|\\["\\])*)"$/u.exec(value.trim());
-  return match === null ? undefined : (match[1] as string).replace(/\\(["\\])/gu, "$1");
+  return match === null ? undefined : (match[1] ?? "").replace(/\\(["\\])/gu, "$1");
 };
 
 /**
@@ -19,6 +19,7 @@ export const percentDecoded = (text: string): string | undefined => {
   try {
     return decodeURIComponent(text);
   } catch {
+    // failure-policy: a `URIError`: the text is no percent-encoding, which the caller answers for
     return undefined;
   }
 };
@@ -32,7 +33,6 @@ export const controlValue = (name: string, text: string): Json | undefined => {
   }
   if (name === "all" || name === "commit")
     return text === "true" ? true : text === "false" ? false : undefined;
-  if (name === "fields")
-    return text === "" ? [""] : ([...(splitFieldList(text) ?? [text])] as Array<Json>);
+  if (name === "fields") return text === "" ? [""] : [...(splitFieldList(text) ?? [text])];
   return text;
 };

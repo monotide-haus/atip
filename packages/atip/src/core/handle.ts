@@ -3,16 +3,16 @@
  */
 import { Cause, Deferred, Effect, Exit, Queue, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { type Catalog, type CatalogOperation, withoutPlanDigest } from "../catalog.ts";
+import { type Catalog, definitionOf, operationOf } from "../catalog.ts";
+import { withoutPlanDigest } from "../catalog/projection.ts";
 import { ToolFailure } from "../codes.ts";
 import {
-  type Answer_,
+  type AnswerEnvelope,
   CONTRACT,
   type Core,
-  type Envelope,
+  type CoreReply,
   failureEnvelope,
   failureOf,
-  outputsOf,
   type Request,
   schemaVersionOf,
   single,
@@ -22,11 +22,11 @@ import {
   withContext,
 } from "../core.ts";
 import { fingerprintOf } from "../idempotency.ts";
-import { isJsonObject, type Json, type JsonObject } from "../json.ts";
-import type { AnyOperation, OperationContext } from "../operation.ts";
+import { asSent, type JsonObject } from "../json.ts";
+import type { OperationContext } from "../operation.ts";
 import { sha256Hex } from "../plan.ts";
 import { isValidStreamEventId } from "../wire/index.ts";
-import { operationFailure, published } from "./answer.ts";
+import { operationFailure, published, refusal } from "./answer.ts";
 import { schemaAnswer, skillsGetAnswer, skillsListAnswer, unlisted } from "./builtins.ts";
 import { validate } from "./check.ts";
 import { executeOnce } from "./once.ts";
@@ -45,7 +45,7 @@ const withServerKey = Effect.fnUntraced(function* (
   validated: Validated,
 ): Effect.fn.Return<Validated, never, SecureRandom.SecureRandom> {
   if (catalog.binding !== "mcp" || !catalog.mcpFillsKeys) return validated;
-  const declaration = core.catalog.operations.get(id) as CatalogOperation;
+  const declaration = operationOf(core.catalog, id);
   if (!declaration.arguments.some((argument) => argument.name === "idempotencyKey"))
     return validated;
   const { callIdentity } = yield* CurrentHost;
@@ -58,7 +58,7 @@ const withServerKey = Effect.fnUntraced(function* (
           ),
         )
   }`;
-  return { ...validated, key, values: { ...(validated.values as object), idempotencyKey: key } };
+  return { ...validated, key, values: { ...validated.values, idempotencyKey: key } };
 });
 
 /** One request on a binding's catalog (ATIP-0024 1.1), to one envelope or a stream; the binding tells of it in `CurrentHost`. */
@@ -66,7 +66,7 @@ export const handle = Effect.fnUntraced(function* (
   core: Core,
   catalog: Catalog,
   request: Request,
-): Effect.fn.Return<Answer_, never, SecureRandom.SecureRandom> {
+): Effect.fn.Return<CoreReply, never, SecureRandom.SecureRandom> {
   const context = yield* CurrentHost;
   const operation = catalog.operations.get(request.operation);
   if (operation === undefined) return single(unresolved(core, catalog, request.operation));
@@ -82,7 +82,7 @@ export const handle = Effect.fnUntraced(function* (
   if (checked instanceof ToolFailure) {
     const refused = failureEnvelope(core, id, schemaVersionOf(operation), checked);
     return single(
-      context.planDigestHidden === true && operation.document["planMemory"] !== undefined
+      context.planDigestHidden === true && operation.document.planMemory !== undefined
         ? unlisted(refused)
         : refused,
     );
@@ -102,7 +102,7 @@ export const handle = Effect.fnUntraced(function* (
   // the answers of the discovery builtins when the tool asks for them
   const refused = yield* authorizeFailure(core, {
     ...request_,
-    arguments: validated.values as Readonly<Record<string, unknown>>,
+    arguments: validated.values,
   });
   if (refused !== undefined) return single(operationFailure(core, operation, validated, refused));
   if (id === "schema")
@@ -129,7 +129,7 @@ export const handle = Effect.fnUntraced(function* (
       ),
     );
   }
-  const streamOutput = outputsOf(operation).find((output) => output["kind"] === "stream");
+  const streamOutput = operation.document.outputs.find((output) => output.kind === "stream");
   const startLine: JsonObject = {
     type: "start",
     contract: CONTRACT,
@@ -139,14 +139,14 @@ export const handle = Effect.fnUntraced(function* (
     operation: id,
     schemaVersion: schemaVersionOf(operation),
   };
-  const definition = operation.definition as AnyOperation;
+  const definition = definitionOf(operation);
   // the context, before a key is reserved (ATIP-0024 1.1 step 4); every answer from here on carries it (5.7)
   const resolved = yield* resolveContext(core, definition, validated, request_);
   if (resolved instanceof ToolFailure)
     return single(operationFailure(core, operation, validated, resolved));
   const lines = yield* Queue.unbounded<JsonObject, Cause.Done>();
   /** What the answer waits for: `stream` at the start line, or the envelope of a run that refused before it. */
-  const first = Deferred.makeUnsafe<"stream" | Envelope>();
+  const first = Deferred.makeUnsafe<"stream" | AnswerEnvelope>();
   const start = (): void => {
     if (Deferred.doneUnsafe(first, Exit.succeed("stream" as const)))
       Queue.offerUnsafe(lines, startLine);
@@ -159,7 +159,7 @@ export const handle = Effect.fnUntraced(function* (
       try {
         context.progress?.(message);
       } catch {
-        // a report the binding could not deliver is dropped, as the CLI and HTTP drop every one
+        // failure-policy: a report the binding could not deliver is dropped, as the CLI and HTTP drop every one
       }
     },
     emit: (event, options) => {
@@ -175,8 +175,8 @@ export const handle = Effect.fnUntraced(function* (
       Queue.offerUnsafe(
         lines,
         options?.id !== undefined
-          ? { type: "event", id: options.id, data: event as Json }
-          : { type: "event", data: event as Json },
+          ? { type: "event", id: options.id, data: asSent(event) }
+          : { type: "event", data: asSent(event) },
       );
       return Promise.resolve();
     },
@@ -191,18 +191,14 @@ export const handle = Effect.fnUntraced(function* (
   yield* running.pipe(
     Effect.flatMap((envelope) => {
       // a stream starts at its first event, or at the end of a run that did not refuse (ATIP-0045 1.3)
-      const error = envelope["error"];
-      if (
-        isJsonObject(error) &&
-        error["refused"] === true &&
-        Deferred.doneUnsafe(first, Exit.succeed(envelope))
-      )
+      if (refusal(envelope) && Deferred.doneUnsafe(first, Exit.succeed(envelope)))
         return Effect.void;
       start();
       Queue.offerUnsafe(lines, { type: "end", result: envelope });
       return Queue.end(lines);
     }),
-    // a request still waiting fails with it; once the stream has started its reader may be gone, so the hook is told too
+    // failure-policy: a request still waiting fails with it; once the stream has started its reader may be gone, so
+    // the `defect` hook is told too
     Effect.catchCause((cause) =>
       Deferred.doneUnsafe(first, Exit.failCause(cause))
         ? Effect.void

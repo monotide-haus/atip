@@ -24,6 +24,7 @@ const placeOf = Effect.fn("atip.plans.place")(function* (directory: string) {
   let at = process.cwd();
   for (;;) {
     const dot = path.join(at, ".git");
+    // failure-policy: a `.git` that cannot be read is none here; the search goes on to the parent directory
     const found = Option.getOrUndefined(yield* Effect.option(files.stat(dot)));
     if (found?.type === "Directory") return path.join(dot, rest);
     if (found?.type === "File") {
@@ -39,6 +40,7 @@ const placeOf = Effect.fn("atip.plans.place")(function* (directory: string) {
 /** The text of the note at `file`, none where it cannot be read. */
 const textOf = Effect.fn("atip.plans.text")(function* (file: string) {
   const files = yield* FileSystem.FileSystem;
+  // failure-policy: a note that cannot be read is none: the commit then needs its `planDigest`
   return yield* files.readFileString(file).pipe(Effect.orElseSucceed(() => undefined));
 });
 
@@ -70,10 +72,12 @@ const take = Effect.fn("atip.plans.take")(function* (directory: string, key: str
   const place = yield* placeOf(directory);
   if (place === undefined) return undefined;
   const taken = path.join(place, `${key}.${SecureRandom.uuidV4Unsafe()}`);
+  // failure-policy: no note to take, or one a concurrent call took first: there is none for this call
   const moved = yield* Effect.option(files.rename(path.join(place, key), taken));
   if (Option.isNone(moved)) return undefined;
   const digest = yield* textOf(taken);
-  yield* Effect.ignore(files.remove(taken, { force: true }));
+  // failure-policy: a taken note left behind is read by no one: its name is new
+  yield* Effect.catch(files.remove(taken, { force: true }), () => Effect.void);
   return digest;
 });
 
