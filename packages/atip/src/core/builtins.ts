@@ -40,21 +40,19 @@ export const schemaAnswer = (core: Core, catalog: Catalog, args: JsonObject): An
       meta: { ...baseMeta(catalog, "schema", catalog.contractVersion), ...meta },
     },
   });
-  if (args["errors"] === true)
-    return answer({ kind: "errors", errors: catalog.errors as unknown as Json });
-  if (args["warnings"] === true)
-    return answer({ kind: "warnings", warnings: catalog.warnings as unknown as Json });
+  if (args["errors"] === true) return answer({ kind: "errors", errors: catalog.errors });
+  if (args["warnings"] === true) return answer({ kind: "warnings", warnings: catalog.warnings });
   if (typeof args["error"] === "string") {
     const entry = catalog.errors.find((row) => row.code === args["error"]);
     return entry === undefined
       ? schemaFailure(core, refusedSelector("/error"))
-      : answer({ kind: "error", error: entry as unknown as Json });
+      : answer({ kind: "error", error: entry });
   }
   if (typeof args["warning"] === "string") {
     const entry = catalog.warnings.find((row) => row.code === args["warning"]);
     return entry === undefined
       ? schemaFailure(core, refusedSelector("/warning"))
-      : answer({ kind: "warning", warning: entry as unknown as Json });
+      : answer({ kind: "warning", warning: entry });
   }
   const selector =
     typeof args["collection"] === "string"
@@ -97,7 +95,7 @@ export const schemaAnswer = (core: Core, catalog: Catalog, args: JsonObject): An
     return answer({
       ...catalog.tree,
       query: args["search"],
-      operations: search(catalog, args["search"]) as unknown as Json,
+      operations: search(catalog, args["search"]),
     });
   const [first] = catalog.collections.keys();
   if (catalog.binding !== "mcp" || first === undefined) return answer(catalog.tree);

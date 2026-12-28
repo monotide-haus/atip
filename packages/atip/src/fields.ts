@@ -21,13 +21,13 @@ export interface FieldStep {
 }
 
 /** What an output declares of its field selection (ATIP-0022 5.3 `fields`). */
-export interface FieldsDeclaration {
+export type FieldsDeclaration = {
   /** RFC 6901 pointer of the records in `data`, through object members; `""` is `data` itself. */
   readonly records: string;
   readonly paths: ReadonlyArray<string>;
   readonly keep?: ReadonlyArray<string>;
   readonly default?: ReadonlyArray<string>;
-}
+};
 
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 

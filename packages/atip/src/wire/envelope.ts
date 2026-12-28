@@ -95,7 +95,8 @@ const truncated = Schema.toType(
 /** A value of `meta.context`: any JSON value but null. */
 const contextValue = json.check(
   not(Schema.Null, "a value that is not null"),
-) as unknown as typeof step.defs.argumentValue;
+  // a JSON value that the check keeps from being null: one of the types of `argumentValue`
+) as typeof step.defs.argumentValue;
 
 const meta = Schema.toType(
   extensible({

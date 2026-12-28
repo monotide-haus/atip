@@ -51,7 +51,7 @@ export type Idempotency = "replay-safe" | "content-keyed" | "appends" | "once";
 export type ValueType = "boolean" | "integer" | "number" | "string" | "enum" | "path" | "json";
 
 /** The `cli` member of an argument (ATIP-0033 3). */
-export interface CliFacts {
+export type CliFacts = {
   readonly position?: number;
   readonly variadic?: boolean;
   readonly short?: string;
@@ -59,10 +59,10 @@ export interface CliFacts {
   readonly env?: string;
   readonly commaList?: boolean;
   readonly count?: boolean;
-}
+};
 
 /** An argument object of the catalog (ATIP-0019 5.1), members at their default omitted. */
-export interface ArgumentDocument {
+export type ArgumentDocument = {
   readonly name: string;
   readonly valueType?: Exclude<ValueType, "string">;
   readonly possibleValues?: ReadonlyArray<string>;
@@ -73,7 +73,7 @@ export interface ArgumentDocument {
   readonly domain?: JsonObject;
   readonly help: string;
   readonly cli?: CliFacts;
-}
+};
 
 /**
  * The reserved arguments and their fixed shapes (ATIP-0019 4.1); `control` marks the six control arguments (ATIP-0019 4.2). A

@@ -104,7 +104,8 @@ const childrenOf = (
  */
 const refusalIn = (schema: z.ZodType, at: Place, open: Set<z.ZodType>): Refusal | undefined => {
   if (open.has(schema)) return undefined;
-  const def = schema._zod.def as unknown as ZodDef;
+  // zod's def of a schema of any type holds these members under these names, those its type has
+  const def = schema._zod.def as ZodDef;
   const refuse = (reason: string): Refusal => ({ member: at.member, reason });
   const tag = schema.meta()?.[TAG_KEY] as Tag | undefined;
   if (tag?.kind === "json" && tag.domain !== undefined)
@@ -160,7 +161,7 @@ export const zodAdapter: SchemaAdapter = {
 };
 
 const tagged = <S extends z.ZodType>(schema: S, tag: Tag): S =>
-  schema.meta({ [TAG_KEY]: tag as unknown as Json }) as S;
+  schema.meta({ [TAG_KEY]: tag }) as S;
 
 /**
  * An argument shared by several operations (ATIP-0022 3.1 `tree.arguments`): every operation that uses it refers to it by

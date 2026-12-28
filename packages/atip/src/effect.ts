@@ -216,7 +216,7 @@ export const effectAdapter: SchemaAdapter = {
     if (standard === undefined) {
       standard = Schema.toStandardSchemaV1(
         Schema.toCodecJson(top as Schema.Codec<unknown, unknown>),
-      ) as unknown as typeof standard & object;
+      );
       standards.set(top, standard);
     }
     return fromStandard(

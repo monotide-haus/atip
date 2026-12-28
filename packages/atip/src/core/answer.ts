@@ -73,7 +73,8 @@ const selectionOf = (
   output: JsonObject | undefined,
 ): { readonly records: string; readonly plan: Selection } | ToolFailure | undefined => {
   if (output === undefined || !isJsonObject(output["fields"])) return undefined;
-  const fields = output["fields"] as unknown as FieldsDeclaration;
+  // the catalog wrote an output's `fields` from its `FieldsDeclaration`
+  const fields = output["fields"] as FieldsDeclaration;
   const requested = validated.echo["fields"] as ReadonlyArray<string> | undefined;
   const unknown =
     requested === undefined ? undefined : fieldsFailure(operation, [output], requested);
@@ -151,15 +152,15 @@ const successEnvelope = (
           : schemaVersionOf(operation),
       ),
       ...(reports.length > 1 && outputName !== undefined ? { output: outputName } : {}),
-      ...(work === undefined ? {} : { work: work as unknown as Json }),
+      ...(work === undefined ? {} : { work: work }),
       ...(extras.warnings === undefined || extras.warnings.length === 0
         ? {}
-        : { warnings: extras.warnings as unknown as Json }),
+        : { warnings: extras.warnings }),
       ...(extras.coverage === undefined ? {} : { coverage: extras.coverage }),
       ...(selection?.plan.meta === undefined ? {} : { fields: [...selection.plan.meta] }),
-      ...(extras.page === undefined ? {} : { page: extras.page as unknown as Json }),
-      ...(extras.truncated === undefined ? {} : { truncated: extras.truncated as unknown as Json }),
-      ...(next.length === 0 ? {} : { next: next as unknown as Json }),
+      ...(extras.page === undefined ? {} : { page: extras.page }),
+      ...(extras.truncated === undefined ? {} : { truncated: extras.truncated }),
+      ...(next.length === 0 ? {} : { next: next }),
     },
   };
 };

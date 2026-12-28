@@ -39,6 +39,9 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
   validator's `check` and the hooks of the bindings take one value, as before. The old shape does not compile; in
   JavaScript it reads `undefined`, so search for each `defineOperation`.
 - **`Asked`, `AskedCommit` and `AskedEarly` are the types of these objects,** for code written apart from its declaration.
+- **The declarations that print as documents are type aliases,** so one is a `Json` value as it is: `ArgumentDocument`,
+  `CliFacts`, `CollectionSpec`, `QueryRegistry`, `QueryField`, `QueryLimits`, `Relation`, a field declaration, a step, a
+  warning and the registry rows. Declaration merging can no longer add members to them. Nothing a tool serves changes.
 
 ## TypeScript 0.20.0 (2026-12-28)
 

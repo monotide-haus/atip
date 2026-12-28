@@ -168,8 +168,8 @@ const schemaOperation = (example: string, collection: string | undefined): Catal
     operation: "schema",
     summary: "Describe the tool: its collections, operations, arguments, schemas and errors",
     effect: "read",
-    arguments: SCHEMA_ARGUMENTS as unknown as Json,
-    constraints: SCHEMA_CONSTRAINTS as unknown as Json,
+    arguments: SCHEMA_ARGUMENTS,
+    constraints: SCHEMA_CONSTRAINTS,
     outputs: [{ schemaRef: "#/schemas/SchemaAnswer" }],
     input: { maxBytes: 4096 },
     examples: [
@@ -224,7 +224,7 @@ const skillsList = (): CatalogOperation => {
       summary: "List the guides for agents",
       effect: "read",
       arguments: ["limit", "cursor", "all"],
-      outputs: [{ schemaRef: "#/schemas/GuideList", fields: GUIDE_FIELDS as unknown as Json }],
+      outputs: [{ schemaRef: "#/schemas/GuideList", fields: GUIDE_FIELDS }],
       input: { maxBytes: 4096 },
       examples: [{}, { limit: 1 }],
     },
@@ -252,7 +252,7 @@ const skillsGet = (guides: ReadonlyArray<GuideSpec>): CatalogOperation => {
       operation: "skills.get",
       summary: "Show one guide for agents",
       effect: "read",
-      arguments: ["id", full as unknown as Json],
+      arguments: ["id", full],
       errors: ["SKILL_NOT_FOUND"],
       outputs: [{ schemaRef: "#/schemas/Guide" }],
       input: { maxBytes: 4096 },
@@ -314,7 +314,7 @@ const outputDocument = (output: AnyOutput): JsonObject => {
   return {
     schemaRef: `#/schemas/${output.name}`,
     ...common,
-    ...(output.fields === undefined ? {} : { fields: output.fields as unknown as Json }),
+    ...(output.fields === undefined ? {} : { fields: output.fields }),
   };
 };
 
@@ -486,12 +486,13 @@ const catalogOperation = (definition: AnyOperation, context: Context): CatalogOp
     const shared = context.shared.get(entry);
     if (shared !== undefined) return shared;
     const document: Record<string, Json> = {
-      ...(reservedDocument(entry) as unknown as JsonObject),
+      ...reservedDocument(entry),
     };
     if ((entry === "id" && item) || entry === "parent") document["required"] = true;
     const cli =
       entry === "id" && item ? { position: 0 } : entry === "sort" ? { commaList: true } : undefined;
-    return { ...(document as unknown as AnyArgument), ...(cli === undefined ? {} : { cli }) };
+    // `reservedDocument`'s members and `required`: an argument object without `help`
+    return { ...(document as AnyArgument), ...(cli === undefined ? {} : { cli }) };
   };
   const args = entries.map(resolve);
   const names = args.map((argument) => argument.name);
@@ -617,10 +618,10 @@ const catalogOperation = (definition: AnyOperation, context: Context): CatalogOp
     ...(spec.effectNote === undefined ? {} : { effectNote: spec.effectNote }),
     ...(spec.async === undefined ? {} : { async: { monitor: spec.async.monitor } }),
     ...(spec.planMemory === undefined ? {} : { planMemory: { ...spec.planMemory } }),
-    ...(entries.length > 0 ? { arguments: entries as unknown as Json } : {}),
+    ...(entries.length > 0 ? { arguments: entries } : {}),
     ...(spec.constraints === undefined || spec.constraints.length === 0
       ? {}
-      : { constraints: spec.constraints as unknown as Json }),
+      : { constraints: spec.constraints }),
     ...(validators.length === 0
       ? {}
       : {
@@ -633,7 +634,7 @@ const catalogOperation = (definition: AnyOperation, context: Context): CatalogOp
     ...(errors.length > 0 ? { errors } : {}),
     outputs: documents,
     input,
-    examples: spec.examples as unknown as Json,
+    examples: spec.examples,
     ...(spec.extensions ?? {}),
   };
   const scope = scopeOf(context, collection);
@@ -660,7 +661,7 @@ const catalogOperation = (definition: AnyOperation, context: Context): CatalogOp
       },
       ...(validators.length === 0
         ? {}
-        : { rejects: validators.map((validator) => validator.rejects as unknown as Json) }),
+        : { rejects: validators.map((validator) => validator.rejects) }),
     },
   };
 };
@@ -872,7 +873,7 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
     binding: "cli",
     level: spec.level,
     surface: spec.surface,
-    ...(shared.size > 0 ? { arguments: [...shared.values()] as unknown as Json } : {}),
+    ...(shared.size > 0 ? { arguments: [...shared.values()] } : {}),
     ...(collectionOrder.length > 0 ? { collections: collectionOrder.map(collectionSummary) } : {}),
     operations: entries,
   };
@@ -970,7 +971,8 @@ const withoutDigest = (operation: CatalogOperation): CatalogOperation => {
   const shown = withoutArgument(operation, "planDigest");
   const { constraints, outputs } = shown.document;
   const kept = ((constraints ?? []) as ReadonlyArray<Json>).filter(
-    (constraint) => !namedBy(constraint as unknown as Constraint).includes("planDigest"),
+    // a document's `constraints` are the operation's `Constraint` values, as the catalog wrote them
+    (constraint) => !namedBy(constraint as Constraint).includes("planDigest"),
   );
   const schemas = { ...(shown.schemas["schemas"] as Record<string, Json>) };
   const seen = new Set<string>();
@@ -1038,7 +1040,8 @@ const projectOperation = (operation: CatalogOperation): CatalogOperation => {
   return {
     ...operation,
     arguments: operation.arguments.map(
-      (argument) => omitKeys(argument as unknown as JsonObject, ["cli"]) as unknown as AnyArgument,
+      // an argument without its optional `cli` is still an argument
+      (argument) => omitKeys(argument, ["cli"]) as AnyArgument,
     ),
     document: projected,
     schemas: {
@@ -1081,7 +1084,7 @@ export const projectCatalog = (cli: Catalog, binding: Binding, stdio = false): C
     ...rest,
     binding,
     ...(Array.isArray(treeArguments)
-      ? { arguments: treeArguments.map((argument) => omitKeys(argument as JsonObject, ["cli"])) }
+      ? { arguments: treeArguments.map((argument) => omitKeys(argument, ["cli"])) }
       : {}),
     ...(summaries.length > 0 ? { collections: summaries } : {}),
     operations: (cli.tree["operations"] as ReadonlyArray<JsonObject>).filter((entry) =>

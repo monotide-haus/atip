@@ -18,7 +18,8 @@ const keyword = <T>(
 /** Any JSON value, the schema `{}`. */
 export const json = Schema.Unknown.check(
   keyword({}, isJson, "a JSON value"),
-) as unknown as Schema.Codec<Json>;
+  // the check is `isJson`, a type guard: only a JSON value passes
+) as Schema.Codec<Json>;
 
 /** A JSON number is finite. */
 export const number = Schema.Finite;
@@ -68,10 +69,13 @@ export const extensible = <const F extends Schema.Struct.Fields>(fields: F) =>
  * An object that leaves its other members open: the shape an `if`, a `then`, a `not` or a branch constrains. Its type
  * holds the named members only, so that intersecting it with a closed shape opens nothing.
  */
-export const open = <const F extends Schema.Struct.Fields>(fields: F) =>
-  Schema.StructWithRest(Schema.Struct(fields), [
+export const open = <const F extends Schema.Struct.Fields>(fields: F) => {
+  const schema: Schema.Schema<unknown> = Schema.StructWithRest(Schema.Struct(fields), [
     Schema.Record(Schema.String, Schema.Unknown),
-  ]) as unknown as Schema.Codec<Schema.Struct.Type<F>>;
+  ]);
+  // the fields given are declarations of types alone, so the encoded form is the type
+  return schema as Schema.Codec<Schema.Struct.Type<F>>;
+};
 
 /** The decoder of a schema a check holds, with unknown members as errors. */
 const strict = (schema: Schema.Codec<unknown>) => {

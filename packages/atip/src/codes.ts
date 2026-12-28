@@ -66,11 +66,11 @@ export const refusesOf = (code: string): boolean => {
 // ---------------------------------------------------------------------------------------------------- failures
 
 /** A runnable step `{operation, arguments}` (ATIP-0021 1.1). */
-export interface Step {
+export type Step = {
   readonly operation: string;
   readonly arguments: JsonObject;
   readonly reason?: string;
-}
+};
 
 /** `error.hint` (ATIP-0021 2.1): prose, or a recovery step that may leave `missing` arguments to the caller. */
 export type Hint =
@@ -83,11 +83,11 @@ export type Hint =
     };
 
 /** A warning of `meta.warnings` (ATIP-0003 1). */
-export interface Warning {
+export type Warning = {
   readonly code: string;
   readonly message: string;
   readonly field?: string;
-}
+};
 
 /** Tool extension members of an error object (ATIP-0004 3.1): names of `^x-[a-z][a-z0-9-]*$`, such as `x-acme-blocked-by`. */
 export type ErrorExtensions = Readonly<Record<`x-${string}`, Json>>;
@@ -196,14 +196,14 @@ export class UndeclaredFailure extends Error {
 // ---------------------------------------------------------------------------------------------------- registries
 
 /** One reason of a registry row (ATIP-0002 6). */
-export interface ReasonEntry {
+export type ReasonEntry = {
   readonly reason: string;
   readonly meaning: string;
   readonly fix: string;
-}
+};
 
 /** One error registry row (ATIP-0002 5, `registry-entry.schema.json`). */
-export interface RegistryEntry {
+export type RegistryEntry = {
   readonly code: string;
   readonly refused: boolean;
   readonly retryable: boolean;
@@ -212,14 +212,14 @@ export interface RegistryEntry {
   readonly meaning: string;
   readonly fix: string;
   readonly reasons?: ReadonlyArray<ReasonEntry>;
-}
+};
 
 /** One warning registry row (ATIP-0003 1, `warning-entry.schema.json`). */
-export interface WarningEntry {
+export type WarningEntry = {
   readonly code: string;
   readonly meaning: string;
   readonly fix: string;
-}
+};
 
 /** The texts of a reason. */
 export interface ReasonText {
