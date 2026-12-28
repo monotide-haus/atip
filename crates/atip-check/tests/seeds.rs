@@ -167,9 +167,10 @@ const CORE_ON_MCP: [(&str, &str); 7] = [
 ];
 
 /// Each seed of the parity checks, which makes the fake's MCP binding differ from its CLI, and the one check it fails.
-const PARITY_SEEDS: [(&str, &str); 2] = [
+const PARITY_SEEDS: [(&str, &str); 3] = [
     ("parityCatalogDiffers", "L1.parity-catalog"),
     ("parityAnswerDiffers", "L1.parity-answers"),
+    ("parityKeyLeftOut", "L1.parity-catalog"),
 ];
 
 /// Seeds of the core checks whose violation shows the same through the HTTP driver: the checks of the groups "All" run

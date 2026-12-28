@@ -32,6 +32,8 @@ binding.
   and its OpenAPI document lists the wait under `503`. A caller reads the code from the body as before.
 - **The checker expects `503` of a tool that declares `2.1` and `504` of one that declares `2.0`.** A `2.1` tool still
   answering `504` fails `L0.http-status` once, with the package versions that answer `503`.
+  Its parity checks excuse an MCP binding without `idempotencyKey` only where MCP takes it on no operation, since a 2.1
+  tool may now be one whose server gives no keys.
 - **A refused filter value of a field with a list of values answers `expected` with the list** (issue #318), as an unknown
   field or operator already did.
 - Crate `atip`: `Catalog::openapi_for`, `Catalog::remembers_plans`, `outcome::timeout_status` and
