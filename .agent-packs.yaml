@@ -55,3 +55,30 @@ packs:
           # The fake tool the checker's tests run against: test code, built only with the feature `test-support` and never
           # shipped, that sits outside a `tests/` directory, so the pack would count it as product code.
           - crates/atip-check/fake-tool/main.rs
+  effect-ts:
+    version: 34.2.2
+    config:
+      scopes:
+        # Not the default `apps/*`, which a library does not have: these are where a Promise the package hands out, or
+        # one of its stores, runs an Effect.
+        entry:
+          # `runCli` answers a Promise, and the CLI reads the process's environment and stdin
+          - packages/atip/src/cli.ts
+          # `mcpHandler` answers Promises to the transport
+          - packages/atip/src/mcp.ts
+          # `defineTool` builds its layers once and runs every call as a Promise
+          - packages/atip/src/tool.ts
+          # `generate` answers a Promise
+          - packages/atip/src/generate/index.ts
+          # the plan memory and idempotency key stores a tool is given are Promise interfaces
+          - packages/atip/src/plan-files.ts
+          - packages/atip/src/plan-memory.ts
+          - packages/atip/src/core/memory-keys.ts
+        # Not the default `packages/adapters/src`: no folder of this library holds adapters only, so the default names
+        # no file.
+        portImplementations: []
+      # Not the default root `tsconfig.json`, which there is none: the package's two, the type tests and the build.
+      # scripts/tsconfig.json checks the repository's own scripts, which are not the published package.
+      tsconfigs:
+        - packages/atip/tsconfig.json
+        - packages/atip/tsconfig.build.json
