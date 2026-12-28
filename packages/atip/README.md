@@ -8,7 +8,7 @@ registries and the OpenAPI 3.2.1 document from those declarations, and serves th
 the CLI (`runCli`, `acme members list`), HTTP (`fetchHandler`, `GET /v1/members`) and MCP (`mcpHandler`, three tools
 named by effect: `read`, `write`, `destructive`) bindings.
 
-Version 0.22.0 is the current release. Version 0.3.0 cut over from `atip/1` to `atip/2`; no `atip/1` API remains in the
+Version 0.22.1 is the current release. Version 0.3.0 cut over from `atip/1` to `atip/2`; no `atip/1` API remains in the
 package. Tools on `atip/1` stay on `@monotide/atip` 0.1.
 
 ## Install
@@ -623,7 +623,8 @@ The core sets `meta.work` to `{ id: "d-7f3a", state: "working", createdAt, updat
 returns status `202 Accepted` with `Location` naming the monitor's route. When the monitor operation answers with
 `work: { id, state: "working", … }` and `wait` was not `true`, the core also prepends the `wait: true` step to
 `meta.next`; when the monitor fails with a `TIMEOUT` code and includes `work`, the core appends a `"wait again"` step
-(`ATIP-0044 1.2`).
+(`ATIP-0044 1.2`). Over HTTP a `TIMEOUT` is answered `503`, which a gateway passes on with its body, and a tool that
+registers such a code declares `contractVersion` `"2.1"` (`ATIP-0014 3`).
 
 While it waits, a monitor reports how the wait goes with `call.progress(message)`, such as the work's state each
 time it changes. MCP sends each report as a `notifications/progress` when the caller gave a `progressToken`
