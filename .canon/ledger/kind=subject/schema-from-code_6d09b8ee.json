@@ -5,13 +5,15 @@
     "session_id": "ses-atip-owner-schema"
   },
   "at": "2026-12-14T14:20:47.295318Z",
+  "authority": "unrecorded",
   "change_ids": [
     "schema-from-code"
   ],
+  "digest": "sha256:e3aa5dfed539f4031ce7bad789c05ca3a72533c1c96de264255baf4d5c026db2",
   "domain": "contract",
   "kind": "subject",
   "owner_role": "implementer",
-  "schema": 1,
+  "schema": 2,
   "status": "proposed",
   "subject_id": "schema-from-code",
   "summary": "",

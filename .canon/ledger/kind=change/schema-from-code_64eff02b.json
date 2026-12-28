@@ -3,9 +3,11 @@
     "agent_id": "canon-plan-import-canon"
   },
   "at": "2026-12-14T14:20:47.295318Z",
+  "authority": "unrecorded",
   "change_id": "schema-from-code",
+  "digest": "sha256:f80919cf39188985d6ccef5092a28b14dc1567134032c4c28f5022f60ec86332",
   "kind": "change",
-  "schema": 2,
+  "schema": 3,
   "status": "proposed",
   "subject_ids": [
     "schema-from-code"

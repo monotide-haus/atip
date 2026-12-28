@@ -1,0 +1,606 @@
+{
+  "actor": {
+    "agent_id": "canon-migrate",
+    "role": "system"
+  },
+  "at": "2026-12-28T14:16:03.970506146Z",
+  "authority": "decision:direct",
+  "detail": "pre-migration fixity check passed across 147 record file(s)",
+  "digest": "sha256:d9359f74e883078a561259be629d6bf73d99d2799e76c78763e69435b4426bdb",
+  "event_type": "fixity check",
+  "idempotency_key": "fixity:sha256:f2caf1111dec58737b018dca470c554ee2be2aaffd70e083a3ae7f1951f2babb",
+  "kind": "preservation_event",
+  "objects": [
+    {
+      "digest": "sha256:6c1865d159c851f14f8a8ee570278945de4d3cc60c909009ff1b008441ff31ab",
+      "ref": ".canon/archive/kind=finding/change=client-decoders/client-decoders_1_1_be2646d8.json"
+    },
+    {
+      "digest": "sha256:6c5d84fd4c0a4bc0e0e56e4ab76903e60d35d330f5c24e5a434eb8d5234059be",
+      "ref": ".canon/archive/kind=finding/change=client-decoders/client-decoders_1_2_1b05d8b4.json"
+    },
+    {
+      "digest": "sha256:cb699fdb4bbe270ff7cb6600a0b8e6f220424717798e12e614074ba9766ba5b8",
+      "ref": ".canon/archive/kind=finding/change=client-decoders/client-decoders_1_3_9b75b933.json"
+    },
+    {
+      "digest": "sha256:1feb426e726b5d085df60a7a6697678f6a0b72fbe612000e8d49ac753f4b28d5",
+      "ref": ".canon/archive/kind=finding/change=client-decoders/client-decoders_1_4_5f5b959d.json"
+    },
+    {
+      "digest": "sha256:eafdf00024f8a5cd53949db64c660673703f3fe9ac830eed3802652d6e04014a",
+      "ref": ".canon/archive/kind=finding/change=client-decoders/client-decoders_1_5_febdab06.json"
+    },
+    {
+      "digest": "sha256:ac5c8f6b4c3e58337752d376470e5fdcba64170c9586aaabcefb0c3e138ee2bd",
+      "ref": ".canon/archive/kind=finding/change=client-decoders/client-decoders_1_6_dc86254e.json"
+    },
+    {
+      "digest": "sha256:0ceb1bf7035c55952e5355e3713342d534a9b0a244949d0819d1a87758577996",
+      "ref": ".canon/archive/kind=finding/change=client-decoders/client-decoders_1_7_ecd6355b.json"
+    },
+    {
+      "digest": "sha256:28bbad272fe155aff1454a6d43ce568637986241564d5a68765841d8100aeccf",
+      "ref": ".canon/archive/kind=finding/change=client-decoders/client-decoders_2_1_5a1fe6db.json"
+    },
+    {
+      "digest": "sha256:d3751321fa42fd1dfc2e8d2f354bc7956c8eaea5b4f7f1d1977ea4a893b0d304",
+      "ref": ".canon/archive/kind=finding/change=client-decoders/client-decoders_2_2_ecc85f6b.json"
+    },
+    {
+      "digest": "sha256:68bb8c4cfc14f80ee49dbecc429dbd1c1f0cd5b4f8f3102b67bfe7620df8b5be",
+      "ref": ".canon/archive/kind=finding/change=declaration-checks/declaration-checks_1_1_e78f82d3.json"
+    },
+    {
+      "digest": "sha256:e146b27720b777161c6ccba1ea923188598a633a075a873ae7eebecfbf74cdb6",
+      "ref": ".canon/archive/kind=finding/change=declaration-checks/declaration-checks_1_2_287ac0bd.json"
+    },
+    {
+      "digest": "sha256:ffb3bb5ff5d1ac8f973dcf9f812a249928ef99f848be1f253c65da94b05a2f8a",
+      "ref": ".canon/archive/kind=finding/change=declaration-checks/declaration-checks_1_3_f81d0e6b.json"
+    },
+    {
+      "digest": "sha256:344e82dd9f880ccf89e5707df9ef1517ad94a3148a0b30d3591421645f77a9bb",
+      "ref": ".canon/archive/kind=finding/change=declaration-checks/declaration-checks_1_4_39436034.json"
+    },
+    {
+      "digest": "sha256:79efcf81879317134bcbcfbf742be7d53851ae84525dbe60a09dfcd8736ee3ed",
+      "ref": ".canon/archive/kind=finding/change=declaration-checks/declaration-checks_1_5_9f1fc771.json"
+    },
+    {
+      "digest": "sha256:b36391077347a40b86a6635256025752f0927ad7b0f91eac284bb70a9571f8eb",
+      "ref": ".canon/archive/kind=finding/change=machine-values/machine-values_1_1_751b84f5.json"
+    },
+    {
+      "digest": "sha256:00de86847e7081cb63570cec068c47305521717198f2a58a23750dd110e8dc32",
+      "ref": ".canon/archive/kind=finding/change=machine-values/machine-values_1_2_0a94b235.json"
+    },
+    {
+      "digest": "sha256:5c0cff6a391d9af1361c108679c7d90493e283b9ac308ea8cbe5e7b197387a5c",
+      "ref": ".canon/archive/kind=finding/change=machine-values/machine-values_1_3_31ad81f0.json"
+    },
+    {
+      "digest": "sha256:0fde2c18ff4698061d9d00c4b95e9c118b266216fbe6c2243f9957d6af24a0b4",
+      "ref": ".canon/archive/kind=finding/change=machine-values/machine-values_1_4_334cf0fa.json"
+    },
+    {
+      "digest": "sha256:755bc5bf8048c5faa70bfdf5990bba9f4408a874ccba67088f6a788b92e3fc59",
+      "ref": ".canon/archive/kind=finding/change=machine-values/machine-values_1_5_b07cd9b0.json"
+    },
+    {
+      "digest": "sha256:73400cf7ae1de43abe6a4386e14a7e7ffc9fd896ed63dcbde85a4acaa5c56543",
+      "ref": ".canon/archive/kind=finding/change=schema-from-code/schema-from-code_1_1_3b52d625.json"
+    },
+    {
+      "digest": "sha256:c051d83fa9721c1a169fcec90febff24ccc161280ef1f90263c7dcff8ede88c2",
+      "ref": ".canon/archive/kind=finding/change=schema-from-code/schema-from-code_1_2_245451d8.json"
+    },
+    {
+      "digest": "sha256:51f3772e7ee47cceb3c1ae4b35414bec09fe850e123d639281e7c8246257c8ba",
+      "ref": ".canon/archive/kind=finding/change=schema-from-code/schema-from-code_1_3_44327796.json"
+    },
+    {
+      "digest": "sha256:ef34a3eb46384c9a60f0258a6de3434cb53f87eeb15b138d348d8b4ca6d5b415",
+      "ref": ".canon/archive/kind=finding/change=schema-from-code/schema-from-code_1_4_5084bf84.json"
+    },
+    {
+      "digest": "sha256:a4d8b315a508c165db59364d8e47207a93e99d57b5cfcd7db81d7522d935d68b",
+      "ref": ".canon/archive/kind=finding/change=schema-from-code/schema-from-code_1_5_b75a87b1.json"
+    },
+    {
+      "digest": "sha256:2174e60f807043659386e8d0c017d5eafcde0fda6ca2f1da165b02c5395b9489",
+      "ref": ".canon/archive/kind=finding/change=schema-from-code/schema-from-code_1_6_ee36a7ff.json"
+    },
+    {
+      "digest": "sha256:8da017af1468e80864b74f8f7ee07afafde2fe6b903b2eac1851d145709320a0",
+      "ref": ".canon/archive/kind=finding/change=schema-from-code/schema-from-code_1_7_88317e95.json"
+    },
+    {
+      "digest": "sha256:ffdfd5e9a520828a35ea278e3e688d43a6afa3aa339e1e9bf0deee3860150f4b",
+      "ref": ".canon/archive/kind=finding/change=schema-from-code/schema-from-code_1_8_dd7a9a6d.json"
+    },
+    {
+      "digest": "sha256:793670eab93278a02f665eee061853312bb5b46b8bf6b638efaa3dc3b346b0db",
+      "ref": ".canon/archive/kind=finding/change=schema-from-code/schema-from-code_1_9_57e775db.json"
+    },
+    {
+      "digest": "sha256:cef5074f5f589b5efb3894c3b7cf39365207478bb8ffc8a9e68d2551944073a7",
+      "ref": ".canon/archive/kind=finding/change=undeclared-failures/undeclared-failures_1_10_319813bb.json"
+    },
+    {
+      "digest": "sha256:59683f6ff179484915cc899d9ffa4f36d0c11320a58a94f7fdb9a594f43bf286",
+      "ref": ".canon/archive/kind=finding/change=undeclared-failures/undeclared-failures_1_11_9265f65d.json"
+    },
+    {
+      "digest": "sha256:d10bdbde3d3456f6b3043e89f48a42eafc6174be2386f2616a027b94b7691cbe",
+      "ref": ".canon/archive/kind=finding/change=undeclared-failures/undeclared-failures_1_12_0e619044.json"
+    },
+    {
+      "digest": "sha256:a14d8a13f9c8907ddf50e84a85c5885e49e10f4093f4c5f23bbdbda05799da97",
+      "ref": ".canon/archive/kind=finding/change=undeclared-failures/undeclared-failures_1_1_0ad280b2.json"
+    },
+    {
+      "digest": "sha256:4c51072c61a75d6b039f8954c0643dfe474718488792f767721c4df5902c7fa1",
+      "ref": ".canon/archive/kind=finding/change=undeclared-failures/undeclared-failures_1_2_7c9aa261.json"
+    },
+    {
+      "digest": "sha256:0961a825b2ff813337870caca6da8b6d9802e768d21ad41d7c65b5479545f5a6",
+      "ref": ".canon/archive/kind=finding/change=undeclared-failures/undeclared-failures_1_3_c38dabfa.json"
+    },
+    {
+      "digest": "sha256:3f44dc08d231f4edc0ffd9e0574529347c67e8cf4e6a562f86e880d4e287ff1a",
+      "ref": ".canon/archive/kind=finding/change=undeclared-failures/undeclared-failures_1_4_f5ef66d7.json"
+    },
+    {
+      "digest": "sha256:baa339c28b02b0d563ef88d56fd9c335bc566f7be8aaf1bdc9c07c843174032e",
+      "ref": ".canon/archive/kind=finding/change=undeclared-failures/undeclared-failures_1_5_5b24f92f.json"
+    },
+    {
+      "digest": "sha256:c27cf0c8feb3ae73ba1d6d1c793e77a1b46cf3ae3b03d7b71da1b68c4ae24f48",
+      "ref": ".canon/archive/kind=finding/change=undeclared-failures/undeclared-failures_1_6_252c3fca.json"
+    },
+    {
+      "digest": "sha256:434a4938b98d9473e92714219fb19b4d5e9c4e537ccac7be726964162e3520c7",
+      "ref": ".canon/archive/kind=finding/change=undeclared-failures/undeclared-failures_1_7_b254209a.json"
+    },
+    {
+      "digest": "sha256:508a795d9e2912a913da1beb50445e21c0f0310ce73d4096364b81c2ff80719a",
+      "ref": ".canon/archive/kind=finding/change=undeclared-failures/undeclared-failures_1_8_c7f57288.json"
+    },
+    {
+      "digest": "sha256:527a024076a55d24dc03101e854f954d98f08adfdd55f06904122114fb3b81f2",
+      "ref": ".canon/archive/kind=finding/change=undeclared-failures/undeclared-failures_1_9_d7ee33e5.json"
+    },
+    {
+      "digest": "sha256:77b25fe2f2082285d0b4b5e1b67a7ac064c9ae242119d1e5bd8b4bd08deade9e",
+      "ref": ".canon/archive/kind=review/area=-/root_change_client-decoders_674e2a3e.json"
+    },
+    {
+      "digest": "sha256:43528255bd4201eb1aa360e1fd2e262cab86708e54315ca5e75c064ce106ce0b",
+      "ref": ".canon/archive/kind=review/area=-/root_change_client-decoders_a761eaec.json"
+    },
+    {
+      "digest": "sha256:d417c5f8f818a8cb5418807755cb21324afc75af6a71e2f64d09c9bdd41ecf52",
+      "ref": ".canon/archive/kind=review/area=-/root_change_machine-values_1a74068a.json"
+    },
+    {
+      "digest": "sha256:2d719c10c80ade3a74253590a0dc0925d9b8b3abe929faad7561bcb63fbf7c93",
+      "ref": ".canon/archive/kind=review/area=-/root_change_spec-dependencies_e6398a17.json"
+    },
+    {
+      "digest": "sha256:20a50333525245e936c185dfbbe9bdab24d512877ba2e68a3779e20228f7ae41",
+      "ref": ".canon/archive/kind=subject/client-decoders_80a53ee0.json"
+    },
+    {
+      "digest": "sha256:5d83846f35fcffe84199973fd8bb848302d36cc1447ae334135a0ecfecaca50a",
+      "ref": ".canon/archive/kind=subject/declaration-checks_73acada9.json"
+    },
+    {
+      "digest": "sha256:482fc68b98ebc92190ce85315a643fe1d752d74e55c69e34bd2a0bcd223b2968",
+      "ref": ".canon/archive/kind=subject/malformed-argv_7f7ed879.json"
+    },
+    {
+      "digest": "sha256:5d571d4ffa36576fa967eb405f547d21128d18329ba826a5fd83e79594ffe92e",
+      "ref": ".canon/archive/kind=subject/parity-schema-examples_7e17d529.json"
+    },
+    {
+      "digest": "sha256:86c805d53ab70778661a31d3e3f8a403c35a0687bb1c61fb28cbe3d66ea21069",
+      "ref": ".canon/archive/kind=subject/schema-from-code_161fddb7.json"
+    },
+    {
+      "digest": "sha256:c7e2346938693a5c9ef260e918435a412c1678c00d43ee7a12146a7ff131a3fd",
+      "ref": ".canon/archive/kind=subject/spec-dependencies_88c33c32.json"
+    },
+    {
+      "digest": "sha256:17f39787be230b7f5730301f9b6a5f09a49578b81503f958488cf53f2c6a17c5",
+      "ref": ".canon/archive/kind=subject/specs-candidate_280c4020.json"
+    },
+    {
+      "digest": "sha256:e521aef4c33c5c20e6181a562737693e8b1d6d653e75ceadffd06d2d423f1664",
+      "ref": ".canon/archive/kind=subject/typescript-client_a3671b6e.json"
+    },
+    {
+      "digest": "sha256:7b7d9156587093598294918159a2cdc7db2ad0573761eb6c0a5c6d64974266eb",
+      "ref": ".canon/archive/kind=subject/undeclared-failures_68c99a88.json"
+    },
+    {
+      "digest": "sha256:20fbea92640a685a12be694b987b790e2060416f2a7897442394682613731419",
+      "ref": ".canon/ledger/kind=change/client-decoders_a241a3c3.json"
+    },
+    {
+      "digest": "sha256:d7c0953058fe1dd6a581da7316a550ee9661bfb0680a53487711b2b819b348de",
+      "ref": ".canon/ledger/kind=change/declaration-checks_89238f5a.json"
+    },
+    {
+      "digest": "sha256:058e9c95ab54530d3ded42f8dded57792d53b64d0f3df726125667a6276a0590",
+      "ref": ".canon/ledger/kind=change/malformed-argv_98699c4a.json"
+    },
+    {
+      "digest": "sha256:0d633817dc0a70ef251f80ff349941c86df8281db296f4ddb4892bbc3d166cf9",
+      "ref": ".canon/ledger/kind=change/parity-schema-examples_50e98129.json"
+    },
+    {
+      "digest": "sha256:9e9c28cf36f39eb8debc16c4bd9ceea3d83063a033bb9288ad285b19e765ba16",
+      "ref": ".canon/ledger/kind=change/schema-from-code_cddd5f92.json"
+    },
+    {
+      "digest": "sha256:22c9258b1bb2c15f8bcac413f589bf6adcb566de7aef1df70bcf64ed3e367b31",
+      "ref": ".canon/ledger/kind=change/spec-dependencies_a6ec7914.json"
+    },
+    {
+      "digest": "sha256:bc447242d7c2b174207e7df21607cccf974b70d00119f4293bb45b0401659b5d",
+      "ref": ".canon/ledger/kind=change/specs-candidate_ea940735.json"
+    },
+    {
+      "digest": "sha256:ddd82e053ff049c6e42b81ef89177ac6c642740aa5f8cff9b55eeb77371c995c",
+      "ref": ".canon/ledger/kind=change/typescript-client_dada759c.json"
+    },
+    {
+      "digest": "sha256:92e97bed7fd9fe010ce398596ed59647745481a81f6ed929d2c1292a2290e4bb",
+      "ref": ".canon/ledger/kind=change/undeclared-failures_5ba9a6f1.json"
+    },
+    {
+      "digest": "sha256:f91bea346798f0412a5769c1a0d8edd8667b5cfe486f3e3d6643f36055040991",
+      "ref": ".canon/ledger/kind=change_state/client-decoders_6326b647.json"
+    },
+    {
+      "digest": "sha256:eb9437f614725eae9cc8b25df020e77fbbba410454eba337bcf6135cfe411535",
+      "ref": ".canon/ledger/kind=change_state/declaration-checks_ff6d7222.json"
+    },
+    {
+      "digest": "sha256:6d8df7625188e5df84c50865b917ba5e62f1546a4f51e1f1eb655f4a4d4592af",
+      "ref": ".canon/ledger/kind=change_state/machine-values_35341cec.json"
+    },
+    {
+      "digest": "sha256:b57151d3ec2501c15c8df1fe3159c2f431cf254f426f419cbe53fe11ed1f5020",
+      "ref": ".canon/ledger/kind=change_state/malformed-argv_7f4ca90e.json"
+    },
+    {
+      "digest": "sha256:369b65f1732c22a989828ab92afe46434cfeeb296a7608f393c5187889b1bfde",
+      "ref": ".canon/ledger/kind=change_state/parity-schema-examples_167f1d49.json"
+    },
+    {
+      "digest": "sha256:5a758aa38b6290b83e7a1020e0c4ab821dcc082ebab1e19a1e0e77bbc1de9b8f",
+      "ref": ".canon/ledger/kind=change_state/schema-from-code_7c5862f2.json"
+    },
+    {
+      "digest": "sha256:8f55eceb24e2de9bcd7f1c6013ec3768f30fb2156dfb2ee48f5096b8fd506e88",
+      "ref": ".canon/ledger/kind=change_state/schema-from-code_cef6f3db.json"
+    },
+    {
+      "digest": "sha256:b4cea0792310ed89e9b6e91fe22e3dcb2400267af59cc4a59f1080b974504da4",
+      "ref": ".canon/ledger/kind=change_state/spec-dependencies_be9faf0e.json"
+    },
+    {
+      "digest": "sha256:adacc8df3f854fa6171d0cd504c60ec053b6738055a747f925365c3fd26698ee",
+      "ref": ".canon/ledger/kind=change_state/typescript-client_f895e402.json"
+    },
+    {
+      "digest": "sha256:1d424304b0303d85bd057374a2a9706a91d87785133042688616b7f15690bc0d",
+      "ref": ".canon/ledger/kind=finding/change=client-decoders/client-decoders_1_1_46f66734.json"
+    },
+    {
+      "digest": "sha256:3ed0b5740eca52b02cdc4d55983764e2582be3b0c15f5e5ee5c3b5640d50a4c3",
+      "ref": ".canon/ledger/kind=finding/change=client-decoders/client-decoders_1_2_a44e2c57.json"
+    },
+    {
+      "digest": "sha256:5a2182b4c875831b8f1bd0a4b80c1eb6ca4429abfefd36eac13792b26e94def5",
+      "ref": ".canon/ledger/kind=finding/change=client-decoders/client-decoders_1_3_2062ad81.json"
+    },
+    {
+      "digest": "sha256:a7da653c8bd0fcc6e25245c590242392d649f8eb5fc40c2799a9d170daf8b774",
+      "ref": ".canon/ledger/kind=finding/change=client-decoders/client-decoders_1_4_c278e91a.json"
+    },
+    {
+      "digest": "sha256:8d175dd51782bc9a86570f4a08599a7137f7cbef4d3bf148d6086bd0164cb9a6",
+      "ref": ".canon/ledger/kind=finding/change=client-decoders/client-decoders_1_5_aa2ded74.json"
+    },
+    {
+      "digest": "sha256:256513e04dc0744876e7cd2319abb5b7ca766fd0d18128515c5044e2de352286",
+      "ref": ".canon/ledger/kind=finding/change=client-decoders/client-decoders_1_6_2d2d4152.json"
+    },
+    {
+      "digest": "sha256:80c35ab4398b92d4741448a6cc4a76a4c6fcb8d2d7f7117fc6768f97ca9f2409",
+      "ref": ".canon/ledger/kind=finding/change=client-decoders/client-decoders_1_7_8d17615c.json"
+    },
+    {
+      "digest": "sha256:bbed483505a7d4d68d6a65a4d2680714ce523fddbb082ef12a32d492d85cc2a5",
+      "ref": ".canon/ledger/kind=finding/change=client-decoders/client-decoders_2_1_649a89f7.json"
+    },
+    {
+      "digest": "sha256:9dd5a596b4cee8ea1aa0c1a0a57c70f32c06114dd82f99c8abf1c3dc7a72eb5c",
+      "ref": ".canon/ledger/kind=finding/change=client-decoders/client-decoders_2_2_0d6848be.json"
+    },
+    {
+      "digest": "sha256:66f3dd6e06e0bec623a4de3960908feb6a91e26f0ad44d975641d8ccc8de6d74",
+      "ref": ".canon/ledger/kind=finding/change=declaration-checks/declaration-checks_1_1_d6d0f887.json"
+    },
+    {
+      "digest": "sha256:96f1c45d8a544f355adca4de2fb20154ed93a226b8cb086956e3cb7599dc310a",
+      "ref": ".canon/ledger/kind=finding/change=declaration-checks/declaration-checks_1_2_b9ecf057.json"
+    },
+    {
+      "digest": "sha256:640c5196d16c8ba47b2e065f6f9252ee7909bd7cecb9e912b16a90f8f49800fd",
+      "ref": ".canon/ledger/kind=finding/change=declaration-checks/declaration-checks_1_3_73b9cb80.json"
+    },
+    {
+      "digest": "sha256:a729983b1f514dfc9bead98bd6355853f16207128df996bac4b6f67f1bd3f4b4",
+      "ref": ".canon/ledger/kind=finding/change=declaration-checks/declaration-checks_1_4_0f165097.json"
+    },
+    {
+      "digest": "sha256:2a05eb0ef532c7bb0fea0e8fa3897b1bca4745a90ebeb43e8baa91340b65dcc3",
+      "ref": ".canon/ledger/kind=finding/change=declaration-checks/declaration-checks_1_5_fc467765.json"
+    },
+    {
+      "digest": "sha256:dae2c34ddecd7198158aa702c4282011458fc1c4784658cc20625fd9325816ec",
+      "ref": ".canon/ledger/kind=finding/change=declaration-checks/declaration-checks_2_1_0493cdd6.json"
+    },
+    {
+      "digest": "sha256:0454a44037cac2c2a06aa1a8a3fafa16f0ba082bcf2b4218852bbee9d81cdc6b",
+      "ref": ".canon/ledger/kind=finding/change=declaration-checks/declaration-checks_2_2_9a799e4e.json"
+    },
+    {
+      "digest": "sha256:088cd7dcedce7f9f1683810932fa0e2b8dfea1f69d7b5d4df6af183690bfdd0a",
+      "ref": ".canon/ledger/kind=finding/change=machine-values/machine-values_1_1_9c5a08a8.json"
+    },
+    {
+      "digest": "sha256:193a8c2528c024a1b776737dfb2783686bd2d3378e922b7bc92e33702cfa4fe7",
+      "ref": ".canon/ledger/kind=finding/change=machine-values/machine-values_1_2_685e2367.json"
+    },
+    {
+      "digest": "sha256:94e00c8fb17a686726624219e99024763127fe9a573616b20c9d96c3f40b1972",
+      "ref": ".canon/ledger/kind=finding/change=machine-values/machine-values_1_3_af322c69.json"
+    },
+    {
+      "digest": "sha256:fd90c0bd144cc4676f4be15d596fa6c40ce6f5bb2e030f5585c49d260820d4ae",
+      "ref": ".canon/ledger/kind=finding/change=machine-values/machine-values_1_4_7f1764f8.json"
+    },
+    {
+      "digest": "sha256:8a5809529d47f33fb6c8194c8939522835267422107654f6ab0869ca099c07e1",
+      "ref": ".canon/ledger/kind=finding/change=machine-values/machine-values_1_5_a9f7a68b.json"
+    },
+    {
+      "digest": "sha256:2e816a444a85cc439f719a91c551f5cdde2cf0d63476aec53b7d4340cfd9dad6",
+      "ref": ".canon/ledger/kind=finding/change=machine-values/machine-values_2_1_0d4daac2.json"
+    },
+    {
+      "digest": "sha256:785b9bde45bd6bbda64d4bf6b5a8a1a3da5e3fc0f657b4ac3aed25597ae012e8",
+      "ref": ".canon/ledger/kind=finding/change=machine-values/machine-values_2_2_bdfbc23d.json"
+    },
+    {
+      "digest": "sha256:d9826b19732ec12521af0110c824115d55212f524ecc95b31f028091aa0f2e7f",
+      "ref": ".canon/ledger/kind=finding/change=machine-values/machine-values_2_3_d41af7a7.json"
+    },
+    {
+      "digest": "sha256:af42c491c672021ecc769fbab5b6bfe69d3b7cda73a5f9f8af5d767967b6a558",
+      "ref": ".canon/ledger/kind=finding/change=machine-values/machine-values_2_4_2709ed49.json"
+    },
+    {
+      "digest": "sha256:158c18e9f75dc9562d7e82729cfe35a448d5e0c2710ea96c6568cfc7533f9b0e",
+      "ref": ".canon/ledger/kind=finding/change=schema-from-code/schema-from-code_1_1_1294df6d.json"
+    },
+    {
+      "digest": "sha256:8416d92762e41adb42df844ca275c66f413f21a3b9a5dc76f0cd7532e0754857",
+      "ref": ".canon/ledger/kind=finding/change=schema-from-code/schema-from-code_1_2_88cd3b64.json"
+    },
+    {
+      "digest": "sha256:5c2aa6a9dc86be26037ffff2db31b22c41ee4c0209ae9704cb0b36e3ecd39f89",
+      "ref": ".canon/ledger/kind=finding/change=schema-from-code/schema-from-code_1_3_6f78c77b.json"
+    },
+    {
+      "digest": "sha256:959e5a8bbf5b9b5854dc564ed1e3e2841eb338b0a616061be84a96a3a8662da4",
+      "ref": ".canon/ledger/kind=finding/change=schema-from-code/schema-from-code_1_4_36aab038.json"
+    },
+    {
+      "digest": "sha256:23f7b2b83a0ffec1159d2791f2f732916a9446810c42e511141f6469934c11e3",
+      "ref": ".canon/ledger/kind=finding/change=schema-from-code/schema-from-code_1_5_7886866e.json"
+    },
+    {
+      "digest": "sha256:79e4bcb0fd3d0136ad33d2ae6fd4c7f196cd5ee217779fcd49a73f23a9eee04d",
+      "ref": ".canon/ledger/kind=finding/change=schema-from-code/schema-from-code_1_6_b81755b5.json"
+    },
+    {
+      "digest": "sha256:f4b5f2ef91ecd1f7f667b4006e1b9f1af8c233e081d91aabadfdf8454c7ba456",
+      "ref": ".canon/ledger/kind=finding/change=schema-from-code/schema-from-code_1_7_7b5d2e6e.json"
+    },
+    {
+      "digest": "sha256:8af01de67450fd2374fa84c111cf80acfb0484dad7df3431c8552bfb7a2112f0",
+      "ref": ".canon/ledger/kind=finding/change=schema-from-code/schema-from-code_1_8_00a8ec30.json"
+    },
+    {
+      "digest": "sha256:1eaf72e1311f97e4ff07bac205a9a4c073d840a11e6668e199bda0a0aa82fbed",
+      "ref": ".canon/ledger/kind=finding/change=schema-from-code/schema-from-code_1_9_82c1f16e.json"
+    },
+    {
+      "digest": "sha256:68f732be210cab2266f35cc8978896117f8c3d5048a04b61135d7e79817e58a9",
+      "ref": ".canon/ledger/kind=finding/change=schema-from-code/schema-from-code_3_1_71f62e38.json"
+    },
+    {
+      "digest": "sha256:02a966d41709c51c5ff4c24864431721199582bf0768fd009aeeb77761411ee4",
+      "ref": ".canon/ledger/kind=finding/change=schema-from-code/schema-from-code_3_2_4b5905e5.json"
+    },
+    {
+      "digest": "sha256:ab587dd9ed7af518161149dba82c6a14684b9fe8b7b4605efb61920ed69fe742",
+      "ref": ".canon/ledger/kind=finding/change=schema-from-code/schema-from-code_3_3_11ca3c37.json"
+    },
+    {
+      "digest": "sha256:36546990a7c260f6719e4f1620b304a17856cb19ae1ab187e12eac8df4b40eba",
+      "ref": ".canon/ledger/kind=finding/change=schema-from-code/schema-from-code_3_4_b0cfefd8.json"
+    },
+    {
+      "digest": "sha256:bc56c5c1f4724fc1e7e1c333524dfa3c83010da39a63fd821fabd491d79b71c1",
+      "ref": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_1_10_bdb2fc97.json"
+    },
+    {
+      "digest": "sha256:1d43c0d3efc07d2cc10209ddc83f133de1b2ed6c1d94e7d2687353d6dd6db21b",
+      "ref": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_1_11_87c13fe7.json"
+    },
+    {
+      "digest": "sha256:2df2cf51bc342933b6f2d061cfab801a74ff8d7d78bcf44804b03fa0de33213f",
+      "ref": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_1_12_8bfee038.json"
+    },
+    {
+      "digest": "sha256:bdcb3944590dc7d3ce3bf30bacac4f91bca773d75dfad8cefa73742dedad797c",
+      "ref": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_1_1_fc70846e.json"
+    },
+    {
+      "digest": "sha256:0c9383b12db4189fe3ec411c72aa0ac531eda77687511be81a6b28460f0dfc3b",
+      "ref": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_1_2_f887157a.json"
+    },
+    {
+      "digest": "sha256:6bb00e23e3ad7a41cbc373133bff53dc90885572b2c62f8e2e52744d897d002c",
+      "ref": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_1_3_9c7864c1.json"
+    },
+    {
+      "digest": "sha256:35c948cfb776270f0a3332883127eebd368e80951438ae3f70dcaf69c64fc3ca",
+      "ref": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_1_4_34e64812.json"
+    },
+    {
+      "digest": "sha256:f224b5c39c2ebe64501e11667b634180fdcd1d42cb50e99e1f2d158df8265931",
+      "ref": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_1_5_8e88593d.json"
+    },
+    {
+      "digest": "sha256:3a6cc56a47881e3a8914d40a1dbce845ce1804879fcf0cde8f147363a8f0824e",
+      "ref": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_1_6_f385cb8f.json"
+    },
+    {
+      "digest": "sha256:44e06186fba01d70a671a5dd541e86e8f719cfb032f74c45da21601fbc340df2",
+      "ref": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_1_7_01c717f7.json"
+    },
+    {
+      "digest": "sha256:0071383319a13d6fde0dbcd1d82a495a4d55962df0a9d13e171ad0e85e3aedbf",
+      "ref": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_1_8_c5f807f1.json"
+    },
+    {
+      "digest": "sha256:862870f8a8d6cfd2f93be39b99a4a5b5eeb98715622f4260d1e1a3d0fa37d2e1",
+      "ref": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_1_9_ffa9aede.json"
+    },
+    {
+      "digest": "sha256:072dce00113c55e290ccb08b61fd917d2419104169e401f1b0edd7cd94ef2fe8",
+      "ref": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_2_1_02c461f4.json"
+    },
+    {
+      "digest": "sha256:fc77991280f16b08dbcc6aaebfa620624e6f04efcfdf7ce88bb09ec9edb59977",
+      "ref": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_2_2_09d78c88.json"
+    },
+    {
+      "digest": "sha256:bf89df5f79c5a3bfb5e3e62b4e82b39b2215a560eee3b8c3e91cb595e5bfc1bb",
+      "ref": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_2_3_2a770208.json"
+    },
+    {
+      "digest": "sha256:e7335d940693e11aeb9ab269acc4dee53f50b5dd9f7c9362f7d656cca080b0ae",
+      "ref": ".canon/ledger/kind=review/area=-/root_change_client-decoders_d689c4e2.json"
+    },
+    {
+      "digest": "sha256:f340cf7605ff3c66468b0d0b455c5409dfd090015c38744f46ceaf1a7c858ac4",
+      "ref": ".canon/ledger/kind=review/area=-/root_change_declaration-checks_99ee9e7e.json"
+    },
+    {
+      "digest": "sha256:056d71a04f422cd4d3a8f092ab1d5d4a0a8a4b9058d66213708e3ccb79da3003",
+      "ref": ".canon/ledger/kind=review/area=-/root_change_declaration-checks_e16daa63.json"
+    },
+    {
+      "digest": "sha256:13329b2f0bbbc02b7206dd618a9fe30831f916c8f9ad2c72f5a9fa1c03aaa97f",
+      "ref": ".canon/ledger/kind=review/area=-/root_change_machine-values_4392a0f6.json"
+    },
+    {
+      "digest": "sha256:cad9e3beba13bb7e2954b501283327f47b577b295525c998ff30a623582b6340",
+      "ref": ".canon/ledger/kind=review/area=-/root_change_malformed-argv_f448dda3.json"
+    },
+    {
+      "digest": "sha256:165cc237aff3b465bb5781d3505ce073aede0fa8c233699a3babc205a0345cda",
+      "ref": ".canon/ledger/kind=review/area=-/root_change_parity-schema-examples_5cd8caea.json"
+    },
+    {
+      "digest": "sha256:3eee1127b2c8462e7348e922aa5d4a6f4a4589765e2f85b7c2e33bcc4d90975e",
+      "ref": ".canon/ledger/kind=review/area=-/root_change_schema-from-code_4db5712e.json"
+    },
+    {
+      "digest": "sha256:56f41a3e2c303a71227b8547939099f94e48514e3ce05bac69c1af91205c8687",
+      "ref": ".canon/ledger/kind=review/area=-/root_change_schema-from-code_90bcc7ef.json"
+    },
+    {
+      "digest": "sha256:ed65465b1e41f22f13efdc212ddeb0bcb7c7977ff599e31ffa8d99dfa32690ea",
+      "ref": ".canon/ledger/kind=review/area=-/root_change_schema-from-code_c11f0389.json"
+    },
+    {
+      "digest": "sha256:3415df6a1aa1da67eabc6bbae60be22af1b2ee69df488386caa6ef5230923d3a",
+      "ref": ".canon/ledger/kind=review/area=-/root_change_spec-dependencies_7a77327f.json"
+    },
+    {
+      "digest": "sha256:cd4d0194afe2874501cd0b8d3e9f140b28c949658558e267b380066b90d5f1de",
+      "ref": ".canon/ledger/kind=review/area=-/root_change_typescript-client_04d0479c.json"
+    },
+    {
+      "digest": "sha256:bd8e7432ec97102be3e0666796845a4490bbc922fa72140b88253b8b89f3e307",
+      "ref": ".canon/ledger/kind=review/area=-/root_change_undeclared-failures_1834881e.json"
+    },
+    {
+      "digest": "sha256:719214d53366fe58fc755a7522e8c4babfc2a1af88853c32c8f751a8eb115dce",
+      "ref": ".canon/ledger/kind=review/area=-/root_change_undeclared-failures_30fc9170.json"
+    },
+    {
+      "digest": "sha256:6e83ceea634945ebc78db0a4da2dd7877e90ccbc20ff123de799dd495c2dc972",
+      "ref": ".canon/ledger/kind=review/area=-/root_change_undeclared-failures_6d9b3eb3.json"
+    },
+    {
+      "digest": "sha256:947c3bcb3b087faf6adf6ef77da4d5ecfcb1615c8a947b10f005b49a7f4e4611",
+      "ref": ".canon/ledger/kind=subject/client-decoders_8c2ecddc.json"
+    },
+    {
+      "digest": "sha256:4a5e78cbfda9ef61365b186115bd15c3d1fabcc8f3064871164ce823fbdc78da",
+      "ref": ".canon/ledger/kind=subject/declaration-checks_f5e6d8f6.json"
+    },
+    {
+      "digest": "sha256:01255c702154748e5dbf5251673df3c17a9a33d4da5cad10eb443f9bc2d22bd7",
+      "ref": ".canon/ledger/kind=subject/malformed-argv_6ad118d8.json"
+    },
+    {
+      "digest": "sha256:f0c6af12e4d65719907c22334060a75df277c0ecee5a565eec3cfe01327db722",
+      "ref": ".canon/ledger/kind=subject/parity-schema-examples_6e448d8f.json"
+    },
+    {
+      "digest": "sha256:754d87c8ff113a14574b56081658b2899f86a8a447720e65b66ee3e0ecc91f96",
+      "ref": ".canon/ledger/kind=subject/schema-from-code_faf438d6.json"
+    },
+    {
+      "digest": "sha256:c6467a5c86336efd9ef400170782bb4cf0e638ce3dd3e5f6798c3883da0e4759",
+      "ref": ".canon/ledger/kind=subject/spec-dependencies_92c5023a.json"
+    },
+    {
+      "digest": "sha256:bc495533ca4f936c097e577542ad9be1741832de884fbaebfb6e734103d0289e",
+      "ref": ".canon/ledger/kind=subject/specs-candidate_5f945965.json"
+    },
+    {
+      "digest": "sha256:99cda9a982fd931461309da1191fe85e9506a70d751a1566ecf8759c08d3820f",
+      "ref": ".canon/ledger/kind=subject/typescript-client_766cb49c.json"
+    },
+    {
+      "digest": "sha256:bf9d4e0e193dfbfa9ee04526e4e83ccf02f3696b0a28cae8213e52ad0df5c9d9",
+      "ref": ".canon/ledger/kind=subject/undeclared-failures_9e853d18.json"
+    }
+  ],
+  "operation_id": "ZPQF50WDS3C7VY7X2HFGNA7RSX",
+  "outcome": "success",
+  "schema": 1
+}
