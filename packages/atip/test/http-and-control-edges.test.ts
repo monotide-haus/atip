@@ -190,6 +190,14 @@ describe("an HTTP body is bounded before it is read", () => {
     expect(source.pulled()).toBeLessThanOrEqual(6 * 1024);
   });
 
+  test("a body whose source never ends its cancel is still answered 413", async () => {
+    const body = new ReadableStream<Uint8Array>({
+      pull: (controller) => controller.enqueue(new Uint8Array(1024)),
+      cancel: () => Promise.withResolvers<void>().promise,
+    });
+    expect((await post(handler(), body)).status).toBe(413);
+  });
+
   test("the query string and the credential are checked before the body", async () => {
     expect((await post(handler(), counted(1_000_000).body, {}, "?x=1")).status).toBe(400);
     const anonymous = await handler()(

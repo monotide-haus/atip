@@ -2,6 +2,7 @@
  * `defineTool`: a tool's collections, operations, errors, warnings and guides become its catalog, its registries and
  * the transport-free `handle`; the three adapters (`runCli`, `fetchHandler`, `mcpHandler`) serve that one core.
  */
+import { Effect, Layer } from "effect";
 import {
   buildCatalog,
   type Binding,
@@ -16,13 +17,14 @@ import {
   type AuthorizeAnswer,
   type AuthorizeRequest,
   type Core,
-  handle,
-  handleBatch,
   type IdempotencyStore,
   type Request,
   type RequestContext,
-  validate,
 } from "./core.ts";
+import { handleBatch } from "./core/batch.ts";
+import { validate } from "./core/check.ts";
+import { handle } from "./core/handle.ts";
+import { coreLayer, CurrentHost } from "./core/services.ts";
 import type { JsonObject } from "./json.ts";
 import { openApi } from "./openapi.ts";
 import { memoryPlanStore, type PlanStore } from "./plan-memory.ts";
@@ -192,6 +194,8 @@ export const defineTool = (options: ToolOptions): Tool => {
     }
     return found;
   };
+  // the layers only wrap what the tool was given: they are built here, once, and hold nothing to release
+  const run = Effect.runPromiseWith(Effect.runSync(Effect.scoped(Layer.build(coreLayer(core)))));
   return {
     name: options.name,
     version: options.version,
@@ -200,9 +204,17 @@ export const defineTool = (options: ToolOptions): Tool => {
     authorizes: options.authorize !== undefined,
     catalog: catalogOf,
     handle: (binding, request, context = {}) =>
-      handle(core, catalogOf(binding, context.stdio ?? false), request, context),
+      run(
+        Effect.provideService(
+          handle(core, catalogOf(binding, context.stdio ?? false), request),
+          CurrentHost,
+          context,
+        ),
+      ),
     handleBatch: (operation, items, context = {}) =>
-      handleBatch(core, catalog, operation, items, context),
+      run(
+        Effect.provideService(handleBatch(core, catalog, operation, items), CurrentHost, context),
+      ),
     openApi: () => openApi(catalogOf("http")),
     toolsList: (stdio = false) => toolsList(catalogOf("mcp", stdio)),
   };
