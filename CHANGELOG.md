@@ -21,7 +21,7 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
 
-## TypeScript 0.20.0 (unreleased)
+## TypeScript 0.20.0 (2026-12-28)
 
 - **More of `@monotide/atip` is Effect's own modules, and it asks for a newer Effect and Node.** The package now depends
   on `@effect/platform-node-shared` for the Node and Bun file system, paths and stdin. The peer range of `effect` is
