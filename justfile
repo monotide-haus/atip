@@ -20,7 +20,7 @@ test:
     cargo test --workspace --locked
 
 # Clippy over every target, warnings denied; the `atip` library alone, without its `validate` feature (the build a tool
-# that only describes itself links); and the visibility rule (no pub(super) / pub(in ..)). docs/rust-coding-rules.md.
+# that only describes itself links); and the visibility rule (no pub(super) / pub(in ..)). docs/010-rust-coding-rules.md.
 lint:
     cargo clippy --workspace --all-targets --locked -- -D warnings
     cargo clippy -p atip --lib --locked -- -D warnings

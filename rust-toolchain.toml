@@ -3,7 +3,7 @@
 # `.github/actions/setup-rust`, which also fails a job whose `rustc` version
 # differs from `channel` below. The workspace `rust-version` in the root Cargo.toml
 # names the same release; the library `atip` keeps a lower floor of its own,
-# tested by CI's `msrv` job (docs/rust-coding-rules.md).
+# tested by CI's `msrv` job (docs/010-rust-coding-rules.md).
 #
 # Bumping `channel` is ONE pull request, and that same pull request moves the
 # workspace `rust-version` and re-checks the lint list of the clippy step (`-D warnings`

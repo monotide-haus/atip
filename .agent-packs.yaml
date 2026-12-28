@@ -48,7 +48,7 @@ packs:
   rust:
     version: 8.2.0
     # The reasons of the lints the workspace leaves below the guide's level.
-    decisions: docs/rust-coding-rules.md
+    decisions: docs/010-rust-coding-rules.md
     config:
       maxFileLines:
         # Test items are not counted.

@@ -1,4 +1,4 @@
-# clippy's configuration (docs/rust-coding-rules.md). clippy reads the nearest clippy.toml, so a crate that ever gets its
+# clippy's configuration (docs/010-rust-coding-rules.md). clippy reads the nearest clippy.toml, so a crate that ever gets its
 # own file repeats every entry here.
 
 # Side effects belong in a `for` loop, not in an iterator adapter.
@@ -9,5 +9,5 @@ disallowed-methods = [
 
 # `unwrap_used` is on (no `unwrap()` outside tests); a test may unwrap. This covers `#[test]` functions and `#[cfg(test)]` modules, not the
 # helpers of an integration test (`crates/*/tests/support/`), which use `expect` with the reason. `expect_used`, `panic`
-# and `print_stdout` are not on (docs/rust-coding-rules.md), so they need no allowance.
+# and `print_stdout` are not on (docs/010-rust-coding-rules.md), so they need no allowance.
 allow-unwrap-in-tests = true
