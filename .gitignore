@@ -6,8 +6,9 @@ target/
 node_modules/
 /packages/atip/dist/
 # The package's modules made from the contract's schemas (its script `generate`; `bun install` runs it).
-/packages/atip/src/contract-schemas.ts
+/packages/atip/src/contract-schemas.gen.ts
 /packages/atip/src/client/contract-types.ts
+/packages/atip/src/client/json.gen.ts
 .DS_Store
 # canon's sqlite file for task/handoff/run -- db file + WAL/SHM sidecars.
 .canon/progress.db*

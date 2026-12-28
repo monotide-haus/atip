@@ -29,20 +29,20 @@ export const frames = async function* (reply: Reply): AsyncGenerator<string, voi
   const whole =
     typeof TextDecoder === "undefined" || (lynx !== undefined && lynx.streamingId === undefined);
   const reader = whole ? undefined : reply.body?.getReader?.();
-  const decoder = reader && new TextDecoder();
+  const streamed = reader && { reader, decoder: new TextDecoder() };
   let held = "";
   // whether the text so far ends in a CR, whose LF may open the next chunk
   let cr = false;
   try {
     for (let open = true; open;) {
       let chunk = "";
-      if (reader === undefined) {
+      if (streamed === undefined) {
         chunk = await reply.text();
         open = false;
       } else {
-        const part = await reader.read();
+        const part = await streamed.reader.read();
         if (part.done) open = false;
-        else chunk = (decoder as NonNullable<typeof decoder>).decode(part.value, { stream: true });
+        else chunk = streamed.decoder.decode(part.value, { stream: true });
       }
       if (chunk === "") continue;
       if (cr && chunk[0] === "\n") chunk = chunk.slice(1);
@@ -59,6 +59,7 @@ export const frames = async function* (reply: Reply): AsyncGenerator<string, voi
       }
     }
   } finally {
+    // failure-policy: a body that will not cancel is left to the runtime: the frames wanted were read
     reader?.cancel().catch(() => {});
   }
 };

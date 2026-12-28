@@ -19,7 +19,6 @@ import {
   Config,
   Effect,
   FileSystem,
-  identity,
   Layer,
   Order,
   Path,
@@ -30,8 +29,10 @@ import { z } from "zod";
 import { runCli } from "../cli.ts";
 import { camel } from "../client/camel.ts";
 import { CoreErrors, type CoreFailure, defineError, type FailureOf } from "../codes.ts";
-import { isJsonObject } from "../json.ts";
+import { isJsonObject, isRecord, isString } from "../json.ts";
+import { jsonText } from "../json-text.ts";
 import { defineOperation, report } from "../operation.ts";
+import { orDefect } from "../thrown.ts";
 import { defineTool } from "../tool.ts";
 import { pathArgument } from "../zod.ts";
 import { CatalogError, clientSource, decoderSource, parseCatalog, readCatalog } from "./index.ts";
@@ -75,7 +76,10 @@ const refusal = (error: unknown): Effect.Effect<never, ReadFailure> =>
 
 /** A check or a print of a catalog, which throws a `CatalogError` to refuse. */
 const refusing = <A>(work: () => A): Effect.Effect<A, ReadFailure> =>
-  Effect.try({ try: work, catch: identity }).pipe(Effect.catch(refusal));
+  Effect.sync(work).pipe(
+    // failure-policy: a `CatalogError` becomes the operation's failure and anything else dies
+    Effect.catchDefect(refusal),
+  );
 
 /** The `Authorization` value in the variable `name`; no message, output or file holds it. */
 const credential = Effect.fn("atip-client.credential")(function* (name: string | undefined) {
@@ -104,24 +108,27 @@ const textOf = Effect.fn("atip-client.read")(function* (path: string) {
 });
 
 /** The code Node gave a file operation that failed, such as `EACCES`. */
-const errnoOf = (error: PlatformError.PlatformError): string =>
-  (error.reason.cause as NodeJS.ErrnoException | undefined)?.code ?? "unknown error";
+const errnoOf = (error: PlatformError.PlatformError): string => {
+  const { cause } = error.reason;
+  return isRecord(cause) && isString(cause["code"]) ? cause["code"] : "unknown error";
+};
 
 const load = Effect.fn("atip-client.load")(function* (
   source: string,
   secret: Redacted.Redacted | undefined,
 ) {
   if (ADDRESS.test(source))
-    return yield* Effect.tryPromise({
-      try: () =>
-        readCatalog({
-          url: source,
-          ...(secret === undefined ? {} : { headers: { authorization: Redacted.value(secret) } }),
-        }),
-      catch: identity,
-    }).pipe(Effect.catch(refusal));
+    return yield* orDefect(() =>
+      readCatalog({
+        url: source,
+        ...(secret === undefined ? {} : { headers: { authorization: Redacted.value(secret) } }),
+      }),
+    ).pipe(
+      // failure-policy: a `CatalogError` becomes the operation's failure and anything else dies
+      Effect.catchDefect(refusal),
+    );
   const value = yield* textOf(source).pipe(
-    Effect.flatMap((text) => Effect.try(() => JSON.parse(text) as unknown)),
+    Effect.flatMap((text) => Effect.fromOption(jsonText(text))),
     Effect.mapError(() =>
       CatalogInvalid.make({
         message: `${source} is no saved catalog: it cannot be read as JSON`,
@@ -158,6 +165,7 @@ const save = Effect.fn("atip-client.save")(function* (
         });
   const files = yield* FileSystem.FileSystem;
   for (const output of outputs) {
+    // failure-policy: a place that cannot be read is no directory; writing it says what is wrong with it
     const info = yield* files.stat(output.out).pipe(Effect.option);
     if (info._tag === "Some" && info.value.type === "Directory")
       return yield* Effect.fail(unwritable(output, "EISDIR"));
@@ -179,7 +187,9 @@ const save = Effect.fn("atip-client.save")(function* (
     Effect.tapError(() =>
       Effect.forEach(
         staged,
-        (file) => Effect.ignore(files.remove(file.temporary, { force: true })),
+        (file) =>
+          // failure-policy: a temporary file left behind changes no answer: the failure reported is the write's
+          Effect.catch(files.remove(file.temporary, { force: true }), () => Effect.void),
         { concurrency: "unbounded", discard: true },
       ),
     ),
@@ -189,6 +199,7 @@ const save = Effect.fn("atip-client.save")(function* (
 /** The text of the file at `out`; `undefined` when there is no such file. */
 const committedText = ({ out, field }: Output) =>
   textOf(out).pipe(
+    // failure-policy: no file is the committed text `undefined`; any other failure is refused by its code
     Effect.catch((error) =>
       error.reason._tag === "NotFound"
         ? Effect.succeed(undefined)
@@ -239,7 +250,7 @@ const reaching = (
   operations: ReadonlyMap<string, string>,
 ): ReadonlyMap<string, string> => {
   const declarations = new Map(
-    [...text.matchAll(declaration)].map((match) => [match[1] as string, match[0]]),
+    [...text.matchAll(declaration)].map((match) => [match[1] ?? "", match[0]]),
   );
   return new Map(
     [...operations].map(([id, own]) => {
@@ -462,9 +473,10 @@ const pull = defineOperation(
 );
 
 // from dist/generate/ and from src/generate/ alike
-const { version } = createRequire(import.meta.url)("../../package.json") as {
-  readonly version: string;
-};
+const manifest: unknown = createRequire(import.meta.url)("../../package.json");
+if (!isRecord(manifest) || !isString(manifest["version"]))
+  throw new Error("package.json states no version");
+const version = manifest["version"];
 
 process.exitCode = await runCli(
   defineTool({

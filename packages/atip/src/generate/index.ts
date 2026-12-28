@@ -4,14 +4,15 @@
  * operation, which `schema` answers (ATIP-0022). `readCatalog` reads them, `clientSource` prints the client and
  * `decoderSource` the schemas that check its answers; the same catalog gives the same bytes.
  */
-import { Effect, identity, Order, Result } from "effect";
+import { Effect, identity, Option, Order, Result } from "effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import { COMPONENTS } from "../bundle.ts";
-import { impliedCodes } from "../catalog.ts";
+import { impliedCodes } from "../catalog/declared.ts";
 import { camel } from "../client/camel.ts";
-import { isJsonObject, type Json, type JsonObject } from "../json.ts";
+import { isJsonObject, type Json, type JsonObject, objectIn, stringsIn } from "../json.ts";
+import { jsonText } from "../json-text.ts";
 import { decoderModule } from "./decoders.ts";
 import { printSchema, type Scope, typeName, Unprintable } from "./print.ts";
 
@@ -39,13 +40,18 @@ export class CatalogError extends Error {
 const invalid = (message: string, operation?: string): CatalogError =>
   new CatalogError("CATALOG_INVALID", message, operation);
 
-/** The value at `keys` of nested objects; `undefined` where one is missing. */
-const at = (value: unknown, ...keys: ReadonlyArray<string>): Json | undefined => {
-  let node = value;
-  for (const key of keys)
-    node = isJsonObject(node) && Object.hasOwn(node, key) ? node[key] : undefined;
-  return node as Json | undefined;
+const memberOf = (value: unknown, key: string): Json | undefined =>
+  isJsonObject(value) && Object.hasOwn(value, key) ? value[key] : undefined;
+
+/** The value at a path of nested objects; `undefined` where one is missing. */
+const at = (value: unknown, first: string, ...rest: ReadonlyArray<string>): Json | undefined => {
+  let node = memberOf(value, first);
+  for (const key of rest) node = memberOf(node, key);
+  return node;
 };
+
+/** The order of entries by their names' UTF-16 code units. */
+const byName = Order.mapInput(Order.String, ([name]: readonly [string, unknown]) => name);
 
 /** `[collection "."] verb`, each a kebab-case word (ATIP-0018 1.1). */
 const OPERATION_ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*(\.[a-z][a-z0-9]*(-[a-z0-9]+)*)?$/;
@@ -95,7 +101,8 @@ const checked = (value: unknown) => {
     throw invalid('a saved catalog is {"openapi": {…}, "operations": […]}');
   const listed = listedOperations(openapi);
   const documents = new Map<string, JsonObject>();
-  for (const document of operations as ReadonlyArray<Json>) {
+  const kept: Array<JsonObject> = [];
+  for (const document of operations) {
     const id = at(document, "operation");
     if (!isJsonObject(document) || document["kind"] !== "operation" || typeof id !== "string")
       throw invalid("operations holds a value that is no operation document");
@@ -104,15 +111,16 @@ const checked = (value: unknown) => {
       throw invalid("the errors of its document are no list of codes", id);
     if (documents.has(id)) throw invalid("it has two operation documents", id);
     documents.set(id, document);
+    kept.push(document);
   }
   for (const { id } of listed)
     if (!documents.has(id))
       throw invalid("the OpenAPI document lists it, but it has no operation document", id);
   return {
-    saved: { openapi, operations: operations as ReadonlyArray<JsonObject> },
+    saved: { openapi, operations: kept },
     listed,
     documents,
-    components: at(openapi, "components", "schemas") as JsonObject,
+    components: objectIn(at(openapi, "components", "schemas")),
   };
 };
 
@@ -160,11 +168,10 @@ const ask = Effect.fn("atip.catalog.request")(function* (
     return yield* Effect.fail(
       new CatalogError("SERVER_UNAVAILABLE", `${url} answered ${status}`, operation),
     );
-  const answer = yield* Effect.try({
-    try: () => JSON.parse(text) as unknown,
-    catch: () => invalid(`${url} answered ${status} with no JSON`, operation),
-  });
-  return { status, answer };
+  const answer = jsonText(text);
+  if (Option.isNone(answer))
+    return yield* Effect.fail(invalid(`${url} answered ${status} with no JSON`, operation));
+  return { status, answer: answer.value };
 });
 
 /** The document of the operation `id`, as `schema` answers with it. */
@@ -205,11 +212,9 @@ const catalogAt = Effect.fn("atip.catalog.read")(function* (url: string, headers
   if (served.status !== 200)
     return yield* Effect.fail(invalid(`${described} answered ${served.status}`));
   // it refuses by throwing its `CatalogError`; anything else it throws is a defect
-  const listed = yield* Effect.try({
-    try: () => listedOperations(served.answer),
-    catch: identity,
-  }).pipe(
-    Effect.catch((error) =>
+  const listed = yield* Effect.sync(() => listedOperations(served.answer)).pipe(
+    // failure-policy: its `CatalogError` becomes the failure, and anything else it threw stays a defect
+    Effect.catchDefect((error) =>
       error instanceof CatalogError ? Effect.fail(error) : Effect.die(error),
     ),
   );
@@ -223,7 +228,8 @@ const catalogAt = Effect.fn("atip.catalog.read")(function* (url: string, headers
       Effect.suspend(() =>
         failed
           ? Effect.succeed(undefined)
-          : Effect.result(documentOf(base, headers, id)).pipe(
+          : // failure-policy: the results are read in id order below, where the first failure is the failure
+            Effect.result(documentOf(base, headers, id)).pipe(
               Effect.tap((result) =>
                 Effect.sync(() => {
                   failed ||= Result.isFailure(result);
@@ -236,7 +242,7 @@ const catalogAt = Effect.fn("atip.catalog.read")(function* (url: string, headers
   const operations = yield* Effect.all(
     answers.flatMap((result) => (result === undefined ? [] : [Effect.fromResult(result)])),
   );
-  return { openapi: served.answer as JsonObject, operations };
+  return { openapi: objectIn(served.answer), operations };
 });
 
 /**
@@ -252,6 +258,7 @@ export const readCatalog = (options: {
   catalogAt(options.url, options.headers ?? {}).pipe(
     Effect.provide(FetchHttpClient.layer),
     // the client fetches a URL and its options; `fetch` takes the one `Request` they make
+    // unchecked-cast: the client calls it with a URL and its options alone; a runtime's `fetch` type has members it never reads
     Effect.provideService(FetchHttpClient.Fetch, ((input, init) =>
       (options.fetch ?? fetch)(new Request(String(input), init))) as typeof fetch),
     // a request holds the headers it was given and no trace context
@@ -283,7 +290,7 @@ const inputOf = ({ id, path, object }: Listed) => {
   const inPath = new Set<string>();
   const declared = at(object, "parameters") ?? [];
   if (!Array.isArray(declared)) throw invalid("its parameters are no list", id);
-  for (const parameter of declared as ReadonlyArray<Json>) {
+  for (const parameter of declared) {
     const given = at(parameter, "name");
     const place = at(parameter, "in");
     const schema = at(parameter, "schema");
@@ -300,16 +307,16 @@ const inputOf = ({ id, path, object }: Listed) => {
     if (at(parameter, "required") === true) required.push(name);
   }
   for (const [, name] of path.matchAll(/\{([^}]*)\}/g))
-    if (!inPath.has(name as string))
+    if (!inPath.has(name ?? ""))
       throw invalid(`its path ${path} has a parameter it does not declare`, id);
   const body = at(object, "requestBody", "content", "application/json", "schema");
   if (at(object, "requestBody") !== undefined && !isJsonObject(body))
     throw invalid("its request body has no JSON schema", id);
   const members = at(body, "properties") ?? {};
   const needed = at(body, "required");
-  if (Array.isArray(needed)) required.push(...(needed as ReadonlyArray<Json>));
+  if (Array.isArray(needed)) required.push(...needed);
   const properties: Record<string, Json> = Object.fromEntries([
-    ...Object.entries(members as JsonObject),
+    ...Object.entries(objectIn(members)),
     ...parameters,
   ]);
   return {
@@ -341,7 +348,7 @@ const answerOf = ({ id, object }: Listed, components: JsonObject) => {
       : undefined;
   const arm = (type: string): Json | undefined =>
     Array.isArray(arms)
-      ? (arms as ReadonlyArray<Json>).find((one) => at(one, "properties", "type", "const") === type)
+      ? arms.find((one) => at(one, "properties", "type", "const") === type)
       : undefined;
   const event = at(arm("event"), "properties", "data");
   const data = at(arm("end"), "properties", "result", "properties", "data");
@@ -443,7 +450,7 @@ export const clientSource = (catalog: SavedCatalog): string => {
       const [name, type] = next;
       within = name;
       names.set(name, []);
-      const { text } = print(components[name] as Json, `the schema ${name}`, scope);
+      const { text } = print(components[name] ?? {}, `the schema ${name}`, scope);
       // it stands with the operation whose id its name starts with
       const owner = name.slice(0, name.lastIndexOf("."));
       addDeclaration(ids.has(owner) ? owner : "", `export type ${type} = ${text};`);
@@ -501,7 +508,7 @@ export const clientSource = (catalog: SavedCatalog): string => {
   const operations = answered.map(({ operation, Name, name, member, event, data }) => {
     const { id, method, path, object } = operation;
     current = id;
-    const document = documents.get(id) as JsonObject;
+    const document = objectIn(documents.get(id));
 
     const input = inputOf(operation);
     const args = Object.keys(input.properties);
@@ -522,7 +529,7 @@ export const clientSource = (catalog: SavedCatalog): string => {
       inputType = committed && printed.level === 0 ? `(${printed.text})` : printed.text;
     }
     if (committed) {
-      const digest = print(planDigest as Json, "its planDigest", inputs).text;
+      const digest = print(planDigest ?? {}, "its planDigest", inputs).text;
       // an operation that remembers the plan it showed takes a commit without the digest (ATIP-0041 1.6)
       const given =
         document["planMemory"] === undefined ? `: ${digest}` : `?: ${digest} | undefined`;
@@ -536,9 +543,9 @@ export const clientSource = (catalog: SavedCatalog): string => {
       document,
       args.map((name) => ({ name })),
     ).filter((code) => code !== "INPUT_CONFLICT" && code !== "BATCH_INCOMPLETE");
-    const codes = [
-      ...new Set([...((document["errors"] ?? []) as ReadonlyArray<string>), ...implied]),
-    ].sort(Order.String);
+    const codes = [...new Set([...(stringsIn(document["errors"]) ?? []), ...implied])].sort(
+      Order.String,
+    );
 
     const summary = at(object, "summary");
     const result =
@@ -556,8 +563,9 @@ export const clientSource = (catalog: SavedCatalog): string => {
       object["x-atip-effect"] === "read" || object["x-atip-idempotency"] === "replay-safe";
     // the majors its answers may have (ATIP-0001 1.7): those of its outputs, `1` where none says one; `schema` answers
     // the minor of the contract
-    const versions = ((document["outputs"] ?? []) as ReadonlyArray<JsonObject>).map((output) =>
-      parseInt((output["schemaVersion"] ?? "1.0") as string, 10),
+    const outputs = document["outputs"];
+    const versions = (Array.isArray(outputs) ? outputs : []).map((output) =>
+      parseInt(String(objectIn(output)["schemaVersion"] ?? "1.0"), 10),
     );
     const majors = id === "schema" ? [2] : [...new Set(versions.length > 0 ? versions : [1])];
     return {
@@ -588,14 +596,11 @@ export const clientSource = (catalog: SavedCatalog): string => {
     addDeclaration(id, codeType);
   }
 
-  const client = [...members.keys()].sort(Order.String).flatMap((name) => {
-    const entry = members.get(name) as Method | Map<string, Method>;
+  const client = [...members].sort(byName).flatMap(([name, entry]) => {
     if (!(entry instanceof Map)) return entry.lines.map((line) => `  ${line}`);
     return [
       `  readonly ${name}: {`,
-      ...[...entry.keys()]
-        .sort(Order.String)
-        .flatMap((verb) => (entry.get(verb) as Method).lines.map((line) => `    ${line}`)),
+      ...[...entry].sort(byName).flatMap(([, method]) => method.lines.map((line) => `    ${line}`)),
       "  };",
     ];
   });

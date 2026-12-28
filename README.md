@@ -273,7 +273,7 @@ bun run build       # dist/: ESM JavaScript and .d.ts
 bun run smoke       # the built package loaded by Node and by Bun
 ```
 
-`packages/atip/src/contract-schemas.ts` holds the ten files of `schema/` as a TypeScript module, and
+`packages/atip/src/contract-schemas.gen.ts` holds the ten files of `schema/` as a TypeScript module, and
 `packages/atip/src/client/contract-types.ts` the types of them that a generated client names. Both are generated, and git
 ignores them. `bun install` writes them, and `typecheck`, `test` and `build` write them again. The published package holds
 both.
