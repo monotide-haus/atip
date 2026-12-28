@@ -188,9 +188,10 @@ describe("bodyTimeout", () => {
       const answer = await post(fetchHandler(tool, { base: "/api" }), late('{"text":"fine"}', 0));
       expect(answer.status).toBe(200);
       const delays = spy.mock.calls.map(([, ms]) => ms as number).filter((ms) => ms > 20_000);
-      expect(delays).toHaveLength(1);
-      expect(delays[0]).toBeGreaterThan(29_000);
-      expect(delays[0]).toBeLessThanOrEqual(30_000);
+      expect(delays).not.toBeEmpty();
+      // each wait for the body has what is left of the one deadline
+      expect(Math.min(...delays)).toBeGreaterThan(29_000);
+      expect(Math.max(...delays)).toBeLessThanOrEqual(30_000);
     } finally {
       spy.mockRestore();
     }

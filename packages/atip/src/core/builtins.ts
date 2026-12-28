@@ -1,6 +1,8 @@
 /**
  * The builtin operations `schema`, `skills.list` and `skills.get` (ATIP-0022 1, ATIP-0046 1).
  */
+import { Result } from "effect";
+import { Base64Url } from "effect/encoding";
 import { type Catalog, type CatalogOperation, expectedAt, search } from "../catalog.ts";
 import { ToolFailure } from "../codes.ts";
 import {
@@ -141,8 +143,14 @@ export const unlisted = (refused: Envelope): Envelope => ({
 });
 
 /** The cursor of `skills.list` at `offset`: base64url of `skill:<offset>`, without padding. */
-const skillCursor = (offset: number): string =>
-  Buffer.from(`skill:${offset}`).toString("base64url");
+const skillCursor = (offset: number): string => Base64Url.encode(`skill:${offset}`);
+
+/** The offset of a cursor `skills.list` printed; `undefined` for any other text. */
+const offsetOf = (cursor: string): number | undefined => {
+  const text = Result.getOrUndefined(Base64Url.decodeString(cursor));
+  const offset = text === undefined ? null : /^skill:(0|[1-9][0-9]*)$/.exec(text);
+  return offset === null ? undefined : Number(offset[1]);
+};
 
 /** The guide list `skills.list` (ATIP-0046 1.1), a page at a time. */
 export const skillsListAnswer = (
@@ -155,11 +163,8 @@ export const skillsListAnswer = (
   const guides = catalog.guides;
   let offset = 0;
   if (typeof args["cursor"] === "string") {
-    const decoded = /^skill:(0|[1-9][0-9]*)$/.exec(
-      Buffer.from(args["cursor"], "base64url").toString(),
-    );
-    offset = decoded === null ? -1 : Number(decoded[1]);
-    if (offset < 0 || offset > guides.length) {
+    const decoded = offsetOf(args["cursor"]);
+    if (decoded === undefined || decoded > guides.length) {
       return operationFailure(
         core,
         operation,
@@ -172,6 +177,7 @@ export const skillsListAnswer = (
         }),
       );
     }
+    offset = decoded;
   }
   const limit =
     args["all"] === true
