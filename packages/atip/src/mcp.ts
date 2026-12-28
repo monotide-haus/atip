@@ -33,10 +33,6 @@ const SKILLS_TTL_MS = Duration.toMillis(Duration.hours(1));
 /** The Skills extension (ATIP-0053 1). */
 const SKILLS = "io.modelcontextprotocol/skills";
 
-/** The frontmatter of a guide's `SKILL.md` (ATIP-0053 1.1); a mapping of two strings always prints. */
-const frontmatter = (name: string, description: string): string =>
-  Result.getOrThrow(Yaml.stringify({ name, description }));
-
 export interface McpHandlerOptions {
   /** The server shares the caller's file system (stdio): operations with a `path` argument are served (ATIP-0025 2.1). */
   readonly stdio?: boolean;
@@ -162,7 +158,8 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
       uri: `skill://${guide.id}/SKILL.md`,
       name: guide.id,
       description: guide.description,
-      text: `---\n${frontmatter(guide.id, guide.description)}---\n\n${guide.text}`,
+      // a mapping of two strings always prints
+      text: `---\n${Result.getOrThrow(Yaml.stringify({ name: guide.id, description: guide.description }))}---\n\n${guide.text}`,
     },
     ...(guide.full === undefined
       ? []

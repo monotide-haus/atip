@@ -124,14 +124,6 @@ const IN_FLIGHT = 4;
 
 type RequestHeaders = Readonly<Record<string, string>>;
 
-/** A check that throws its `CatalogError`, as an effect that fails with it. */
-const refusing = <A>(check: () => A): Effect.Effect<A, CatalogError> =>
-  Effect.try({ try: check, catch: identity }).pipe(
-    Effect.catch((error) =>
-      error instanceof CatalogError ? Effect.fail(error) : Effect.die(error),
-    ),
-  );
-
 /** One request: a `GET`, or with `body` a `QUERY`. What failed is left out of a failure: it may quote a header. */
 const ask = Effect.fn("atip.catalog.request")(function* (
   headers: RequestHeaders,
@@ -212,7 +204,15 @@ const catalogAt = Effect.fn("atip.catalog.read")(function* (url: string, headers
   const served = yield* ask(headers, described);
   if (served.status !== 200)
     return yield* Effect.fail(invalid(`${described} answered ${served.status}`));
-  const listed = yield* refusing(() => listedOperations(served.answer));
+  // it refuses by throwing its `CatalogError`; anything else it throws is a defect
+  const listed = yield* Effect.try({
+    try: () => listedOperations(served.answer),
+    catch: identity,
+  }).pipe(
+    Effect.catch((error) =>
+      error instanceof CatalogError ? Effect.fail(error) : Effect.die(error),
+    ),
+  );
 
   // After a failure no further operation is asked for, and those already asked for are waited for. They are asked for in
   // id order, so every one before a failed one was, and the first failure in id order is the one reported.

@@ -41,12 +41,6 @@ const readStdin = Effect.gen(function* () {
   return Bytes.concat(yield* Stream.runCollect(stdio.stdin));
 });
 
-const readFile = (path: string) =>
-  Effect.gen(function* () {
-    const files = yield* FileSystem.FileSystem;
-    return yield* files.readFile(path);
-  });
-
 /**
  * The process's stdin, stdout, stderr, environment and file system. A write is a plain call, not a `Stdio` sink: a
  * `CliIo` writes before it returns, which a sink does not promise.
@@ -55,7 +49,12 @@ export const processIo = (): CliIo => ({
   env: process.env,
   stdinIsTty: process.stdin.isTTY === true,
   readStdin: () => readStdin.pipe(Effect.provide(NodeStdio.layer), Effect.runPromise),
-  readFile: (path) => readFile(path).pipe(Effect.provide(NodeFileSystem.layer), Effect.runPromise),
+  readFile: (path) =>
+    FileSystem.FileSystem.pipe(
+      Effect.flatMap((files) => files.readFile(path)),
+      Effect.provide(NodeFileSystem.layer),
+      Effect.runPromise,
+    ),
   stdout: (chunk) => process.stdout.write(chunk),
   stderr: (chunk) => process.stderr.write(chunk),
 });

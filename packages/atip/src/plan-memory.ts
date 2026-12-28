@@ -18,10 +18,11 @@ export interface PlanStore {
 /** A `PlanStore` in memory, for one process; the default of HTTP and MCP. */
 export const memoryPlanStore = (): PlanStore => {
   const notes = Ref.makeUnsafe(HashMap.empty<string, string>());
-  const noted = (held: HashMap.HashMap<string, string>, key: string): string | undefined =>
-    Option.getOrUndefined(HashMap.get(held, key));
   return {
-    read: (key) => Effect.runPromise(Effect.map(Ref.get(notes), (held) => noted(held, key))),
+    read: (key) =>
+      Effect.runPromise(
+        Effect.map(Ref.get(notes), (held) => Option.getOrUndefined(HashMap.get(held, key))),
+      ),
     write: (key, digest) =>
       Effect.runPromise(Ref.update(notes, (held) => HashMap.set(held, key, digest))),
     take: (key) =>
