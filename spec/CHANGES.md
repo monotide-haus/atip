@@ -117,7 +117,7 @@
 
 ## Minor changes
 
-- 2026-12-29 · ATIP-0047@5.2 · 2.2: a tool MAY also judge every item against the current state before any item executes, and answers an item refused then as a failed preflight, with nothing written; so an operation whose writes cannot be undone may refuse the whole batch before the first write instead of reporting items as written that it did not write (author atip-COL; reviewer )
+- 2026-12-29 · ATIP-0047@5.2 · 2.2: a tool MAY also judge every item against the current state before any item executes, and answers an item refused then as a failed preflight, with nothing written; so an operation whose writes cannot be undone may refuse the whole batch before the first write instead of reporting items as written that it did not write (author atip-COL; reviewer BatchReview)
 - 2026-12-28 · ATIP-0014@2.3 · 3: a `TIMEOUT` of a tool that declares `2.1` is answered `503`, which keeps its body through a gateway; a tool that declares `2.0` keeps `504`; candidate (author atip-COL; reviewer Read022; status candidate; decision decisions/D73-timeout-503.md)
 - 2026-12-28 · ATIP-0051@1.2 · 1.2: a wait that runs out is `503` of a tool that declares `2.1`, `504` of one that declares `2.0` (ATIP-0014 3); candidate (author atip-COL; reviewer Read022; status candidate; decision decisions/D73-timeout-503.md)
 - 2026-12-28 · ATIP-0052@3.3 · 1.1: a `TIMEOUT` of a tool that declares `2.1` is listed under `503`, whose description also says what `UNAVAILABLE` says where the operation has both (ATIP-0014 3); candidate (author atip-COL; reviewer Read022; status candidate; decision decisions/D73-timeout-503.md)

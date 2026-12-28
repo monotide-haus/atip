@@ -18,7 +18,7 @@ revisions:
   - {rev: "4.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: BriefReview, summary: "the refusal of a batch an operation does not take moved to `ATIP-0034` 2.2; 2.4 states which output a batch selects, from `ATIP-0001` 1.7 and `ATIP-0030` 6"}
   - {rev: "5.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: CoverageReview, summary: "2.5: a keyed element of a batch is replayed as a single request with that key is (issue #212)"}
   - {rev: "5.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
-  - {rev: "5.2", date: "2026-12-29", class: minor, author: atip-COL, summary: "2.2: a tool MAY also judge every item against the current state before any item executes, and answers an item refused then as a failed preflight, with nothing written; so an operation whose writes cannot be undone may refuse the whole batch before the first write instead of reporting items as written that it did not write"}
+  - {rev: "5.2", date: "2026-12-29", class: minor, author: atip-COL, reviewer: BatchReview, summary: "2.2: a tool MAY also judge every item against the current state before any item executes, and answers an item refused then as a failed preflight, with nothing written; so an operation whose writes cannot be undone may refuse the whole batch before the first write instead of reporting items as written that it did not write"}
 ---
 
 # ATIP-0047: CLI batches
