@@ -3,14 +3,8 @@
  * the transport-free `handle`; the three adapters (`runCli`, `fetchHandler`, `mcpHandler`) serve that one core.
  */
 import { Effect, Layer } from "effect";
-import {
-  buildCatalog,
-  type Binding,
-  type Catalog,
-  projectCatalog,
-  type ToolSpec,
-  toolsList,
-} from "./catalog.ts";
+import { buildCatalog, type Binding, type Catalog, type ToolSpec, toolsList } from "./catalog.ts";
+import { projectCatalog } from "./catalog/projection.ts";
 import { ToolFailure } from "./codes.ts";
 import {
   type Answer_,
@@ -146,7 +140,7 @@ export const defineTool = (options: ToolOptions): Tool => {
       const names = target?.arguments.map((argument) => argument.name) ?? [];
       if (
         target === undefined ||
-        target.document["effect"] !== "read" ||
+        target.document.effect !== "read" ||
         !names.includes("wait") ||
         !names.includes("timeout")
       )
@@ -168,7 +162,7 @@ export const defineTool = (options: ToolOptions): Tool => {
       throw new Error(
         `${id} takes idempotencyKey: give defineTool an idempotency store (ATIP-0043 1)`,
       );
-    for (const code of (operation.document["errors"] as ReadonlyArray<string> | undefined) ?? [])
+    for (const code of operation.document.errors ?? [])
       if (!registry.has(code)) throw new Error(`${id}: ${code} is in no registry`);
     // the inspection step of an unknown outcome names a read operation of the tool (ATIP-0043 1 step 5), checked on the
     // operation's examples
@@ -178,7 +172,7 @@ export const defineTool = (options: ToolOptions): Tool => {
         const decoded = validate(catalog, operation, example);
         if (decoded instanceof ToolFailure) continue;
         const step = inspect(decoded.values);
-        if (catalog.operations.get(step.operation)?.document["effect"] !== "read")
+        if (catalog.operations.get(step.operation)?.document.effect !== "read")
           throw new Error(
             `${id}: reconciliation.inspect names ${step.operation}, which is no read operation of the tool (ATIP-0043 1 step 5)`,
           );

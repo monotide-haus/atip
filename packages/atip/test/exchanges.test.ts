@@ -29,7 +29,7 @@ import {
 } from "../src/index.ts";
 import { reserved as effectReserved } from "../src/effect.ts";
 import { isJsonObject, type JsonObject, sortedJson } from "../src/json.ts";
-import { inputNames } from "../src/schemas.ts";
+import { inputNames } from "../src/adapters.ts";
 import { reserved as zodReserved } from "../src/zod.ts";
 
 /** A `--input=<json>` word with its members in key order; any other word as it is. */

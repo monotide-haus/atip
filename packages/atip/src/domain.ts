@@ -5,7 +5,10 @@
  * locally. A library's pattern is first written the profile's way.
  */
 import { isJsonObject, type JsonObject } from "./json.ts";
-import { SAFE_INTEGER, type ValueType } from "./operation.ts";
+import type { ValueType } from "./operation.ts";
+
+/** The greatest integer an argument states (ATIP-0019 2): 2^53-1, and its negation the least. */
+export const SAFE_INTEGER = 9007199254740991;
 
 const NUMERIC = ["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf"];
 const STRING = ["minLength", "maxLength", "pattern"];
@@ -146,7 +149,7 @@ const patternBodyProblem = (body: string): string | undefined => {
   };
   const branch = (depth: number): void => {
     while (i < cps.length && cps[i] !== "|" && cps[i] !== ")") {
-      const c = cps[i] as string;
+      const c = cps[i] ?? "";
       if (c === "(") {
         i++;
         alternatives(depth + 1);
@@ -251,13 +254,14 @@ export const domainProblem = (
     }
     if (NUMERIC.includes(key) && (typeof value !== "number" || !Number.isFinite(value)))
       return at(`${key} is no finite number (ATIP-0019 2)`);
-    if (key === "multipleOf" && !((value as number) > 0))
+    if (key === "multipleOf" && !(typeof value === "number" && value > 0))
       return at("multipleOf is positive (ATIP-0020 2)");
     if (
       valueType === "integer" &&
       NUMERIC.includes(key) &&
       key !== "multipleOf" &&
-      Math.abs(value as number) > SAFE_INTEGER
+      typeof value === "number" &&
+      Math.abs(value) > SAFE_INTEGER
     )
       return at(`the integer bound ${key} ${String(value)} is outside ±(2^53-1) (ATIP-0019 2)`);
     if (

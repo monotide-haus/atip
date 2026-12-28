@@ -3,10 +3,11 @@
  * the HTTP catalog, its paths and component schemas in catalog order.
  */
 import { contractComponents, markUnions, rewriteContractRefs, type Wanted } from "./bundle.ts";
-import { type Catalog, type CatalogOperation, impliedCodes } from "./catalog.ts";
-import { conditionOf } from "./codes.ts";
-import { type FieldsDeclaration, refName, relaxSchemas, walkRefs } from "./fields.ts";
-import { isJsonObject, type Json, type JsonObject } from "./json.ts";
+import type { Catalog, CatalogOperation } from "./catalog.ts";
+import { impliedCodes } from "./catalog/declared.ts";
+import { type Condition, conditionOf } from "./codes.ts";
+import { refName, relaxSchemas, walkRefs } from "./fields.ts";
+import { type Json, type JsonObject } from "./json.ts";
 import { splitId } from "./operation.ts";
 import { relationSelectable } from "./query.ts";
 import {
@@ -39,6 +40,26 @@ export const STATUS_TEXT: Readonly<Record<number, string>> = {
   504: "The wait ran out of time",
 };
 
+/** The status of each condition (ATIP-0014 Table T3); `codeStatuses` has the two that depend on more. */
+const CONDITION_STATUS = {
+  INVALID: 422,
+  REQUIRED: 400,
+  NOT_FOUND: 404,
+  EXISTS: 409,
+  CONFLICT: 409,
+  STALE: 409,
+  EXPIRED: 409,
+  DENIED: 403,
+  UNSUPPORTED: 501,
+  TOO_LARGE: 413,
+  LIMITED: 429,
+  UNAVAILABLE: 503,
+  CORRUPT: 500,
+  FAILED: 500,
+  INCOMPLETE: 500,
+  TIMEOUT: 504,
+} as const satisfies Record<Condition, number>;
+
 /** The statuses a code maps to (ATIP-0014 Table T3), over the instances that can differ (`EXPIRED` on `/id` is 410). */
 export const codeStatuses = (
   catalog: Catalog,
@@ -49,36 +70,12 @@ export const codeStatuses = (
   if (code === "INPUT_INVALID") return [400, 422];
   if (code === "OPERATION_REQUIRED") return [400];
   if (code === "UNVERIFIABLE") return [422];
-  switch (conditionOf(code)) {
-    case "INVALID":
-      return [422];
-    case "REQUIRED":
-      return [400];
-    case "NOT_FOUND":
-      return [404];
-    case "EXISTS":
-    case "CONFLICT":
-    case "STALE":
-      return [409];
-    case "EXPIRED":
-      return itemId ? [409, 410] : [409];
-    case "DENIED":
-      return [403];
-    case "UNSUPPORTED":
-      return [501];
-    case "TOO_LARGE":
-      return [413];
-    case "LIMITED":
-      return [429];
-    case "UNAVAILABLE":
-      return [503];
-    case "FAILED":
-      return catalog.errors.find((entry) => entry.code === code)?.verdict === true ? [422] : [500];
-    case "TIMEOUT":
-      return [504];
-    default:
-      return [500];
-  }
+  const condition = conditionOf(code);
+  if (condition === undefined) return [500];
+  if (condition === "EXPIRED" && itemId) return [409, 410];
+  if (condition === "FAILED")
+    return catalog.errors.find((entry) => entry.code === code)?.verdict === true ? [422] : [500];
+  return [CONDITION_STATUS[condition]];
 };
 
 /** The status of a failure envelope's `error` (ATIP-0014 Table T3). */
@@ -96,6 +93,8 @@ export const failureStatus = (catalog: Catalog, error: JsonObject): number => {
   if (conditionOf(code) === "EXPIRED") return error["field"] === "/id" ? 410 : 409;
   return codeStatuses(catalog, code, false)[0] ?? 500;
 };
+
+const statusText = (status: string): string => STATUS_TEXT[Number(status)] ?? "";
 
 const ERROR_FRAGMENT: JsonObject = {
   type: "object",
@@ -183,7 +182,7 @@ const rewriteRefs = (schema: Json, target: (name: string) => string): Json => {
   walkRefs(copy, (node) => {
     const ref = node["$ref"];
     if (typeof ref === "string" && ref.startsWith("#/schemas/"))
-      (node as Record<string, Json>)["$ref"] = target(refName(ref));
+      node["$ref"] = target(refName(ref));
   });
   return copy;
 };
@@ -193,19 +192,16 @@ const surfaceSchemas = (
   operation: CatalogOperation,
   target: (name: string) => string,
 ): JsonObject => {
-  const outputs = (operation.document["outputs"] as ReadonlyArray<JsonObject>).map((output) => ({
-    schemaRef: output["schemaRef"] as string,
-    ...(isJsonObject(output["fields"])
-      ? // the catalog wrote an output's `fields` from its `FieldsDeclaration`
-        { fields: output["fields"] as FieldsDeclaration }
-      : {}),
+  const outputs = operation.document.outputs.map((output) => ({
+    schemaRef: output.schemaRef,
+    ...(output.fields === undefined ? {} : { fields: output.fields }),
   }));
   const scope = operation.scope;
   const relations = (scope?.query.relations ?? []).map((relation) => {
     const { fields: _declared, ...open } = relation;
     return { name: relation.name, paths: relationSelectable(open, scope?.target(relation) ?? {}) };
   });
-  const relaxed = relaxSchemas(operation.schemas["schemas"] as JsonObject, outputs, relations);
+  const relaxed = relaxSchemas(operation.schemas.schemas, outputs, relations);
   return Object.fromEntries(
     Object.entries(relaxed)
       .filter(([name]) => name !== "Input")
@@ -220,7 +216,7 @@ const failureStatuses = (
   hasBody: boolean,
 ): ReadonlyArray<number> => {
   const codes = [
-    ...((operation.document["errors"] as ReadonlyArray<string> | undefined) ?? []),
+    ...(operation.document.errors ?? []),
     ...impliedCodes(operation.document, operation.arguments).filter(
       (code) => code !== "INPUT_CONFLICT" && code !== "BATCH_INCOMPLETE",
     ),
@@ -258,15 +254,20 @@ export const openApi = (catalog: Catalog): JsonObject => {
       rewriteContractRefs(schema, contract);
       schemas[`${id}.${name}`] = schema;
     }
-    const outputs = document["outputs"] as ReadonlyArray<JsonObject>;
-    const stream = outputs.find((output) => output["kind"] === "stream");
-    if (stream !== undefined)
+    const outputs = document.outputs;
+    const stream = outputs.find((output) => output.kind === "stream");
+    if (stream?.eventRef !== undefined)
       schemas[`${id}.StreamItem`] = streamItem(
-        target(refName(stream["eventRef"] as string)),
-        target(refName(stream["schemaRef"] as string)),
+        target(refName(stream.eventRef)),
+        target(refName(stream.schemaRef)),
       );
-    const input = (operation.schemas["schemas"] as JsonObject)["Input"] as JsonObject;
-    const properties = input["properties"] as JsonObject;
+    const input = operation.schemas.schemas.Input;
+    const properties = input.properties;
+    /** The `schema` member of a parameter: the argument's property in `Input`. */
+    const schemaOf = (name: string): JsonObject => {
+      const property = properties[name];
+      return property === undefined ? {} : { schema: property };
+    };
     const names = operation.arguments.map((argument) => argument.name);
     const required = (name: string) =>
       operation.arguments.find((argument) => argument.name === name)?.required === true;
@@ -280,7 +281,7 @@ export const openApi = (catalog: Catalog): JsonObject => {
           name: segment.param,
           in: "path",
           required: true,
-          schema: properties[segment.param] as Json,
+          ...schemaOf(segment.param),
         });
     for (const control of CONTROL_ORDER)
       if (names.includes(control))
@@ -288,30 +289,30 @@ export const openApi = (catalog: Catalog): JsonObject => {
           name: control,
           in: "query",
           required: required(control),
-          schema: properties[control] as Json,
+          ...schemaOf(control),
         });
     const bodyInput = (): Json => {
-      const copy = structuredClone(input) as Record<string, Json>;
-      const props = copy["properties"] as Record<string, Json>;
+      const copy = structuredClone(input);
+      const body: Record<string, Json> = copy;
+      const props: Record<string, JsonObject> = copy.properties;
       const outside = bodyless(catalog, operation);
       for (const name of outside) delete props[name];
-      const left = ((copy["required"] as ReadonlyArray<string> | undefined) ?? []).filter(
-        (name) => !outside.includes(name),
-      );
-      if (left.length === 0) delete copy["required"];
-      else copy["required"] = left;
-      const body = rewriteRefs(copy, target);
-      rewriteContractRefs(body, contract);
-      return body;
+      const left = (copy.required ?? []).filter((name) => !outside.includes(name));
+      if (left.length === 0) delete body["required"];
+      else body["required"] = left;
+      const rewritten = rewriteRefs(copy, target);
+      rewriteContractRefs(rewritten, contract);
+      return rewritten;
     };
     const data = outputs.map((output) => ({
-      $ref: target(refName(output["schemaRef"] as string)),
+      $ref: target(refName(output.schemaRef)),
     }));
-    const dataSchema: Json = data.length === 1 ? (data[0] as Json) : { oneOf: data };
+    const [only] = data;
+    const dataSchema: Json = data.length === 1 && only !== undefined ? only : { oneOf: data };
     // accepted work is 202; a preview or a dry run of the same operation accepts none and is 200 (ATIP-0014 Table T3)
-    const previews = names.includes("dryRun") || document["effect"] === "destructive";
+    const previews = names.includes("dryRun") || document.effect === "destructive";
     const ok =
-      document["async"] !== undefined
+      document.async !== undefined
         ? previews
           ? ["202", "200"]
           : ["202"]
@@ -323,7 +324,7 @@ export const openApi = (catalog: Catalog): JsonObject => {
     const success = (status: string): Json =>
       stream !== undefined
         ? {
-            description: STATUS_TEXT[Number(status)] as string,
+            description: statusText(status),
             content: {
               "text/event-stream": {
                 itemSchema: { $ref: `#/components/schemas/${id}.StreamItem` },
@@ -331,7 +332,7 @@ export const openApi = (catalog: Catalog): JsonObject => {
             },
           }
         : {
-            description: STATUS_TEXT[Number(status)] as string,
+            description: statusText(status),
             content: {
               "application/json": {
                 schema: {
@@ -351,7 +352,7 @@ export const openApi = (catalog: Catalog): JsonObject => {
           name: "Idempotency-Key",
           in: "header",
           required: required("idempotencyKey"),
-          schema: properties["idempotencyKey"] as Json,
+          ...schemaOf("idempotencyKey"),
         });
       const responses: Record<string, Json> = {};
       for (const status of [
@@ -361,7 +362,7 @@ export const openApi = (catalog: Catalog): JsonObject => {
         responses[status] = ok.includes(status)
           ? success(status)
           : {
-              description: STATUS_TEXT[Number(status)] as string,
+              description: statusText(status),
               content: {
                 "application/problem+json": {
                   schema: { $ref: "#/components/schemas/FailureProblem" },
@@ -370,12 +371,12 @@ export const openApi = (catalog: Catalog): JsonObject => {
             };
       item[method] = {
         operationId: method === "get" && methods.includes("query") ? `${id}.get` : id,
-        summary: document["summary"] as string,
-        ...(document["effectNote"] === undefined ? {} : { description: document["effectNote"] }),
-        "x-atip-effect": document["effect"] as string,
-        ...(document["idempotency"] === undefined
+        summary: document.summary,
+        ...(document.effectNote === undefined ? {} : { description: document.effectNote }),
+        "x-atip-effect": document.effect,
+        ...(document.idempotency === undefined
           ? {}
-          : { "x-atip-idempotency": document["idempotency"] }),
+          : { "x-atip-idempotency": document.idempotency }),
         parameters: params,
         ...(hasBody
           ? {
