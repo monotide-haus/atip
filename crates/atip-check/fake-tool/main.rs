@@ -727,12 +727,7 @@ fn table() -> Table {
         )
         .op("items.check", check_op())
         .op("items.purge", {
-            // seeded `purgeAppends`: the class of an operation whose repeat makes its effect again (ATIP-0008 3.1)
-            let purge = Op::destructive(if seeded("purgeAppends") {
-                Idempotency::Appends
-            } else {
-                Idempotency::ReplaySafe
-            })
+            let purge = Op::destructive(Idempotency::ReplaySafe)
                 .on(On::Collection)
                 .report("Preview")
                 .schema("Preview", atip::plan::preview_schema());
@@ -2129,6 +2124,10 @@ fn purge(request: &atip::input::Request) -> Reply {
                 let _removed =
                     std::fs::remove_file(item_path(item["id"].as_str().unwrap_or_default()));
             }
+        }
+        // seeded `purgeReceipt`: the commit names what it made, as one whose effect is at a remote service does
+        if seeded("purgeReceipt") {
+            data["receipt"] = json!("rcp_1");
         }
         return success(OPERATION, data);
     }

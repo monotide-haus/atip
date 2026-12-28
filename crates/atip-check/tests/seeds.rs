@@ -428,13 +428,13 @@ fn the_document_schema_answers_with_may_differ_as_the_catalogs_may() {
     );
 }
 
-/// The commit of an operation that `appends` may leave the plan of the same preview as it was, for a repeat makes the
-/// effect again (ATIP-0008 3.1): a comment posted where no snapshot reaches. `commitNoop` stands for that place.
+/// A commit whose effect is where no snapshot reaches may leave the plan of the same preview as it was: a comment posted to
+/// a remote service. Its data then names what it made. `commitNoop` stands for that place, and alone it still fails.
 #[test]
-fn a_commit_that_appends_out_of_reach_may_answer_the_same_plan() {
+fn a_commit_that_names_what_it_made_may_answer_the_same_plan() {
     for binding in ["cli", "http", "mcp"] {
         let dir = scratch();
-        let bin = seeded_fake(dir.path(), &["purgeAppends", "commitNoop"]);
+        let bin = seeded_fake(dir.path(), &["purgeReceipt", "commitNoop"]);
         let output = check_deep_on(dir.path(), &bin, "L2", binding);
         let commit = output.check("L2.destructive-commit");
         assert_eq!(commit["result"], "pass", "{binding}: {commit}");
