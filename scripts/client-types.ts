@@ -1,15 +1,16 @@
 // Writes packages/atip/src/client/contract-types.ts: the contract's shapes the client's types name (`Meta`, `Hint`, the
-// error object), printed by the generator's own printer from the package's schema module src/contract-schemas.ts, so no
+// error object), printed by the generator's own printer from the package's schema module src/contract-schemas.gen.ts, so no
 // shape is written a second time by hand. The file imports nothing: the client has no schema library and no `effect`. git
-// ignores it; the package's script `generate` writes it after that module.
+// ignores it; the package's script `generate` writes it after that module. It writes src/client/json.gen.ts too.
 import { writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { type ContractRef, publishedRef } from "../packages/atip/src/bundle.ts"
-import { CONTRACT_SCHEMAS } from "../packages/atip/src/contract-schemas.ts"
+import { CONTRACT_SCHEMAS } from "../packages/atip/src/contract-schemas.gen.ts"
 import { type Printed, printSchema, type Scope, typeName } from "../packages/atip/src/generate/print.ts"
 import { isJsonObject, type Json } from "../packages/atip/src/json.ts"
 
 const TARGET = "packages/atip/src/client/contract-types.ts"
+const JSON_TARGET = "packages/atip/src/client/json.gen.ts"
 
 /** The shapes the client names, and with them what they refer to. */
 const ROOTS: ContractRef[] = [
@@ -26,7 +27,7 @@ const schemaOf = ({ stem, def }: ContractRef): Json => {
   const file = CONTRACT_SCHEMAS[stem]
   const defs = file?.["$defs"]
   const found = def === undefined ? file : isJsonObject(defs) ? defs[def] : undefined
-  if (found === undefined) throw new Error(`src/contract-schemas.ts has no ${stem} ${def ?? ""}`)
+  if (found === undefined) throw new Error(`src/contract-schemas.gen.ts has no ${stem} ${def ?? ""}`)
   return found
 }
 
@@ -83,7 +84,7 @@ function resolveIn(home: string): (reference: string) => string {
 const source = (): string => {
   for (const root of ROOTS) nameOf(root)
   const sorted = [...declarations.keys()].sort().map((name) => declarations.get(name)?.text)
-  return `// Written by scripts/client-types.ts from src/contract-schemas.ts; ignored by git. The contract's shapes the client's types name.
+  return `// Written by scripts/client-types.ts from src/contract-schemas.gen.ts; ignored by git. The contract's shapes the client's types name.
 
 type Json =
   | null
@@ -97,4 +98,12 @@ ${sorted.join("\n\n")}
 `
 }
 
+/** The client's one reader of JSON text: it loads no `effect`, so it cannot decode with a `Schema` itself. */
+const JSON_SOURCE = `// Written by scripts/client-types.ts; ignored by git. The client loads no \`effect\`, so what reads its JSON text is written here.
+
+/** The value of a JSON text; throws on a text that is none. */
+export const fromJsonText = (text: string): unknown => JSON.parse(text);
+`
+
 writeFileSync(join(import.meta.dir, "..", TARGET), source())
+writeFileSync(join(import.meta.dir, "..", JSON_TARGET), JSON_SOURCE)
