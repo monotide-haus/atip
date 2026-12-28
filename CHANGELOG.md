@@ -25,6 +25,14 @@ binding.
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
 
+## Checker atip-check 0.23.0 (2026-12-28)
+
+- **`atip check --deep --shard I/N` runs one of N parts of a deep run**, for a tool whose deep run does not fit one job.
+  The operations are split by their ids, so the N parts hold every operation once. A part judges an operation as a whole
+  run does: an operation the fixture has no request of is left out, not `unprovided` as `--tool-operation` reports it.
+  The checks that judge no single operation run in every part. A part says `selected checks passed`, and its report names
+  it in `only.shard`. A value that is not part `I` of `N` is `INPUT_INVALID` at `/shard`.
+
 ## TypeScript 0.23.0 (2026-12-28)
 
 - **This breaks every host: hooks, stores and handlers are Effects (D74).** Each may need services of the host, and one

@@ -259,12 +259,10 @@ fn flag_form_check(ctx: &mut Ctx<'_>, requests: &[(String, Map<String, Value>)])
 pub(crate) fn flag_form_run(ctx: &mut Ctx<'_>) -> Res<()> {
     let requests = compared(ctx);
     if requests.is_empty() {
-        ctx.unprovided(
+        ctx.no_subject(
             "L1.flag-form",
-            Detail::new(
-                "missing-fixture-entry",
-                "no operation has an ok request or an example",
-            ),
+            "no operation has an ok request or an example",
+            |whole| !compared(whole).is_empty(),
         );
         return Ok(());
     }

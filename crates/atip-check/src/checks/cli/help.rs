@@ -7,7 +7,6 @@ use crate::checks::{Ctx, Res};
 use crate::driver::cli::render;
 use crate::driver::{Answer, Request};
 use crate::exec::{Call, Exit};
-use crate::report::Detail;
 
 /// `L1.help-line`, `L2.help-guide`: the first line of the root `--help` names `<tool> schema --json` and, at L2,
 /// `<tool> skills list` and `<tool> skills get <ID>`. `L0.help-schema`: a first line that names `<tool> schema --json`
@@ -175,7 +174,11 @@ pub(crate) fn no_prompt(ctx: &mut Ctx<'_>) -> Res<()> {
         .map(|request| Call::new(render(&request.operation, &request.arguments)))
         .collect();
     if calls.is_empty() {
-        ctx.unprovided(ID, Detail::new("missing-fixture-entry", "the fixture lists no missingValue request, and no covered operation has a required argument to leave out"));
+        ctx.no_subject(
+            ID,
+            "the fixture lists no missingValue request, and no covered operation has a required argument to leave out",
+            |whole| !missing_values(whole).is_empty(),
+        );
         return Ok(());
     }
     // The calls of a deep run have copies of their own and go together; the others share one, in turn.

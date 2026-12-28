@@ -349,7 +349,11 @@ fn unverifiable(ctx: &mut Ctx<'_>) -> Res<()> {
         ctx.set(ID, CheckResult::Unsupported);
         return Ok(());
     }
+    let part = ctx.operation_ids();
     for (op, entries) in &fixture.operations {
+        if !part.contains(op) {
+            continue;
+        }
         if fixture.is_not_run(op) && !entries.empty_scope.is_empty() {
             ctx.skip(ID, format!("{op}: emptyScope: notRun"));
             continue;

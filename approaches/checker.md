@@ -166,6 +166,11 @@ The exit is judged by ATIP-0011 Table T3: 0 for `ok: true`, 2 for a refusal, 1 f
   `L2.destructive-stale`), and one that judges every answer (`L0.envelope`, `L0.no-echo`) makes the requests of the whole
   level, so that nothing passes unjudged. An operation the fixture has no request of leaves the input checks
   `unprovided`. A check that the binding never runs, and an operation the tool's catalog lacks, are refused.
+- **`--deep` with `--shard <I/N>`: one of N parts of a deep run,** for a run too long for one job. The operations are
+  split by their ids, every N-th to a part, so the parts hold every operation once. A part judges an operation as the whole
+  run does: one without a request is left out, not `unprovided`, and a check whose subject another part holds says so
+  under `skipped`. What judges no single operation (the tree, the parser's samples, the guides) runs in every part. A part
+  says "selected checks passed"; the N parts together are the deep run. `--shard` does not go with `--tool-operation`.
 - **Default: interface mode.** The checks that judge the documents of a few ordinary requests, all in **one shared copy**
   of the fixture state: `--version`; an unknown operation in JSON and in text mode; a bare request; the tree and the
   registries; the probe, with an unknown option before and after `--json` and after `--`; `--help` (and `schema --json`

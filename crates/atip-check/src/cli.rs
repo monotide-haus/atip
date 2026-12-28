@@ -104,6 +104,15 @@ pub fn command() -> Command {
                 .help("Probe only this operation of the tool (items.delete); several, comma-separated or given again (requires --deep)"),
         )
         .arg(
+            Arg::new("shard")
+                .long("shard")
+                .value_name("PART")
+                .value_parser(NonEmptyStringValueParser::new())
+                .requires("deep")
+                .conflicts_with("tool-operation")
+                .help("Probe only part I of N of the tool's operations (3/10), each judged as a run of all of them judges it (requires --deep)"),
+        )
+        .arg(
             Arg::new("jobs")
                 .long("jobs")
                 .value_parser(value_parser!(u64).range(1..=MAX_JOBS))
@@ -148,6 +157,7 @@ const CHECK_AFTER_HELP: &str = "Modes:
   --deep   Every check of the level, in fresh copies of the state
   --static Fixture coverage checks against the tool's schema without running operation requests
   --deep with --check or --tool-operation  Those checks, or the checks of the level on those operations, alone; the verdict reads `selected checks passed`, never that the level is met. A named check brings the checks whose requests it rests on
+  --deep with --shard I/N  The checks of the level on one of N parts of the operations, for a run too long for one job; the N parts together are the deep run. The verdict reads `selected checks passed`
 Every MUST check passing exits 0, a failed level exits 1 (LEVEL_FAILED), a refusal exits 2.";
 
 /// What the command line asks for.

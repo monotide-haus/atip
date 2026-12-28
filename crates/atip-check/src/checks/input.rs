@@ -747,13 +747,9 @@ fn check_order(ctx: &mut Ctx<'_>, covered: &[(String, Map<String, Value>)]) -> R
         }
     }
     if requests.is_empty() {
-        ctx.unprovided(
-            ID,
-            Detail::new(
-                "missing-fixture-entry",
-                "no operation has a request to probe",
-            ),
-        );
+        ctx.no_subject(ID, "no operation has a request to probe", |whole| {
+            !whole.covered().is_empty()
+        });
         return Ok(());
     }
     let answers = ctx.send_many(&requests)?;

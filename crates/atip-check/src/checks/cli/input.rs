@@ -66,8 +66,11 @@ pub(crate) fn input_conflict(ctx: &mut Ctx<'_>) -> Res<()> {
     // Per value type: the argv, the argument and its value.
     let mut merged = BTreeMap::new();
     let mut written = None;
-    let mut requests = compared(ctx);
+    // The samples of each type are picked from every part's requests; a request's own refusal is its part's to show.
+    let mut requests = ctx.of_whole(compared);
     requests.sort_by_cached_key(|(id, _)| ctx.effect(id) != "read");
+    let part = ctx.operation_ids();
+    let mut given = false;
     for (id, arguments) in requests {
         let full = ctx.arguments(&id);
         let still = changing_nothing(ctx, &id, &full, &arguments);
@@ -90,8 +93,11 @@ pub(crate) fn input_conflict(ctx: &mut Ctx<'_>) -> Res<()> {
             };
             if first {
                 first = false;
-                names.push(name.clone());
-                calls.push(with_input(&argv, &json!({ name.as_str(): other })));
+                given = true;
+                if part.contains(&id) {
+                    names.push(name.clone());
+                    calls.push(with_input(&argv, &json!({ name.as_str(): other })));
+                }
             }
             let sample = || (argv.clone(), name.clone(), value.clone());
             if still.is_some() {
@@ -102,7 +108,7 @@ pub(crate) fn input_conflict(ctx: &mut Ctx<'_>) -> Res<()> {
             }
         }
     }
-    if names.is_empty() {
+    if !given {
         ctx.unprovided(
             ID,
             Detail::new(
@@ -240,7 +246,7 @@ fn framing_cases(id: &str, batch: bool, max: u64) -> Vec<(&'static str, Call)> {
 /// pair of `batch` and `maxBytes` is sent every case, a `read` one where one declares the pair.
 pub(crate) fn input_framing(ctx: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L1.input-framing";
-    let mut covered = ctx.covered();
+    let mut covered = ctx.of_whole(Ctx::covered);
     covered.sort_by_cached_key(|(id, _)| (ctx.effect(id) != "read", id.clone()));
     let samples: Vec<(&str, bool, u64)> = one_per(covered.iter().map(|(id, _)| {
         let op = ctx.op(id);

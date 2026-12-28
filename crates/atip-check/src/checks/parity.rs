@@ -26,8 +26,8 @@ pub fn run(first: &mut Ctx<'_>, second: &mut Ctx<'_>) -> Res<()> {
 
 /// The operations both catalogs hold, in the first one's order; each one the other lacks is noted.
 fn shared(first: &mut Ctx<'_>, second: &Ctx<'_>) -> Vec<String> {
-    let theirs: BTreeSet<String> = second.operation_ids().into_iter().collect();
-    let ours = first.operation_ids();
+    let theirs: BTreeSet<String> = second.asked_ids().into_iter().collect();
+    let ours = first.asked_ids();
     let (a, b) = (first.binding.as_str(), second.binding.as_str());
     for id in ours.iter().filter(|id| !theirs.contains(*id)) {
         first.note(
@@ -257,7 +257,10 @@ fn shows_no_digest(binding: atip::Binding, envelope: &Value) -> bool {
 fn answers(first: &mut Ctx<'_>, second: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L1.parity-answers";
     let (a, b) = (first.binding.as_str(), second.binding.as_str());
-    let ids = shared(first, second);
+    let mut ids = shared(first, second);
+    // the documents are compared whole; the requests are those of this run's part, the same on both bindings
+    let part = first.operation_ids();
+    ids.retain(|id| part.contains(id));
     let mut requests = Vec::new();
     for id in ids.iter().filter(|id| !first.fixture.is_not_run(id)) {
         let entries = first.fixture.entries(id);
@@ -297,12 +300,18 @@ fn answers(first: &mut Ctx<'_>, second: &mut Ctx<'_>) -> Res<()> {
         );
     }
     if requests.is_empty() {
-        first.unprovided(
+        first.no_subject(
             ID,
-            Detail::new(
-                "missing-fixture-entry",
-                "the fixture lists no request of an operation both bindings serve",
-            ),
+            "the fixture lists no request of an operation both bindings serve",
+            |whole| {
+                whole.catalog_ids().iter().any(|id| {
+                    let entries = whole.fixture.entries(id);
+                    !(entries.ok.is_empty()
+                        && entries.paged.is_empty()
+                        && entries.preview.is_empty()
+                        && entries.asynchronous.is_none())
+                })
+            },
         );
         return Ok(());
     }
