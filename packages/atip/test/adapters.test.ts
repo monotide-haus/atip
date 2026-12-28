@@ -309,6 +309,16 @@ describe("MCP", () => {
     );
   });
 
+  test("server/discover and tools/list give the ttlMs the deployment chose", async () => {
+    const handler = mcpHandler(acme(), { discoveryTtlMs: 30_000 });
+    for (const method of ["server/discover", "tools/list"])
+      expect(
+        await handler.handle({ jsonrpc: "2.0", id: 1, method, params: { _meta: META } }),
+      ).toMatchObject({ result: { ttlMs: 30_000 } });
+    for (const discoveryTtlMs of [-1, 1.5])
+      expect(() => mcpHandler(acme(), { discoveryTtlMs })).toThrow("discoveryTtlMs");
+  });
+
   test("MCP 2026-07-28 alone: server/discover, the protocol fields on every request, -32602 without them, -32022 for another version", async () => {
     const discovered = await request(1, "server/discover");
     expect(discovered).toMatchObject({

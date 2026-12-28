@@ -21,6 +21,11 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
 
+## Unreleased
+
+- **A deployment chooses the `ttlMs` of `tools/list` and `server/discover` (ATIP-0012 3.1, ATIP-0040 4.1).** `mcpHandler`
+  of the TypeScript package takes `discoveryTtlMs`, in milliseconds, for both results. Without it they stay at 60000.
+
 ## TypeScript 0.18.1 and crate atip 0.16.2 (2026-12-27)
 
 - **A refused query names every violation of the query profile (ATIP-0002 1.1, #298).** The TypeScript package answered
