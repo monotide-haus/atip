@@ -49,8 +49,9 @@ submitted via `--input` as a JSON array of at least one input document or as NDJ
 
 2.2. **Preflight and execution.** Preflight runs ATIP-0034 3.2 steps 1–5 on every item in the batch before any item executes.
 A tool MAY also judge every item against the current state before any item executes; an item refused then is answered as
-the first row of the table, with nothing written; an item that fails once execution began is `BATCH_INCOMPLETE` as before,
-also when the state changed between the judgement and the write.
+the first row of the table, with nothing written. That judgement takes the state as the earlier items of the batch would
+leave it, and it passes over an element whose key replays (2.5). An item that fails once execution began is
+`BATCH_INCOMPLETE` as before, also when the state changed between the judgement and the write.
 Execution then runs items sequentially in index order (`0`, `1`, …) and stops at the first item that fails:
 
 | Outcome | Exit | `ok` | `error.code` | `data` |
