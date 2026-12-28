@@ -253,7 +253,7 @@ export const readCatalog = (options: {
     Effect.provide(FetchHttpClient.layer),
     // the client fetches a URL and its options; `fetch` takes the one `Request` they make
     Effect.provideService(FetchHttpClient.Fetch, ((input, init) =>
-      (options.fetch ?? fetch)(new Request(input, init))) as typeof fetch),
+      (options.fetch ?? fetch)(new Request(input as URL, init))) as typeof fetch),
     // a request holds the headers it was given and no trace context
     Effect.provideService(HttpClient.TracerPropagationEnabled, false),
     Effect.runPromise,

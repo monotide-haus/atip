@@ -34,14 +34,7 @@ import { isJsonObject } from "../json.ts";
 import { defineOperation, report } from "../operation.ts";
 import { defineTool } from "../tool.ts";
 import { pathArgument } from "../zod.ts";
-import {
-  CatalogError,
-  clientSource,
-  decoderSource,
-  parseCatalog,
-  readCatalog,
-  type SavedCatalog,
-} from "./index.ts";
+import { CatalogError, clientSource, decoderSource, parseCatalog, readCatalog } from "./index.ts";
 
 const ClientFailed = defineError({
   code: "CLIENT_FAILED",
