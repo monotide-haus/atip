@@ -1,4 +1,4 @@
-# cargo-deny's policy for the dependency graph. CI runs `cargo deny --locked check`; docs/rust-coding-rules.md records the
+# cargo-deny's policy for the dependency graph. CI runs `cargo deny --locked check`; docs/010-rust-coding-rules.md records the
 # decisions. An exception names its crate, or its advisory id, with the reason.
 
 [graph]
