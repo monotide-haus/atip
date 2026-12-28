@@ -16,13 +16,13 @@ import {
   type AuthorizeAnswer,
   type AuthorizeRequest,
   type Core,
-  handle,
-  handleBatch,
   type IdempotencyStore,
   type Request,
   type RequestContext,
-  validate,
 } from "./core.ts";
+import { handleBatch } from "./core/batch.ts";
+import { validate } from "./core/check.ts";
+import { handle } from "./core/handle.ts";
 import type { JsonObject } from "./json.ts";
 import { openApi } from "./openapi.ts";
 import { memoryPlanStore, type PlanStore } from "./plan-memory.ts";
