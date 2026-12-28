@@ -21,7 +21,8 @@ const documentKey = Schema.toType(
       ),
     ),
   ),
-) as unknown as Schema.Codec<string>;
+  // `argumentName`, one of the checks, is a string's
+) as Schema.Codec<string>;
 
 const document = Schema.toType(
   Schema.Record(Schema.String, step.defs.argumentValue).check(Schema.isPropertyNames(documentKey)),

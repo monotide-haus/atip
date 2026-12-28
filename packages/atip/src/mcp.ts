@@ -526,7 +526,7 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
         });
       case "tools/list":
         return answer(id, {
-          tools: tool.toolsList(stdio) as unknown as Json,
+          tools: tool.toolsList(stdio),
           ttlMs: discoveryTtlMs,
           cacheScope: "public",
         });

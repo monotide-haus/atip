@@ -196,7 +196,8 @@ const surfaceSchemas = (
   const outputs = (operation.document["outputs"] as ReadonlyArray<JsonObject>).map((output) => ({
     schemaRef: output["schemaRef"] as string,
     ...(isJsonObject(output["fields"])
-      ? { fields: output["fields"] as unknown as FieldsDeclaration }
+      ? // the catalog wrote an output's `fields` from its `FieldsDeclaration`
+        { fields: output["fields"] as FieldsDeclaration }
       : {}),
   }));
   const scope = operation.scope;

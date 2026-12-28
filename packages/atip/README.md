@@ -8,7 +8,7 @@ registries and the OpenAPI 3.2.1 document from those declarations, and serves th
 the CLI (`runCli`, `acme members list`), HTTP (`fetchHandler`, `GET /v1/members`) and MCP (`mcpHandler`, three tools
 named by effect: `read`, `write`, `destructive`) bindings.
 
-Version 0.20.0 is the current release. Version 0.3.0 cut over from `atip/1` to `atip/2`; no `atip/1` API remains in the
+Version 0.21.0 is the current release. Version 0.3.0 cut over from `atip/1` to `atip/2`; no `atip/1` API remains in the
 package. Tools on `atip/1` stay on `@monotide/atip` 0.1.
 
 ## Install
@@ -65,10 +65,10 @@ const membersGet = defineOperation(
     errors: [MemberNotFound],
     examples: [{ id: "7" }],
   },
-  (args) =>
-    args.id === "7"
+  ({ input }) =>
+    input.id === "7"
       ? Effect.succeed({ id: "7", name: "Ada" })
-      : MemberNotFound.fail({ message: `no member has id ${args.id}`, field: "/id" }),
+      : MemberNotFound.fail({ message: `no member has id ${input.id}`, field: "/id" }),
 );
 
 export const acme = defineTool({
@@ -112,10 +112,10 @@ const membersGet = defineOperation(
     errors: [MemberNotFound],
     examples: [{ id: "7" }],
   },
-  (args) =>
-    args.id === "7"
+  ({ input }) =>
+    input.id === "7"
       ? Effect.succeed({ id: "7", name: "Ada" })
-      : MemberNotFound.fail({ message: `no member has id ${args.id}`, field: "/id" }),
+      : MemberNotFound.fail({ message: `no member has id ${input.id}`, field: "/id" }),
 );
 ```
 
@@ -472,6 +472,23 @@ and `message`. `cause` is the raw failure: written as it is to a log or a trace,
 secret, so log `operation`, `code` and `requestId`. Without a hook that receives it and returns, the `message` is written
 as one line on stderr.
 
+## What a handler is given
+
+A handler takes one object and names what it uses, `({ call, input }) => …` (`Asked<Input, Event>`):
+
+- `input` is what the input schema decoded, with its defaults filled and typed by the declaration.
+- `call` is the call itself (`OperationContext`): `operation`, `binding`, `caller`, `request` (the arguments as they were
+  given), `context` (what the operation's `context` resolver answered), `progress` and `emit`.
+
+Every other piece of an operation that is given more than the `input` takes its object the same way:
+
+| Piece                                    | Is given                                                                          |
+| ---------------------------------------- | --------------------------------------------------------------------------------- |
+| a handler, `plan`, `reconcile`           | `{ call, input }`                                                                 |
+| `commit`                                 | `{ call, input, plan }`: `plan` is what its `plan` answered (`AskedCommit`)       |
+| `context`, `resolve`                     | `{ call, input }`: `call` without `context`, `progress` and `emit` (`AskedEarly`) |
+| a validator's `check`, `inspect`, `text` | one value: the input, the input, the data                                         |
+
 ## Answers, paging and next steps
 
 A handler can return plain output `data` or wrap it in `answer(data, extras)` (`ATIP-0001 1.5`) to populate `meta`:
@@ -483,7 +500,7 @@ import { answer } from "@monotide/atip";
 // Inside a handler:
 return Effect.succeed(
   answer(
-    { team: args.team, members: [ada, grace] },
+    { team: input.team, members: [ada, grace] },
     {
       page: { returned: 2, nextCursor: "bWVtYmVyOjI", total: 3 },
       warnings: [MemberArchived.warn("member 3 was archived", "/items/2")],
@@ -502,20 +519,20 @@ a CLI batch item as `status: "unchanged"`).
 
 `meta.context` (`ATIP-0001 1.6`) comes only from the operation's `context` resolver: the values of the context arguments it
 uses (a workspace, an account), given or resolved from the environment. It runs after validation and before an
-idempotency key is reserved; its result is `meta.context` on every answer from then on, `context.context` in the
+idempotency key is reserved; its result is `meta.context` on every answer from then on, `call.context` in the
 handler, and part of a key's scope, so one key in two contexts is two keys. A failure it answers refuses the request
 before the handler runs. A cursor is bound to the context too (`ATIP-0028 1.2`): a handler that issues cursors binds
-`context.context` into them and refuses one from another context with `CURSOR_INVALID`.
+`call.context` into them and refuses one from another context with `CURSOR_INVALID`.
 
 ```ts
 defineOperation(
   {
     operation: "deploys.create",
     // ...
-    context: (args, request) =>
-      Effect.succeed({ account: args.account ?? accountOf(request.caller) }),
+    context: ({ call, input }) =>
+      Effect.succeed({ account: input.account ?? accountOf(call.caller) }),
   },
-  (args, context) => deploy(context.context?.["account"], args),
+  ({ call, input }) => deploy(call.context?.["account"], input),
 );
 ```
 
@@ -558,16 +575,16 @@ const memberPurge = defineOperation(
     examples: [{ team: "core", before: "2020-01-01" }],
   },
   {
-    plan: (args) =>
+    plan: ({ input }) =>
       Effect.succeed({
-        data: { team: args.team, before: args.before },
+        data: { team: input.team, before: input.before },
         effects: [{ action: "delete", target: "members/2019-12.jsonl", detail: "388 records" }],
         staleMessage: "the plan changed since the preview; nothing was deleted",
       }),
-    commit: (args, plan) =>
+    commit: ({ input, plan }) =>
       Effect.succeed({
-        team: args.team,
-        before: args.before,
+        team: input.team,
+        before: input.before,
         effects: plan.effects,
         deleted: 388,
       }),
@@ -580,7 +597,7 @@ const memberPurge = defineOperation(
   preview envelope with `committed: false`, `planDigest`, `effects`, and the commit step in `meta.next[0]`. The digest
   leaves `idempotencyKey` out, so a commit may carry a key that its preview did not.
 - When called with `commit: true` and `planDigest`, the core re-runs `plan` first. If the digest differs from
-  `args.planDigest`, it refuses with `PLAN_STALE` before `commit` runs. If it matches, it runs `commit` and sets
+  `input.planDigest`, it refuses with `PLAN_STALE` before `commit` runs. If it matches, it runs `commit` and sets
   `committed: true` on the report.
 
 ## Accepted work and monitors
@@ -593,7 +610,7 @@ argument named `timeout`):
 // In deploys.create (declares async: { monitor: "deploys.get", reason: "wait for the deployment to end" }):
 return Effect.succeed(
   answer(
-    { id: "d-7f3a", environment: args.environment, state: "accepted" },
+    { id: "d-7f3a", environment: input.environment, state: "accepted" },
     {
       work: { id: "d-7f3a", createdAt: "2026-12-01T09:00:00Z", updatedAt: "2026-12-01T09:00:00Z" },
     },
@@ -608,27 +625,27 @@ returns status `202 Accepted` with `Location` naming the monitor's route. When t
 `meta.next`; when the monitor fails with a `TIMEOUT` code and includes `work`, the core appends a `"wait again"` step
 (`ATIP-0044 1.2`).
 
-While it waits, a monitor reports how the wait goes with `context.progress(message)`, such as the work's state each
+While it waits, a monitor reports how the wait goes with `call.progress(message)`, such as the work's state each
 time it changes. MCP sends each report as a `notifications/progress` when the caller gave a `progressToken`
 (`ATIP-0054 2.1`); the CLI and HTTP drop it. It is a report, not a control channel: it returns nothing and never
 throws to the handler.
 
 ## Streams
 
-An operation with a `stream(name, resultSchema, eventName, eventSchema)` output receives `context.emit(event)` in the
-second parameter of its handler (`OperationContext`, `ATIP-0045 1`):
+An operation with a `stream(name, resultSchema, eventName, eventSchema)` output emits its events with
+`call.emit(event)` (`ATIP-0045 1`):
 
 ```ts
-(args, context) =>
+({ call }) =>
   Effect.gen(function* () {
-    yield* Effect.promise(() => context.emit({ step: "compile", status: "started" }));
-    yield* Effect.promise(() => context.emit({ step: "compile", status: "done" }));
+    yield* Effect.promise(() => call.emit({ step: "compile", status: "started" }));
+    yield* Effect.promise(() => call.emit({ step: "compile", status: "done" }));
     return { artifacts: 2 };
   });
 ```
 
 If the request is refused before the first event, the core returns a normal failure envelope (HTTP 4xx/5xx, CLI exit 2).
-Once `context.emit` is called (or the handler finishes without refusing), the core emits a `start` item, each `event`
+Once `call.emit` is called (or the handler finishes without refusing), the core emits a `start` item, each `event`
 item, and an `end` item whose `result` is the final success or failure envelope:
 
 - **CLI (`--json`):** NDJSON lines on stdout; exit status comes from `end.result`.
@@ -704,8 +721,8 @@ reconciliation: {
   error: ReconciliationRequired,
   inspect: () => ({ operation: "deploys.history", arguments: { group: "production" }, reason: "see whether the deployment was recorded" }),
   // optional: ask the deploy queue (your own client) what became of the key's deployment
-  reconcile: (args) =>
-    queue.lookup(args.idempotencyKey).pipe(
+  reconcile: ({ input }) =>
+    queue.lookup(input.idempotencyKey).pipe(
       Effect.map((queued) => (queued === undefined ? { outcome: "unknown" } : { outcome: "done", data: queued })),
     ),
 },

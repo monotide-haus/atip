@@ -238,8 +238,8 @@ describe("HTTP", () => {
             outputs: [report("Hits", z.object({ hits: z.number() }))],
             examples: [{ q: "a" }],
           },
-          (args) =>
-            args.q === "expired"
+          ({ input }) =>
+            input.q === "expired"
               ? CoreErrors.AUTHENTICATION_REQUIRED.fail({
                   message: "the session expired",
                   reason: "EXPIRED",

@@ -224,7 +224,7 @@ export const errorObject = (core: Core, failure: ToolFailure): JsonObject => {
     ...(details.suggestions === undefined || details.suggestions.length === 0
       ? {}
       : { suggestions: [...details.suggestions] }),
-    ...(details.hint === undefined ? {} : { hint: details.hint as unknown as Json }),
+    ...(details.hint === undefined ? {} : { hint: details.hint }),
     ...(details.details === undefined
       ? {}
       : {
@@ -235,7 +235,7 @@ export const errorObject = (core: Core, failure: ToolFailure): JsonObject => {
               ...(own === undefined ? {} : { reason: own }),
               message: detail.message,
               ...(detail.field === undefined ? {} : { field: detail.field }),
-              ...(detail.hint === undefined ? {} : { hint: detail.hint as unknown as Json }),
+              ...(detail.hint === undefined ? {} : { hint: detail.hint }),
               ...(detail.expected === undefined || detail.expected.length === 0
                 ? {}
                 : { expected: [...detail.expected] }),
@@ -272,11 +272,11 @@ export const failureEnvelope = (
       ...(refused || details.data === undefined || extra.output === undefined
         ? {}
         : { output: extra.output }),
-      ...(refused || details.work === undefined ? {} : { work: details.work as unknown as Json }),
+      ...(refused || details.work === undefined ? {} : { work: details.work }),
       ...(details.warnings === undefined || details.warnings.length === 0
         ? {}
-        : { warnings: details.warnings as unknown as Json }),
-      ...(next.length === 0 ? {} : { next: next as unknown as Json }),
+        : { warnings: details.warnings }),
+      ...(next.length === 0 ? {} : { next: next }),
     },
   };
   return envelope;

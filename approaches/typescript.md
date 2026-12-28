@@ -21,9 +21,10 @@ wire shapes of the package itself (`Wire`) are declared in Effect Schema in `src
 generated from them ([D68](../decisions/D68-schemas-from-declarations.md)). Effect 4 is also used where
 execution needs typed error channels and effects: a handler returns
 `Effect.Effect<D | Answer<D>, FailureOf<E> | CoreFailure>`, so failing with an error code absent from `errors` (other
-than a core code in `CoreErrors`) is a compile-time type error (`test/define-types.test.ts`). The handler's arguments
-are the input's decoded type (zod's output type, Effect's `Type`); its data is what the published output schema
-describes and goes on the wire as it is (zod's output type, Effect's `Encoded`).
+than a core code in `CoreErrors`) is a compile-time type error (`test/define-types.test.ts`). The handler is
+given one object, `{ call, input }` ([D72](../decisions/D72-one-argument.md)). `input` has the input's decoded type
+(zod's output type, Effect's `Type`); the data the handler answers is what the published output schema describes and
+goes on the wire as it is (zod's output type, Effect's `Encoded`).
 
 ### 1.1 One schema path, two thin adapters
 
@@ -355,16 +356,16 @@ follow-up steps (`meta.next`) uniformly across all bindings.
 
 ### 3.1 Destructive operations: the `{ plan, commit }` two-halves design
 
-A destructive operation (`effect: "destructive"`) takes a `DestructiveHandler<Args, D, F>` with two methods (`src/operation.ts`,
+A destructive operation (`effect: "destructive"`) takes a `DestructiveHandler<Input, D, F>` with two methods (`src/operation.ts`,
 `src/core.ts`):
 
-- `plan(args, context)` computes the preview without changing state and returns `Plan<D>`: `{ data, effects, digest?,
+- `plan({ call, input })` computes the preview without changing state and returns `Plan<D>`: `{ data, effects, digest?,
   staleMessage? }`. Its type omits `committed`, `planDigest` and `effects` from `data` so the handler cannot set them
   inconsistently.
-- `commit(args, plan, context)` executes the previewed plan and returns the report data (without `committed` and
+- `commit({ call, input, plan })` executes the previewed plan and returns the report data (without `committed` and
   `planDigest`).
 
-In `execute` (`src/core.ts`), the core always runs `plan(values, context)` first, both on a preview request and on a
+In `execute` (`src/core/execute.ts`), the core always runs `plan` first, both on a preview request and on a
 commit request:
 
 1. From the returned `Plan`, it takes `plan.digest` (when a remote backend computed one) or computes
@@ -377,7 +378,7 @@ commit request:
    commit: true, planDigest: digest }, reason: "carry out exactly this plan" }` (`ATIP-0041 1.2`).
 3. If `values.commit === true`, it compares `values.planDigest` against `digest`. On mismatch, `commit` is never called;
    the core refuses with `PLAN_STALE` (`field: "/planDigest"`, no `received`, a recovery `hint` and `meta.next[0]` set to a
-   fresh preview step). On match, it runs `commit(values, plan, context)` and merges `{ ...plan.data, committed: true,
+   fresh preview step). On match, it runs `commit` with that plan and merges `{ ...plan.data, committed: true,
    ...result.data }`.
 
 Because `commit` and `planDigest` are in the operation's `input`, `constraintFailure` automatically enforces their
@@ -414,13 +415,13 @@ mutual `requires` relation (`ATIP-0041 1.1`) before `execute` runs.
 
 ### 3.4 Streams
 
-An operation with a `stream` output receives `context.emit(event)` (`src/core.ts`). `handle` creates an async queue
-(`channel()`) and races the running handler against the first `context.emit` call:
+An operation with a `stream` output receives `call.emit(event)`. `handle` (`src/core/handle.ts`) puts the lines
+in a queue and waits for the first `call.emit` call or the end of the handler, whichever comes first:
 
-- If the handler finishes without calling `context.emit` and its envelope is a refusal (`error.refused: true`), `handle`
+- If the handler finishes without calling `call.emit` and its envelope is a refusal (`error.refused: true`), `handle`
   returns `{ kind: "envelope", envelope }` so the binding reports a normal refusal (HTTP 4xx/5xx, CLI exit 2) without
   starting a stream (`ATIP-0045 1.3`).
-- Once `context.emit` is called, or the handler completes with a success or a non-refusal failure (`error.refused:
+- Once `call.emit` is called, or the handler completes with a success or a non-refusal failure (`error.refused:
   false`) without emitting events, the queue pushes the `start` line (`type: "start"`, contract and tool metadata), each
   `{ type: "event", data }` line, and finally `{ type: "end", result: envelope }`.
 

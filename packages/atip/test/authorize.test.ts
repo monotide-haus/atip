@@ -136,7 +136,7 @@ const build = (
           errors: [Denied],
           examples: [{ id: "w1" }],
         },
-        (args) => Effect.succeed({ id: args.id }),
+        ({ input }) => Effect.succeed({ id: input.id }),
       ),
       defineOperation(
         {
@@ -148,7 +148,7 @@ const build = (
           errors: [Denied],
           examples: [{}],
         },
-        (args) => Effect.sync(() => (calls.push("ping"), { note: args.note })),
+        ({ input }) => Effect.sync(() => (calls.push("ping"), { note: input.note })),
       ),
       defineOperation(
         {
@@ -161,7 +161,7 @@ const build = (
           errors: [Denied],
           examples: [{ text: "a" }],
         },
-        (args) => Effect.sync(() => (calls.push("record"), { text: args.text })),
+        ({ input }) => Effect.sync(() => (calls.push("record"), { text: input.text })),
       ),
       defineOperation(
         {
@@ -180,7 +180,7 @@ const build = (
           errors: [Denied],
           examples: [{ text: "a" }],
         },
-        (args) => Effect.sync(() => (calls.push(`tag ${args.text}`), { text: args.text })),
+        ({ input }) => Effect.sync(() => (calls.push(`tag ${input.text}`), { text: input.text })),
       ),
       defineOperation(
         {
@@ -194,10 +194,10 @@ const build = (
           errors: [Denied],
           examples: [{}],
         },
-        (_args, context) =>
+        ({ call }) =>
           Effect.promise(async () => {
             calls.push("watch");
-            await context.emit({ n: 1 });
+            await call.emit({ n: 1 });
             return { done: true };
           }),
       ),
@@ -334,7 +334,7 @@ describe("authorize on every binding", () => {
             outputs: [report("Said", z.object({ text: z.string() }))],
             examples: [{ text: "a" }],
           },
-          (args) => Effect.sync(() => (handled.push({ ...args }), { text: args.text })),
+          ({ input }) => Effect.sync(() => (handled.push({ ...input }), { text: input.text })),
         ),
       ],
     });
@@ -828,9 +828,9 @@ describe("observe", () => {
             ],
             examples: [{}],
           },
-          (_args, context) =>
+          ({ call }) =>
             Effect.promise(async () => {
-              for (const event of events) await context.emit(event as { n: number });
+              for (const event of events) await call.emit(event as { n: number });
               return { done: true };
             }),
         ),
@@ -872,11 +872,11 @@ describe("observe", () => {
             ],
             examples: [{}],
           },
-          (_args, context) =>
+          ({ call }) =>
             Effect.promise(async () => {
-              await context.emit({ n: 1 });
+              await call.emit({ n: 1 });
               await gate.promise;
-              await context.emit({ n: 2 });
+              await call.emit({ n: 2 });
               return { done: true };
             }),
         ),

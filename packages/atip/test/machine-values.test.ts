@@ -65,7 +65,7 @@ const purger = (directory: string) => {
           outputs: [report("Added", { type: "object" })],
           examples: [{}],
         },
-        (input) => Effect.sync(() => ({ n: ++world.ran, key: input.idempotencyKey ?? null })),
+        ({ input }) => Effect.sync(() => ({ n: ++world.ran, key: input.idempotencyKey ?? null })),
       ),
       defineOperation(
         {
@@ -77,7 +77,7 @@ const purger = (directory: string) => {
           outputs: [report("Marked", { type: "object" })],
           examples: [{}],
         },
-        (input) => Effect.sync(() => ({ n: ++world.ran, key: input.idempotencyKey ?? null })),
+        ({ input }) => Effect.sync(() => ({ n: ++world.ran, key: input.idempotencyKey ?? null })),
       ),
     ],
   });
@@ -345,15 +345,17 @@ test("digits and the whole identifier are one plan and one key", async () => {
           }),
           outputs: [report("Cancelled", { type: "object" })],
           examples: [{ id: "c6edb0b7" }],
-          resolve: (args) => {
-            const found = matchShort(args.id, [id]);
-            return Effect.succeed(found.kind === "one" ? { ...args, id: found.identifier } : args);
+          resolve: ({ input }) => {
+            const found = matchShort(input.id, [id]);
+            return Effect.succeed(
+              found.kind === "one" ? { ...input, id: found.identifier } : input,
+            );
           },
         },
         {
-          plan: (args) =>
-            Effect.sync(() => ({ data: {}, effects: [{ action: "delete", record: args.id }] })),
-          commit: (args) => Effect.sync(() => ({ n: cancelled.push(args.id) })),
+          plan: ({ input }) =>
+            Effect.sync(() => ({ data: {}, effects: [{ action: "delete", record: input.id }] })),
+          commit: ({ input }) => Effect.sync(() => ({ n: cancelled.push(input.id) })),
         },
       ),
     ],
@@ -404,17 +406,19 @@ test("`authorize` and `context` decide on the whole identifier that digits were 
           errors: [Denied],
           outputs: [report("Shown", { type: "object" })],
           examples: [{ id: "c6edb0b7" }],
-          context: (args) => Effect.succeed({ order: args.id }),
-          resolve: (args, request) => {
-            const owned = [...owners].filter(([, owner]) => owner === request.caller);
+          context: ({ input }) => Effect.succeed({ order: input.id }),
+          resolve: ({ call, input }) => {
+            const owned = [...owners].filter(([, owner]) => owner === call.caller);
             const found = matchShort(
-              args.id,
+              input.id,
               owned.map(([order]) => order),
             );
-            return Effect.succeed(found.kind === "one" ? { ...args, id: found.identifier } : args);
+            return Effect.succeed(
+              found.kind === "one" ? { ...input, id: found.identifier } : input,
+            );
           },
         },
-        (args) => Effect.succeed({ id: args.id }),
+        ({ input }) => Effect.succeed({ id: input.id }),
       ),
     ],
   });

@@ -217,7 +217,8 @@ const cliWithoutDefaults = (name: string, cli: CliFacts): CliFacts => {
 
 const tagOf = (node: JsonObject | undefined): Tag | undefined => {
   const tag = node?.[TAG_KEY];
-  return isJsonObject(tag) ? (tag as unknown as Tag) : undefined;
+  // the adapters' `tagged` writes this member, from a `Tag`
+  return isJsonObject(tag) ? (tag as Tag) : undefined;
 };
 
 /** The member `name` of a decoded document: `undefined` when it has none or the document did not decode. */

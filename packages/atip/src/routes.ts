@@ -37,7 +37,8 @@ export const METHOD_ORDER: ReadonlyArray<HttpMethod.HttpMethod> = [
 
 const collectionOf = (catalog: Catalog, name: string | undefined): CollectionSpec | undefined => {
   const document = name === undefined ? undefined : catalog.collections.get(name);
-  return document as unknown as CollectionSpec | undefined;
+  // `catalog.collections` holds what `collectionSummary` wrote from a `CollectionSpec`: its members, `item` as a reference
+  return document as CollectionSpec | undefined;
 };
 
 /** Whether an operation of the catalog acts on one item. */

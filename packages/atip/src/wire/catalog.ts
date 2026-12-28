@@ -225,7 +225,8 @@ const argument = Schema.toType(
   argumentShape.check(
     allOf(Schema.Union([plainArgument, enumArgument, booleanArgument], { mode: "oneOf" })),
   ),
-) as unknown as Schema.Codec<Argument>;
+  // `oneOf` of the three branches: what decodes is the shape narrowed by one of them
+) as Schema.Codec<Argument>;
 
 // ---- outputs and input ----
 
@@ -422,7 +423,8 @@ type QueryField = (typeof queryFieldShape)["Type"] &
 
 const queryField = Schema.toType(
   queryFieldShape.check(allOf(Schema.Union([plainField, enumField], { mode: "oneOf" }))),
-) as unknown as Schema.Codec<QueryField>;
+  // `oneOf` of the two branches: what decodes is the shape narrowed by one of them
+) as Schema.Codec<QueryField>;
 
 const queryRelation = Schema.toType(
   extensible({
@@ -681,7 +683,8 @@ export const root = Schema.toType(
       }),
     ),
   ),
-) as unknown as Schema.Codec<Answer>;
+  // `allOf` checks the value against the success envelope and, for `data` and `meta.operation`, the shapes `Answer` names
+) as Schema.Codec<Answer>;
 
 export const defs = {
   data,

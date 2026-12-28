@@ -333,7 +333,7 @@ describe("accepted work, streams and a root create", () => {
         outputs: [report("Item", Item)],
         examples: [{ id: "t1" }],
       },
-      (args) => Effect.succeed({ id: args.id, name: "Ada" }),
+      ({ input }) => Effect.succeed({ id: input.id, name: "Ada" }),
     );
     const accepted = creation([report("Accepted", Accepted)], {
       async: { monitor: "things.get" },

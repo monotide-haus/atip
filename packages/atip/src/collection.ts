@@ -5,11 +5,11 @@
  */
 import { domainProblem } from "./domain.ts";
 import { parseFieldPath } from "./fields.ts";
-import type { Json, JsonObject } from "./json.ts";
+import type { JsonObject } from "./json.ts";
 import { WORD } from "./operation.ts";
 
 /** A queryable field of a collection's items (ATIP-0031 2). */
-export interface QueryField {
+export type QueryField = {
   /** An ATIP-0029 1 field path into the collection's item. */
   readonly name: string;
   readonly valueType?: "boolean" | "integer" | "number" | "enum";
@@ -19,10 +19,10 @@ export interface QueryField {
   readonly operators: ReadonlyArray<string>;
   readonly sortable?: true;
   readonly help: string;
-}
+};
 
 /** An includable relation (ATIP-0032 2): the member of the item that holds the related item or items. */
-export interface Relation {
+export type Relation = {
   readonly name: string;
   readonly collection: string;
   readonly many?: true;
@@ -30,25 +30,25 @@ export interface Relation {
   readonly maxLimit?: number;
   /** The selectable paths of the target's item on this relation, and the default selection. */
   readonly fields?: ReadonlyArray<string>;
-}
+};
 
 /** The query limits (ATIP-0031 4), every one a positive integer. */
-export interface QueryLimits {
+export type QueryLimits = {
   readonly depth: number;
   readonly conditions: number;
   readonly listItems: number;
   readonly maxLimit: number;
-}
+};
 
 /** A collection's query registry (ATIP-0022 4.1 `query`, ATIP-0031 and ATIP-0032). */
-export interface QueryRegistry {
+export type QueryRegistry = {
   readonly defaultSort?: ReadonlyArray<string>;
   readonly fields: ReadonlyArray<QueryField>;
   readonly relations?: ReadonlyArray<Relation>;
   readonly limits: QueryLimits;
-}
+};
 
-export interface CollectionSpec {
+export type CollectionSpec = {
   /** A plural kebab-case noun (a singular one for a singleton). */
   readonly collection: string;
   readonly summary: string;
@@ -57,7 +57,7 @@ export interface CollectionSpec {
   /** The name of the item's JSON Schema in the `schemas` answers of the collection's operations (`Member`). */
   readonly item?: string;
   readonly query?: QueryRegistry;
-}
+};
 
 /** A defined collection. */
 export interface Collection {
@@ -183,5 +183,5 @@ export const collectionSummary = (spec: CollectionSpec): JsonObject => ({
   ...(spec.parent === undefined ? {} : { parent: spec.parent }),
   ...(spec.singleton === true ? { singleton: true } : {}),
   ...(spec.item === undefined ? {} : { item: `#/schemas/${spec.item}` }),
-  ...(spec.query === undefined ? {} : { query: spec.query as unknown as Json }),
+  ...(spec.query === undefined ? {} : { query: spec.query }),
 });

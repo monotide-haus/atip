@@ -21,6 +21,28 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
 
+## TypeScript 0.21.0 (2026-12-28)
+
+- **This breaks every handler: what an operation's code is given is now one object, taken by name (D72).** Put the
+  parameters in braces and name them `input` (the arguments) and `call` (the context, whose members are unchanged):
+
+  ```ts
+  // before
+  defineOperation(spec, (args, context) => deploy(context.caller, args.environment));
+  // after
+  defineOperation(spec, ({ call, input }) => deploy(call.caller, input.environment));
+  ```
+
+  The same holds for a destructive `plan` (`{ call, input }`) and `commit` (`{ call, input, plan }`, where `plan` was the
+  second parameter), and for `reconcile`, `context` and `resolve` (`{ call, input }`; the second parameter of the last two
+  was the request, now `call`). A handler that takes no parameter stays as it is. `authorize`, `inspect`, `text`, a
+  validator's `check` and the hooks of the bindings take one value, as before. The old shape does not compile; in
+  JavaScript it reads `undefined`, so search for each `defineOperation`.
+- **`Asked`, `AskedCommit` and `AskedEarly` are the types of these objects,** for code written apart from its declaration.
+- **The declarations that print as documents are type aliases,** so one is a `Json` value as it is: `ArgumentDocument`,
+  `CliFacts`, `CollectionSpec`, `QueryRegistry`, `QueryField`, `QueryLimits`, `Relation`, a field declaration, a step, a
+  warning and the registry rows. Declaration merging can no longer add members to them. Nothing a tool serves changes.
+
 ## TypeScript 0.20.0 (2026-12-28)
 
 - **More of `@monotide/atip` is Effect's own modules, and it asks for a newer Effect and Node.** The package now depends

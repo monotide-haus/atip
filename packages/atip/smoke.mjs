@@ -55,10 +55,10 @@ const membersGet = defineOperation(
     errors: [MemberNotFound],
     examples: [{ id: "7" }],
   },
-  (args) =>
-    args.id === "7"
+  ({ input }) =>
+    input.id === "7"
       ? Effect.succeed({ id: "7", name: "Ada" })
-      : MemberNotFound.fail({ message: `no member has id ${args.id}`, field: "/id" }),
+      : MemberNotFound.fail({ message: `no member has id ${input.id}`, field: "/id" }),
 );
 
 const acme = defineTool({
@@ -140,10 +140,10 @@ const effectAcme = defineTool({
         errors: [MemberNotFound],
         examples: [{ id: "7" }],
       },
-      (args) =>
-        args.id === "7"
+      ({ input }) =>
+        input.id === "7"
           ? Effect.succeed({ id: "7", name: "Ada" })
-          : MemberNotFound.fail({ message: `no member has id ${args.id}`, field: "/id" }),
+          : MemberNotFound.fail({ message: `no member has id ${input.id}`, field: "/id" }),
     ),
   ],
 });

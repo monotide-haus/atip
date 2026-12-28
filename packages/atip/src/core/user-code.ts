@@ -140,7 +140,9 @@ export const resolveContext = Effect.fnUntraced(function* (
 ): Effect.fn.Return<JsonObject | ToolFailure | undefined> {
   const resolver = definition.spec.context;
   if (resolver === undefined) return undefined;
-  const outcome = yield* run(core, request, () => resolver(validated.values, request));
+  const outcome = yield* run(core, request, () =>
+    resolver({ call: request, input: validated.values }),
+  );
   if (outcome.kind === "failure") return outcome.failure;
   if (!isJsonObject(outcome.value))
     return failureOf("INTERNAL", {
@@ -162,7 +164,9 @@ export const resolveArguments = Effect.fnUntraced(function* (
 ): Effect.fn.Return<Validated | ToolFailure> {
   const resolve = operation.definition?.spec.resolve;
   if (resolve === undefined) return validated;
-  const outcome = yield* run(core, request, () => resolve(validated.values, request));
+  const outcome = yield* run(core, request, () =>
+    resolve({ call: request, input: validated.values }),
+  );
   if (outcome.kind === "failure") return outcome.failure;
   const values = validated.values as Record<string, unknown>;
   const changed: Record<string, Json> = {};

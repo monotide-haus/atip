@@ -32,7 +32,7 @@ const build = () => {
           outputs: [report("Recorded", z.object({ text: z.string() }))],
           examples: [{ text: "a" }],
         },
-        (args) => Effect.sync(() => (calls.push(args.text), { text: args.text })),
+        ({ input }) => Effect.sync(() => (calls.push(input.text), { text: input.text })),
       ),
     ],
   });

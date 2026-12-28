@@ -159,7 +159,8 @@ export const fieldsFailure = (
         selectable(
           schemas,
           refName(output["schemaRef"] as string),
-          output["fields"] as unknown as FieldsDeclaration,
+          // the catalog wrote an output's `fields` from its `FieldsDeclaration`; `outputs` are those that have one
+          output["fields"] as FieldsDeclaration,
           path,
         ),
       ),
@@ -171,7 +172,8 @@ export const fieldsFailure = (
     field: `/fields/${unknown}`,
     expected: [
       ...new Set(
-        outputs.flatMap((output) => (output["fields"] as unknown as FieldsDeclaration).paths),
+        // as above: every one of `outputs` has the `FieldsDeclaration` the catalog wrote
+        outputs.flatMap((output) => (output["fields"] as FieldsDeclaration).paths),
       ),
     ],
   });
