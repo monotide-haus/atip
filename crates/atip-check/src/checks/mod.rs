@@ -639,6 +639,8 @@ pub struct Ctx<'a> {
     /// Whether the catalog's tree was completed from the collection documents (ATIP-0022 3.1): the order of its
     /// operations across collections is then not the tool's.
     pub completed_tree: bool,
+    /// Whether a `TIMEOUT` answered `504` by a tool that declares `2.1` has been reported.
+    pub told_timeout_504: bool,
     verdicts: BTreeMap<&'static str, Verdict>,
     /// The tool's name, from its envelopes.
     pub tool: String,

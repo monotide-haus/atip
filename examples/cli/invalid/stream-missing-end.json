@@ -18,7 +18,7 @@
           {
             "type": "start",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "tool": "acme",
             "toolVersion": "1.0.0",
             "operation": "build",

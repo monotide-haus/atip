@@ -343,8 +343,8 @@
           "meta": {
             "operation": "schema",
             "contract": "atip/2",
-            "contractVersion": "2.0",
-            "schemaVersion": "2.0",
+            "contractVersion": "2.1",
+            "schemaVersion": "2.1",
             "tool": "acme",
             "toolVersion": "1.0.0"
           }
@@ -529,8 +529,8 @@
           "meta": {
             "operation": "schema",
             "contract": "atip/2",
-            "contractVersion": "2.0",
-            "schemaVersion": "2.0",
+            "contractVersion": "2.1",
+            "schemaVersion": "2.1",
             "tool": "acme",
             "toolVersion": "1.0.0"
           }
@@ -715,8 +715,8 @@
           "meta": {
             "operation": "schema",
             "contract": "atip/2",
-            "contractVersion": "2.0",
-            "schemaVersion": "2.0",
+            "contractVersion": "2.1",
+            "schemaVersion": "2.1",
             "tool": "acme",
             "toolVersion": "1.0.0"
           }
@@ -870,8 +870,8 @@
           "meta": {
             "operation": "schema",
             "contract": "atip/2",
-            "contractVersion": "2.0",
-            "schemaVersion": "2.0",
+            "contractVersion": "2.1",
+            "schemaVersion": "2.1",
             "tool": "acme",
             "toolVersion": "1.0.0"
           }
@@ -1517,8 +1517,8 @@
           "meta": {
             "operation": "schema",
             "contract": "atip/2",
-            "contractVersion": "2.0",
-            "schemaVersion": "2.0",
+            "contractVersion": "2.1",
+            "schemaVersion": "2.1",
             "tool": "acme",
             "toolVersion": "1.0.0"
           }
@@ -1613,8 +1613,8 @@
           "meta": {
             "operation": "schema",
             "contract": "atip/2",
-            "contractVersion": "2.0",
-            "schemaVersion": "2.0",
+            "contractVersion": "2.1",
+            "schemaVersion": "2.1",
             "tool": "acme",
             "toolVersion": "1.0.0"
           }
@@ -2022,8 +2022,8 @@
           "meta": {
             "operation": "schema",
             "contract": "atip/2",
-            "contractVersion": "2.0",
-            "schemaVersion": "2.0",
+            "contractVersion": "2.1",
+            "schemaVersion": "2.1",
             "tool": "acme",
             "toolVersion": "1.0.0"
           }
@@ -2142,8 +2142,8 @@
           "meta": {
             "operation": "schema",
             "contract": "atip/2",
-            "contractVersion": "2.0",
-            "schemaVersion": "2.0",
+            "contractVersion": "2.1",
+            "schemaVersion": "2.1",
             "tool": "acme",
             "toolVersion": "1.0.0"
           }
@@ -2190,8 +2190,8 @@
           "meta": {
             "operation": "schema",
             "contract": "atip/2",
-            "contractVersion": "2.0",
-            "schemaVersion": "2.0",
+            "contractVersion": "2.1",
+            "schemaVersion": "2.1",
             "tool": "acme",
             "toolVersion": "1.0.0"
           }
@@ -2231,8 +2231,8 @@
           "meta": {
             "operation": "schema",
             "contract": "atip/2",
-            "contractVersion": "2.0",
-            "schemaVersion": "2.0",
+            "contractVersion": "2.1",
+            "schemaVersion": "2.1",
             "tool": "acme",
             "toolVersion": "1.0.0"
           }
@@ -2286,8 +2286,8 @@
           "meta": {
             "operation": "schema",
             "contract": "atip/2",
-            "contractVersion": "2.0",
-            "schemaVersion": "2.0",
+            "contractVersion": "2.1",
+            "schemaVersion": "2.1",
             "tool": "acme",
             "toolVersion": "1.0.0"
           }
@@ -2330,8 +2330,8 @@
           "meta": {
             "operation": "schema",
             "contract": "atip/2",
-            "contractVersion": "2.0",
-            "schemaVersion": "2.0",
+            "contractVersion": "2.1",
+            "schemaVersion": "2.1",
             "tool": "acme",
             "toolVersion": "1.0.0"
           }
@@ -2375,8 +2375,8 @@
           "meta": {
             "operation": "schema",
             "contract": "atip/2",
-            "contractVersion": "2.0",
-            "schemaVersion": "2.0",
+            "contractVersion": "2.1",
+            "schemaVersion": "2.1",
             "tool": "acme",
             "toolVersion": "1.0.0"
           }
@@ -2430,8 +2430,8 @@
           "meta": {
             "operation": "schema",
             "contract": "atip/2",
-            "contractVersion": "2.0",
-            "schemaVersion": "2.0",
+            "contractVersion": "2.1",
+            "schemaVersion": "2.1",
             "tool": "acme",
             "toolVersion": "1.0.0"
           }
@@ -2546,8 +2546,8 @@
           "meta": {
             "operation": "schema",
             "contract": "atip/2",
-            "contractVersion": "2.0",
-            "schemaVersion": "2.0",
+            "contractVersion": "2.1",
+            "schemaVersion": "2.1",
             "tool": "acme",
             "toolVersion": "1.0.0"
           }
@@ -2586,8 +2586,8 @@
           "meta": {
             "operation": "schema",
             "contract": "atip/2",
-            "contractVersion": "2.0",
-            "schemaVersion": "2.0",
+            "contractVersion": "2.1",
+            "schemaVersion": "2.1",
             "tool": "acme",
             "toolVersion": "1.0.0"
           }

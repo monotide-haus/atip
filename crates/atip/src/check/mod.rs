@@ -51,6 +51,7 @@ pub use examples::{
 };
 pub use exchange::{Reference, exchange_problems, schema_answer_problems, substitute};
 pub use generator_rules::generator_advisories;
+pub use http_exchange::TIMEOUT_504_FIX;
 pub use input::input_problems;
 
 /// A problem line: the rule id, `: `, and what is wrong.

@@ -631,7 +631,8 @@ The core sets `meta.work` to `{ id: "d-7f3a", state: "working", createdAt, updat
 returns status `202 Accepted` with `Location` naming the monitor's route. When the monitor operation answers with
 `work: { id, state: "working", … }` and `wait` was not `true`, the core also prepends the `wait: true` step to
 `meta.next`; when the monitor fails with a `TIMEOUT` code and includes `work`, the core appends a `"wait again"` step
-(`ATIP-0044 1.2`).
+(`ATIP-0044 1.2`). Over HTTP a `TIMEOUT` is answered `503`, which a gateway passes on with its body, and a tool that
+registers such a code declares `contractVersion` `"2.1"` (`ATIP-0014 3`).
 
 While it waits, a monitor reports how the wait goes with `yield* call.progress(message)`, such as the work's state each
 time it changes. MCP sends each report as a `notifications/progress` when the caller gave a `progressToken`

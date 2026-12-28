@@ -32,7 +32,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"retryable\":false,\"refused\":true,\"code\":\"OPERATION_NOT_FOUND\",\"message\":\"no MCP tool member_list: the tools are read, write and destructive\",\"expected\":[\"read\",\"write\",\"destructive\"],\"hint\":{\"text\":\"call read with the operation schema to discover the operations\",\"operation\":\"schema\",\"arguments\":{}}},\"meta\":{\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"retryable\":false,\"refused\":true,\"code\":\"OPERATION_NOT_FOUND\",\"message\":\"no MCP tool member_list: the tools are read, write and destructive\",\"expected\":[\"read\",\"write\",\"destructive\"],\"hint\":{\"text\":\"call read with the operation schema to discover the operations\",\"operation\":\"schema\",\"arguments\":{}}},\"meta\":{\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -55,7 +55,7 @@
             },
             "meta": {
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"

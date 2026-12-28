@@ -6,7 +6,11 @@ versions are at the top.
 ## The minor 2.1 of the contract (open)
 
 A tool that uses nothing below answers byte for byte as before and declares `contractVersion` `"2.0"`; one that
-declares `planMemory` or has its MCP server give idempotency keys declares `"2.1"` on every binding.
+declares `planMemory`, registers a `TIMEOUT` code or has its MCP server give idempotency keys declares `"2.1"` on every
+binding.
+
+- **A wait that runs out is answered `503`, not `504` (D73).** A gateway or CDN can replace the body of a `504` with its
+  own page, and the caller then reads no code and no next step. A tool that declares `2.0` keeps `504`.
 
 - **A caller never copies a `planDigest` (issue #262).** A `destructive` operation may declare `planMemory`: the tool
   keeps the digest of the plan it last showed a party, and that party commits with `commit: true` alone (ATIP-0041 1.6).
@@ -82,6 +86,20 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
   a key. `observe` sees status `499`. A write or a `commit` that was entered runs to its end and finishes its key.
 - **New exports:** `toWebHandler`, `StoreFailure` and the types `Authorize`, `Reservation` and `ServicesOf`.
   `AuthorizeAnswer` is gone.
+
+## TypeScript 0.22.1, crate atip 0.16.3 and checker atip-check 0.22.3 (2026-12-28)
+
+- **A `TIMEOUT` is answered `503` with its body, where it was `504` (D73).** Behind a CDN the `504` reached the caller as
+  the CDN's own page. A tool that registers a `TIMEOUT` code now declares `contractVersion` `"2.1"`, on every binding,
+  and its OpenAPI document lists the wait under `503`. A caller reads the code from the body as before.
+- **The checker expects `503` of a tool that declares `2.1` and `504` of one that declares `2.0`.** A `2.1` tool still
+  answering `504` fails `L0.http-status` once, with the package versions that answer `503`.
+  Its parity checks excuse an MCP binding without `idempotencyKey` only where MCP takes it on no operation, since a 2.1
+  tool may now be one whose server gives no keys.
+- **A refused filter value of a field with a list of values answers `expected` with the list** (issue #318), as an unknown
+  field or operator already did.
+- Crate `atip`: `Catalog::openapi_for`, `Catalog::remembers_plans`, `outcome::timeout_status` and
+  `check::TIMEOUT_504_FIX` are new; `outcome::condition_status` answers `503` for `TIMEOUT`.
 
 ## TypeScript 0.22.0 (2026-12-28)
 

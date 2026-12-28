@@ -128,11 +128,17 @@ fn takes(ctx: &Ctx<'_>, id: &str, name: &str) -> bool {
         .any(|argument| atip::catalog::name_of(argument) == name)
 }
 
-/// Whether, of the two bindings, the MCP one gives the keys of `id` itself: its operation takes no `idempotencyKey`, the
-/// other one's does, and the tool declares a minor that has this.
+/// Whether, of the two bindings, the MCP one gives the keys of `id` itself: the other one's operation takes
+/// `idempotencyKey`, no MCP operation does (a server gives the keys of the whole tool), and the tool declares a minor
+/// that has this.
 fn fills_keys(first: &Ctx<'_>, second: &Ctx<'_>, id: &str) -> bool {
     mcp_and_other(first, second).is_some_and(|(mcp, other)| {
-        mcp.minor() != atip::CONTRACT_VERSION && !takes(mcp, id, KEY) && takes(other, id, KEY)
+        mcp.minor() != atip::CONTRACT_VERSION
+            && takes(other, id, KEY)
+            && mcp
+                .catalog
+                .as_ref()
+                .is_some_and(|catalog| !catalog.operations.keys().any(|id| takes(mcp, id, KEY)))
     })
 }
 

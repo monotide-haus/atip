@@ -37,7 +37,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":true,\"data\":{\"id\":\"d-7f3a\",\"environment\":\"staging\",\"state\":\"accepted\"},\"meta\":{\"operation\":\"deploys.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"work\":{\"id\":\"d-7f3a\",\"state\":\"working\",\"createdAt\":\"2026-12-01T09:00:00Z\",\"updatedAt\":\"2026-12-01T09:00:00Z\"},\"next\":[{\"operation\":\"deploys.get\",\"arguments\":{\"id\":\"d-7f3a\",\"wait\":true},\"reason\":\"wait for the deployment to end\"}]}}"
+              "text": "{\"ok\":true,\"data\":{\"id\":\"d-7f3a\",\"environment\":\"staging\",\"state\":\"accepted\"},\"meta\":{\"operation\":\"deploys.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"work\":{\"id\":\"d-7f3a\",\"state\":\"working\",\"createdAt\":\"2026-12-01T09:00:00Z\",\"updatedAt\":\"2026-12-01T09:00:00Z\"},\"next\":[{\"operation\":\"deploys.get\",\"arguments\":{\"id\":\"d-7f3a\",\"wait\":true},\"reason\":\"wait for the deployment to end\"}]}}"
             }
           ],
           "structuredContent": {
@@ -50,7 +50,7 @@
             "meta": {
               "operation": "deploys.create",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0",
@@ -109,7 +109,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":true,\"data\":{\"id\":\"d-7f3a\",\"environment\":\"staging\",\"state\":\"accepted\"},\"meta\":{\"operation\":\"deploys.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"work\":{\"id\":\"d-7f3a\",\"state\":\"working\",\"createdAt\":\"2026-12-01T09:00:00Z\",\"updatedAt\":\"2026-12-01T09:00:00Z\"},\"next\":[{\"operation\":\"deploys.get\",\"arguments\":{\"id\":\"d-7f3a\",\"wait\":true},\"reason\":\"wait for the deployment to end\"}]}}"
+              "text": "{\"ok\":true,\"data\":{\"id\":\"d-7f3a\",\"environment\":\"staging\",\"state\":\"accepted\"},\"meta\":{\"operation\":\"deploys.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"work\":{\"id\":\"d-7f3a\",\"state\":\"working\",\"createdAt\":\"2026-12-01T09:00:00Z\",\"updatedAt\":\"2026-12-01T09:00:00Z\"},\"next\":[{\"operation\":\"deploys.get\",\"arguments\":{\"id\":\"d-7f3a\",\"wait\":true},\"reason\":\"wait for the deployment to end\"}]}}"
             }
           ],
           "structuredContent": {
@@ -122,7 +122,7 @@
             "meta": {
               "operation": "deploys.create",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0",
@@ -181,7 +181,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"IDEMPOTENCY_KEY_CONFLICT\",\"message\":\"the key was used with other arguments\",\"field\":\"/idempotencyKey\",\"hint\":{\"text\":\"use a new key\"},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"deploys.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"IDEMPOTENCY_KEY_CONFLICT\",\"message\":\"the key was used with other arguments\",\"field\":\"/idempotencyKey\",\"hint\":{\"text\":\"use a new key\"},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"deploys.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -199,7 +199,7 @@
             "meta": {
               "operation": "deploys.create",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -242,7 +242,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"INVALID_VALUE\",\"message\":\"idempotencyKey must match ^[!-~]{1,255}$\",\"field\":\"/idempotencyKey\",\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"deploys.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"INVALID_VALUE\",\"message\":\"idempotencyKey must match ^[!-~]{1,255}$\",\"field\":\"/idempotencyKey\",\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"deploys.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -258,7 +258,7 @@
             "meta": {
               "operation": "deploys.create",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"

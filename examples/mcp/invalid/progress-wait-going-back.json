@@ -37,7 +37,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":true,\"data\":{\"id\":\"d-7f3a\",\"environment\":\"staging\",\"state\":\"accepted\"},\"meta\":{\"operation\":\"deploys.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"work\":{\"id\":\"d-7f3a\",\"state\":\"working\",\"createdAt\":\"2026-12-01T09:00:00Z\",\"updatedAt\":\"2026-12-01T09:00:00Z\"},\"next\":[{\"operation\":\"deploys.get\",\"arguments\":{\"id\":\"d-7f3a\",\"wait\":true},\"reason\":\"wait for the deployment to end\"}]}}"
+              "text": "{\"ok\":true,\"data\":{\"id\":\"d-7f3a\",\"environment\":\"staging\",\"state\":\"accepted\"},\"meta\":{\"operation\":\"deploys.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"work\":{\"id\":\"d-7f3a\",\"state\":\"working\",\"createdAt\":\"2026-12-01T09:00:00Z\",\"updatedAt\":\"2026-12-01T09:00:00Z\"},\"next\":[{\"operation\":\"deploys.get\",\"arguments\":{\"id\":\"d-7f3a\",\"wait\":true},\"reason\":\"wait for the deployment to end\"}]}}"
             }
           ],
           "structuredContent": {
@@ -50,7 +50,7 @@
             "meta": {
               "operation": "deploys.create",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0",
@@ -134,7 +134,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":true,\"data\":{\"id\":\"d-7f3a\",\"environment\":\"staging\",\"state\":\"done\"},\"meta\":{\"operation\":\"deploys.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"work\":{\"id\":\"d-7f3a\",\"state\":\"done\",\"createdAt\":\"2026-12-01T09:00:00Z\",\"updatedAt\":\"2026-12-01T09:03:41Z\"}}}"
+              "text": "{\"ok\":true,\"data\":{\"id\":\"d-7f3a\",\"environment\":\"staging\",\"state\":\"done\"},\"meta\":{\"operation\":\"deploys.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"work\":{\"id\":\"d-7f3a\",\"state\":\"done\",\"createdAt\":\"2026-12-01T09:00:00Z\",\"updatedAt\":\"2026-12-01T09:03:41Z\"}}}"
             }
           ],
           "structuredContent": {
@@ -147,7 +147,7 @@
             "meta": {
               "operation": "deploys.get",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0",

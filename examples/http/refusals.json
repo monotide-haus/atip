@@ -1,7 +1,7 @@
 {
   "binding": "http",
   "tool": "acme",
-  "title": "Refusals and failures with their statuses: 404, 410, 422, 429, 503, 504 and the problem details body",
+  "title": "Refusals and failures with their statuses: 404, 410, 422, 429, 503 and the problem details body",
   "base": "/api",
   "authentication": {
     "credentials": [
@@ -55,7 +55,7 @@
           "meta": {
             "operation": "members.get",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0"
@@ -96,7 +96,7 @@
           "meta": {
             "operation": "members.get",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0"
@@ -159,7 +159,7 @@
           "meta": {
             "operation": "members.list",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0"
@@ -215,7 +215,7 @@
           "meta": {
             "operation": "members.list",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0"
@@ -304,7 +304,7 @@
           "meta": {
             "operation": "members.list",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0"
@@ -356,7 +356,7 @@
           "meta": {
             "operation": "members.list",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0",
@@ -420,7 +420,7 @@
           "meta": {
             "operation": "members.list",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0"
@@ -477,7 +477,7 @@
           "meta": {
             "operation": "members.list",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0"
@@ -538,7 +538,7 @@
           "meta": {
             "operation": "members.list",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0"
@@ -591,7 +591,7 @@
           "meta": {
             "operation": "members.list",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0"
@@ -642,7 +642,7 @@
           "meta": {
             "operation": "members.list",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0"
@@ -690,7 +690,7 @@
           "meta": {
             "operation": "members.list",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0"
@@ -734,7 +734,7 @@
           "meta": {
             "operation": "members.tag",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0"
@@ -783,7 +783,7 @@
           "meta": {
             "operation": "pages.label",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0"
@@ -826,7 +826,7 @@
           "meta": {
             "operation": "comments.create",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0"
@@ -870,7 +870,7 @@
           "meta": {
             "operation": "skills.get",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0"
@@ -913,7 +913,7 @@
           "meta": {
             "operation": "deploys.get",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0"
@@ -960,7 +960,7 @@
           "meta": {
             "operation": "deploys.create",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0"
@@ -1003,7 +1003,7 @@
           "meta": {
             "operation": "deploys.create",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0"
@@ -1045,7 +1045,7 @@
           },
           "meta": {
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0"
@@ -1106,7 +1106,7 @@
           "meta": {
             "operation": "members.list",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0"
@@ -1154,7 +1154,7 @@
           "meta": {
             "operation": "members.get",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0"
@@ -1202,7 +1202,7 @@
           "meta": {
             "operation": "members.get",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0"
@@ -1244,7 +1244,7 @@
           "meta": {
             "operation": "comments.create",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0"

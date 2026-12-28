@@ -890,7 +890,7 @@ fn failure(
     }
     if let Some(seconds) = error
         .and_then(Error::retry_after_seconds)
-        .filter(|_| matches!(status, 429 | 503 | 504))
+        .filter(|_| matches!(status, 429 | 503))
     {
         response.header("Retry-After", seconds.to_string());
     }

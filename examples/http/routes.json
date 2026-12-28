@@ -80,7 +80,7 @@
           },
           "meta": {
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0"
@@ -120,7 +120,7 @@
           },
           "meta": {
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0"
@@ -164,7 +164,7 @@
           "meta": {
             "operation": "users.list",
             "contract": "atip/2",
-            "contractVersion": "2.0",
+            "contractVersion": "2.1",
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0",

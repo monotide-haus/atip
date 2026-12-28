@@ -37,7 +37,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":true,\"data\":{\"id\":\"d-7f3a\",\"environment\":\"staging\",\"state\":\"accepted\"},\"meta\":{\"operation\":\"deploys.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"work\":{\"id\":\"d-7f3a\",\"state\":\"working\",\"createdAt\":\"2026-12-01T09:00:00Z\",\"updatedAt\":\"2026-12-01T09:00:00Z\"},\"next\":[{\"operation\":\"deploys.get\",\"arguments\":{\"id\":\"d-7f3a\",\"wait\":true},\"reason\":\"wait for the deployment to end\"}]}}"
+              "text": "{\"ok\":true,\"data\":{\"id\":\"d-7f3a\",\"environment\":\"staging\",\"state\":\"accepted\"},\"meta\":{\"operation\":\"deploys.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"work\":{\"id\":\"d-7f3a\",\"state\":\"working\",\"createdAt\":\"2026-12-01T09:00:00Z\",\"updatedAt\":\"2026-12-01T09:00:00Z\"},\"next\":[{\"operation\":\"deploys.get\",\"arguments\":{\"id\":\"d-7f3a\",\"wait\":true},\"reason\":\"wait for the deployment to end\"}]}}"
             }
           ],
           "structuredContent": {
@@ -50,7 +50,7 @@
             "meta": {
               "operation": "deploys.create",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0",
@@ -108,7 +108,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":true,\"data\":{\"id\":\"d-7f3a\",\"environment\":\"staging\",\"state\":\"running\"},\"meta\":{\"operation\":\"deploys.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"work\":{\"id\":\"d-7f3a\",\"state\":\"working\",\"createdAt\":\"2026-12-01T09:00:00Z\",\"updatedAt\":\"2026-12-01T09:00:12Z\"},\"next\":[{\"operation\":\"deploys.get\",\"arguments\":{\"id\":\"d-7f3a\",\"wait\":true},\"reason\":\"wait for the deployment to end\"}]}}"
+              "text": "{\"ok\":true,\"data\":{\"id\":\"d-7f3a\",\"environment\":\"staging\",\"state\":\"running\"},\"meta\":{\"operation\":\"deploys.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"work\":{\"id\":\"d-7f3a\",\"state\":\"working\",\"createdAt\":\"2026-12-01T09:00:00Z\",\"updatedAt\":\"2026-12-01T09:00:12Z\"},\"next\":[{\"operation\":\"deploys.get\",\"arguments\":{\"id\":\"d-7f3a\",\"wait\":true},\"reason\":\"wait for the deployment to end\"}]}}"
             }
           ],
           "structuredContent": {
@@ -121,7 +121,7 @@
             "meta": {
               "operation": "deploys.get",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0",
@@ -205,7 +205,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":true,\"data\":{\"id\":\"d-7f3a\",\"environment\":\"staging\",\"state\":\"done\"},\"meta\":{\"operation\":\"deploys.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"work\":{\"id\":\"d-7f3a\",\"state\":\"done\",\"createdAt\":\"2026-12-01T09:00:00Z\",\"updatedAt\":\"2026-12-01T09:03:41Z\"}}}"
+              "text": "{\"ok\":true,\"data\":{\"id\":\"d-7f3a\",\"environment\":\"staging\",\"state\":\"done\"},\"meta\":{\"operation\":\"deploys.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"work\":{\"id\":\"d-7f3a\",\"state\":\"done\",\"createdAt\":\"2026-12-01T09:00:00Z\",\"updatedAt\":\"2026-12-01T09:03:41Z\"}}}"
             }
           ],
           "structuredContent": {
@@ -218,7 +218,7 @@
             "meta": {
               "operation": "deploys.get",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0",
@@ -267,7 +267,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"DEPLOYMENT_FAILED\",\"message\":\"the deployment failed: the health check timed out\",\"refused\":false,\"retryable\":false},\"data\":{\"id\":\"d-9a10\",\"environment\":\"production\",\"state\":\"failed\"},\"meta\":{\"operation\":\"deploys.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"work\":{\"id\":\"d-9a10\",\"state\":\"failed\",\"createdAt\":\"2026-12-01T07:00:00Z\",\"updatedAt\":\"2026-12-01T07:05:00Z\"},\"next\":[{\"operation\":\"deploys.history\",\"arguments\":{\"group\":\"production\"},\"reason\":\"the earlier deployments\"}]}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"DEPLOYMENT_FAILED\",\"message\":\"the deployment failed: the health check timed out\",\"refused\":false,\"retryable\":false},\"data\":{\"id\":\"d-9a10\",\"environment\":\"production\",\"state\":\"failed\"},\"meta\":{\"operation\":\"deploys.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"work\":{\"id\":\"d-9a10\",\"state\":\"failed\",\"createdAt\":\"2026-12-01T07:00:00Z\",\"updatedAt\":\"2026-12-01T07:05:00Z\"},\"next\":[{\"operation\":\"deploys.history\",\"arguments\":{\"group\":\"production\"},\"reason\":\"the earlier deployments\"}]}}"
             }
           ],
           "structuredContent": {
@@ -286,7 +286,7 @@
             "meta": {
               "operation": "deploys.get",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0",
@@ -344,7 +344,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"DEPLOYMENT_INCOMPLETE\",\"reason\":\"CANCELLED\",\"message\":\"the deployment was cancelled while it ran\",\"refused\":false,\"retryable\":false},\"data\":{\"id\":\"d-5b22\",\"environment\":\"staging\",\"state\":\"cancelled\"},\"meta\":{\"operation\":\"deploys.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"work\":{\"id\":\"d-5b22\",\"state\":\"cancelled\",\"createdAt\":\"2026-12-01T08:00:00Z\",\"updatedAt\":\"2026-12-01T08:02:10Z\"}}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"DEPLOYMENT_INCOMPLETE\",\"reason\":\"CANCELLED\",\"message\":\"the deployment was cancelled while it ran\",\"refused\":false,\"retryable\":false},\"data\":{\"id\":\"d-5b22\",\"environment\":\"staging\",\"state\":\"cancelled\"},\"meta\":{\"operation\":\"deploys.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"work\":{\"id\":\"d-5b22\",\"state\":\"cancelled\",\"createdAt\":\"2026-12-01T08:00:00Z\",\"updatedAt\":\"2026-12-01T08:02:10Z\"}}}"
             }
           ],
           "structuredContent": {
@@ -364,7 +364,7 @@
             "meta": {
               "operation": "deploys.get",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0",
@@ -414,7 +414,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"DEPLOYMENT_TIMEOUT\",\"message\":\"the deployment had not ended after 30s\",\"retryable\":true,\"refused\":false},\"data\":{\"id\":\"d-7f3a\",\"environment\":\"staging\",\"state\":\"running\"},\"meta\":{\"operation\":\"deploys.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"work\":{\"id\":\"d-7f3a\",\"state\":\"working\",\"createdAt\":\"2026-12-01T09:00:00Z\",\"updatedAt\":\"2026-12-01T09:00:30Z\"},\"next\":[{\"operation\":\"deploys.get\",\"arguments\":{\"id\":\"d-7f3a\",\"wait\":true,\"timeout\":\"30s\"},\"reason\":\"wait again\"}]}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"DEPLOYMENT_TIMEOUT\",\"message\":\"the deployment had not ended after 30s\",\"retryable\":true,\"refused\":false},\"data\":{\"id\":\"d-7f3a\",\"environment\":\"staging\",\"state\":\"running\"},\"meta\":{\"operation\":\"deploys.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"work\":{\"id\":\"d-7f3a\",\"state\":\"working\",\"createdAt\":\"2026-12-01T09:00:00Z\",\"updatedAt\":\"2026-12-01T09:00:30Z\"},\"next\":[{\"operation\":\"deploys.get\",\"arguments\":{\"id\":\"d-7f3a\",\"wait\":true,\"timeout\":\"30s\"},\"reason\":\"wait again\"}]}}"
             }
           ],
           "structuredContent": {
@@ -433,7 +433,7 @@
             "meta": {
               "operation": "deploys.get",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0",
@@ -493,7 +493,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"DEPLOYMENT_NOT_FOUND\",\"message\":\"no deployment has the identifier d-0000\",\"field\":\"/id\",\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"deploys.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"DEPLOYMENT_NOT_FOUND\",\"message\":\"no deployment has the identifier d-0000\",\"field\":\"/id\",\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"deploys.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -508,7 +508,7 @@
             "meta": {
               "operation": "deploys.get",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -550,7 +550,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"DEPLOYMENT_EXPIRED\",\"message\":\"the record of deployment d-0001 was removed after its retention window\",\"field\":\"/id\",\"hint\":{\"text\":\"start a new deployment if it is still wanted\"},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"deploys.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"DEPLOYMENT_EXPIRED\",\"message\":\"the record of deployment d-0001 was removed after its retention window\",\"field\":\"/id\",\"hint\":{\"text\":\"start a new deployment if it is still wanted\"},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"deploys.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -568,7 +568,7 @@
             "meta": {
               "operation": "deploys.get",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -610,7 +610,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"DEPLOYMENT_INCOMPLETE\",\"reason\":\"DEPLOYMENT_DENIED\",\"message\":\"recorded deployment d-7f3a, then staging refused to queue it: the environment was frozen in between\",\"refused\":false,\"retryable\":false},\"meta\":{\"operation\":\"deploys.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"next\":[{\"operation\":\"deploys.get\",\"arguments\":{\"id\":\"d-7f3a\"},\"reason\":\"see the recorded deployment the stop left\"}]}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"DEPLOYMENT_INCOMPLETE\",\"reason\":\"DEPLOYMENT_DENIED\",\"message\":\"recorded deployment d-7f3a, then staging refused to queue it: the environment was frozen in between\",\"refused\":false,\"retryable\":false},\"meta\":{\"operation\":\"deploys.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"next\":[{\"operation\":\"deploys.get\",\"arguments\":{\"id\":\"d-7f3a\"},\"reason\":\"see the recorded deployment the stop left\"}]}}"
             }
           ],
           "structuredContent": {
@@ -625,7 +625,7 @@
             "meta": {
               "operation": "deploys.create",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0",
@@ -676,7 +676,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"RATE_LIMITED\",\"message\":\"the deploy queue takes no more deployments from this caller for 30 seconds\",\"retryable\":true,\"retryAfter\":30,\"hint\":{\"text\":\"repeat the request after 30 seconds\"},\"refused\":true},\"meta\":{\"operation\":\"deploys.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"RATE_LIMITED\",\"message\":\"the deploy queue takes no more deployments from this caller for 30 seconds\",\"retryable\":true,\"retryAfter\":30,\"hint\":{\"text\":\"repeat the request after 30 seconds\"},\"refused\":true},\"meta\":{\"operation\":\"deploys.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -694,7 +694,7 @@
             "meta": {
               "operation": "deploys.create",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"

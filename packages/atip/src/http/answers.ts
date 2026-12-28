@@ -129,7 +129,7 @@ export const answering = (
     const { error } = envelope;
     const answered = status ?? failureStatus(catalog, error);
     const retry =
-      (answered === 429 || answered === 503 || answered === 504) && error.retryAfter !== undefined
+      (answered === 429 || answered === 503) && error.retryAfter !== undefined
         ? { "retry-after": String(error.retryAfter) }
         : {};
     return respond(answered, envelope, { ...retry, ...headers });
@@ -172,7 +172,7 @@ export const answering = (
       const status = failureStatus(catalog, error);
       // no 401 carries Accept-Query, whatever its reason (ATIP-0037 2.2)
       if (status === 401) delete headers["accept-query"];
-      if ((status === 429 || status === 503 || status === 504) && error.retryAfter !== undefined)
+      if ((status === 429 || status === 503) && error.retryAfter !== undefined)
         headers["retry-after"] = String(error.retryAfter);
       return respond(status, envelope, headers);
     }

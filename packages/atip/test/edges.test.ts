@@ -665,6 +665,16 @@ describe("every violation of the class that fails is in details, the first one o
     ]);
   });
 
+  test("a value a field with a list of values does not take is answered with the list", async () => {
+    const expected = async (where: JsonObject) => (await refusal({ where }))["expected"];
+    const zones = ["UTC", "Asia/Seoul", "Europe/Berlin"];
+    expect(await expected({ "profile.timezone": "Mars" })).toEqual(zones);
+    expect(await expected({ "profile.timezone": { $ne: 3 } })).toEqual(zones);
+    expect(await expected({ "profile.timezone": { $in: ["UTC", "Mars"] } })).toEqual(zones);
+    expect(await expected({ "profile.timezone": { $exists: "yes" } })).toBeUndefined();
+    expect(await expected({ name: 3 })).toBeUndefined();
+  });
+
   test("an operator is near another by its word, not by the $ of all", async () => {
     const suggested = async (where: JsonObject) => (await refusal({ where }))["suggestions"];
     expect(await suggested({ name: { eq: "Ada" } })).toEqual(["$eq"]);

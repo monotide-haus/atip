@@ -1,1 +1,1 @@
-{"ok":true,"data":{"id":"7","name":"Ada Lovelace","owners":[{"id":"u1","name":"Grace"}]},"meta":{"operation":"members.get","contract":"atip/2","contractVersion":"2.0","schemaVersion":"1.0","tool":"acme","toolVersion":"1.0.0","fields":["id","name","owners"]}}
+{"ok":true,"data":{"id":"7","name":"Ada Lovelace","owners":[{"id":"u1","name":"Grace"}]},"meta":{"operation":"members.get","contract":"atip/2","contractVersion":"2.1","schemaVersion":"1.0","tool":"acme","toolVersion":"1.0.0","fields":["id","name","owners"]}}

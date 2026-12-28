@@ -9,6 +9,7 @@
 use crate::condition::Condition;
 use crate::condition::condition_of;
 use crate::error::Error;
+use crate::schema::CONTRACT_VERSION;
 
 /// The CLI exit status of a success (ATIP-0011 1.1).
 pub const EXIT_SUCCESS: u8 = 0;
@@ -74,7 +75,19 @@ pub const fn condition_status(condition: Condition) -> u16 {
         Condition::Corrupt | Condition::Failed | Condition::Incomplete => 500,
         Condition::Unsupported => 501,
         Condition::Unavailable => 503,
-        Condition::Timeout => 504,
+        // a TIMEOUT code makes a tool declare 2.1 ([`crate::Catalog::contract_version`]), which answers it 503
+        Condition::Timeout => 503,
+    }
+}
+
+/// The HTTP status of a `TIMEOUT` failure of a tool that declares the contract `minor` (ATIP-0014 3, Table T3): `503`,
+/// and `504` for one that declares `2.0`. A tool of this crate that registers such a code declares `2.1`; `504` is what
+/// a reader of another tool expects.
+pub fn timeout_status(minor: &str) -> u16 {
+    if minor == CONTRACT_VERSION {
+        504
+    } else {
+        condition_status(Condition::Timeout)
     }
 }
 
@@ -220,7 +233,7 @@ mod tests {
             ),
             (
                 Error::new(&row("DEPLOYMENT_TIMEOUT", Condition::Timeout), "m"),
-                504,
+                503,
             ),
         ];
         for (error, status) in cases {
