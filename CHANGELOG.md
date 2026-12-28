@@ -21,7 +21,7 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
 
-## TypeScript 0.21.0 (unreleased)
+## TypeScript 0.21.0 (2026-12-28)
 
 - **This breaks every handler: what an operation's code is given is now one object, taken by name (D72).** Put the
   parameters in braces and name them `input` (the arguments) and `call` (the context, whose members are unchanged):
