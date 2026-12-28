@@ -861,7 +861,7 @@ stream), with `{ request, operation?, status, code?, error? }`: `operation` once
 or `requestMeta` threw (the answer says `INTERNAL` and nothing more), or the `UndeclaredFailure` of an undeclared failure
 (see Errors and warnings). It cannot change the response, which waits for it: a defect of
 `observe` is written to `console.error` and the response goes out. A request whose caller left before it was answered is
-observed once with status `499`. A defect of `authenticate` is answered `500` `INTERNAL` and observed.
+observed once with status `499`, and a write that ran to its end all the same with the status of its answer. A defect of `authenticate` is answered `500` `INTERNAL` and observed.
 
 You can also call the transport-free core directly with `tool.handle(binding, { operation, arguments }, context?)` and
 `tool.handleBatch(operation, items, context?)`, both Effects, and render a step of `meta.next` into a request of a binding with
@@ -905,8 +905,8 @@ const served = (request: Request) =>
 - **On MCP,** `mcpHandler(tool).handle(message)` is an Effect for each message, provided the same way.
 - **A caller that leaves** interrupts the request (`toWebHandler` does it from the request's `signal`): the hooks, the
   read of the body, a read operation, a `plan`, and the wait on a key another request holds. A write, or a `commit`, that
-  was entered runs to its end and finishes its key, so a repeat finds its answer. The run behind a stream ends without
-  its reader. To cut a write short, bound it in its handler (`Effect.timeout`).
+  was entered runs to its end and finishes its key, so a repeat finds its answer. The run of an operation with a stream
+  output is not interrupted either: it goes on without its reader, and what it still emits is dropped. To cut a write short, bound it in its handler (`Effect.timeout`).
 
 ## A TypeScript client for a server
 
