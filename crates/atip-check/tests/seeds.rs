@@ -361,14 +361,20 @@ fn every_parity_seed_fails_exactly_its_own_check() {
 }
 
 /// Built-in `schema` examples may differ across bindings because each binding names operations and collections reachable
-/// on that binding (ATIP-0025 1.1, issue #200); other fields of `schema` and `examples` of other operations still fail
-/// `L1.parity-catalog` when they differ.
+/// on that binding (ATIP-0025 1.1, issue #200), in the catalogs and in the answer of `schema` that shows its own
+/// document; other fields of `schema` and `examples` of other operations still fail when they differ.
 #[test]
 fn schema_examples_may_differ_across_bindings_in_parity_catalog() {
     let failed = |seed: &str| -> Vec<String> {
         let dir = scratch();
         let bin = seeded_fake(dir.path(), &[seed]);
-        let output = check_deep_on(dir.path(), &bin, "L1", "cli,mcp");
+        let text = std::fs::read_to_string(fixture()).expect("the fixture");
+        let mut listed: Value = serde_json::from_str(&text).expect("the fixture is JSON");
+        listed["operations"]["schema"] =
+            json!({"ok": [{"operation": "schema", "arguments": {"operation": "schema"}}]});
+        let path = dir.path().join("fixture.json");
+        std::fs::write(&path, listed.to_string()).expect("write the fixture");
+        let output = check_deep_with(dir.path(), &bin, &path, "L1", "cli,mcp");
         output
             .results()
             .into_iter()
@@ -379,7 +385,7 @@ fn schema_examples_may_differ_across_bindings_in_parity_catalog() {
     assert_eq!(failed("paritySchemaExamplesDiffer"), Vec::<String>::new());
     assert_eq!(
         failed("paritySchemaSummaryDiffers"),
-        vec!["L1.parity-catalog"]
+        vec!["L1.parity-catalog", "L1.parity-answers"]
     );
     assert_eq!(
         failed("parityNonSchemaExamplesDiffer"),

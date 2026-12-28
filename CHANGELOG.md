@@ -30,6 +30,13 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
   is read, and so is a failure without `data`. A table row of `connect` now ends in those majors: generate the client
   again.
 
+## Checker atip-check 0.22.1 (2026-12-28)
+
+- **`L1.parity-answers` lets the `examples` of `schema` differ (ATIP-0025 1.1).** A fixture that lists
+  `schema {"operation": "schema"}` failed at `/data/examples` for a tool whose bindings serve different operations,
+  though `L1.parity-catalog` passed it. That answer's document is now compared as the catalogs' are; every other member,
+  and the `examples` of other operations, must still be equal.
+
 ## TypeScript 0.18.1 and crate atip 0.16.2 (2026-12-27)
 
 - **A refused query names every violation of the query profile (ATIP-0002 1.1, #298).** The TypeScript package answered

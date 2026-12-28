@@ -332,6 +332,7 @@ collections reachable on that binding), and the same envelope to the same reques
   an operation both hold, once on each binding, each in a copy no request has changed. Two envelopes that differ are
   compared again
   without the places where a second run of the same request on the first binding answers otherwise (an id, a time).
+  Where `schema` answers its own document, that document is read as `L1.parity-catalog` reads it, without `examples`.
 
 The level is the one claimed, else the lower of the two trees'. The report reads `ATIP 2.0 CLI+HTTP L2 parity met`.
 
