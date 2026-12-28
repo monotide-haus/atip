@@ -1,7 +1,7 @@
 name: CI
 
 # The steps `just ci` runs locally, for ubuntu and macOS, split into jobs that run side by side so that a pull request
-# answers in minutes also when no cache is restored (a toolchain bump): `lint (<os>)` runs everything but the tests, and
+# with a restored cache answers within five minutes: `lint (<os>)` runs everything but the tests, and
 # the tests run in two jobs per OS, `test seeds` (crates/atip-check/tests/seeds.rs, the longest test binary) and
 # `test rest` (every other test target, listed from `cargo metadata` so that a new one cannot be left out, and the
 # doctests). `validate, lint, test (<os>)` is the required check of the branch: it passes only when every lint and test
