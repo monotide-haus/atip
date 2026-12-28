@@ -48,6 +48,8 @@ const jobsTool = (options: Partial<Pick<ToolOptions, "authorize" | "authorizeTim
     gate: Promise.resolve() as Promise<unknown>,
     end: undefined as End | undefined,
     arrived: () => {},
+    /** Emits an event on the stream of a `follow` that has ended. */
+    late: async () => {},
   };
   const tool = defineTool({
     name: "jobs",
@@ -98,6 +100,7 @@ const jobsTool = (options: Partial<Pick<ToolOptions, "authorize" | "authorizeTim
             await world.gate;
             world.jobs += 1;
             await context.emit({});
+            world.late = () => context.emit({});
             return { job: world.jobs };
           }),
       ),
@@ -308,6 +311,17 @@ describe("a request that never reaches its handler leaves its key free", () => {
     expect(world.entered).toBe(0);
     expect(await read(await http(post("start")))).toMatchObject({ data: { job: 1 } });
   });
+});
+
+test("an event emitted after the run is dropped: the end line stays the last", async () => {
+  const { tool, world } = jobsTool();
+  const answer = await tool.handle("http", { operation: "follow", arguments: {} });
+  if (answer.kind !== "stream") throw new Error("follow answers a stream");
+  await settled();
+  await world.late();
+  const types: Array<unknown> = [];
+  for await (const line of answer.lines) types.push(line["type"]);
+  expect(types).toEqual(["start", "event", "event", "end"]);
 });
 
 describe("a stream a caller resumes", () => {

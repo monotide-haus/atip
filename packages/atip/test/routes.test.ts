@@ -74,7 +74,7 @@ describe("each route", () => {
       expect(head.status).toBe(get.status);
       expect(head.operation).toBe(get.operation);
       if (allow.includes("HEAD")) expect(head).toMatchObject({ allow: null, text: "" });
-      else expect(head).toMatchObject({ status: 405, allow });
+      else expect(head).toMatchObject({ status: 405, allow, text: "" });
     });
 
     test(`${template} matches neither with a slash after it, before it nor inside it`, async () => {
@@ -234,4 +234,13 @@ describe("a path that names no operation", () => {
     for (const name of ["__proto__", "constructor", "toString", "members/__proto__/toString"])
       expect((await ask("OPTIONS", `/api/v1/${name}`)).status).toBe(404);
   });
+});
+
+test("a cursor is read whole: skills.list skips no character of one it did not print", async () => {
+  expect((await ask("GET", "/api/v1/skills?cursor=c2tpbGw6MA")).status).toBe(200);
+  for (const cursor of ["c2tp!bGw6MA", "c2tpbGw6MA!", "c2tpbGw6MA%20"])
+    expect((await ask("GET", `/api/v1/skills?cursor=${cursor}`)).error).toMatchObject({
+      code: "CURSOR_INVALID",
+      field: "/cursor",
+    });
 });
