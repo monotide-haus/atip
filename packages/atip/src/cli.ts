@@ -5,7 +5,10 @@
  * (ATIP-0033 2.4 and 2.5), `--input` from inline JSON, a file or stdin, merged with argv (ATIP-0034 3) or run as a batch
  * (ATIP-0047 2), `cli.env`, `--help` and `--version`, and text mode for a person.
  */
-import { readFile } from "node:fs/promises";
+import * as NodeFileSystem from "@effect/platform-node-shared/NodeFileSystem";
+import * as NodeStdio from "@effect/platform-node-shared/NodeStdio";
+import { Bytes, Effect, FileSystem, Stdio, Stream } from "effect";
+import * as Ndjson from "effect/encoding/Ndjson";
 import type { CatalogOperation } from "./catalog.ts";
 import { type FailureDetails, UndeclaredFailure } from "./codes.ts";
 import {
@@ -32,16 +35,26 @@ export interface CliIo {
   stderr(chunk: string): void;
 }
 
-/** The process's stdin, stdout, stderr, environment and file system. */
+/** The whole of stdin. */
+const readStdin = Effect.gen(function* () {
+  const stdio = yield* Stdio.Stdio;
+  return Bytes.concat(yield* Stream.runCollect(stdio.stdin));
+});
+
+/**
+ * The process's stdin, stdout, stderr, environment and file system. A write is a plain call, not a `Stdio` sink: a
+ * `CliIo` writes before it returns, which a sink does not promise.
+ */
 export const processIo = (): CliIo => ({
   env: process.env,
   stdinIsTty: process.stdin.isTTY === true,
-  readStdin: async () => {
-    const chunks: Array<Uint8Array> = [];
-    for await (const chunk of process.stdin) chunks.push(chunk as Uint8Array);
-    return Buffer.concat(chunks);
-  },
-  readFile: async (path) => readFile(path),
+  readStdin: () => readStdin.pipe(Effect.provide(NodeStdio.layer), Effect.runPromise),
+  readFile: (path) =>
+    FileSystem.FileSystem.pipe(
+      Effect.flatMap((files) => files.readFile(path)),
+      Effect.provide(NodeFileSystem.layer),
+      Effect.runPromise,
+    ),
   stdout: (chunk) => process.stdout.write(chunk),
   stderr: (chunk) => process.stderr.write(chunk),
 });
@@ -238,8 +251,25 @@ const readArgv = (
 /** What a `--input` source holds: one document, or a batch (an array or NDJSON). */
 type InputSource = { readonly document: JsonObject } | { readonly batch: ReadonlyArray<Json> };
 
+/** The values of a text of which every line is one JSON value; blank lines, of spaces and tabs, are none. */
+const ndjsonValues = (text: string): Promise<ReadonlyArray<Json>> =>
+  Stream.make(text).pipe(
+    Stream.pipeThroughChannel(Ndjson.decodeString({ ignoreEmptyLines: true })),
+    Stream.runCollect,
+    Effect.mapError(
+      () =>
+        new Refusal("INPUT_INVALID", {
+          message: "the --input value is not JSON",
+          reason: "NOT_JSON",
+          field: "",
+        }),
+    ),
+    Effect.map((values) => values as ReadonlyArray<Json>),
+    Effect.runPromise,
+  );
+
 /** The values of a `--input` source (ATIP-0034 1 and 2, ATIP-0047 1.1). */
-const parseInput = (text: string): InputSource => {
+const parseInput = async (text: string): Promise<InputSource> => {
   if (text.trim() === "")
     throw new Refusal("INPUT_INVALID", {
       message: "the --input source is empty",
@@ -250,20 +280,8 @@ const parseInput = (text: string): InputSource => {
   try {
     whole = JSON.parse(text);
   } catch {
-    const values: Array<Json> = [];
-    for (const line of text.split("\n").filter((row) => row.trim() !== "")) {
-      try {
-        values.push(JSON.parse(line) as Json);
-      } catch {
-        throw new Refusal("INPUT_INVALID", {
-          message: "the --input value is not JSON",
-          reason: "NOT_JSON",
-          field: "",
-        });
-      }
-    }
     // the whole is not one JSON value and every line is: an NDJSON batch; an element that is no object is refused by the caller (ATIP-0047 1.2)
-    return { batch: values };
+    return { batch: await ndjsonValues(text) };
   }
   if (Array.isArray(whole)) return { batch: whole as ReadonlyArray<Json> };
   if (!isJsonObject(whole))
@@ -522,7 +540,7 @@ export const runCli = async (
           field: "",
         });
       bytes = raw.length;
-      input = parseInput(new TextDecoder().decode(raw));
+      input = await parseInput(new TextDecoder().decode(raw));
       if ("batch" in input) {
         if ((operation.document["input"] as JsonObject)["batch"] !== true)
           throw new Refusal("INPUT_INVALID", {
@@ -588,11 +606,19 @@ export const runCli = async (
     if (answer.kind === "envelope")
       return writeEnvelope(tool, io, json, answer.envelope, operation);
     let last: JsonObject | undefined;
-    for await (const line of answer.lines) {
-      last = line;
-      if (json) io.stdout(`${compact(line)}\n`);
-      else if (line["type"] === "event") io.stdout(`${compact(line["data"])}\n`);
-    }
+    // NDJSON, each line written as it arrives: the stream's lines in JSON mode, the data of its events in text mode
+    await Stream.fromAsyncIterable(answer.lines, (error) => error).pipe(
+      Stream.tap((line) =>
+        Effect.sync(() => {
+          last = line;
+        }),
+      ),
+      Stream.filter((line) => json || line["type"] === "event"),
+      Stream.map((line) => (json ? line : line["data"])),
+      Stream.pipeThroughChannel(Ndjson.encodeString()),
+      Stream.runForEach((text) => Effect.sync(() => io.stdout(text))),
+      Effect.runPromise,
+    );
     const result = (last?.["result"] ?? {}) as Envelope;
     return json ? exitOf(result) : writeEnvelope(tool, io, false, result, operation);
   } catch (error) {

@@ -1,6 +1,8 @@
 /**
  * JSON values as the protocol's documents hold them, and the few operations on them every module needs: equality
  * independent of member order, RFC 6901 pointers, and the compact text every binding prints (ATIP-0001 1).
+ *
+ * It imports nothing: the types of `./client` come from here, and what compiles a generated client compiles this file.
  */
 
 /** A JSON value. */

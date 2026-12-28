@@ -3,8 +3,10 @@
  * resolution of a request path to the operations of one route. The OpenAPI document, the adapter and the step renderer
  * all read routes from here.
  */
+import { FindMyWay, type HttpMethod } from "effect/http";
 import { type Catalog, type CatalogOperation, isItemOperation } from "./catalog.ts";
 import type { CollectionSpec } from "./collection.ts";
+import { percentDecoded } from "./http/input.ts";
 import type { JsonObject } from "./json.ts";
 import { ID_PATTERN, STANDARD_VERBS, splitId } from "./operation.ts";
 
@@ -23,7 +25,7 @@ export const CONTROL_ORDER: ReadonlyArray<string> = [
   "fields",
 ];
 /** The order of `Allow` (ATIP-0037 2.2). */
-export const METHOD_ORDER: ReadonlyArray<string> = [
+export const METHOD_ORDER: ReadonlyArray<HttpMethod.HttpMethod> = [
   "GET",
   "HEAD",
   "QUERY",
@@ -94,13 +96,13 @@ const bodyArguments = (
 export const operationMethods = (
   catalog: Catalog,
   operation: CatalogOperation,
-): ReadonlyArray<string> => {
+): ReadonlyArray<HttpMethod.HttpMethod> => {
   const verb = splitId(operation.document["operation"] as string).verb;
   if (operation.document["effect"] === "read") {
     const body = bodyArguments(catalog, operation);
     return [
-      ...(body.some((argument) => argument.required === true) ? [] : ["GET", "HEAD"]),
-      ...(body.length > 0 ? ["QUERY"] : []),
+      ...(body.some((argument) => argument.required === true) ? [] : (["GET", "HEAD"] as const)),
+      ...(body.length > 0 ? (["QUERY"] as const) : []),
     ];
   }
   return [verb === "update" ? "PATCH" : verb === "delete" ? "DELETE" : "POST"];
@@ -110,8 +112,10 @@ export const operationMethods = (
 export interface Route {
   readonly operations: ReadonlyArray<CatalogOperation>;
   readonly segments: ReadonlyArray<RouteSegment>;
+  /** The operation each method calls; `OPTIONS` calls none. */
+  readonly byMethod: ReadonlyMap<string, CatalogOperation>;
   /** Every method of the route, `OPTIONS` last, in the order of `Allow`. */
-  readonly methods: ReadonlyArray<string>;
+  readonly methods: ReadonlyArray<HttpMethod.HttpMethod>;
 }
 
 /** The routes of a catalog, in tree order of their first operation. */
@@ -128,25 +132,17 @@ export const routes = (catalog: Catalog): ReadonlyArray<Route> => {
     else found.operations.push(operation);
   }
   return [...byTemplate.values()].map(({ operations, segments }) => {
-    const methods = new Set(
-      operations.flatMap((operation) => operationMethods(catalog, operation)),
-    );
+    const byMethod = new Map<string, CatalogOperation>();
+    for (const operation of operations)
+      for (const method of operationMethods(catalog, operation))
+        if (!byMethod.has(method)) byMethod.set(method, operation);
     return {
       operations,
       segments,
-      methods: METHOD_ORDER.filter((method) => method === "OPTIONS" || methods.has(method)),
+      byMethod,
+      methods: METHOD_ORDER.filter((method) => method === "OPTIONS" || byMethod.has(method)),
     };
   });
-};
-
-/** A path segment percent-decoded; `undefined` when absent, empty, or not UTF-8 percent-encoding: it matches nothing. */
-export const decodeSegment = (segment: string | undefined): string | undefined => {
-  if (segment === undefined || segment === "") return undefined;
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return undefined;
-  }
 };
 
 export type Resolved =
@@ -157,46 +153,46 @@ export type Resolved =
   | { readonly kind: "api-catalog" }
   | { readonly kind: "error-entry"; readonly code: string };
 
-/** Resolves a request path to one route (ATIP-0037 1.3): a literal segment wins over an `id` or `parent`. */
-export const resolveRoute = (catalog: Catalog, base: string, path: string): Resolved => {
-  if (path === "/.well-known/api-catalog") return { kind: "api-catalog" };
-  if (!(path === base || path.startsWith(`${base}/`))) return { kind: "not-found" };
-  const rest = path.slice(base.length);
-  const surface = catalog.surface;
-  if (rest === "" || rest === "/" || rest === `/${surface}` || rest === `/${surface}/`)
-    return { kind: "required" };
-  const parts = rest.split("/").slice(1);
-  if (parts[0] !== surface) return { kind: "not-found" };
-  const segments: Array<string> = [];
-  for (const part of parts.slice(1)) {
-    const segment = decodeSegment(part);
-    if (segment === undefined) return { kind: "not-found" };
-    segments.push(segment);
-  }
-  if (segments.length === 1 && segments[0] === "openapi.json") return { kind: "openapi" };
-  if (segments.length === 3 && segments[0] === "schema" && segments[1] === "errors")
-    return { kind: "error-entry", code: segments[2] as string };
-  let best: { route: Route; params: Record<string, string>; literals: number } | undefined;
-  for (const route of routes(catalog)) {
-    const pattern = route.segments.slice(1);
-    if (pattern.length !== segments.length) continue;
-    const params: Record<string, string> = {};
-    let literals = 0;
-    const matches = pattern.every((segment, index) => {
-      const given = segments[index] as string;
-      if ("literal" in segment) {
-        literals += 1;
-        return segment.literal === given;
-      }
-      params[segment.param] = given;
-      return true;
-    });
-    if (matches && (best === undefined || literals > best.literals))
-      best = { route, params, literals };
-  }
-  return best === undefined
-    ? { kind: "not-found" }
-    : { kind: "route", route: best.route, params: best.params };
+/**
+ * Resolves a request path to one route (ATIP-0037 1.3): a literal segment wins over an `id` or `parent`. The base and the
+ * surface are taken as they are written, and each segment after them is decoded once. A path is resolved before its
+ * method is looked at, which has answers of its own, so the router holds every route under one method.
+ */
+export const routeResolver = (catalog: Catalog, base: string): ((path: string) => Resolved) => {
+  const router = FindMyWay.make<(params: JsonObject) => Resolved>({
+    ...FindMyWay.strictConfig,
+    decodeStaticPath: true,
+    // the grammar of an id bounds it, with an answer of its own
+    maxParamLength: Number.POSITIVE_INFINITY,
+  });
+  const on = (path: string, resolved: (params: JsonObject) => Resolved) =>
+    router.on("GET", `/${path}`, resolved);
+  on("openapi.json", () => ({ kind: "openapi" }));
+  on("schema/errors/:code", (params) => ({
+    kind: "error-entry",
+    code: params["code"] as string,
+  }));
+  for (const route of routes(catalog))
+    on(
+      route.segments
+        .slice(1)
+        .map((segment) => ("literal" in segment ? segment.literal : `:${segment.param}`))
+        .join("/"),
+      (params) => ({ kind: "route", route, params }),
+    );
+  const surface = `${base}/${catalog.surface}`;
+  const required = [base, `${base}/`, surface, `${surface}/`];
+  return (path) => {
+    if (path === "/.well-known/api-catalog") return { kind: "api-catalog" };
+    if (required.includes(path)) return { kind: "required" };
+    const found = path.startsWith(`${surface}/`)
+      ? router.find("GET", path.slice(surface.length))
+      : undefined;
+    // the router takes an empty segment for a parameter; it names nothing
+    if (found === undefined || Object.values(found.params).includes(""))
+      return { kind: "not-found" };
+    return found.handler(found.params as JsonObject);
+  };
 };
 
 /** Where a path that matches no route stopped resolving (ATIP-0037 1.3). */
@@ -215,22 +211,26 @@ export const unresolvedPrefix = (catalog: Catalog, base: string, path: string): 
   const parts = path.startsWith(`${base}/`) ? path.slice(base.length).split("/").slice(1) : [];
   if (parts[0] !== catalog.surface) return { clean: false };
   const segments = parts.slice(1);
-  const decodable = segments.every((segment) => decodeSegment(segment) !== undefined);
+  // a segment that is empty or no UTF-8 names nothing
+  const decoded = segments.map((segment) => (segment === "" ? undefined : percentDecoded(segment)));
   let deepest: string | undefined;
   for (let index = 0; ; index += 2) {
-    const name = decodeSegment(segments[index]);
+    const name = decoded[index];
     const collection = collectionOf(catalog, name);
     if (name === undefined || collection === undefined || collection.parent !== deepest) break;
     deepest = name;
     if (index + 1 >= segments.length) break;
-    const id = decodeSegment(segments[index + 1]);
+    const id = decoded[index + 1];
     if (
       id === undefined ||
       catalog.operations.get(`${name}.${id}`)?.document["on"] === "collection"
     )
       return { collection: name, clean: false };
   }
-  return { ...(deepest === undefined ? {} : { collection: deepest }), clean: decodable };
+  return {
+    ...(deepest === undefined ? {} : { collection: deepest }),
+    clean: !decoded.includes(undefined),
+  };
 };
 
 /** A path segment: `encodeURIComponent` but for `:` and `@`, which RFC 3986 3.3 allows in a segment (`pchar`) and ATIP-0018 1.4 admits in an `id`. */

@@ -8,7 +8,7 @@ registries and the OpenAPI 3.2.1 document from those declarations, and serves th
 the CLI (`runCli`, `acme members list`), HTTP (`fetchHandler`, `GET /v1/members`) and MCP (`mcpHandler`, three tools
 named by effect: `read`, `write`, `destructive`) bindings.
 
-Version 0.19.0 is the current release. Version 0.3.0 cut over from `atip/1` to `atip/2`; no `atip/1` API remains in the
+Version 0.20.0 is the current release. Version 0.3.0 cut over from `atip/1` to `atip/2`; no `atip/1` API remains in the
 package. Tools on `atip/1` stay on `@monotide/atip` 0.1.
 
 ## Install
@@ -23,7 +23,7 @@ bun add @monotide/atip effect zod  # with zod
 (^4.6.7) is a dependency of the package, because operations may be declared in it; add it to your tool when you declare
 operations in zod. Both libraries take the same path through the package: Standard Schema to decode an input and JSON
 Schema (draft 2020-12) to publish the catalog, so a zod tool and an Effect tool that say the same thing publish the same
-catalog. The package ships ESM JavaScript with `.d.ts` files and runs on Node 22.2.0 or later and on Bun. The HTTP
+catalog. The package ships ESM JavaScript with `.d.ts` files and runs on Node 22.19.0 or later and on Bun. The HTTP
 surface needs a runtime whose HTTP server reports the `QUERY` method (RFC 10008); Node reports it from 22.2.0 on.
 
 ## A tool in one file

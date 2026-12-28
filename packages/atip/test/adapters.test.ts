@@ -404,6 +404,25 @@ describe("MCP", () => {
     ]);
   });
 
+  test("stdio answers a bad line by itself and serves the lines around it, however they are cut", async () => {
+    const lines: Array<string> = [];
+    const ping = (id: string) =>
+      JSON.stringify({ jsonrpc: "2.0", id, method: "tools/list", params: { _meta: META } });
+    const bytes = new TextEncoder().encode(`${ping("é")}\r\n{nope\n\n${ping("b")}`);
+    // cut inside the two bytes of `é`; the last line has no line break
+    const cut = bytes.indexOf(0xa9);
+    const input = async function* () {
+      yield bytes.subarray(0, cut);
+      yield bytes.subarray(cut);
+    };
+    await mcp.serveStdio(input(), (line) => lines.push(line));
+    expect(lines.map((line) => JSON.parse(line))).toEqual([
+      expect.objectContaining({ id: "é", result: expect.anything() }),
+      { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } },
+      expect.objectContaining({ id: "b", result: expect.anything() }),
+    ]);
+  });
+
   test("tools/list is the three effect tools", async () => {
     const listed = (await request(1, "tools/list")) as {
       result: { tools: ReadonlyArray<{ name: string; annotations: unknown }> };

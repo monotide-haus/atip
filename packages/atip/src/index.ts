@@ -105,10 +105,10 @@ export {
   type HeldOutcome,
   type IdempotencyRow,
   type IdempotencyStore,
-  memoryIdempotencyStore,
   type Request,
   type RequestContext,
 } from "./core.ts";
+export { memoryIdempotencyStore } from "./core/memory-keys.ts";
 export { defineTool, type Tool, type ToolOptions } from "./tool.ts";
 export { type CliIo, processIo, runCli } from "./cli.ts";
 export {
