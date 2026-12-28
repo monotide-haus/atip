@@ -5,7 +5,7 @@
  * `.describe(...)`.
  */
 import { z } from "zod";
-import { isJson, type Json, type JsonObject } from "./json.ts";
+import { isJson, isJsonObject, type Json, type JsonObject, objectsIn, omitKeys } from "./json.ts";
 import {
   flagProblem,
   fromStandard,
@@ -17,10 +17,17 @@ import {
   type SchemaAdapter,
   TAG_KEY,
   type Tag,
+  tagIn,
 } from "./schema-adapter.ts";
 import { checkValue } from "./schema-check.ts";
 
 const isZod = (value: unknown): value is z.ZodType => value instanceof z.ZodType;
+
+/** The schema the adapter was handed: `owns` chose the adapter by it. */
+const zodOf = (value: unknown): z.ZodType => {
+  if (!isZod(value)) throw new Error("not a zod schema");
+  return value;
+};
 
 /** A check of a schema's definition, or the definition itself for a format schema (`z.email()`). */
 type ZodCheck = { readonly check?: string; readonly pattern?: unknown };
@@ -105,9 +112,9 @@ const childrenOf = (
 const refusalIn = (schema: z.ZodType, at: Place, open: Set<z.ZodType>): Refusal | undefined => {
   if (open.has(schema)) return undefined;
   // zod's def of a schema of any type holds these members under these names, those its type has
-  const def = schema._zod.def as ZodDef;
+  const def: ZodDef = schema._zod.def;
   const refuse = (reason: string): Refusal => ({ member: at.member, reason });
-  const tag = schema.meta()?.[TAG_KEY] as Tag | undefined;
+  const tag = tagIn(schema.meta());
   if (tag?.kind === "json" && tag.domain !== undefined)
     return refuse(leftOut("zod", "jsonArgument(domain)", "write the member as a schema"));
   const checks = (def.checks ?? []).map((check) => check._zod.def);
@@ -135,33 +142,27 @@ const refusalIn = (schema: z.ZodType, at: Place, open: Set<z.ZodType>): Refusal 
 export const zodAdapter: SchemaAdapter = {
   library: "zod",
   owns: isZod,
-  decode: (schema, value) =>
-    fromStandard("zod", (schema as z.ZodType)["~standard"].validate(value)),
+  decode: (schema, value) => fromStandard("zod", zodOf(schema)["~standard"].validate(value)),
   jsonSchema: (schema, use): JsonSchemaForm => {
     const options = {
       target: "draft-2020-12",
       io: use === "argument" ? "input" : "output",
       unrepresentable: "any",
     } as const;
-    const json = z.toJSONSchema(schema as z.ZodType, options) as Record<string, Json>;
-    const defs = json["$defs"];
-    delete json["$schema"];
-    delete json["$defs"];
-    return { root: json, defs: (defs ?? {}) as Record<string, JsonObject> };
+    const json: unknown = z.toJSONSchema(zodOf(schema), options);
+    if (!isJsonObject(json)) throw new Error("zod made no JSON Schema object");
+    return { root: omitKeys(json, ["$schema", "$defs"]), defs: objectsIn(json["$defs"]) };
   },
   fields: (schema) =>
-    schema instanceof z.ZodObject
-      ? Object.entries(schema.shape as Record<string, unknown>)
-      : undefined,
-  objectOf: (name, field) => z.object({ [name]: field as z.ZodType }),
+    schema instanceof z.ZodObject ? Object.entries<unknown>(schema.shape) : undefined,
+  objectOf: (name, field) => z.object({ [name]: zodOf(field) }),
   // zod's JSON Schema carries the metadata itself
   metadata: () => ({}),
   unpublished: (field) =>
-    refusalIn(field as z.ZodType, { member: "", decoded: false, wire: true }, new Set()),
+    refusalIn(zodOf(field), { member: "", decoded: false, wire: true }, new Set()),
 };
 
-const tagged = <S extends z.ZodType>(schema: S, tag: Tag): S =>
-  schema.meta({ [TAG_KEY]: tag }) as S;
+const tagged = <S extends z.ZodType>(schema: S, tag: Tag): S => schema.meta({ [TAG_KEY]: tag });
 
 /**
  * An argument shared by several operations (ATIP-0022 3.1 `tree.arguments`): every operation that uses it refers to it by
@@ -184,8 +185,7 @@ export function jsonArgument(source: z.ZodType | JsonObject = {}): z.ZodType {
   if (isZod(source)) return tagged(source, { kind: "json" });
   return tagged(
     z.custom<Json>(
-      (value) =>
-        value !== null && value !== undefined && checkValue(value as Json, source) === undefined,
+      (value) => value !== null && value !== undefined && checkValue(value, source) === undefined,
     ),
     { kind: "json", domain: source },
   );
@@ -195,10 +195,7 @@ const reservedArgument = <S extends z.ZodType>(name: string, schema: S): S =>
   tagged(schema, { kind: "reserved", name });
 
 /** A `where` or `include` value: a JSON object, checked in full against the collection's query registry (ATIP-0031 and ATIP-0032). */
-const queryObject = () =>
-  z.custom<JsonObject>(
-    (value) => typeof value === "object" && value !== null && !Array.isArray(value),
-  );
+const queryObject = () => z.custom<JsonObject>(isJsonObject);
 
 /**
  * The reserved arguments in their fixed shapes (ATIP-0019 4.1), listed by name in the operation document. An operation

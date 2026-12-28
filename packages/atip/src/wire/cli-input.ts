@@ -6,6 +6,7 @@ import * as step from "./step.ts";
 /** The six control arguments are flags on the CLI and never keys of `--input`. */
 const CONTROL_ARGUMENTS = ["commit", "planDigest", "limit", "cursor", "all", "fields"] as const;
 
+// unchecked-cast: `argumentName`, one of the checks, is a string's, so what passes is a string
 const documentKey = Schema.toType(
   Schema.Unknown.annotate({
     description:
@@ -21,7 +22,6 @@ const documentKey = Schema.toType(
       ),
     ),
   ),
-  // `argumentName`, one of the checks, is a string's
 ) as Schema.Codec<string>;
 
 const document = Schema.toType(

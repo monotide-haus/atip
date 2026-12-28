@@ -10,7 +10,7 @@
  */
 import type { Schema, StandardSchema } from "effect";
 import type { z } from "zod";
-import { type Json, type JsonObject, sameJson } from "./json.ts";
+import { isRecord, type Json, type JsonObject, sameJson } from "./json.ts";
 
 /** The metadata key of the package's own tags on an argument schema. */
 export const TAG_KEY = "x-atip";
@@ -27,6 +27,18 @@ export type Tag =
   | { readonly kind: "reserved"; readonly name: string }
   | { readonly kind: "path" }
   | { readonly kind: "json"; readonly domain?: JsonObject };
+
+const TAG_KINDS: ReadonlyArray<unknown> = ["shared", "reserved", "path", "json"];
+
+/** Whether metadata under `TAG_KEY` is a tag: the package alone writes there. */
+const isTag = (value: unknown): value is Tag =>
+  isRecord(value) && TAG_KINDS.includes(value["kind"]);
+
+/** The package's tag among the metadata of an argument schema. */
+export const tagIn = (metadata: Readonly<Record<string, unknown>> | undefined): Tag | undefined => {
+  const tag = metadata?.[TAG_KEY];
+  return isTag(tag) ? tag : undefined;
+};
 
 /** 1 to 255 printable ASCII characters, no space, no control character (ATIP-0019 4.1). */
 export const IDEMPOTENCY_KEY_PATTERN = "^[!-~]{1,255}$";

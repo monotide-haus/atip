@@ -23,6 +23,32 @@ export type JsonSchema = JsonObject;
 export const isJsonObject = (value: unknown): value is JsonObject =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+/** An object that is no array, whatever its members are: what a schema library decodes an input document to. */
+export const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** `value` where it is an object, else the empty one: how a member of an envelope or of a document is read. */
+export const objectIn = (value: unknown): JsonObject => (isJsonObject(value) ? value : {});
+
+/** The members of `value` that are objects, by name: the `$defs` of a JSON Schema. */
+export const objectsIn = (value: unknown): Record<string, JsonObject> =>
+  Object.fromEntries(
+    Object.entries(objectIn(value)).flatMap(([name, member]) =>
+      isJsonObject(member) ? [[name, member]] : [],
+    ),
+  );
+
+export const isString = (value: unknown): value is string => typeof value === "string";
+
+/** The strings of a list; `undefined` where `value` is no list. */
+export const stringsIn = (value: unknown): ReadonlyArray<string> | undefined =>
+  Array.isArray(value) ? value.filter(isString) : undefined;
+
+/** A handler's value as the package sends it. */
+export const asSent = (value: unknown): Json =>
+  // unchecked-cast: a handler's data goes out as JSON.stringify writes it; its output schema types it, the core does not check it again
+  value as Json;
+
 /** Gives `object` a member of its own: an assignment to `__proto__` would set the object's prototype instead. */
 export const setMember = (object: Record<string, Json>, name: string, value: Json): void => {
   Object.defineProperty(object, name, {
@@ -83,7 +109,7 @@ export const writeSorted = (value: unknown, scalar: (value: unknown) => string):
         .toSorted();
       pending.push({ text: "}" });
       for (let index = keys.length - 1; index >= 0; index--) {
-        const key = keys[index] as string;
+        const key = keys[index] ?? "";
         pending.push({ value: node[key] });
         pending.push({ text: `${index > 0 ? "," : ""}${JSON.stringify(key)}:` });
       }
@@ -121,7 +147,8 @@ export const pointerTokens = (value: string): ReadonlyArray<string> =>
         .map((token) => token.replaceAll("~1", "/").replaceAll("~0", "~"));
 
 /** `object` without the members `keys` names. */
-export const omitKeys = <T extends JsonObject>(
-  object: T,
+export const omitKeys = <V extends Json>(
+  object: Readonly<Record<string, V>>,
   keys: ReadonlyArray<string>,
-): JsonObject => Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)));
+): Record<string, V> =>
+  Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)));

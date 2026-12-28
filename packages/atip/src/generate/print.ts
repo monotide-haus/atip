@@ -10,7 +10,7 @@
  */
 import { Order } from "effect";
 import { type Selector, selectorOf } from "../bundle.ts";
-import { isJsonObject, type Json, type JsonObject } from "../json.ts";
+import { isJsonObject, isString, type Json, type JsonObject } from "../json.ts";
 
 /** A printed type. */
 export interface Printed {
@@ -184,9 +184,9 @@ const literal = (value: Json): Printed => {
     return atom(`readonly [${value.map((item) => literal(item).text).join(", ")}]`);
   if (!isJsonObject(value)) return atom(JSON.stringify(value));
   return object(
-    Object.keys(value)
-      .sort(Order.String)
-      .map((name) => `readonly ${propertyKey(name)}: ${literal(value[name] as Json).text}`),
+    Object.entries(value)
+      .sort(Order.mapInput(Order.String, ([name]: [string, Json]) => name))
+      .map(([name, member]) => `readonly ${propertyKey(name)}: ${literal(member).text}`),
     false,
   );
 };
@@ -209,7 +209,7 @@ export const map = (schema: JsonObject, keyword: string): JsonObject => {
 
 const objectType = (schema: JsonObject, target: Target<Printed>, scope: Scope): Printed => {
   const properties = map(schema, "properties");
-  const required = new Set(list(schema, "required") as ReadonlyArray<string> | undefined);
+  const required = new Set(list(schema, "required")?.filter(isString));
   const extra = schema["additionalProperties"];
   const matched = Object.entries(map(schema, "patternProperties")).map(([pattern, value]) => ({
     pattern,
@@ -223,10 +223,10 @@ const objectType = (schema: JsonObject, target: Target<Printed>, scope: Scope): 
         : walk(extra, target);
   const fields = [...new Set([...Object.keys(properties), ...required])]
     .sort(Order.String)
-    .map((name) => ({
-      name,
-      type: Object.hasOwn(properties, name) ? walk(properties[name] as Json, target) : additional,
-    }));
+    .map((name) => {
+      const property = Object.hasOwn(properties, name) ? properties[name] : undefined;
+      return { name, type: property === undefined ? additional : walk(property, target) };
+    });
   const members = fields.map(({ name, type }) => {
     const key = `readonly ${propertyKey(name)}`;
     if (required.has(name)) return `${key}: ${type.text}`;
@@ -392,7 +392,8 @@ export const walk = <T>(schema: Json, target: Target<T>): T => {
   }
   for (const branch of list(schema, "allOf") ?? []) parts.push(target.branch(walk(branch, target)));
 
-  const values = Object.hasOwn(schema, "const") ? [schema["const"] as Json] : list(schema, "enum");
+  const constant = Object.hasOwn(schema, "const") ? schema["const"] : undefined;
+  const values = constant === undefined ? list(schema, "enum") : [constant];
   if (values !== undefined)
     parts.push(
       target.values(

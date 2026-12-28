@@ -1,6 +1,6 @@
 // Writes the repository's JSON Schema files from their declarations in Effect Schema: the ten wire shapes of
 // packages/atip/src/wire/ and the five repository schemas of scripts/schemas/. It also writes the ten as the module
-// packages/atip/src/contract-schemas.ts, which the package bundles into a derived OpenAPI document and git ignores: the
+// packages/atip/src/contract-schemas.gen.ts, which the package bundles into a derived OpenAPI document and git ignores: the
 // published package holds no schema/, and Node, Bun and a worker all load a module the same way.
 //
 //   bun run scripts/schemas.ts               writes every schema file and the module
@@ -33,7 +33,7 @@ import * as specHeader from "./schemas/spec-header.ts"
 import * as status from "./schemas/status.ts"
 
 const repo = join(import.meta.dir, "..")
-const MODULE = "packages/atip/src/contract-schemas.ts"
+const MODULE = "packages/atip/src/contract-schemas.gen.ts"
 
 const wire = { "batch-report": batchReport, catalog, "cli-input": cliInput, envelope, error, guide, "registry-entry": registryEntry, step, "stream-line": streamLine, "warning-entry": warningEntry }
 

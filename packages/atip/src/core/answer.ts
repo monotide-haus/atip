@@ -2,26 +2,22 @@
  * The envelope of what an operation's code answered: projection, page step, accepted work (ATIP-0001 1, ATIP-0030, ATIP-0044 1).
  */
 import type { Catalog, CatalogOperation } from "../catalog.ts";
+import type { OutputDocument } from "../catalog/documents.ts";
 import { conditionOf, type Step, ToolFailure } from "../codes.ts";
 import {
+  type AnswerEnvelope,
   baseMeta,
   type Core,
-  type Envelope,
+  type FailureEnvelope,
   failureEnvelope,
   failureOf,
-  outputsOf,
   schemaVersionOf,
+  type SuccessEnvelope,
   type Validated,
 } from "../core.ts";
 import { fieldsFailure, relationsOf } from "./check.ts";
-import {
-  type FieldsDeclaration,
-  project,
-  refName,
-  type Selection,
-  selectionPlan,
-} from "../fields.ts";
-import { isJsonObject, type Json, type JsonObject } from "../json.ts";
+import { project, refName, type Selection, selectionPlan } from "../fields.ts";
+import { asSent, stringsIn } from "../json.ts";
 import { Answer, type AnswerExtras, type AnyOperation } from "../operation.ts";
 
 /** The operations of a catalog that are a monitor, with the start operation's async declaration. */
@@ -47,7 +43,7 @@ export type Outcome<D> =
 
 /** Whether a request makes no effect: a dry run (ATIP-0042 1), or a destructive operation's preview (ATIP-0041 1.1). */
 export const changesNothing = (operation: CatalogOperation, validated: Validated): boolean => {
-  const values = validated.values as Record<string, unknown>;
+  const { values } = validated;
   return (
     values["dryRun"] === true ||
     (operation.definition?.spec.effect === "destructive" && values["commit"] !== true)
@@ -55,8 +51,8 @@ export const changesNothing = (operation: CatalogOperation, validated: Validated
 };
 
 /** `envelope` without the mark `successEnvelope` leaves for a batch report: what a single request is answered. */
-export const published = (envelope: Envelope): Envelope => {
-  if (envelope["unchanged"] !== true) return envelope;
+export const published = (envelope: AnswerEnvelope): AnswerEnvelope => {
+  if (!envelope.ok || envelope.unchanged !== true) return envelope;
   const { unchanged: _mark, ...sent } = envelope;
   return sent;
 };
@@ -70,17 +66,16 @@ export const published = (envelope: Envelope): Envelope => {
 const selectionOf = (
   operation: CatalogOperation,
   validated: Validated,
-  output: JsonObject | undefined,
+  output: OutputDocument | undefined,
 ): { readonly records: string; readonly plan: Selection } | ToolFailure | undefined => {
-  if (output === undefined || !isJsonObject(output["fields"])) return undefined;
-  // the catalog wrote an output's `fields` from its `FieldsDeclaration`
-  const fields = output["fields"] as FieldsDeclaration;
-  const requested = validated.echo["fields"] as ReadonlyArray<string> | undefined;
+  if (output?.fields === undefined) return undefined;
+  const { fields } = output;
+  const requested = stringsIn(validated.echo["fields"]);
   const unknown =
     requested === undefined ? undefined : fieldsFailure(operation, [output], requested);
   if (
     unknown !== undefined &&
-    (operation.document["effect"] === "read" || changesNothing(operation, validated))
+    (operation.document.effect === "read" || changesNothing(operation, validated))
   )
     return unknown;
   // two scopes (ATIP-0032 2): the top level by `fields` or the default, each included relation by its own selection
@@ -101,12 +96,12 @@ const successEnvelope = (
   operation: CatalogOperation,
   validated: Validated,
   result: unknown,
-): Envelope | ToolFailure => {
-  const id = operation.document["operation"] as string;
+): SuccessEnvelope | ToolFailure => {
+  const id = operation.document.operation;
   const definition = operation.definition;
   const answer = result instanceof Answer ? result : new Answer(result, {});
   const extras: AnswerExtras = answer.extras;
-  let data = answer.data as Json;
+  let data = asSent(answer.data);
   const next: Array<Step> = [...(extras.next ?? [])];
   let work: Required<NonNullable<AnswerExtras["work"]>> | undefined;
   // a dry run or a preview accepts no work, even of an operation that does
@@ -120,7 +115,7 @@ const successEnvelope = (
     if (work.state === "working" && validated.echo["wait"] !== true)
       next.unshift(waitStep(catalog, id, work.id));
   }
-  const reports = outputsOf(operation).filter((output) => output["batch"] !== true);
+  const reports = operation.document.outputs.filter((output) => output.batch !== true);
   const outputName = extras.output;
   if (reports.length > 1 && outputName === undefined)
     return failureOf("INTERNAL", {
@@ -129,7 +124,7 @@ const successEnvelope = (
   const output =
     outputName === undefined
       ? reports[0]
-      : reports.find((candidate) => refName(candidate["schemaRef"] as string) === outputName);
+      : reports.find((candidate) => refName(candidate.schemaRef) === outputName);
   const selection = selectionOf(operation, validated, output);
   if (selection instanceof ToolFailure) return selection;
   if (selection !== undefined) data = project(data, selection.records, selection.plan);
@@ -144,13 +139,7 @@ const successEnvelope = (
     data,
     ...(extras.unchanged === true ? { unchanged: true } : {}),
     meta: {
-      ...baseMeta(
-        catalog,
-        id,
-        typeof output?.["schemaVersion"] === "string"
-          ? output["schemaVersion"]
-          : schemaVersionOf(operation),
-      ),
+      ...baseMeta(catalog, id, output?.schemaVersion ?? schemaVersionOf(operation)),
       ...(reports.length > 1 && outputName !== undefined ? { output: outputName } : {}),
       ...(work === undefined ? {} : { work: work }),
       ...(extras.warnings === undefined || extras.warnings.length === 0
@@ -171,8 +160,8 @@ export const operationFailure = (
   operation: CatalogOperation,
   validated: Validated | undefined,
   failure: ToolFailure,
-): Envelope => {
-  const id = operation.document["operation"] as string;
+): FailureEnvelope => {
+  const id = operation.document.operation;
   const next: Array<Step> = [];
   if (
     validated !== undefined &&
@@ -190,7 +179,7 @@ export const answerOf = (
   operation: CatalogOperation,
   validated: Validated,
   outcome: Outcome<unknown>,
-): Envelope => {
+): AnswerEnvelope => {
   if (outcome.kind === "failure")
     return operationFailure(core, operation, validated, outcome.failure);
   const envelope = successEnvelope(catalog, operation, validated, outcome.value);
@@ -199,7 +188,5 @@ export const answerOf = (
     : envelope;
 };
 
-export const refusal = (envelope: Envelope): boolean => {
-  const error = envelope["error"];
-  return isJsonObject(error) && error["refused"] === true;
-};
+export const refusal = (envelope: AnswerEnvelope): boolean =>
+  !envelope.ok && envelope.error.refused;

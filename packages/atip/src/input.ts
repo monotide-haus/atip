@@ -3,9 +3,11 @@
  * argument's value type, `possibleValues`, `domain`, `help` and `default`; `where` and `include` as references to the
  * layered query schemas (ATIP-0031 6 and ATIP-0032 3), and `limit` bounded by the collection's `query.limits.maxLimit`.
  */
+import type { InputDocument } from "./catalog/documents.ts";
 import type { QueryRegistry } from "./collection.ts";
 import type { Json, JsonObject } from "./json.ts";
-import { type ArgumentDocument, SAFE_INTEGER } from "./operation.ts";
+import { SAFE_INTEGER } from "./domain.ts";
+import type { ArgumentDocument } from "./operation.ts";
 
 /** An argument of a full argument set: its own object, or a reserved one named by string (no `help`). */
 export type AnyArgument = ArgumentDocument | Omit<ArgumentDocument, "help">;
@@ -15,19 +17,23 @@ export const valueSchema = (
   argument: Pick<AnyArgument, "valueType" | "possibleValues" | "domain">,
 ): JsonObject => {
   const domain = argument.domain ?? {};
-  const type = argument.valueType ?? "string";
+  const valueType = argument.valueType ?? "string";
   let base: Record<string, Json>;
-  if (type === "boolean") base = { type: "boolean" };
-  else if (type === "integer") {
+  if (valueType === "boolean") base = { type: "boolean" };
+  else if (valueType === "integer") {
     base = { type: "integer" };
     if (domain["minimum"] === undefined && domain["exclusiveMinimum"] === undefined)
       base["minimum"] = -SAFE_INTEGER;
     if (domain["maximum"] === undefined && domain["exclusiveMaximum"] === undefined)
       base["maximum"] = SAFE_INTEGER;
-  } else if (type === "number") base = { type: "number" };
-  else if (type === "enum") base = { type: "string", enum: argument.possibleValues ?? [] };
-  else if (type === "json") base = { type: ["string", "number", "boolean", "object", "array"] };
-  else base = { type: "string" };
+  } else if (valueType === "number") base = { type: "number" };
+  else if (valueType === "enum") base = { type: "string", enum: argument.possibleValues ?? [] };
+  else if (valueType === "json")
+    base = { type: ["string", "number", "boolean", "object", "array"] };
+  else {
+    valueType satisfies "path" | "string";
+    base = { type: "string" };
+  }
   return { ...base, ...domain };
 };
 
@@ -50,7 +56,7 @@ export const propertySchema = (argument: AnyArgument, query?: QueryRegistry): Js
 export const deriveInput = (
   args: ReadonlyArray<AnyArgument>,
   query?: QueryRegistry,
-): JsonObject => {
+): InputDocument => {
   const required = args.filter((argument) => argument.required).map((argument) => argument.name);
   return {
     type: "object",

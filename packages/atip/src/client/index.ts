@@ -6,9 +6,10 @@
  * not every runtime can parse one. It imports no schema library and nothing of the server's side: an app that wants its
  * answers checked passes the generated decoders (`ClientOptions.decode`).
  */
-import type { Json } from "../json.ts";
+import { isRecord, isString, type Json } from "../json.ts";
 import { camel } from "./camel.ts";
 import type { Meta, WireError } from "./contract-types.ts";
+import { fromJsonText } from "./json.gen.ts";
 import { frames, type Reply } from "./sse.ts";
 
 export { camel };
@@ -165,11 +166,17 @@ const failed = (
 
 const parse = (text: string): unknown => {
   try {
-    return JSON.parse(text);
+    return fromJsonText(text);
   } catch {
+    // failure-policy: a text that is no JSON is no answer of this contract, which the caller's reading says
     return undefined;
   }
 };
+
+/** What an envelope of this contract holds. */
+type Received =
+  | { readonly ok: true; readonly data: Json; readonly meta?: Meta }
+  | { readonly ok: false; readonly data?: Json; readonly error: WireError; readonly meta?: Meta };
 
 /**
  * The failure of output whose `schemaVersion` has none of the `majors`, else nothing: within a major a newer minor only
@@ -181,7 +188,7 @@ const unread = (
   status: number,
   safe: boolean,
 ): Failure<never> | undefined =>
-  majors.includes(parseInt(version as string, 10))
+  majors.includes(parseInt(String(version), 10))
     ? undefined
     : failed(
         "foreign",
@@ -201,22 +208,19 @@ const verdict = (
   majors: ReadonlyArray<number>,
   safe: boolean,
 ): Result => {
-  const { ok, data, error, meta } = (envelope ?? {}) as {
-    ok?: unknown;
-    data?: Json;
-    error?: WireError;
-    meta?: Meta;
-  };
+  // unchecked-cast: the members are what the server sent: those an answer turns on are checked below, and its data by `ClientOptions.decode`
+  const received = (envelope ?? {}) as Received;
+  const { data, meta } = received;
   if (
     meta?.contract !== "atip/2" ||
-    (ok !== true && (ok !== false || typeof error?.code !== "string"))
+    (received.ok !== true && (received.ok !== false || typeof received.error?.code !== "string"))
   )
     return failed("foreign", `the answer (${status}) is no atip/2 envelope`, safe, { status });
   // the version is that of `data`: a failure without it is read whatever it says
   const other = data === undefined ? undefined : unread(meta.schemaVersion, majors, status, safe);
   if (other) return other;
-  if (ok === true) return { ok, data: data as Json, meta };
-  const sent = error as WireError;
+  if (received.ok === true) return { ok: true, data: received.data, meta };
+  const sent = received.error;
   const unlisted = { ...sent, code: "unlisted" as const, answered: sent.code };
   return {
     ok: false,
@@ -240,6 +244,7 @@ export const connect = <Client>(
 
   const report = (operation: string, error: OperationError<string> | ClientError): void => {
     // inside an executor, a throw of the observer is a rejection too, and both end in the `catch`
+    // failure-policy: what the observer throws is dropped: the call's answer stands
     new Promise((done) => done(options.onFailure?.(operation, error))).catch(() => {});
   };
 
@@ -274,9 +279,9 @@ export const connect = <Client>(
       for (const name of CONTROLS)
         if (args[name] !== undefined)
           query.push(
-            `${name}=${([] as Array<string>)
-              .concat(args[name] as string)
-              .map((piece) => encodeURIComponent(piece))
+            `${name}=${[args[name]]
+              .flat()
+              .map((piece) => encodeURIComponent(String(piece)))
               .join(",")}`,
           );
       const body: Record<string, unknown> = {};
@@ -333,7 +338,7 @@ export const connect = <Client>(
       try {
         found = options.decode?.(operation, part, value);
       } catch {
-        // what was thrown may quote the value, which may be a secret
+        // failure-policy: the decoders' throw is answered as `malformed`; it may quote the value, which may be a secret
         found = { member: "", message: "the decoder threw" };
       }
       return (
@@ -382,29 +387,21 @@ export const connect = <Client>(
       > {
         try {
           for await (const data of frames(reply)) {
-            const item = parse(data) as
-              | {
-                  type?: unknown;
-                  id?: string;
-                  data?: unknown;
-                  result?: unknown;
-                  schemaVersion?: unknown;
-                }
-              | null
-              | undefined;
+            const item = parse(data);
             // no JSON: not a stream of this contract
             if (!item) return void settle(answerOf(undefined, 200));
-            if (item.type === "end") return void settle(answerOf(item.result, 200));
-            if (item.type === "start") {
+            const { type, id, result, schemaVersion, data: event } = isRecord(item) ? item : {};
+            if (type === "end") return void settle(answerOf(result, 200));
+            if (type === "start") {
               // the version of every event after it (ATIP-0045 1.1)
-              const other = unread(item.schemaVersion, majors, 200, safe);
+              const other = unread(schemaVersion, majors, 200, safe);
               if (other) return void settle(other);
             }
-            if (item.type === "event") {
-              const wrong = misfit("event", item.data);
+            if (type === "event") {
+              const wrong = misfit("event", event);
               // leaving the loop cancels the request
               if (wrong) return void settle(wrong);
-              yield item.id === undefined ? { data: item.data } : { id: item.id, data: item.data };
+              yield isString(id) ? { id, data: event } : { data: event };
             }
           }
           settle(lost("cut"));
@@ -430,18 +427,26 @@ export const connect = <Client>(
 
   // no prototype: a collection may be named like a member of every object
   type Members = Record<string, unknown>;
-  const client = Object.create(null) as Members;
+  const isMembers = (value: unknown): value is Members =>
+    value !== null && (typeof value === "object" || typeof value === "function");
+  const client: Members = Object.create(null);
   for (const [operation, row] of Object.entries(rows)) {
     const words = operation.split(".").map(camel);
-    const verb = words.pop() as string;
+    const verb = words.pop() ?? "";
     let home = client;
-    for (const word of words) home = (home[word] ??= Object.create(null)) as Members;
+    for (const word of words) {
+      const found = home[word];
+      const next: Members = isMembers(found) ? found : Object.create(null);
+      home[word] = next;
+      home = next;
+    }
     home[verb] = async (args: Args = {}, per: CallOptions = {}) => {
       const answer = await send(operation, row, args, per);
       if (!answer.ok) report(operation, answer.error);
       return answer;
     };
   }
+  // unchecked-cast: the generated client's type names the members that its rows build here
   return client as Client;
 };
 

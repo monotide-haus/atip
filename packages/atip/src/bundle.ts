@@ -11,10 +11,10 @@
  * the two derive one document.
  */
 import { Order } from "effect";
-// git ignores ./contract-schemas.ts: `bun run generate` in this directory writes it from the wire declarations
-import { CONTRACT_SCHEMAS } from "./contract-schemas.ts";
+// git ignores ./contract-schemas.gen.ts: `bun run generate` in this directory writes it from the wire declarations
+import { CONTRACT_SCHEMAS } from "./contract-schemas.gen.ts";
 import { walkRefs } from "./fields.ts";
-import { isJsonObject, type Json } from "./json.ts";
+import { isJsonObject, isString, type Json, objectIn } from "./json.ts";
 
 /** The base of every `$id` of the contract's schemas. */
 const ID_BASE = "https://atip.chorok.dev/2/";
@@ -108,7 +108,7 @@ const SHAPE_KEYWORDS = [
  */
 const typed = (node: unknown, home: string, found: Wanted): void => {
   if (!isJsonObject(node)) return;
-  const object = node as Record<string, Json>;
+  const object: Record<string, Json> = node;
   delete object["not"];
   delete object["propertyNames"];
   const closed = object["additionalProperties"] === false;
@@ -203,13 +203,13 @@ const NAMED_SCHEMAS: Record<string, true> = {
 };
 
 /** Every `$ref` anywhere in `value` (outside data members) that names a published `$id`, rewritten in place, its schema added to `wanted`. */
-const rewriteEverywhere = (value: Json, wanted: Wanted, named = false): void => {
+const rewriteEverywhere = (value: unknown, wanted: Wanted, named = false): void => {
   if (Array.isArray(value)) {
     for (const member of value) rewriteEverywhere(member, wanted);
     return;
   }
   if (!isJsonObject(value)) return;
-  const node = value as Record<string, Json>;
+  const node: Record<string, Json> = value;
   const reference = node["$ref"];
   const found = typeof reference === "string" && !named ? publishedRef(reference) : undefined;
   if (found !== undefined) {
@@ -242,9 +242,7 @@ const valuesOf = (schema: unknown): ReadonlyArray<string> | undefined => {
   if (Object.hasOwn(schema, "const"))
     return typeof schema["const"] === "string" ? [schema["const"]] : undefined;
   const list = schema["enum"];
-  return Array.isArray(list) && list.length > 0 && list.every((item) => typeof item === "string")
-    ? (list as ReadonlyArray<string>)
-    : undefined;
+  return Array.isArray(list) && list.length > 0 && list.every(isString) ? list : undefined;
 };
 
 /**
@@ -269,9 +267,9 @@ export const selectorOf = (
       schema = name !== home && Object.hasOwn(components, name) ? components[name] : undefined;
     }
     if (!isJsonObject(schema) || schema["type"] !== "object") return undefined;
-    schemas.push(schema as Record<string, Json>);
+    schemas.push(schema);
   }
-  const first = (schemas[0] as Record<string, Json>)["properties"];
+  const first = schemas[0]?.["properties"];
   if (!isJsonObject(first)) return undefined;
   for (const member of Object.keys(first).toSorted(Order.String)) {
     const values: Array<ReadonlyArray<string>> = [];
@@ -311,18 +309,23 @@ const token = (name: string): string => {
 const exactly = (value: string): string => value.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
 
 /** The `oneOf` `node`, at `pointer`, marked with its discriminator. */
-const mark = (node: Record<string, Json>, selector: Selector, pointer: string): void => {
-  const arms = node["oneOf"] as Array<Record<string, Json>>;
-  const target = (index: number, arm: Record<string, Json>): string =>
-    typeof arm["$ref"] === "string" ? arm["$ref"] : `${pointer}/oneOf/${index}`;
+const mark = (
+  node: Record<string, Json>,
+  arms: Array<Json>,
+  selector: Selector,
+  pointer: string,
+): void => {
+  const target = (index: number, arm: Json | undefined): string =>
+    isJsonObject(arm) && typeof arm["$ref"] === "string"
+      ? arm["$ref"]
+      : `${pointer}/oneOf/${index}`;
   const mapping: Record<string, Json> = {};
   arms.forEach((arm, index) => {
-    for (const value of selector.values[index] as ReadonlyArray<string>)
-      mapping[value] = target(index, arm);
+    for (const value of selector.values[index] ?? []) mapping[value] = target(index, arm);
   });
   let defaultMapping: string;
   if (selector.optional !== undefined)
-    defaultMapping = target(selector.optional, arms[selector.optional] as Record<string, Json>);
+    defaultMapping = target(selector.optional, arms[selector.optional]);
   else {
     const named = selector.values.flat().map(exactly).join("|");
     arms.push({
@@ -339,21 +342,21 @@ const mark = (node: Record<string, Json>, selector: Selector, pointer: string): 
 
 /** Every selector union of the schema `node` of the component `home`, at `pointer`, marked, and of the schemas inside it. */
 const markIn = (
-  node: Json,
+  node: unknown,
   pointer: string,
   components: Record<string, Json>,
   home: string,
 ): void => {
   if (!isJsonObject(node)) return;
-  const object = node as Record<string, Json>;
+  const object: Record<string, Json> = node;
   const arms = object["oneOf"];
   if (Array.isArray(arms) && !Object.hasOwn(object, "discriminator")) {
     const found = selectorOf(arms, components, home);
-    if (found !== undefined) mark(object, found, pointer);
+    if (found !== undefined) mark(object, arms, found, pointer);
   }
   for (const key of SCHEMA_KEYWORDS)
     if (Object.hasOwn(object, key))
-      markIn(object[key] as Json, `${pointer}/${token(key)}`, components, home);
+      markIn(object[key], `${pointer}/${token(key)}`, components, home);
   for (const key of LIST_KEYWORDS) {
     const children = object[key];
     if (Array.isArray(children))
@@ -379,14 +382,12 @@ const markIn = (
  * it again changes nothing. A selector that is not a string (`ok`) gives no discriminator: a tag is a string. Enums stay
  * closed and typed: reading an unknown enum value is the generated client's option.
  */
-export const markUnions = (document: Record<string, Json>): void => {
-  const components = isJsonObject(document["components"])
-    ? (document["components"] as Record<string, Json>)["schemas"]
-    : undefined;
+export const markUnions = (document: Readonly<Record<string, unknown>>): void => {
+  const components = objectIn(document["components"])["schemas"];
   if (!isJsonObject(components)) return;
-  const schemas = components as Record<string, Json>;
+  const schemas: Record<string, Json> = components;
   for (const name of Object.keys(schemas).toSorted(Order.String))
-    markIn(schemas[name] as Json, `${COMPONENTS}${token(name)}`, schemas, name);
+    markIn(schemas[name], `${COMPONENTS}${token(name)}`, schemas, name);
 };
 
 /**
@@ -398,25 +399,22 @@ export const markUnions = (document: Record<string, Json>): void => {
  * those names are the contract's.
  */
 export const bundleContract = <D extends Record<string, unknown>>(document: D): D => {
-  const copy = structuredClone(document) as Record<string, Json>;
-  const components = isJsonObject(copy["components"])
-    ? (copy["components"] as Record<string, Json>)
-    : {};
-  const schemas = isJsonObject(components["schemas"])
-    ? (components["schemas"] as Record<string, Json>)
-    : {};
+  const copy = structuredClone(document);
+  const members: Record<string, unknown> = copy;
+  const components: Record<string, Json> = objectIn(members["components"]);
+  const schemas: Record<string, Json> = objectIn(components["schemas"]);
   const taken = Object.keys(schemas).find((name) => name.startsWith("atip."));
   if (taken !== undefined)
     throw new Error(
       `components.schemas.${taken}: a component name beginning "atip." is the contract's (ATIP-0052 1.1 item 5)`,
     );
   const wanted: Wanted = new Map();
-  rewriteEverywhere(copy as Json, wanted);
+  rewriteEverywhere(members, wanted);
   if (wanted.size > 0) {
     Object.assign(schemas, contractComponents(wanted));
     components["schemas"] = schemas;
-    copy["components"] = components;
+    members["components"] = components;
   }
-  markUnions(copy);
-  return copy as D;
+  markUnions(members);
+  return copy;
 };

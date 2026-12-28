@@ -221,11 +221,11 @@ type Argument = (typeof argumentShape)["Type"] &
     | (typeof booleanArgument)["Type"]
   );
 
+// unchecked-cast: `oneOf` of the three branches: what decodes is the shape narrowed by one of them
 const argument = Schema.toType(
   argumentShape.check(
     allOf(Schema.Union([plainArgument, enumArgument, booleanArgument], { mode: "oneOf" })),
   ),
-  // `oneOf` of the three branches: what decodes is the shape narrowed by one of them
 ) as Schema.Codec<Argument>;
 
 // ---- outputs and input ----
@@ -421,9 +421,9 @@ const enumField = open({
 type QueryField = (typeof queryFieldShape)["Type"] &
   ((typeof plainField)["Type"] | (typeof enumField)["Type"]);
 
+// unchecked-cast: `oneOf` of the two branches: what decodes is the shape narrowed by one of them
 const queryField = Schema.toType(
   queryFieldShape.check(allOf(Schema.Union([plainField, enumField], { mode: "oneOf" }))),
-  // `oneOf` of the two branches: what decodes is the shape narrowed by one of them
 ) as Schema.Codec<QueryField>;
 
 const queryRelation = Schema.toType(
@@ -669,6 +669,7 @@ type Answer = Omit<(typeof envelope.defs.success)["Type"], "data" | "meta"> & {
   readonly meta: (typeof envelope.defs.meta)["Type"] & { readonly operation: "schema" };
 };
 
+// unchecked-cast: `allOf` checks the value against the success envelope and, for `data` and `meta.operation`, the shapes `Answer` names
 export const root = Schema.toType(
   Schema.Unknown.annotate({
     title: "atip/2 catalog (the `schema` operation's answers)",
@@ -683,7 +684,6 @@ export const root = Schema.toType(
       }),
     ),
   ),
-  // `allOf` checks the value against the success envelope and, for `data` and `meta.operation`, the shapes `Answer` names
 ) as Schema.Codec<Answer>;
 
 export const defs = {

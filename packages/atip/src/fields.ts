@@ -204,10 +204,9 @@ export const relaxSchemas = (
   outputs: ReadonlyArray<{ readonly schemaRef: string; readonly fields?: FieldsDeclaration }>,
   relations: ReadonlyArray<{ readonly name: string; readonly paths: ReadonlyArray<string> }> = [],
 ): JsonObject => {
-  const copy = structuredClone(schemas) as Record<string, Json>;
-  const relax = (node: JsonObject | undefined): JsonObject | undefined => {
-    if (node !== undefined && node["type"] !== "array")
-      delete (node as Record<string, Json>)["required"];
+  const copy: Record<string, Json> = structuredClone(schemas);
+  const relax = (node: Record<string, Json> | undefined): JsonObject | undefined => {
+    if (node !== undefined && node["type"] !== "array") delete node["required"];
     return node;
   };
   const walkPaths = (record: JsonObject | undefined, paths: ReadonlyArray<string>): void => {
@@ -445,7 +444,8 @@ export const project = (data: Json, records: string, plan: Selection): Json => {
         ? value.map((record: Json) => projectAt(record, "", plan))
         : projectAt(value, "", plan);
     if (!isJsonObject(value) || !Object.hasOwn(value, head)) return value;
-    return { ...value, [head]: visit(value[head] as Json, rest) };
+    const member = value[head];
+    return member === undefined ? value : { ...value, [head]: visit(member, rest) };
   };
   return visit(data, pointerTokens(records));
 };
@@ -454,9 +454,9 @@ export const project = (data: Json, records: string, plan: Selection): Json => {
 export const refName = (ref: string): string => ref.replace("#/schemas/", "");
 
 /** Every `$ref` of a schema, in schema positions. */
-export const walkRefs = (schema: Json, visit: (node: Record<string, Json>) => void): void => {
+export const walkRefs = (schema: unknown, visit: (node: Record<string, Json>) => void): void => {
   if (!isJsonObject(schema)) return;
-  visit(schema as Record<string, Json>);
+  visit(schema);
   for (const key of [
     "items",
     "additionalProperties",
@@ -467,10 +467,10 @@ export const walkRefs = (schema: Json, visit: (node: Record<string, Json>) => vo
     "then",
     "else",
   ])
-    walkRefs(schema[key] as Json, visit);
+    walkRefs(schema[key], visit);
   for (const key of ["allOf", "anyOf", "oneOf", "prefixItems"]) {
     const list = schema[key];
-    if (Array.isArray(list)) for (const child of list) walkRefs(child as Json, visit);
+    if (Array.isArray(list)) for (const child of list) walkRefs(child, visit);
   }
   for (const key of ["properties", "patternProperties", "$defs"]) {
     const map = schema[key];
@@ -482,11 +482,10 @@ export const walkRefs = (schema: Json, visit: (node: Record<string, Json>) => vo
 export const reachable = (schemas: JsonSchema, roots: ReadonlyArray<string>): Set<string> => {
   const seen = new Set<string>();
   const todo = [...roots];
-  while (todo.length > 0) {
-    const name = todo.pop() as string;
+  for (let name = todo.pop(); name !== undefined; name = todo.pop()) {
     if (seen.has(name) || !Object.hasOwn(schemas, name)) continue;
     seen.add(name);
-    walkRefs(schemas[name] as Json, (node) => {
+    walkRefs(schemas[name], (node) => {
       const ref = node["$ref"];
       if (typeof ref === "string" && ref.startsWith("#/schemas/"))
         todo.push(ref.slice("#/schemas/".length));

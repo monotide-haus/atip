@@ -345,7 +345,7 @@ declarations, so a server in Rust gives the same client.
   the envelope is judged, and takes only its verdict: the caller gets the parsed answer. So the runtime knows no schema
   library.
 - **The contract's own types.** `src/client/contract-types.ts` holds `Meta`, the hint and the error object.
-  `scripts/client-types.ts` prints it from `src/contract-schemas.ts` with the same printer. git ignores both files, and
+  `scripts/client-types.ts` prints it from `src/contract-schemas.gen.ts` with the same printer. git ignores both files, and
   `bun run generate` writes them.
 
 ## 3. How protocol exchanges map onto handler results

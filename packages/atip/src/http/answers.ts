@@ -8,8 +8,9 @@ import { HttpServerResponse, ProblemDetails } from "effect/http";
 import type { Catalog, CatalogOperation } from "../catalog.ts";
 import type { FailureDetails } from "../codes.ts";
 import {
+  type AnswerEnvelope,
+  built,
   type Core,
-  type Envelope,
   failureEnvelope,
   failureOf,
   schemaVersionOf,
@@ -78,30 +79,29 @@ export const answering = (
   };
 
   /** `envelope` with the request's `requestMeta` members in its `meta`. */
-  const stamped = (envelope: Envelope): Envelope =>
+  const stamped = (envelope: AnswerEnvelope): AnswerEnvelope =>
     Object.keys(exchange.extra).length === 0
       ? envelope
-      : { ...envelope, meta: { ...(envelope["meta"] as JsonObject), ...exchange.extra } };
+      : { ...envelope, meta: { ...envelope.meta, ...exchange.extra } };
   /** The response of an envelope: JSON on success, an RFC 9457 problem around it on failure (3.1). */
   const respond = (
     status: number,
-    envelope: Envelope,
+    envelope: AnswerEnvelope,
     headers: Record<string, string> = {},
   ): HttpServerResponse.HttpServerResponse => {
     const body = stamped(envelope);
-    if (body["ok"] === true)
+    if (body.ok)
       return HttpServerResponse.raw(compact(body), {
         status,
         headers: { "content-type": "application/json", "cache-control": "no-store", ...headers },
       });
-    const error = body["error"] as JsonObject;
-    const code = error["code"] as string;
+    const { code, message } = body.error;
     exchange.code = code;
     const problem: ProblemDetails.ProblemDetails = {
       type: `${surfacePath}/schema/errors/${code}`,
       title: core.registry.get(code)?.meaning ?? code,
       status,
-      detail: error["message"] as string,
+      detail: message,
       ...body,
     };
     return HttpServerResponse.raw(compact(problem), {
@@ -122,16 +122,15 @@ export const answering = (
   ) => {
     const envelope = failureEnvelope(
       core,
-      operation?.document["operation"] as string | undefined,
+      operation?.document.operation,
       operation === undefined ? "1.0" : schemaVersionOf(operation),
       failure,
     );
-    const error = envelope["error"] as JsonObject;
+    const { error } = envelope;
     const answered = status ?? failureStatus(catalog, error);
     const retry =
-      (answered === 429 || answered === 503 || answered === 504) &&
-      typeof error["retryAfter"] === "number"
-        ? { "retry-after": String(error["retryAfter"]) }
+      (answered === 429 || answered === 503 || answered === 504) && error.retryAfter !== undefined
+        ? { "retry-after": String(error.retryAfter) }
         : {};
     return respond(answered, envelope, { ...retry, ...headers });
   };
@@ -160,27 +159,24 @@ export const answering = (
     route: Pick<Route, "methods">,
     operation: CatalogOperation,
     args: JsonObject,
-    envelope: Envelope,
+    envelope: AnswerEnvelope,
     url: URL,
   ): HttpServerResponse.HttpServerResponse => {
     const { method } = exchange.request;
-    const id = operation.document["operation"] as string;
+    const id = operation.document.operation;
     const headers: Record<string, string> = route.methods.includes("QUERY")
       ? { "accept-query": "application/json" }
       : {};
-    if (envelope["ok"] !== true) {
-      const error = envelope["error"] as JsonObject;
+    if (!envelope.ok) {
+      const { error } = envelope;
       const status = failureStatus(catalog, error);
       // no 401 carries Accept-Query, whatever its reason (ATIP-0037 2.2)
       if (status === 401) delete headers["accept-query"];
-      if (
-        (status === 429 || status === 503 || status === 504) &&
-        typeof error["retryAfter"] === "number"
-      )
-        headers["retry-after"] = String(error["retryAfter"]);
+      if ((status === 429 || status === 503 || status === 504) && error.retryAfter !== undefined)
+        headers["retry-after"] = String(error.retryAfter);
       return respond(status, envelope, headers);
     }
-    const meta = envelope["meta"] as JsonObject;
+    const { meta } = envelope;
     const verb = splitId(id).verb;
     const page = isJsonObject(meta["page"]) ? meta["page"] : undefined;
     if (
@@ -199,32 +195,23 @@ export const answering = (
       headers["link"] = `<${url.pathname}?${pairs.join("&")}>; rel="next"`;
     }
     if (DISCOVERY_OPERATIONS.includes(id))
-      return cached(
-        compact(stamped(envelope)),
-        envelope["data"] as Json,
-        "application/json",
-        headers,
-      );
+      return cached(compact(stamped(envelope)), envelope.data, "application/json", headers);
     let status = 200;
-    if (operation.document["async"] !== undefined && isJsonObject(meta["work"])) {
+    if (operation.document.async !== undefined && isJsonObject(meta["work"])) {
       status = 202;
-      const next = (meta["next"] as ReadonlyArray<JsonObject> | undefined)?.[0];
+      const next = meta.next?.[0];
       if (next !== undefined) {
-        const {
-          wait: _wait,
-          timeout: _timeout,
-          ...rest
-        } = (next["arguments"] as JsonObject | undefined) ?? {};
+        const { wait: _wait, timeout: _timeout, ...rest } = next.arguments ?? {};
         const monitor = renderHttpStep(
           catalog,
-          { operation: next["operation"] as string, arguments: rest },
+          { operation: next.operation, arguments: rest },
           base,
         );
         if (monitor.method === "GET") headers["location"] = monitor.path;
       }
     } else if (verb === "create" && args["dryRun"] !== true) {
       status = 201;
-      const data = envelope["data"];
+      const { data } = envelope;
       if (isJsonObject(data) && typeof data["id"] === "string")
         headers["location"] =
           `${base}${renderPath(catalog, operation, args)}/${encodeSegment(data["id"])}`;
@@ -236,7 +223,7 @@ export const answering = (
   const sent = (line: JsonObject): string => {
     const shown =
       line["type"] === "end" && isJsonObject(line["result"])
-        ? { ...line, result: stamped(line["result"]) }
+        ? { ...line, result: stamped(built(line["result"])) }
         : line;
     const failure = isJsonObject(shown["result"]) ? shown["result"]["error"] : undefined;
     if (isJsonObject(failure) && typeof failure["code"] === "string")
@@ -292,28 +279,25 @@ export const answering = (
       const rest = path.startsWith(`${surfacePath}/`)
         ? path.slice(surfacePath.length + 1).split("/")
         : [];
-      const only = clean && rest.length === 1 ? percentDecoded(rest[0] as string) : undefined;
+      const only = clean && rest.length === 1 ? percentDecoded(rest[0] ?? "") : undefined;
       const envelope = unresolved(core, catalog, only ?? "~");
-      const error = envelope["error"] as JsonObject;
       return respond(
         404,
         only === undefined
           ? {
               ...envelope,
-              error: { ...error, message: "no operation or collection matches this path" },
+              error: { ...envelope.error, message: "no operation or collection matches this path" },
             }
           : envelope,
       );
     }
-    const document = catalog.collections.get(collection) as JsonObject;
+    const entries = catalog.collections.get(collection)?.operations ?? [];
     return fail(
       failureOf("OPERATION_NOT_FOUND", {
         message: clean
           ? `${collection} has no route at this path`
           : `no route in ${collection} matches this path`,
-        expected: (document["operations"] as ReadonlyArray<JsonObject>).map(
-          (entry) => entry["operation"] as string,
-        ),
+        expected: entries.map((entry) => entry.operation),
         hint: {
           text: "the schema operation describes the collection",
           operation: "schema",

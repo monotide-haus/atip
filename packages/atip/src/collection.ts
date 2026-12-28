@@ -3,6 +3,7 @@
  * `defineCollection`; `defineTool` takes the collections in the order its catalog lists them, each parent before its
  * children, and `builtin.skills` where the package's guide collection stands (last when the tool does not place it).
  */
+import type { CollectionSummary } from "./catalog/documents.ts";
 import { domainProblem } from "./domain.ts";
 import { parseFieldPath } from "./fields.ts";
 import type { JsonObject } from "./json.ts";
@@ -87,10 +88,12 @@ export const allowedOperators = (
 ): ReadonlyArray<string> => {
   if (field.repeatable === true) return ["$exists", "$contains"];
   const equality = ["$eq", "$ne", "$in", "$nin", "$exists"];
-  const type = field.valueType ?? "string";
-  if (type === "enum") return equality;
-  if (type === "boolean") return ["$eq", "$ne", "$exists"];
-  if (type === "integer" || type === "number") return [...equality, "$lt", "$lte", "$gt", "$gte"];
+  const valueType = field.valueType ?? "string";
+  if (valueType === "enum") return equality;
+  if (valueType === "boolean") return ["$eq", "$ne", "$exists"];
+  if (valueType === "integer" || valueType === "number")
+    return [...equality, "$lt", "$lte", "$gt", "$gte"];
+  valueType satisfies "string";
   const format = field.domain?.["format"];
   return [
     ...equality,
@@ -177,7 +180,7 @@ export const defineCollection = (spec: CollectionSpec): Collection => {
 };
 
 /** The collection document a collection summary of the tree holds (ATIP-0022 3.1, 4.1), members at their default omitted. */
-export const collectionSummary = (spec: CollectionSpec): JsonObject => ({
+export const collectionSummary = (spec: CollectionSpec): CollectionSummary => ({
   collection: spec.collection,
   summary: spec.summary,
   ...(spec.parent === undefined ? {} : { parent: spec.parent }),

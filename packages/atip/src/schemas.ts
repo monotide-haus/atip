@@ -5,24 +5,27 @@
  * the domain profile of ATIP-0020, and decodes an input document for the handler.
  */
 import { propertySchema } from "./input.ts";
-import { domainProblem, memberNamed, orderedDomain, profilePattern } from "./domain.ts";
-import { effectAdapter } from "./effect.ts";
+import {
+  domainProblem,
+  memberNamed,
+  orderedDomain,
+  profilePattern,
+  SAFE_INTEGER,
+} from "./domain.ts";
+import { adapterOf, inputOf } from "./adapters.ts";
 import { reachable, walkRefs } from "./fields.ts";
 import {
   isJson,
   isJsonObject,
+  isRecord,
   type Json,
   type JsonObject,
+  objectIn,
   pointerTokens,
   sameJson,
+  stringsIn,
 } from "./json.ts";
-import {
-  type ArgumentDocument,
-  type CliFacts,
-  RESERVED,
-  SAFE_INTEGER,
-  type ValueType,
-} from "./operation.ts";
+import { type ArgumentDocument, type CliFacts, RESERVED, type ValueType } from "./operation.ts";
 import {
   type DecodeIssue,
   type InputSchema,
@@ -31,37 +34,9 @@ import {
   META_KEYS,
   type OutputSchema,
   type SchemaAdapter,
-  TAG_KEY,
-  type Tag,
+  tagIn,
 } from "./schema-adapter.ts";
 import { checkValue } from "./schema-check.ts";
-import { zodAdapter } from "./zod.ts";
-
-const ADAPTERS: ReadonlyArray<SchemaAdapter> = [zodAdapter, effectAdapter];
-
-/** The adapter of a schema's library, or `undefined` when no library owns it (a JSON Schema as it stands). */
-const adapterOf = (schema: unknown): SchemaAdapter | undefined =>
-  ADAPTERS.find((adapter) => adapter.owns(schema));
-
-const ARGUMENT_NAME = /^[a-z][a-z0-9]*([A-Z][a-z0-9]*)*$/;
-
-/** An input schema's library and members; throws for a schema that is no zod object or Effect struct. */
-const inputOf = (
-  input: InputSchema,
-): {
-  readonly adapter: SchemaAdapter;
-  readonly fields: ReadonlyArray<readonly [string, unknown]>;
-} => {
-  const adapter = adapterOf(input);
-  const fields = adapter?.fields(input);
-  if (adapter === undefined || fields === undefined)
-    throw new Error("an operation's input is a zod object or an Effect Schema struct");
-  return { adapter, fields };
-};
-
-/** The argument names of an input schema, in order. */
-export const inputNames = (input: InputSchema): ReadonlyArray<string> =>
-  inputOf(input).fields.map(([name]) => name);
 
 /** An input document decoded for the handler: its value with the defaults, or the problems. */
 export const decodeInput = (
@@ -69,6 +44,8 @@ export const decodeInput = (
   document: unknown,
 ): { readonly value: unknown } | { readonly issues: ReadonlyArray<DecodeIssue> } =>
   inputOf(input).adapter.decode(input, document);
+
+const ARGUMENT_NAME = /^[a-z][a-z0-9]*([A-Z][a-z0-9]*)*$/;
 
 // ---------------------------------------------------------------------------------------------------- publishing
 
@@ -153,12 +130,14 @@ export const outputJson = (
   const adapter = adapterOf(schema);
   let form: JsonSchemaForm;
   if (adapter === undefined) {
-    const { $defs, ...root } = schema as JsonObject;
-    form = { root, defs: isJsonObject($defs) ? ($defs as Record<string, JsonObject>) : {} };
+    const { $defs, ...root } = objectIn(schema);
+    // unchecked-cast: the members of a hand-written `$defs` are taken as written, so a boolean schema among them is published as it stands
+    const defs = (isJsonObject($defs) ? $defs : {}) as Record<string, JsonObject>;
+    form = { root, defs };
     assertResolves(form, declared, where);
   } else form = adapter.jsonSchema(schema, "output");
   const rewrite = (node: JsonObject): JsonObject => {
-    const copy = structuredClone(node) as Record<string, Json>;
+    const copy: Record<string, Json> = structuredClone(node);
     walkRefs(copy, (at) => {
       const ref = at["$ref"];
       if (typeof ref === "string" && ref.startsWith("#/$defs/"))
@@ -205,26 +184,20 @@ const notDomain = (key: string): boolean => NOT_DOMAIN.has(key) || key.startsWit
 /** `cli` with its default members left out (ATIP-0033 5.2 rule 4). */
 const cliWithoutDefaults = (name: string, cli: CliFacts): CliFacts => {
   const upper = name.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase();
-  return Object.fromEntries(
-    Object.entries(cli).filter(
-      ([key, value]) =>
-        value !== undefined &&
-        !(["variadic", "commaList", "count"].includes(key) && value === false) &&
-        !(key === "valueName" && value === upper),
-    ),
-  ) as CliFacts;
-};
-
-const tagOf = (node: JsonObject | undefined): Tag | undefined => {
-  const tag = node?.[TAG_KEY];
-  // the adapters' `tagged` writes this member, from a `Tag`
-  return isJsonObject(tag) ? (tag as Tag) : undefined;
+  const kept = Object.entries(cli).filter(
+    ([key, value]) =>
+      value !== undefined &&
+      !(["variadic", "commaList", "count"].includes(key) && value === false) &&
+      !(key === "valueName" && value === upper),
+  );
+  // unchecked-cast: the members kept are members of `cli`, which `Object.fromEntries` does not say
+  return Object.fromEntries(kept) as CliFacts;
 };
 
 /** The member `name` of a decoded document: `undefined` when it has none or the document did not decode. */
 const memberOf = (adapter: SchemaAdapter, object: unknown, name: string, document: object) => {
   const decoded = adapter.decode(object, document);
-  return "value" in decoded ? (decoded.value as Record<string, unknown>)[name] : undefined;
+  return "value" in decoded && isRecord(decoded.value) ? decoded.value[name] : undefined;
 };
 
 /** How one argument of an input schema decodes on its own: what a key's fingerprint fills in (ATIP-0043 1 step 1). */
@@ -357,7 +330,7 @@ const deriveArgument = (
   if (["json", "input", "help", "version"].includes(name))
     throw new Error(`${where}: the name is reserved for a CLI flag (ATIP-0019 4.3)`);
   const object = adapter.objectOf(name, field);
-  const tag = tagOf(meta as JsonObject);
+  const tag = tagIn(meta);
   // required and the default: what decoding a document without the argument gives, twice, so a default computed at
   // each decoding shows itself
   const empty = adapter.decode(object, {});
@@ -365,7 +338,7 @@ const deriveArgument = (
   let hasDefault = false;
   let defaultValue: unknown;
   if ("value" in empty) {
-    defaultValue = (empty.value as Record<string, unknown>)[name];
+    defaultValue = isRecord(empty.value) ? empty.value[name] : undefined;
     if (defaultValue === undefined) optional = true;
     else hasDefault = true;
   }
@@ -415,7 +388,7 @@ const deriveArgument = (
       repeatable = true;
       element = element["items"];
     }
-    const elementTag = tagOf(element) ?? tag;
+    const elementTag = tagIn(element) ?? tag;
     const json: Record<string, Json> = Object.fromEntries(
       Object.entries(element).filter(([key]) => !notDomain(key)),
     );
@@ -423,7 +396,7 @@ const deriveArgument = (
     delete json["type"];
     if (Array.isArray(json["enum"]) && type === "string") {
       valueType = "enum";
-      possibleValues = json["enum"] as ReadonlyArray<string>;
+      possibleValues = stringsIn(json["enum"]);
       delete json["enum"];
     } else if (type === "boolean" || type === "number" || type === "string")
       valueType = elementTag?.kind === "path" ? "path" : type;
@@ -454,6 +427,7 @@ const deriveArgument = (
         `${where}: its default ${isJson(defaultValue) ? JSON.stringify(defaultValue) : String(defaultValue)} ${why}; a default is a value a caller could send, so declare it on the wire type (before any transformation), or make the argument optional and say what the handler uses in defaultNote`,
       );
   }
+  // unchecked-cast: the author wrote `cli` under the type that the helpers declare for it, which metadata does not keep
   const cli = isJsonObject(meta["cli"]) ? (meta["cli"] as CliFacts) : undefined;
   const help = meta["description"];
   if (typeof help !== "string" || help === "")
@@ -477,7 +451,8 @@ const deriveArgument = (
     ...(possibleValues === undefined ? {} : { possibleValues }),
     ...(optional || hasDefault ? {} : { required: true as const }),
     ...(repeatable ? { repeatable: true as const } : {}),
-    ...(hasDefault ? { default: defaultValue as Json } : {}),
+    // a default that is no JSON value was refused above
+    ...(hasDefault && isJson(defaultValue) ? { default: defaultValue } : {}),
     ...(typeof defaultNote === "string" ? { defaultNote } : {}),
     ...(Object.keys(domain).length > 0 ? { domain: orderedDomain(valueType, domain) } : {}),
     help,
@@ -512,7 +487,7 @@ export const argumentEntries = (
     // metadata: what the JSON Schema carries, then what the library keeps beside it
     const meta: Record<string, unknown> = { ...adapter.metadata(field) };
     for (const key of META_KEYS) if (property[key] !== undefined) meta[key] = property[key];
-    const tag = tagOf(meta as JsonObject);
+    const tag = tagIn(meta);
     if (tag?.kind === "reserved" || tag?.kind === "shared") {
       if (tag.name !== name)
         throw new Error(`${where}: the ${tag.kind} argument ${tag.name} keeps its name`);

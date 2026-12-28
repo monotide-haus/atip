@@ -8,7 +8,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { Effect } from "effect";
 import { z } from "zod";
 import { contractComponents, markUnions, publishedRef } from "../src/bundle.ts";
-import { CONTRACT_SCHEMAS } from "../src/contract-schemas.ts";
+import { CONTRACT_SCHEMAS } from "../src/contract-schemas.gen.ts";
 import {
   bundleContract,
   defineCollection,

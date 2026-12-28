@@ -18,6 +18,14 @@
     "noImplicitOverride": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "diagnosticSeverity": { "outdatedApi": "error", "unstableApiUsage": "off" }
+      }
+    ],
     "types": ["bun"]
   },
   "include": ["src", "test"]

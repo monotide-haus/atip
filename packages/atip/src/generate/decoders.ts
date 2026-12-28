@@ -15,7 +15,7 @@
  */
 import { Order } from "effect";
 import { COMPONENTS, type Selector } from "../bundle.ts";
-import type { Json, JsonObject } from "../json.ts";
+import { isString, type Json, type JsonObject } from "../json.ts";
 import { list, map, propertyKey, type Target, typeName, Unprintable, walk } from "./print.ts";
 
 /** What the answer of one operation holds: the data of a success or a stream's end, and of a stream its events. */
@@ -171,7 +171,7 @@ export const decoderModule = (
   // the component each constant is of, and the constants named but not printed yet
   const constants = new Map<string, string>();
   const bodies = new Map<string, string>();
-  const pending: Array<string> = [];
+  const pending: Array<readonly [constant: string, name: string]> = [];
 
   const componentOf = (reference: string): string => {
     const name = reference.startsWith(COMPONENTS) ? reference.slice(COMPONENTS.length) : "";
@@ -182,11 +182,12 @@ export const decoderModule = (
 
   const objectSchema = (schema: JsonObject): string => {
     const properties = map(schema, "properties");
-    const required = new Set(list(schema, "required") as ReadonlyArray<string> | undefined);
+    const required = new Set(list(schema, "required")?.filter(isString));
     const declared = Object.keys(properties).sort(Order.String);
     const fields: Array<string> = [];
     for (const name of [...new Set([...declared, ...required])].sort(Order.String)) {
-      const value = Object.hasOwn(properties, name) ? walk(properties[name] as Json, target) : ANY;
+      const property = Object.hasOwn(properties, name) ? properties[name] : undefined;
+      const value = property === undefined ? ANY : walk(property, target);
       // in an object literal `__proto__` names the prototype unless it is computed
       const key = name === "__proto__" ? '["__proto__"]' : propertyKey(name);
       if (required.has(name)) fields.push(`${key}: ${value}`);
@@ -198,15 +199,19 @@ export const decoderModule = (
     const patterns: Array<string> = [];
     const names = JSON.stringify(declared);
     const matching = map(schema, "patternProperties");
-    for (const pattern of Object.keys(matching).sort(Order.String)) {
+    const ordered = Object.entries(matching).sort(
+      Order.mapInput(Order.String, ([pattern]: [string, Json]) => pattern),
+    );
+    for (const [pattern, member] of ordered) {
       try {
         new RegExp(pattern, "u");
       } catch {
+        // failure-policy: why `RegExp` refuses a pattern adds nothing to naming the pattern
         throw new Unprintable(`the pattern ${JSON.stringify(pattern)}`);
       }
       const expression = `new RegExp(${JSON.stringify(pattern)}, "u")`;
       patterns.push(expression);
-      const value = walk(matching[pattern] as Json, target);
+      const value = walk(member, target);
       if (value !== ANY)
         records.push(
           `Schema.Record(Schema.String.check(Schema.makeFilter(\0matched\0(${names}, ${expression}))), ${value})`,
@@ -254,11 +259,11 @@ export const decoderModule = (
   const selection = (arms: ReadonlyArray<Json>, { member, values, optional }: Selector): string => {
     const checks = arms
       .map((arm, index) => ({
-        values: [...(values[index] as ReadonlyArray<string>)].sort(Order.String),
+        values: [...(values[index] ?? [])].sort(Order.String),
         check: `SchemaParser.decodeUnknownResult(${walk(arm, target)})`,
         absent: index === optional,
       }))
-      .sort(Order.mapInput(Order.String, (arm) => arm.values[0] as string));
+      .sort(Order.mapInput(Order.String, (arm) => arm.values[0] ?? ""));
     const without = checks.findIndex((arm) => arm.absent);
     const table = checks.map((arm) => `[${JSON.stringify(arm.values)}, ${arm.check}]`).join(", ");
     const rest = without < 0 ? "" : `, ${without}`;
@@ -278,7 +283,7 @@ export const decoderModule = (
         if (!/^[A-Z]/.test(constant))
           throw new Unprintable(`the schema ${name}, which gives no name`);
         constants.set(constant, name);
-        pending.push(constant);
+        pending.push([constant, name]);
       } else if (other !== name)
         throw new Unprintable(`the schemas ${other} and ${name}, which are both ${constant}`);
       return `\0${constant}\0`;
@@ -297,7 +302,13 @@ export const decoderModule = (
               if (value === null) return "Schema.Null";
               if (Array.isArray(value)) return ANY_ARRAY;
               if (typeof value === "object") return "\0AnyObject\0";
-              return target.scalar(typeof value as "string" | "number" | "boolean");
+              return target.scalar(
+                typeof value === "string"
+                  ? "string"
+                  : typeof value === "number"
+                    ? "number"
+                    : "boolean",
+              );
             }),
           )
         : typed(),
@@ -325,9 +336,9 @@ export const decoderModule = (
       data: print(data, "its data"),
       event: event === undefined ? undefined : print(event, "its events"),
     };
-    for (let constant = pending.pop(); constant !== undefined; constant = pending.pop()) {
-      const name = constants.get(constant) as string;
-      bodies.set(constant, print(components[name] as Json, `the schema ${name}`));
+    for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+      const [constant, name] = next;
+      bodies.set(constant, print(components[name] ?? {}, `the schema ${name}`));
     }
     return row;
   });
@@ -343,7 +354,9 @@ export const decoderModule = (
       else if (writing.has(name)) return `Schema.suspend((): Schema.Codec<unknown> => ${name})`;
       else if (!written.has(name)) {
         writing.add(name);
-        const body = link(bodies.get(name) as string);
+        const printed = bodies.get(name);
+        if (printed === undefined) throw new Error(`${name} was not printed`);
+        const body = link(printed);
         writing.delete(name);
         written.add(name);
         declarations.push(`const ${name}: Schema.Codec<unknown> = ${body};`);

@@ -6,36 +6,30 @@
  * defined.
  */
 import { Order } from "effect";
+import { schemaOperation, SKILLS_COLLECTION, skillsGet, skillsList } from "./catalog/builtins.ts";
+import { catalogOperation, type Context, impliedCodes } from "./catalog/declared.ts";
+import type {
+  CollectionDocument,
+  OperationDocument,
+  SchemasDocument,
+  TreeDocument,
+} from "./catalog/documents.ts";
+import { treeEntry } from "./catalog/search.ts";
 import {
   type AnyDefinedError,
+  type CoreCode,
   coreErrors,
   type DefinedWarning,
   type RegistryEntry,
   SkillNotFound,
   type WarningEntry,
 } from "./codes.ts";
-import {
-  type Collection,
-  type CollectionSpec,
-  collectionSummary,
-  type QueryRegistry,
-  type Relation,
-} from "./collection.ts";
-import type { FieldsDeclaration } from "./fields.ts";
-import { reachable, refName } from "./fields.ts";
-import { type AnyArgument, deriveInput } from "./input.ts";
-import { isJsonObject, type Json, type JsonObject, omitKeys, sameJson } from "./json.ts";
-import {
-  type AnyOperation,
-  type AnyOutput,
-  type ArgumentDocument,
-  type Constraint,
-  RESERVED,
-  reservedDocument,
-  splitId,
-} from "./operation.ts";
-import { type QueryScope, querySchemas, type RelationTarget } from "./query.ts";
-import { type ArgumentEntry, argumentEntries, assertPublishable, outputJson } from "./schemas.ts";
+import { type Collection, type CollectionSpec, collectionSummary } from "./collection.ts";
+import type { AnyArgument } from "./input.ts";
+import { isJsonObject, type JsonObject } from "./json.ts";
+import { type AnyOperation, type ArgumentDocument, namedBy, splitId } from "./operation.ts";
+import type { QueryScope } from "./query.ts";
+import { argumentEntries } from "./schemas.ts";
 
 export type Binding = "cli" | "http" | "mcp";
 export type Level = "L1" | "L2";
@@ -95,8 +89,8 @@ export interface ToolSpec {
 
 /** One operation of a catalog: its document, its `schemas` answer and its full argument set. */
 export interface CatalogOperation {
-  readonly document: JsonObject;
-  readonly schemas: JsonObject;
+  readonly document: OperationDocument;
+  readonly schemas: SchemasDocument;
   /** The full argument set (ATIP-0022 7): own, shared and reserved ones, `fields` when implied. */
   readonly arguments: ReadonlyArray<AnyArgument>;
   /** The defined operation; absent for `schema`, `skills.list` and `skills.get`. */
@@ -117,561 +111,15 @@ export interface Catalog {
   readonly level: Level;
   readonly stdio: boolean;
   readonly surface: string;
-  readonly tree: JsonObject;
+  readonly tree: TreeDocument;
   /** The collection documents (ATIP-0022 4.1), in tree order. */
-  readonly collections: ReadonlyMap<string, JsonObject>;
+  readonly collections: ReadonlyMap<string, CollectionDocument>;
   /** The operations, in tree order. */
   readonly operations: ReadonlyMap<string, CatalogOperation>;
   readonly errors: ReadonlyArray<RegistryEntry>;
   readonly warnings: ReadonlyArray<WarningEntry>;
   readonly guides: ReadonlyArray<GuideSpec>;
 }
-
-// ---------------------------------------------------------------------------------------------------- builtins
-
-const SCHEMA_ARGUMENTS: ReadonlyArray<ArgumentDocument> = [
-  {
-    name: "operation",
-    help: "An operation or a collection; without it, the tree",
-    cli: { position: 0 },
-  },
-  { name: "collection", help: "A collection: its document, query registry and operations" },
-  {
-    name: "schemas",
-    valueType: "boolean",
-    help: "The JSON Schemas of the operation: its input and its outputs",
-  },
-  { name: "errors", valueType: "boolean", help: "The error registry" },
-  { name: "error", help: "One entry of the error registry, by code", cli: { valueName: "CODE" } },
-  { name: "warnings", valueType: "boolean", help: "The warning registry" },
-  {
-    name: "warning",
-    help: "One entry of the warning registry, by code",
-    cli: { valueName: "CODE" },
-  },
-  { name: "search", help: "Operations ranked for a task", cli: { valueName: "TASK" } },
-];
-const SCHEMA_CONSTRAINTS: ReadonlyArray<Constraint> = [
-  {
-    rule: "atMostOne",
-    names: ["operation", "collection", "errors", "error", "warnings", "warning", "search"],
-  },
-  { rule: "requires", if: { name: "schemas" }, require: ["operation"] },
-];
-const CATALOG_DATA = "https://atip.chorok.dev/2/catalog.schema.json#/$defs/data";
-const GUIDE = "https://atip.chorok.dev/2/guide.schema.json";
-
-const schemaOperation = (example: string, collection: string | undefined): CatalogOperation => ({
-  arguments: SCHEMA_ARGUMENTS,
-  document: {
-    kind: "operation",
-    operation: "schema",
-    summary: "Describe the tool: its collections, operations, arguments, schemas and errors",
-    effect: "read",
-    arguments: SCHEMA_ARGUMENTS,
-    constraints: SCHEMA_CONSTRAINTS,
-    outputs: [{ schemaRef: "#/schemas/SchemaAnswer" }],
-    input: { maxBytes: 4096 },
-    examples: [
-      {},
-      { operation: example },
-      ...(collection === undefined ? [] : [{ collection }]),
-      { operation: example, schemas: true },
-      { errors: true },
-    ],
-  },
-  schemas: {
-    kind: "schemas",
-    operation: "schema",
-    schemas: { SchemaAnswer: { $ref: CATALOG_DATA }, Input: deriveInput(SCHEMA_ARGUMENTS) },
-  },
-});
-
-const SKILLS_COLLECTION: CollectionSpec = {
-  collection: "skills",
-  summary: "Guides for agents: get, list",
-};
-const GUIDE_FIELDS: FieldsDeclaration = { records: "/items", keep: ["id"], paths: ["description"] };
-const GUIDE_LIST: JsonObject = {
-  type: "object",
-  required: ["items"],
-  properties: {
-    items: {
-      type: "array",
-      items: {
-        type: "object",
-        required: ["id", "description"],
-        properties: { id: { type: "string" }, description: { type: "string" } },
-        additionalProperties: false,
-      },
-    },
-  },
-  additionalProperties: false,
-};
-
-const skillsList = (): CatalogOperation => {
-  const args: ReadonlyArray<AnyArgument> = [
-    reservedDocument("limit"),
-    reservedDocument("cursor"),
-    reservedDocument("all"),
-    reservedDocument("fields"),
-  ];
-  return {
-    arguments: args,
-    document: {
-      kind: "operation",
-      operation: "skills.list",
-      summary: "List the guides for agents",
-      effect: "read",
-      arguments: ["limit", "cursor", "all"],
-      outputs: [{ schemaRef: "#/schemas/GuideList", fields: GUIDE_FIELDS }],
-      input: { maxBytes: 4096 },
-      examples: [{}, { limit: 1 }],
-    },
-    schemas: {
-      kind: "schemas",
-      operation: "skills.list",
-      schemas: { GuideList: GUIDE_LIST, Input: deriveInput(args) },
-    },
-  };
-};
-
-const skillsGet = (guides: ReadonlyArray<GuideSpec>): CatalogOperation => {
-  const id: AnyArgument = { ...reservedDocument("id"), required: true, cli: { position: 0 } };
-  const full: ArgumentDocument = {
-    name: "full",
-    valueType: "boolean",
-    help: "Include the full material",
-  };
-  const first = guides[0]?.id ?? "guide";
-  const second = guides[1]?.id ?? first;
-  return {
-    arguments: [id, full],
-    document: {
-      kind: "operation",
-      operation: "skills.get",
-      summary: "Show one guide for agents",
-      effect: "read",
-      arguments: ["id", full],
-      errors: ["SKILL_NOT_FOUND"],
-      outputs: [{ schemaRef: "#/schemas/Guide" }],
-      input: { maxBytes: 4096 },
-      examples: [{ id: first }, { id: second, full: true }],
-    },
-    schemas: {
-      kind: "schemas",
-      operation: "skills.get",
-      schemas: { Guide: { $ref: GUIDE }, Input: deriveInput([id, full]) },
-    },
-  };
-};
-
-// ---------------------------------------------------------------------------------------------------- operations
-
-/** The codes an operation document leaves implied (ATIP-0022 5.2), CLI-only ones included. */
-export const impliedCodes = (
-  document: JsonObject,
-  args: ReadonlyArray<AnyArgument>,
-): ReadonlyArray<string> => {
-  const names = new Set(args.map((argument) => argument.name));
-  const input = isJsonObject(document["input"]) ? document["input"] : {};
-  return [
-    "INPUT_INVALID",
-    "INPUT_CONFLICT",
-    "INPUT_TOO_LARGE",
-    "OPERATION_NOT_FOUND",
-    "OPERATION_REQUIRED",
-    "AUTHENTICATION_REQUIRED",
-    "INTERNAL",
-    ...(names.has("commit") || names.has("planDigest") ? ["PLAN_STALE"] : []),
-    ...(names.has("cursor") ? ["CURSOR_INVALID"] : []),
-    ...(names.has("idempotencyKey") ? ["IDEMPOTENCY_KEY_CONFLICT"] : []),
-    ...(input["batch"] === true ? ["BATCH_INCOMPLETE"] : []),
-  ];
-};
-
-const outputDocument = (output: AnyOutput): JsonObject => {
-  const common = {
-    ...(output.schemaVersion === undefined || output.schemaVersion === "1.0"
-      ? {}
-      : { schemaVersion: output.schemaVersion }),
-    ...(output.when === undefined ? {} : { when: output.when }),
-  };
-  if (output.kind === "stream")
-    return {
-      kind: "stream",
-      schemaRef: `#/schemas/${output.name}`,
-      eventRef: `#/schemas/${output.eventName}`,
-      ...common,
-    };
-  if (output.kind === "artifact")
-    return {
-      kind: "artifact",
-      schemaRef: `#/schemas/${output.name}`,
-      mediaType: output.mediaType,
-      ...common,
-    };
-  return {
-    schemaRef: `#/schemas/${output.name}`,
-    ...common,
-    ...(output.fields === undefined ? {} : { fields: output.fields }),
-  };
-};
-
-/** Whether an operation acts on one item of a non-singleton collection (ATIP-0018 1.5). */
-export const isItemOperation = (
-  id: string,
-  on: string | undefined,
-  collection: CollectionSpec | undefined,
-): boolean => {
-  if (collection === undefined || collection.singleton === true) return false;
-  const verb = splitId(id).verb;
-  return verb === "get" || verb === "update" || verb === "delete" || on === "item";
-};
-
-/** The `fields` a collection's items declare: its list output's, else its get output's (ATIP-0032 2 rule 2). */
-const itemFields = (
-  operations: ReadonlyArray<AnyOperation>,
-  collection: string,
-): FieldsDeclaration | undefined => {
-  for (const verb of ["list", "get"]) {
-    const operation = operations.find(
-      (candidate) => candidate.spec.operation === `${collection}.${verb}`,
-    );
-    for (const output of (operation?.spec.outputs ?? []) as ReadonlyArray<AnyOutput>)
-      if (output.kind === "report" && output.fields !== undefined) return output.fields;
-  }
-  return collection === "skills" ? GUIDE_FIELDS : undefined;
-};
-
-interface Context {
-  readonly shared: ReadonlyMap<string, ArgumentDocument>;
-  readonly collections: ReadonlyMap<string, CollectionSpec>;
-  readonly operations: ReadonlyArray<AnyOperation>;
-}
-
-/** The registry scope of a collection's operations (ATIP-0031 and ATIP-0032), when the collection declares `query`. */
-const scopeOf = (
-  context: Context,
-  collection: CollectionSpec | undefined,
-): QueryScope | undefined => {
-  const query = collection?.query;
-  if (collection === undefined || query === undefined) return undefined;
-  return {
-    collection: collection.collection,
-    query,
-    target: (relation: Relation): RelationTarget => {
-      const target = context.collections.get(relation.collection);
-      const fields = itemFields(context.operations, relation.collection);
-      return {
-        ...(target?.query === undefined ? {} : { query: target.query }),
-        ...(fields === undefined
-          ? {}
-          : { fields: { keep: fields.keep ?? [], paths: fields.paths } }),
-      };
-    },
-  };
-};
-
-// ---------------------------------------------------------------------------------------------------- the created item
-
-/**
- * Whether a schema states a fact of every value it admits: itself, through the named schema its `$ref` points to,
- * through a member of its `allOf`, or through every branch of its `oneOf` or `anyOf`. A reference to no named schema,
- * or back to one already being read, states nothing.
- */
-const states = (
-  schemas: JsonObject,
-  node: Json | undefined,
-  fact: (node: JsonObject) => boolean,
-  reading: ReadonlySet<string> = new Set(),
-): boolean => {
-  if (!isJsonObject(node)) return false;
-  if (fact(node)) return true;
-  const ref = node["$ref"];
-  if (typeof ref === "string" && ref.startsWith("#/schemas/") && !reading.has(ref)) {
-    const name = refName(ref);
-    if (
-      Object.hasOwn(schemas, name) &&
-      states(schemas, schemas[name], fact, new Set(reading).add(ref))
-    )
-      return true;
-  }
-  const through = (member: Json) => states(schemas, member, fact, reading);
-  const { allOf, oneOf, anyOf } = node;
-  return (
-    (Array.isArray(allOf) && allOf.some(through)) ||
-    [oneOf, anyOf].some(
-      (branches) => Array.isArray(branches) && branches.length > 0 && branches.every(through),
-    )
-  );
-};
-
-/** Whether a schema's `type` is exactly this one, written as a string or as an array of one. */
-const isType = (node: JsonObject, type: string): boolean =>
-  node["type"] === type ||
-  (Array.isArray(node["type"]) && node["type"].length === 1 && node["type"][0] === type);
-
-const isString = (node: JsonObject): boolean =>
-  isType(node, "string") ||
-  typeof node["const"] === "string" ||
-  (Array.isArray(node["enum"]) && node["enum"].every((value) => typeof value === "string"));
-
-/** Whether an object schema gives its member `id` a string: by `properties.id`, or as a record by `additionalProperties`. */
-const statesStringId = (schemas: JsonObject, node: JsonObject): boolean => {
-  const properties = node["properties"];
-  if (isJsonObject(properties) && Object.hasOwn(properties, "id"))
-    return states(schemas, properties["id"], isString);
-  // a key that `patternProperties` takes is not held to `additionalProperties`
-  return (
-    node["patternProperties"] === undefined &&
-    states(schemas, node["additionalProperties"], isString)
-  );
-};
-
-/** Whether the schema named `name` admits only objects with a required string `id`. */
-const carriesId = (schemas: JsonObject, name: string): boolean =>
-  [
-    (node: JsonObject) => isType(node, "object"),
-    (node: JsonObject) => Array.isArray(node["required"]) && node["required"].includes("id"),
-    (node: JsonObject) => statesStringId(schemas, node),
-  ].every((fact) => states(schemas, schemas[name], fact));
-
-/**
- * A `create` answers the created item, whose `id` the `201` puts in `Location` (ATIP-0018 1.5, ATIP-0014 Table T3),
- * read after field selection has cut the answer (ATIP-0030 1.1). With `dryRun` an output may be the report of what
- * would change (ATIP-0042 1), so one output with the item's `id` is enough; without it every output answers a creation.
- */
-const assertCreatedId = (
-  id: string,
-  outputs: ReadonlyArray<AnyOutput>,
-  schemas: JsonObject,
-  dryRun: boolean,
-): void => {
-  const lacking = outputs.filter((output) => !carriesId(schemas, output.name));
-  const [first] = lacking;
-  if (first !== undefined && (!dryRun || lacking.length === outputs.length)) {
-    const subject =
-      dryRun && outputs.length > 1
-        ? `no output of ${outputs.map((output) => output.name).join(", ")} is`
-        : `output ${first.name} is not`;
-    throw new Error(
-      `${id}: ${subject} an object with a required string id: a create answers the created item with its id (ATIP-0018 1.5, ATIP-0014 Table T3)`,
-    );
-  }
-  for (const output of outputs)
-    if (
-      output.kind === "report" &&
-      output.fields?.records === "" &&
-      !output.fields.keep?.includes("id")
-    )
-      throw new Error(
-        `${id}: output ${output.name} declares fields without id in keep, so a field selection can drop the id a create answers (ATIP-0014 Table T3, ATIP-0030 1.1)`,
-      );
-};
-
-/** One defined operation in the CLI catalog. */
-const catalogOperation = (definition: AnyOperation, context: Context): CatalogOperation => {
-  const spec = definition.spec;
-  const id = spec.operation as string;
-  const { collection: name, verb } = splitId(id);
-  const collection = name === undefined ? undefined : context.collections.get(name);
-  if (name !== undefined && collection === undefined)
-    throw new Error(`${id}: its collection ${name} is not declared in defineTool({ collections })`);
-  const item = isItemOperation(id, spec.on, collection);
-  const query: QueryRegistry | undefined = collection?.query;
-  const { entries } = argumentEntries(spec.input, id);
-  const resolve = (entry: ArgumentEntry): AnyArgument => {
-    if (typeof entry !== "string") return entry;
-    const shared = context.shared.get(entry);
-    if (shared !== undefined) return shared;
-    const document: Record<string, Json> = {
-      ...reservedDocument(entry),
-    };
-    if ((entry === "id" && item) || entry === "parent") document["required"] = true;
-    const cli =
-      entry === "id" && item ? { position: 0 } : entry === "sort" ? { commaList: true } : undefined;
-    // `reservedDocument`'s members and `required`: an argument object without `help`
-    return { ...(document as AnyArgument), ...(cli === undefined ? {} : { cli }) };
-  };
-  const args = entries.map(resolve);
-  const names = args.map((argument) => argument.name);
-  const own = (argument: string) =>
-    entries.some((entry) => typeof entry !== "string" && entry.name === argument);
-  if (item && (!names.includes("id") || own("id")))
-    throw new Error(
-      `${id}: an operation on one item takes the reserved argument id, as reserved.id (ATIP-0018 1.5)`,
-    );
-  // a shared argument named id comes back from `resolve` as it was declared: the reserved shape of id on an item is required
-  if (item && args.some((argument) => argument.name === "id" && argument.required !== true))
-    throw new Error(
-      `${id}: the argument id of an operation on one item is required (ATIP-0018 1.5 and 2, ATIP-0019 4.1)`,
-    );
-  if (collection?.singleton === true && names.includes("id"))
-    throw new Error(`${id}: an operation of a singleton takes no id (ATIP-0018 1.2)`);
-  if (collection?.parent !== undefined && (!names.includes("parent") || own("parent")))
-    throw new Error(
-      `${id}: every operation of a collection with a parent takes the reserved argument parent (ATIP-0018 1.2)`,
-    );
-  if (collection?.parent === undefined && names.includes("parent"))
-    throw new Error(`${id}: parent is taken only in a collection with a parent (ATIP-0018 1.2)`);
-  for (const reserved of ["where", "sort", "include"])
-    if (names.includes(reserved) && (query === undefined || spec.effect !== "read"))
-      throw new Error(
-        `${id}: ${reserved} is taken by a read operation of a collection that declares query (ATIP-0031 1.1)`,
-      );
-  if (names.includes("include") && (query?.relations ?? []).length === 0)
-    throw new Error(
-      `${id}: include is taken only where the collection declares query.relations (ATIP-0031 1.1)`,
-    );
-  for (const argument of args) {
-    const fixed = RESERVED[argument.name];
-    if (fixed !== undefined && (argument.valueType ?? "string") !== fixed.valueType)
-      throw new Error(
-        `${id}: the reserved argument ${argument.name} keeps its value type ${fixed.valueType} (ATIP-0019 4.1)`,
-      );
-  }
-  const outputs = spec.outputs as ReadonlyArray<AnyOutput>;
-  if (outputs.some((output) => output.kind === "report" && output.fields !== undefined)) {
-    if (names.includes("fields"))
-      throw new Error(
-        `${id}: fields is implied by an output's fields and not declared (ATIP-0019 5.1)`,
-      );
-    args.push(reservedDocument("fields"));
-  }
-  const schemas: Record<string, Json> = {};
-  for (const [schemaName, schema] of Object.entries(spec.schemas ?? {})) {
-    assertPublishable(schema, `${id}: schema ${schemaName}`);
-    schemas[schemaName] = schema;
-  }
-  // the names the `$defs` of a written schema take: each has one schema, or a `$ref` to it reads another (ATIP-0022 6.1)
-  const lifted = new Set<string>();
-  const nameTaken = (name: string) =>
-    new Error(
-      `${id}: the $ref #/$defs/${name} cannot be published: the operation's schemas hold another ${name} (ATIP-0022 6.1); name the schema in spec.schemas, under a name of its own, and refer to it as #/schemas/<Name>`,
-    );
-  const publish = (outputName: string, schema: AnyOutput["schema"]): void => {
-    const where = `${id}: output schema ${outputName}`;
-    const json = outputJson(schema, where, spec.schemas ?? {});
-    if (json.written) for (const name of Object.keys(json.named)) lifted.add(name);
-    for (const [name, published] of [
-      ...Object.entries(json.named),
-      [outputName, json.root] as const,
-    ]) {
-      if (lifted.has(name) && Object.hasOwn(schemas, name) && !sameJson(schemas[name], published))
-        throw nameTaken(name);
-      schemas[name] = published;
-    }
-  };
-  for (const output of outputs) {
-    publish(output.name, output.schema);
-    if (output.kind === "stream") publish(output.eventName, output.event);
-  }
-  if (spec.batch !== undefined) publish(spec.batch.name, spec.batch.schema);
-  const documents = [
-    ...outputs.map(outputDocument),
-    ...(spec.batch === undefined
-      ? []
-      : [
-          {
-            schemaRef: `#/schemas/${spec.batch.name}`,
-            batch: true,
-            ...(spec.batch.when === undefined ? {} : { when: spec.batch.when }),
-          },
-        ]),
-  ];
-  const roots = documents
-    .flatMap((output) => [output["schemaRef"], output["eventRef"]])
-    .filter((ref) => typeof ref === "string");
-  for (const root of roots.map((ref) => refName(String(ref))))
-    if (!Object.hasOwn(schemas, root)) throw new Error(`${id}: no schema ${root}`);
-  if (collection !== undefined && verb === "create" && spec.async === undefined)
-    assertCreatedId(id, outputs, schemas, names.includes("dryRun"));
-  const keep = reachable(
-    schemas,
-    roots.map((ref) => refName(String(ref))),
-  );
-  const validators = spec.validators ?? [];
-  const input = {
-    ...(spec.batch === undefined ? {} : { batch: true }),
-    maxBytes: spec.maxBytes ?? 65536,
-    ...(spec.batch === undefined ? {} : { maxItems: spec.batch.maxItems }),
-  };
-  const implied = impliedCodes({ input }, args);
-  const errors: Array<string> = [];
-  for (const code of [
-    ...(spec.errors ?? []).map((error: AnyDefinedError) => error.code),
-    ...validators.map((validator) => validator.error.code),
-    ...(spec.reconciliation === undefined ? [] : [spec.reconciliation.error.code]),
-    ...(spec.constraints ?? []).flatMap((constraint) =>
-      constraint.code === undefined ? [] : [constraint.code],
-    ),
-  ])
-    if (!implied.includes(code) && !errors.includes(code)) errors.push(code);
-  const document: JsonObject = {
-    kind: "operation",
-    operation: id,
-    summary: spec.summary,
-    effect: spec.effect,
-    ...(spec.on === undefined ? {} : { on: spec.on }),
-    ...(spec.idempotency === undefined ? {} : { idempotency: spec.idempotency }),
-    ...(spec.effectNote === undefined ? {} : { effectNote: spec.effectNote }),
-    ...(spec.async === undefined ? {} : { async: { monitor: spec.async.monitor } }),
-    ...(spec.planMemory === undefined ? {} : { planMemory: { ...spec.planMemory } }),
-    ...(entries.length > 0 ? { arguments: entries } : {}),
-    ...(spec.constraints === undefined || spec.constraints.length === 0
-      ? {}
-      : { constraints: spec.constraints }),
-    ...(validators.length === 0
-      ? {}
-      : {
-          validators: validators.map((validator) => ({
-            arguments: [...validator.arguments],
-            code: validator.error.code,
-            description: validator.description,
-          })),
-        }),
-    ...(errors.length > 0 ? { errors } : {}),
-    outputs: documents,
-    input,
-    examples: spec.examples,
-    ...(spec.extensions ?? {}),
-  };
-  const scope = scopeOf(context, collection);
-  const layers =
-    scope === undefined
-      ? {}
-      : querySchemas(scope, { where: names.includes("where"), include: names.includes("include") });
-  const taken = [...lifted].find((name) => name === "Input" || Object.hasOwn(layers, name));
-  if (taken !== undefined) throw nameTaken(taken);
-  return {
-    definition,
-    arguments: args,
-    document,
-    ...(scope === undefined ? {} : { scope }),
-    schemas: {
-      kind: "schemas",
-      operation: id,
-      schemas: {
-        ...Object.fromEntries(
-          Object.entries(schemas).filter(([schemaName]) => keep.has(schemaName)),
-        ),
-        ...layers,
-        Input: deriveInput(args, query),
-      },
-      ...(validators.length === 0
-        ? {}
-        : { rejects: validators.map((validator) => validator.rejects) }),
-    },
-  };
-};
-
-const treeEntry = (document: JsonObject): JsonObject => ({
-  operation: document["operation"] as string,
-  summary: document["summary"] as string,
-  effect: document["effect"] as string,
-  ...(document["on"] === undefined ? {} : { on: document["on"] }),
-});
 
 // ---------------------------------------------------------------------------------------------------- the catalog
 
@@ -787,7 +235,7 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
   };
   for (const entry of spec.operations) {
     if (isBuiltin(entry)) placeBuiltin(entry.builtin);
-    else add(entry.spec.operation as string, catalogOperation(entry, context));
+    else add(entry.spec.operation, catalogOperation(entry, context));
   }
   for (const name of ["schema", ...(l2 ? ["skills.list", "skills.get"] : [])])
     if (!operations.has(name)) placeBuiltin(name);
@@ -799,24 +247,24 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
     const children = collectionOrder
       .filter((other) => other.parent === collection)
       .map((other) => other.collection);
-    if (operation.document["on"] === "item" && children.includes(verb))
+    if (operation.document.on === "item" && children.includes(verb))
       throw new Error(
         `${id}: an action on an item has the name of a child collection of ${String(collection)} (ATIP-0018 1.3 R3)`,
       );
     const owner = collection === undefined ? undefined : collectionSpecs.get(collection);
     if (
       owner?.singleton === true &&
-      (["list", "create", "delete"].includes(verb) || operation.document["on"] === "item")
+      (["list", "create", "delete"].includes(verb) || operation.document.on === "item")
     )
       throw new Error(
         `${id}: a singleton offers get, update and actions on the collection (ATIP-0018 1.2)`,
       );
   }
   const entries = [...operations.values()].map((operation) => treeEntry(operation.document));
-  const collectionDocuments = new Map<string, JsonObject>();
+  const collectionDocuments = new Map<string, CollectionDocument>();
   for (const collection of collectionOrder) {
     const own = entries.filter(
-      (entry) => splitId(entry["operation"] as string).collection === collection.collection,
+      (entry) => splitId(entry.operation).collection === collection.collection,
     );
     if (own.length === 0)
       throw new Error(`collection ${collection.collection} has no operation (ATIP-0022 4.1)`);
@@ -825,7 +273,7 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
       const holds = [...operations.entries()].some(
         ([id, operation]) =>
           splitId(id).collection === collection.collection &&
-          Object.hasOwn(operation.schemas["schemas"] as JsonObject, name),
+          Object.hasOwn(operation.schemas.schemas, name),
       );
       if (!holds)
         throw new Error(
@@ -841,7 +289,7 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
   // the registries: the tool's own rows replace the package's wording of a core code
   const registry = new Map<string, RegistryEntry>();
   const core = coreErrors(spec.name);
-  const featureCodes = new Set([
+  const featureCodes = new Set<CoreCode>([
     "INPUT_INVALID",
     "INPUT_CONFLICT",
     "INPUT_TOO_LARGE",
@@ -853,22 +301,24 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
   for (const operation of operations.values())
     for (const code of impliedCodes(operation.document, operation.arguments))
       featureCodes.add(code);
-  for (const code of featureCodes) registry.set(code, core[code as keyof typeof core].entry);
+  for (const code of featureCodes) registry.set(code, core[code].entry);
   if (l2) registry.set(SkillNotFound.code, SkillNotFound.entry);
-  for (const operation of defined)
-    for (const error of [
+  for (const operation of defined) {
+    const raised: ReadonlyArray<AnyDefinedError> = [
       ...(operation.spec.errors ?? []),
       ...(operation.spec.validators ?? []).map(
         (validator: { error: AnyDefinedError }) => validator.error,
       ),
       ...(operation.spec.reconciliation === undefined ? [] : [operation.spec.reconciliation.error]),
-    ] as ReadonlyArray<AnyDefinedError>)
+    ];
+    for (const error of raised)
       if (!registry.has(error.code) || Object.hasOwn(core, error.code))
         registry.set(error.code, error.entry);
+  }
   for (const error of spec.errors ?? []) registry.set(error.code, error.entry);
   const byCode = Order.mapInput(Order.String, (entry: { readonly code: string }) => entry.code);
   const warnings = (spec.warnings ?? []).map((warning) => warning.entry).toSorted(byCode);
-  const tree: JsonObject = {
+  const tree: TreeDocument = {
     kind: "tree",
     binding: "cli",
     level: spec.level,
@@ -895,205 +345,6 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
   };
 };
 
-/** The arguments a constraint speaks of. */
-const namedBy = (constraint: Constraint): ReadonlyArray<string> => {
-  switch (constraint.rule) {
-    case "requires":
-      return [constraint.if.name, ...constraint.require];
-    case "forbids":
-      return [constraint.if.name, ...constraint.forbid];
-    default:
-      return constraint.names;
-  }
-};
-
-/** Whether an operation takes a `path` argument. */
-const takesPath = (operation: CatalogOperation): boolean =>
-  operation.arguments.some((argument) => argument.valueType === "path");
-
-/**
- * `operation` as shown without its argument `name`: not in the document's arguments and examples, nor in `Input`
- * (ATIP-0025 2.1). Validation is the catalog's it was taken from.
- */
-const withoutArgument = (operation: CatalogOperation, name: string): CatalogOperation => {
-  const named = (entry: Json) => (isJsonObject(entry) ? entry["name"] : entry) === name;
-  const { arguments: listed, examples, ...rest } = operation.document;
-  const args = ((listed ?? []) as ReadonlyArray<Json>).filter((entry) => !named(entry));
-  const all = operation.schemas["schemas"] as JsonObject;
-  const input = all["Input"] as JsonObject;
-  const properties = omitKeys(input["properties"] as JsonObject, [name]);
-  return {
-    ...operation,
-    arguments: operation.arguments.filter((argument) => argument.name !== name),
-    document: {
-      ...rest,
-      ...(args.length === 0 ? {} : { arguments: args }),
-      examples: (examples as ReadonlyArray<JsonObject>).map((example) => omitKeys(example, [name])),
-    },
-    schemas: {
-      ...operation.schemas,
-      schemas: { ...all, Input: { ...input, properties } },
-    },
-  };
-};
-
-/**
- * `node`, a schema of `schemas` that describes a report, where it no longer requires the member `planDigest`: in itself,
- * in the branches of its composition and in the named schemas these refer to, which are replaced in `schemas`. The member
- * stays described, since a preview whose commit step keeps the digest answers it.
- */
-const unrequired = (schemas: Record<string, Json>, node: Json, seen: Set<string>): Json => {
-  if (!isJsonObject(node)) return node;
-  const ref = node["$ref"];
-  if (typeof ref === "string" && ref.startsWith("#/schemas/") && !seen.has(refName(ref))) {
-    const name = refName(ref);
-    seen.add(name);
-    schemas[name] = unrequired(schemas, schemas[name] as Json, seen);
-  }
-  const { required } = node;
-  const branches = ["allOf", "anyOf", "oneOf"].flatMap((key) => {
-    const list = node[key];
-    return Array.isArray(list)
-      ? [[key, list.map((branch: Json) => unrequired(schemas, branch, seen))] as const]
-      : [];
-  });
-  return {
-    ...node,
-    ...Object.fromEntries(branches),
-    ...(Array.isArray(required)
-      ? { required: required.filter((name: Json) => name !== "planDigest") }
-      : {}),
-  };
-};
-
-/** An operation with `planMemory` as a connection whose party is known is shown it (ATIP-0041 1.7). */
-const withoutDigest = (operation: CatalogOperation): CatalogOperation => {
-  const shown = withoutArgument(operation, "planDigest");
-  const { constraints, outputs } = shown.document;
-  const kept = ((constraints ?? []) as ReadonlyArray<Json>).filter(
-    // a document's `constraints` are the operation's `Constraint` values, as the catalog wrote them
-    (constraint) => !namedBy(constraint as Constraint).includes("planDigest"),
-  );
-  const schemas = { ...(shown.schemas["schemas"] as Record<string, Json>) };
-  const seen = new Set<string>();
-  for (const output of outputs as ReadonlyArray<JsonObject>)
-    if (output["kind"] === "report")
-      unrequired(schemas, { $ref: output["schemaRef"] as string }, seen);
-  const { constraints: _all, ...document } = shown.document;
-  return {
-    ...shown,
-    document: { ...document, ...(kept.length === 0 ? {} : { constraints: kept }) },
-    schemas: { ...shown.schemas, schemas },
-  };
-};
-
-const undigested = new WeakMap<Catalog, Catalog>();
-
-/** `catalog` as a connection whose party is known is shown it, where the server hides `planDigest` (ATIP-0041 1.7). */
-export const withoutPlanDigest = (catalog: Catalog): Catalog => {
-  let found = undigested.get(catalog);
-  if (found === undefined) {
-    const operations = [...catalog.operations].map(
-      ([id, operation]) =>
-        [
-          id,
-          operation.document["planMemory"] === undefined ? operation : withoutDigest(operation),
-        ] as const,
-    );
-    found = { ...catalog, operations: new Map(operations) };
-    undigested.set(catalog, found);
-  }
-  return found;
-};
-
-/** The operation document a binding other than the CLI serves: no `cli`, no batch, no artifact (ATIP-0025 2.1). */
-const projectOperation = (operation: CatalogOperation): CatalogOperation => {
-  const document = operation.document;
-  const outputs = (document["outputs"] as ReadonlyArray<JsonObject>).filter(
-    (output) => output["batch"] !== true && output["kind"] !== "artifact",
-  );
-  const args = Array.isArray(document["arguments"])
-    ? (document["arguments"] as ReadonlyArray<Json>).map((entry) =>
-        isJsonObject(entry) ? omitKeys(entry, ["cli"]) : entry,
-      )
-    : undefined;
-  const memory = document["planMemory"];
-  const projected: JsonObject = {
-    ...document,
-    ...(memory === undefined ? {} : { planMemory: omitKeys(memory as JsonObject, ["directory"]) }),
-    ...(args === undefined ? {} : { arguments: args }),
-    outputs,
-    input: omitKeys(document["input"] as JsonObject, ["batch", "maxItems"]),
-  };
-  const all = operation.schemas["schemas"] as JsonObject;
-  const inputRefs: Array<string> = [];
-  for (const property of Object.values((all["Input"] as JsonObject)["properties"] as JsonObject))
-    if (isJsonObject(property) && typeof property["$ref"] === "string")
-      inputRefs.push(refName(property["$ref"]));
-  const keep = reachable(all, [
-    ...outputs
-      .flatMap((output) => [output["schemaRef"], output["eventRef"]])
-      .filter((ref) => typeof ref === "string")
-      .map((ref) => refName(String(ref))),
-    ...inputRefs,
-  ]);
-  return {
-    ...operation,
-    arguments: operation.arguments.map(
-      // an argument without its optional `cli` is still an argument
-      (argument) => omitKeys(argument, ["cli"]) as AnyArgument,
-    ),
-    document: projected,
-    schemas: {
-      ...operation.schemas,
-      schemas: Object.fromEntries(
-        Object.entries(all).filter(([name]) => name === "Input" || keep.has(name)),
-      ),
-    },
-  };
-};
-
-/**
- * The catalog `binding` serves (ATIP-0025 2.1): the CLI catalog as it is; on HTTP and MCP without `cli` members, batches
- * and artifacts, and without the operations that take a `path` argument unless an MCP server runs over stdio; a
- * collection none of whose operations remain is left out.
- */
-export const projectCatalog = (cli: Catalog, binding: Binding, stdio = false): Catalog => {
-  if (binding === "cli") return cli;
-  const keepPath = binding === "mcp" && stdio;
-  const fills = binding === "mcp" && cli.mcpFillsKeys;
-  const operations = new Map<string, CatalogOperation>();
-  for (const [id, operation] of cli.operations)
-    if (keepPath || !takesPath(operation)) {
-      const projected = projectOperation(operation);
-      operations.set(id, fills ? withoutArgument(projected, "idempotencyKey") : projected);
-    }
-  const collections = new Map<string, JsonObject>();
-  for (const [name, document] of cli.collections) {
-    const own = (document["operations"] as ReadonlyArray<JsonObject>).filter((entry) =>
-      operations.has(entry["operation"] as string),
-    );
-    if (own.length > 0) collections.set(name, { ...document, operations: own });
-  }
-  const treeArguments = cli.tree["arguments"];
-  const summaries = (
-    (cli.tree["collections"] as ReadonlyArray<JsonObject> | undefined) ?? []
-  ).filter((summary) => collections.has(summary["collection"] as string));
-  const { collections: _collections, ...rest } = cli.tree;
-  const tree: JsonObject = {
-    ...rest,
-    binding,
-    ...(Array.isArray(treeArguments)
-      ? { arguments: treeArguments.map((argument) => omitKeys(argument, ["cli"])) }
-      : {}),
-    ...(summaries.length > 0 ? { collections: summaries } : {}),
-    operations: (cli.tree["operations"] as ReadonlyArray<JsonObject>).filter((entry) =>
-      operations.has(entry["operation"] as string),
-    ),
-  };
-  return { ...cli, binding, stdio, tree, collections, operations };
-};
-
 /** The ids of a catalog's root operations, in tree order. */
 const rootIds = (catalog: Catalog): ReadonlyArray<string> =>
   [...catalog.operations.keys()].filter((id) => splitId(id).collection === undefined);
@@ -1105,55 +356,24 @@ const rootIds = (catalog: Catalog): ReadonlyArray<string> =>
 export const expectedAt = (catalog: Catalog, named?: string): ReadonlyArray<string> => {
   const collection = named === undefined ? undefined : (splitId(named).collection ?? named);
   const document = collection === undefined ? undefined : catalog.collections.get(collection);
-  if (document !== undefined)
-    return (document["operations"] as ReadonlyArray<JsonObject>).map(
-      (entry) => entry["operation"] as string,
-    );
+  if (document !== undefined) return document.operations.map((entry) => entry.operation);
   return [...rootIds(catalog), ...catalog.collections.keys()];
 };
 
-// ---------------------------------------------------------------------------------------------------- searching
+/** The operation `id` of a catalog; throws by its name when the catalog has none. */
+export const operationOf = (catalog: Catalog, id: string): CatalogOperation => {
+  const operation = catalog.operations.get(id);
+  if (operation === undefined)
+    throw new Error(`${id} is no operation of the ${catalog.binding} catalog`);
+  return operation;
+};
 
-/** The words of `text`: runs of letters and digits of any script. A combining mark belongs to its letter. */
-const wordsOf = (text: string): ReadonlyArray<string> =>
-  text
-    .normalize("NFC")
-    .toLowerCase()
-    .split(/[^\p{L}\p{M}\p{N}]+/u);
-
-/** The letters a word needs to be told from a particle: three in ASCII, two in another script (`메일`, `会議`). */
-const lettersNeeded = (word: string) => (/^[a-z0-9]*$/.test(word) ? 3 : 2);
-
-/**
- * `schema` with `search` (ATIP-0026 1.1): the operations whose words best cover the task's. Each word of the task counts
- * once for the summary and once for the id; the answer is the group with the best score, in declared order, so that it
- * stays shorter than the tree. No match is an empty answer.
- */
-export const search = (catalog: Catalog, query: string): ReadonlyArray<JsonObject> => {
-  const words = [...new Set(wordsOf(query).filter((word) => word.length >= lettersNeeded(word)))];
-  const matches = (text: string) => {
-    const vocabulary = wordsOf(text);
-    return words.filter((word) =>
-      vocabulary.some(
-        (term) =>
-          term.startsWith(word) ||
-          // A task's `notes` holds `note`, and `메일에서` holds `메일`.
-          (word.startsWith(term) && term.length > (lettersNeeded(term) === 3 ? 3 : 1)),
-      ),
-    ).length;
-  };
-  const scored = [...catalog.operations.values()].map((operation) => ({
-    operation,
-    score:
-      matches(operation.document["summary"] as string) +
-      matches(operation.document["operation"] as string),
-  }));
-  const best = Math.max(0, ...scored.map((entry) => entry.score));
-  return best === 0
-    ? []
-    : scored
-        .filter((entry) => entry.score === best)
-        .map((entry) => treeEntry(entry.operation.document));
+/** The definition of a tool's own operation; throws for one of the package's builtins, which has none. */
+export const definitionOf = (operation: CatalogOperation): AnyOperation => {
+  const definition = operation.definition;
+  if (definition === undefined)
+    throw new Error(`${operation.document.operation} is the package's own and has no definition`);
+  return definition;
 };
 
 // ---------------------------------------------------------------------------------------------------- MCP tools
@@ -1179,7 +399,7 @@ const MCP_DESCRIPTIONS: Readonly<Record<McpTool, string>> = {
 export const toolsList = (catalog: Catalog): ReadonlyArray<JsonObject> =>
   MCP_TOOLS.flatMap((name) => {
     const operations = [...catalog.operations]
-      .filter(([, operation]) => operation.document["effect"] === name)
+      .filter(([, operation]) => operation.document.effect === name)
       .map(([id]) => id);
     if (operations.length === 0) return [];
     return [

@@ -2,28 +2,27 @@
  * A CLI batch (ATIP-0047 2).
  */
 import { Effect } from "effect";
-import type { Catalog, CatalogOperation } from "../catalog.ts";
+import { type Catalog, type CatalogOperation, definitionOf, operationOf } from "../catalog.ts";
 import { ToolFailure } from "../codes.ts";
 import {
+  type AnswerEnvelope,
   baseMeta,
   type Core,
-  type Envelope,
+  type ErrorObject,
   errorObject,
   failureEnvelope,
   failureOf,
-  outputsOf,
   schemaVersionOf,
   type Validated,
   withContext,
 } from "../core.ts";
 import { refName } from "../fields.ts";
-import { type Json, type JsonObject, sortedJson } from "../json.ts";
+import { asSent, type Json, type JsonObject, sortedJson } from "../json.ts";
 import {
   Answer,
-  type AnyOperation,
   type ContextRequest,
-  type Handler,
   type OperationContext,
+  singleHandlerOf,
 } from "../operation.ts";
 import { validate } from "./check.ts";
 import { executeOnce, keyOf } from "./once.ts";
@@ -46,6 +45,11 @@ const underItem = (failure: ToolFailure, index: number): ToolFailure => {
   });
 };
 
+/** One item's row of a batch report, without its `index`. */
+type ItemResult =
+  | { readonly status: "written" | "unchanged"; readonly data: Json }
+  | { readonly status: "failed"; readonly error: ErrorObject };
+
 /**
  * One item of a batch as its report holds it, without the `index`. An item that reserves a key is the single request
  * with that key (ATIP-0047 2.5): it runs, replays, conflicts or reconciles in `executeOnce`, and the report keeps the
@@ -59,29 +63,23 @@ const runItem = Effect.fnUntraced(function* (
   operation: CatalogOperation,
   validated: Validated,
   context: OperationContext<unknown>,
-): Effect.fn.Return<JsonObject> {
+): Effect.fn.Return<ItemResult> {
   if (keyOf(core, operation, validated) !== undefined) {
     const envelope = yield* executeOnce(core, catalog, operation, validated, context);
-    return envelope["ok"] === true
-      ? {
-          status: envelope["unchanged"] === true ? "unchanged" : "written",
-          data: envelope["data"] as Json,
-        }
-      : { status: "failed", error: envelope["error"] as Json };
+    return envelope.ok
+      ? { status: envelope.unchanged === true ? "unchanged" : "written", data: envelope.data }
+      : { status: "failed", error: envelope.error };
   }
-  const definition = operation.definition as AnyOperation;
+  const handler = singleHandlerOf(definitionOf(operation));
   const outcome = yield* run(core, context, () =>
-    (definition.handler as Handler<unknown, unknown, unknown, unknown>)({
-      call: context,
-      input: validated.values,
-    }),
+    handler({ call: context, input: validated.values }),
   );
   if (outcome.kind === "failure")
     return { status: "failed", error: errorObject(core, outcome.failure) };
   const result = outcome.value instanceof Answer ? outcome.value : new Answer(outcome.value, {});
   return {
     status: result.extras.unchanged === true ? "unchanged" : "written",
-    data: result.data as Json,
+    data: asSent(result.data),
   };
 });
 
@@ -95,12 +93,12 @@ export const handleBatch = Effect.fnUntraced(function* (
   catalog: Catalog,
   id: string,
   items: ReadonlyArray<unknown>,
-): Effect.fn.Return<Envelope> {
+): Effect.fn.Return<AnswerEnvelope> {
   const { caller, filled } = yield* CurrentHost;
-  const operation = catalog.operations.get(id) as CatalogOperation;
-  const input = operation.document["input"] as JsonObject;
-  const batchOutput = outputsOf(operation).find((output) => output["batch"] === true);
-  if (input["batch"] !== true || batchOutput === undefined)
+  const operation = operationOf(catalog, id);
+  const { batch, maxItems } = operation.document.input;
+  const batchOutput = operation.document.outputs.find((output) => output.batch === true);
+  if (batch !== true || maxItems === undefined || batchOutput === undefined)
     return failureEnvelope(
       core,
       id,
@@ -112,7 +110,6 @@ export const handleBatch = Effect.fnUntraced(function* (
       }),
     );
   const version = schemaVersionOf(operation, true);
-  const maxItems = input["maxItems"] as number;
   if (items.length === 0 || items.length > maxItems)
     return failureEnvelope(
       core,
@@ -130,17 +127,17 @@ export const handleBatch = Effect.fnUntraced(function* (
             field: "",
           }),
     );
-  const validated: Array<Validated> = [];
+  const checkedItems: Array<Validated> = [];
   for (const [index, item] of items.entries()) {
     const checked = validate(catalog, operation, item, filled);
     if (checked instanceof ToolFailure)
       return failureEnvelope(core, id, version, underItem(checked, index));
-    validated.push(checked);
+    checkedItems.push(checked);
   }
-  const definition = operation.definition as AnyOperation;
-  const requests: Array<ContextRequest> = [];
+  const definition = definitionOf(operation);
+  const asked: Array<{ readonly item: Validated; readonly request: ContextRequest }> = [];
   // every item's identifiers are resolved before any item is authorized
-  for (const [index, item] of validated.entries()) {
+  for (const [index, item] of checkedItems.entries()) {
     const asking = {
       operation: id,
       binding: catalog.binding,
@@ -150,24 +147,22 @@ export const handleBatch = Effect.fnUntraced(function* (
     const whole = yield* resolveArguments(core, operation, item, asking);
     if (whole instanceof ToolFailure)
       return failureEnvelope(core, id, version, underItem(whole, index));
-    validated[index] = whole;
-    requests.push(whole === item ? asking : { ...asking, request: whole.echo });
+    asked.push({
+      item: whole,
+      request: whole === item ? asking : { ...asking, request: whole.echo },
+    });
   }
   // every item is authorized before any item runs, as every item is validated: a refused item leaves nothing written
-  for (const [index, item] of validated.entries()) {
-    const refused = yield* authorizeFailure(core, {
-      ...(requests[index] as ContextRequest),
-      arguments: item.values as Readonly<Record<string, unknown>>,
-    });
+  for (const [index, { item, request }] of asked.entries()) {
+    const refused = yield* authorizeFailure(core, { ...request, arguments: item.values });
     if (refused !== undefined) return failureEnvelope(core, id, version, underItem(refused, index));
   }
-  const name = refName(batchOutput["schemaRef"] as string);
+  const name = refName(batchOutput.schemaRef);
   const report: Array<JsonObject> = [];
   const contexts: Array<JsonObject | undefined> = [];
-  for (const [index, item] of validated.entries()) {
-    const request = requests[index] as ContextRequest;
+  for (const [index, { item, request }] of asked.entries()) {
     const resolved = yield* resolveContext(core, definition, item, request);
-    let result: JsonObject;
+    let result: ItemResult;
     if (resolved instanceof ToolFailure)
       result = { status: "failed", error: errorObject(core, resolved) };
     else {
@@ -181,12 +176,12 @@ export const handleBatch = Effect.fnUntraced(function* (
       result = yield* runItem(core, catalog, operation, item, handlerContext);
     }
     report.push({ index, ...result });
-    if (result["status"] !== "failed") continue;
+    if (result.status !== "failed") continue;
     for (let rest = index + 1; rest < items.length; rest++)
       report.push({ index: rest, status: "skipped" });
     const skipped = items.length - index - 1;
     const incomplete = failureOf("BATCH_INCOMPLETE", {
-      message: `item ${index} of ${items.length} failed (${(result["error"] as JsonObject)["code"] as string}): ${index} written, ${skipped} skipped`,
+      message: `item ${index} of ${items.length} failed (${result.error.code}): ${index} written, ${skipped} skipped`,
       field: `/${index}`,
       data: { items: report },
     });

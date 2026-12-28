@@ -5,18 +5,20 @@
  * a success is the envelope, a failure an RFC 9457 problem around it with the status of ATIP-0014 Table T3, a stream Server-Sent
  * Events; `openapi.json`, `/schema/errors/{CODE}` and the RFC 9727 api-catalog are the discovery routes (ATIP-0015 2.1, ATIP-0052 1.2 and 1.3).
  */
-import { Clock, Console, Duration, Effect, Result } from "effect";
+import { Clock, Console, Duration, Effect, Option, Result } from "effect";
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http";
-import type { CatalogOperation } from "./catalog.ts";
+import { operationOf } from "./catalog.ts";
 import { conditionOf, type FailureDetails, ToolFailure, UndeclaredFailure } from "./codes.ts";
-import { type Envelope, failureOf, type HostContext, unresolved } from "./core.ts";
+import { built, failureOf, type HostContext, unresolved } from "./core.ts";
 import { answering, type Exchange, type Site } from "./http/answers.ts";
 import { type Body, bodyOf } from "./http/body.ts";
 import { controlValue, percentDecoded, sfString } from "./http/input.ts";
 import { compact, isJsonObject, type Json, type JsonObject } from "./json.ts";
+import { jsonText } from "./json-text.ts";
 import { openApi } from "./openapi.ts";
 import { canonicalJson, sha256Hex } from "./plan.ts";
 import { bodyless, CONTROL_ORDER, routeResolver } from "./routes.ts";
+import { orDefect } from "./thrown.ts";
 import type { Tool } from "./tool.ts";
 
 /**
@@ -151,7 +153,12 @@ const DISCOVERY_METHODS = "GET, HEAD, OPTIONS";
 const listed = (words: ReadonlyArray<string>): string =>
   words.length <= 1
     ? (words[0] ?? "")
-    : `${words.slice(0, -1).join(", ")} and ${words.at(-1) as string}`;
+    : `${words.slice(0, -1).join(", ")} and ${words.at(-1) ?? ""}`;
+
+/** The text of UTF-8 bytes; `None` for bytes that are none. */
+const utf8 = Option.liftThrowable((bytes: Uint8Array) =>
+  new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+);
 
 /** The fetch handler of a tool's HTTP binding. */
 export const fetchHandler = (
@@ -206,18 +213,17 @@ export const fetchHandler = (
       if (observe === undefined) return Effect.void;
       exchange.observed = true;
       const [first] = exchange.defects;
-      return Effect.try({
-        try: () =>
-          observe({
-            request: exchange.request,
-            ...(exchange.operation === undefined ? {} : { operation: exchange.operation }),
-            status,
-            ...(exchange.code === undefined ? {} : { code: exchange.code }),
-            ...(exchange.defects.length === 0 ? {} : { error: first }),
-          }),
-        catch: (thrown) => thrown,
-      }).pipe(
-        Effect.catch((thrown) =>
+      return Effect.sync(() =>
+        observe({
+          request: exchange.request,
+          ...(exchange.operation === undefined ? {} : { operation: exchange.operation }),
+          status,
+          ...(exchange.code === undefined ? {} : { code: exchange.code }),
+          ...(exchange.defects.length === 0 ? {} : { error: first }),
+        }),
+      ).pipe(
+        // failure-policy: a throw of `observe` is reported on `console.error` and does not change the response
+        Effect.catchDefect((thrown) =>
           Console.error(
             "@monotide/atip: observe threw; the response is unchanged",
             ...(holdsUndeclared(thrown) ? [] : [thrown]),
@@ -246,7 +252,8 @@ export const fetchHandler = (
     const authentication =
       authenticate === undefined
         ? undefined
-        : yield* Effect.promise(async () => authenticate(request));
+        : // a throw of `authenticate` is a defect of the host
+          yield* orDefect(async () => authenticate(request));
     if (authentication !== undefined && "refused" in authentication)
       return fail(failureOf("AUTHENTICATION_REQUIRED", authentication.refused), undefined, {
         "www-authenticate": bearer ? `${challenge}, error="invalid_token"` : challenge,
@@ -272,12 +279,15 @@ export const fetchHandler = (
       authentication !== undefined && "caller" in authentication
         ? authentication.caller
         : undefined;
+    // the details a request without a caller is answered with where some operation requires one
     const closed =
-      missing !== undefined && [...catalog.operations.keys()].some((id) => !isOpen(missing, id));
+      missing !== undefined && [...catalog.operations.keys()].some((id) => !isOpen(missing, id))
+        ? missing
+        : undefined;
     // 2. the route
     const resolved = resolve(path);
     if (resolved.kind === "not-found" || resolved.kind === "required") {
-      if (closed) return missingCaller(missing as FailureDetails);
+      if (closed !== undefined) return missingCaller(closed);
       return resolved.kind === "required"
         ? respond(400, unresolved(core, catalog, ""))
         : notFound(path);
@@ -328,11 +338,11 @@ export const fetchHandler = (
         };
         return cached(compact(linkset), linkset, "application/linkset+json", {});
       }
-      const schema = catalog.operations.get("schema") as CatalogOperation;
+      const schema = operationOf(catalog, "schema");
       const queried = { methods: ["GET", "HEAD", "QUERY", "OPTIONS"] } as const;
       const args = { error: resolved.code };
       exchange.operation = "schema";
-      const answer = yield* Effect.promise(() =>
+      const answer = yield* orDefect(() =>
         tool.handle(
           "http",
           { operation: "schema", arguments: args },
@@ -342,21 +352,15 @@ export const fetchHandler = (
           },
         ),
       );
-      return answerEnvelope(
-        queried,
-        schema,
-        args,
-        (answer as { readonly envelope: Envelope }).envelope,
-        url,
-      );
+      if (answer.kind !== "envelope")
+        return yield* Effect.die(new Error("schema answers one envelope"));
+      return answerEnvelope(queried, schema, args, built(answer.envelope), url);
     }
     const route = resolved.route;
     // 3. the caller of the route
     if (
       missing !== undefined &&
-      route.operations.every(
-        (operation) => !isOpen(missing, operation.document["operation"] as string),
-      )
+      route.operations.every((operation) => !isOpen(missing, operation.document.operation))
     )
       return missingCaller(missing);
     // 4. the method
@@ -382,7 +386,7 @@ export const fetchHandler = (
         { allow: route.methods.join(", "), ...queryable },
         405,
       );
-    const id = operation.document["operation"] as string;
+    const id = operation.document.operation;
     exchange.operation = id;
     // 5. the caller of the operation
     if (missing !== undefined && !isOpen(missing, id)) return missingCaller(missing);
@@ -410,7 +414,10 @@ export const fetchHandler = (
         408,
       );
     const probed =
-      sentBody === undefined || framed ? undefined : yield* Effect.result(sentBody.first);
+      sentBody === undefined || framed
+        ? undefined
+        : // failure-policy: a body that is late is answered at step 9, after the checks that need none
+          yield* Effect.result(sentBody.first);
     // a body whose first byte is not there in time is a body not complete in time, answered at step 9: the checks of steps 6 to 8
     // need no body and come first (ATIP-0038 Table T10)
     const late = probed !== undefined && Result.isFailure(probed);
@@ -477,7 +484,7 @@ export const fetchHandler = (
       document["idempotencyKey"] = value;
     }
     // 9. the body size, before a byte past input.maxBytes is read
-    const max = (operation.document["input"] as JsonObject)["maxBytes"] as number;
+    const max = operation.document.input.maxBytes;
     const tooLarge = () =>
       fail(
         failureOf("INPUT_TOO_LARGE", {
@@ -492,13 +499,14 @@ export const fetchHandler = (
         },
       );
     let bytes = 0;
-    let body: unknown = {};
+    let body: JsonObject = {};
     if (method === "QUERY" || method === "POST" || method === "PATCH") {
       if (declared > max) return tooLarge();
       if (late) return timedOut();
       const whole =
         hasBody && sentBody !== undefined
-          ? yield* Effect.result(sentBody.rest(first, max))
+          ? // failure-policy: each way a body fails is answered below, by its tag
+            yield* Effect.result(sentBody.rest(first, max))
           : Result.succeed(new Uint8Array());
       if (Result.isFailure(whole))
         return whole.failure._tag === "BodyExpired" ? timedOut() : tooLarge();
@@ -506,9 +514,8 @@ export const fetchHandler = (
       bytes = raw.length;
       // 10. the body is a JSON object
       if (raw.length > 0) {
-        try {
-          body = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw));
-        } catch {
+        const parsed = Option.flatMap(utf8(raw), jsonText);
+        if (Option.isNone(parsed))
           return fail(
             failureOf("INPUT_INVALID", {
               message: "the body is not JSON",
@@ -518,8 +525,7 @@ export const fetchHandler = (
             operation,
             queryable,
           );
-        }
-        if (!isJsonObject(body))
+        if (!isJsonObject(parsed.value))
           return fail(
             failureOf("INPUT_INVALID", {
               message: "the body is not an object",
@@ -529,11 +535,12 @@ export const fetchHandler = (
             operation,
             queryable,
           );
+        body = parsed.value;
       }
     }
     // 11. reassembly: an argument of another carrier is refused in the body (ATIP-0037 3.2)
     const outside = bodyless(catalog, operation);
-    for (const name of Object.keys(body as JsonObject)) {
+    for (const name of Object.keys(body)) {
       if (!outside.includes(name)) continue;
       const carrier =
         name === "idempotencyKey"
@@ -551,7 +558,7 @@ export const fetchHandler = (
         queryable,
       );
     }
-    const args: JsonObject = { ...resolved.params, ...document, ...(body as JsonObject) };
+    const args: JsonObject = { ...resolved.params, ...document, ...body };
     const requestId = exchange.extra["x-request-id"];
     const session = options.session?.(request);
     const console = yield* Console.Console;
@@ -570,18 +577,20 @@ export const fetchHandler = (
         else exchange.defects.push(error);
       },
     };
-    const answer = yield* Effect.promise(() =>
+    const answer = yield* orDefect(() =>
       tool.handle("http", { operation: id, arguments: args }, context),
     );
     if (answer.kind === "stream")
       return yield* sse(answer.lines, (status) => notify(exchange, status));
-    return answerEnvelope(route, operation, args, answer.envelope, url);
+    return answerEnvelope(route, operation, args, built(answer.envelope), url);
   });
 
   const answered = Effect.gen(function* () {
     const started = yield* Clock.currentTimeNanos;
     const context = yield* Effect.context<never>();
-    const request = (yield* HttpServerRequest.HttpServerRequest).source as Request;
+    const { source } = yield* HttpServerRequest.HttpServerRequest;
+    // unchecked-cast: `toWebHandler` puts the web request it was given here, of which `source: object` says nothing
+    const request = source as Request;
     const exchange: Exchange = {
       request,
       extra: {},
@@ -597,7 +606,8 @@ export const fetchHandler = (
       return serve(exchange, started);
     }).pipe(
       Effect.map(sent),
-      // a throw of `authenticate` or `requestMeta`: the request is answered, never left to the host (ATIP-0038 1.2)
+      // failure-policy: a throw of `authenticate` or `requestMeta`: the request is answered and `observe` told, never
+      // left to the host (ATIP-0038 1.2)
       Effect.catchDefect((thrown) =>
         Effect.sync(() => {
           exchange.defects.push(thrown);

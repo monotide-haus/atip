@@ -81,6 +81,14 @@ jobs:
         with:
           pack: rust
 
+      # effect-ts reads the installed `typescript` and `effect` and the modules `bun install` generates
+      - name: bun install --frozen-lockfile
+        run: bun install --frozen-lockfile
+
+      - uses: monotide-haus/ci/actions/pack-check@bc3667b3994f1a97c429a2ef56408b309f2d1fd8 # v1.12.0
+        with:
+          pack: effect-ts
+
   lint:
     name: lint (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -365,5 +373,5 @@ jobs:
       - name: smoke (dist/ loaded by Node and by Bun)
         run: bun run smoke
 
-      - name: npm pack --dry-run (the published files)
-        run: npm pack --dry-run
+      - name: pack (the tarball a release publishes, its ranges resolved)
+        run: ../../.github/scripts/pack-ts.sh "$RUNNER_TEMP/atip.tgz"
