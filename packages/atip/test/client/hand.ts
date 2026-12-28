@@ -135,7 +135,7 @@ export const event = (data: unknown, id?: string) => ({
 });
 export const end = (result: unknown) => ({ type: "end", result });
 /** An item as the HTTP binding frames it (ATIP-0050 1.1). */
-export const frame = (item: { readonly type: string }) =>
+export const frame = (item: { readonly type: string; readonly [member: string]: unknown }) =>
   `event: ${item.type}\ndata: ${JSON.stringify(item)}\n\n`;
 export const START = frame({ type: "start", schemaVersion: "1.0" });
 
