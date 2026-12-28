@@ -517,7 +517,7 @@ const clashing = (names: ReadonlyArray<string>): Tool =>
                 outputs: [report("Thing", z.object({ id: z.string() }))],
                 examples: [{ id: "7" }],
               },
-              (args) => Effect.succeed({ id: args.id }),
+              ({ input }) => Effect.succeed({ id: input.id }),
             ),
           ),
   });

@@ -451,9 +451,9 @@ describe("stream event.id (ATIP-0045 1.1, ATIP-0050 1.1)", () => {
               ),
             ],
           },
-          (_args, ctx) =>
+          ({ call }) =>
             Effect.gen(function* () {
-              yield* Effect.tryPromise(() => ctx.emit({ n: 1 }, { id: badId }));
+              yield* Effect.tryPromise(() => call.emit({ n: 1 }, { id: badId }));
               return { done: true };
             }).pipe(Effect.orDie),
         ),

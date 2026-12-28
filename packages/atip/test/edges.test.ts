@@ -133,7 +133,7 @@ const notesTool = (
           outputs: [report("Note", Note)],
           examples: [{ title: "Plans" }],
         },
-        (args) => Effect.succeed({ id: args.id ?? "n9", title: args.title }),
+        ({ input }) => Effect.succeed({ id: input.id ?? "n9", title: input.title }),
       ),
       defineOperation(
         {
@@ -145,7 +145,7 @@ const notesTool = (
           outputs: [report("Found", z.object({ found: z.boolean() }))],
           examples: [{ id: "n1" }],
         },
-        (args) => Effect.succeed({ found: args.id === "n1" }),
+        ({ input }) => Effect.succeed({ found: input.id === "n1" }),
       ),
       defineOperation(
         {
@@ -156,7 +156,7 @@ const notesTool = (
           outputs: [report("Note", Note)],
           examples: [{ id: "n1" }],
         },
-        (args) => Effect.succeed({ id: args.id, title: "Plans" }),
+        ({ input }) => Effect.succeed({ id: input.id, title: "Plans" }),
       ),
       defineOperation(
         {
@@ -175,13 +175,13 @@ const notesTool = (
           // the account comes from the environment, not from an argument
           context: () => Effect.succeed({ account: environment.account }),
         },
-        (args, context) => {
-          seen.sort = args.sort;
+        ({ call, input }) => {
+          seen.sort = input.sort;
           // the cursor is bound to the caller and the context it was issued for (ATIP-0028 1.2)
-          const binding = `${context.caller ?? ""}/${String(context.context?.["account"])}`;
+          const binding = `${call.caller ?? ""}/${String(call.context?.["account"])}`;
           if (
-            args.cursor !== undefined &&
-            args.cursor !== Buffer.from(binding).toString("base64url")
+            input.cursor !== undefined &&
+            input.cursor !== Buffer.from(binding).toString("base64url")
           )
             return CoreErrors.CURSOR_INVALID.fail({
               message: "the cursor was issued to another caller or context",
@@ -189,7 +189,7 @@ const notesTool = (
               field: "/cursor",
             });
           const page =
-            args.cursor === undefined
+            input.cursor === undefined
               ? { returned: 1, nextCursor: Buffer.from(binding).toString("base64url") }
               : { returned: 1 };
           return Effect.succeed(answer({ items: [{ id: "n1", title: "Plans" }] }, { page }));
@@ -322,9 +322,9 @@ describe("a dry run of an operation that accepts work accepts none: 200, not 202
           outputs: [report("Job", z.object({ id: z.string() }))],
           examples: [{}],
         },
-        (args) =>
+        ({ input }) =>
           Effect.succeed(
-            args.dryRun === true
+            input.dryRun === true
               ? { id: "j1" }
               : answer({ id: "j1" }, { work: { id: "j1", ...WORK } }),
           ),
@@ -338,9 +338,9 @@ describe("a dry run of an operation that accepts work accepts none: 200, not 202
           outputs: [report("Job", z.object({ id: z.string() }))],
           examples: [{ id: "j1" }],
         },
-        (args) =>
+        ({ input }) =>
           Effect.succeed(
-            answer({ id: args.id }, { work: { id: args.id, state: "working", ...WORK } }),
+            answer({ id: input.id }, { work: { id: input.id, state: "working", ...WORK } }),
           ),
       ),
     ],
@@ -406,11 +406,11 @@ describe("a monitor requires no argument but id (ATIP-0044 1.1)", () => {
             outputs: [report("Job", z.object({ id: z.string() }))],
             examples: [example],
           },
-          (args) =>
+          ({ input }) =>
             Effect.succeed(
               answer(
-                { id: String(args["id"]) },
-                { work: { id: String(args["id"]), state: "working", ...WORK } },
+                { id: String(input["id"]) },
+                { work: { id: String(input["id"]), state: "working", ...WORK } },
               ),
             ),
         ),
@@ -923,7 +923,7 @@ describe("the id of an operation on one item is required, whoever declares it (A
             outputs: [report("Note", z.object({ id: z.string() }))],
             examples: [{ id: "n1" }],
           },
-          (args) => Effect.succeed({ id: String(args["id"]) }),
+          ({ input }) => Effect.succeed({ id: String(input["id"]) }),
         ),
       ],
     });

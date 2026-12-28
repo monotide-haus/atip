@@ -303,11 +303,11 @@ describe("a key is scoped to the resolved context (ATIP-0043 1 step 1, ATIP-0001
             examples: [{}],
             context: () => Effect.succeed({ account: environment.account }),
           },
-          (_args, context) => {
+          ({ call }) => {
             entered.count += 1;
             return Effect.succeed({
               run: entered.count,
-              account: String(context.context?.["account"]),
+              account: String(call.context?.["account"]),
             });
           },
         ),
@@ -666,10 +666,10 @@ describe("a request that changes nothing uses no key, and a refused one leaves i
             outputs: [report("Applied", Applied)],
             examples: [{}],
           },
-          (args) =>
+          ({ input }) =>
             Effect.sync(() => {
-              if (args.dryRun !== true) writes.applied += 1;
-              return { applied: args.dryRun !== true };
+              if (input.dryRun !== true) writes.applied += 1;
+              return { applied: input.dryRun !== true };
             }),
         ),
         defineOperation(

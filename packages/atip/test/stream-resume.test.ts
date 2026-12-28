@@ -38,17 +38,16 @@ const tool = defineTool({
         ],
         examples: [{}],
       },
-      (args, context) =>
+      ({ call, input }) =>
         Effect.gen(function* () {
-          const at = LOG.findIndex((entry) => entry.id === args.cursor);
-          if (args.cursor !== undefined && at < 0)
+          const at = LOG.findIndex((entry) => entry.id === input.cursor);
+          if (input.cursor !== undefined && at < 0)
             return yield* CoreErrors.CURSOR_INVALID.fail({
               message: "the log has no such position",
               field: "/cursor",
             });
-          const sent = LOG.slice(at + 1, at + 1 + (args.limit ?? LOG.length));
-          for (const { id, text } of sent)
-            yield* Effect.promise(() => context.emit({ text }, { id }));
+          const sent = LOG.slice(at + 1, at + 1 + (input.limit ?? LOG.length));
+          for (const { id, text } of sent) yield* Effect.promise(() => call.emit({ text }, { id }));
           const last = sent.at(-1);
           return answer(
             { lines: sent.length },

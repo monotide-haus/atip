@@ -77,3 +77,4 @@
 | <a id="decisions-D69"></a>D69 | 2026-12-23 | 2.0 (draft) | A TypeScript client is one generated file, made from what the server serves | D69-typescript-client.md |
 | <a id="decisions-D70"></a>D70 | 2026-12-23 | 2.0 | The specifications are `candidate`, and the minor `2.0` is closed | D70-candidate-and-closed-minor.md |
 | <a id="decisions-D71"></a>D71 | 2026-12-23 | 2.0 | An app may have every answer of the generated client checked | D71-client-decoding.md |
+| <a id="decisions-D72"></a>D72 | 2026-12-28 | 2.1 (open) | An operation's code is given one object, by name | D72-one-argument.md |

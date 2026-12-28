@@ -67,20 +67,20 @@ const notes = (store: IdempotencyStore = memoryIdempotencyStore()) => {
           },
           examples: [{ name: "a" }],
         },
-        (args) =>
+        ({ input }) =>
           Effect.gen(function* () {
-            runs.push(args.name);
+            runs.push(input.name);
             const run = runs.length;
-            const outcome = outcomes.get(args.name)?.shift();
+            const outcome = outcomes.get(input.name)?.shift();
             if (outcome === "busy") return yield* Busy.fail({ message: "the queue is busy" });
             if (outcome === "failed") return yield* Failed.fail({ message: "the put failed" });
-            if (args.name === "slow") {
+            if (input.name === "slow") {
               entered.resolve();
               yield* Effect.promise(() => gate.promise);
             }
-            const unchanged = stored.has(args.name);
-            if (args.dryRun !== true) stored.add(args.name);
-            return answer({ name: args.name, run }, { unchanged });
+            const unchanged = stored.has(input.name);
+            if (input.dryRun !== true) stored.add(input.name);
+            return answer({ name: input.name, run }, { unchanged });
           }),
       ),
       defineOperation(
@@ -105,8 +105,8 @@ const notes = (store: IdempotencyStore = memoryIdempotencyStore()) => {
           },
           examples: [{ name: "a" }],
         },
-        (args): Effect.Effect<{ name: string }> => {
-          runs.push(args.name);
+        ({ input }): Effect.Effect<{ name: string }> => {
+          runs.push(input.name);
           throw new Error("the connection was lost");
         },
       ),

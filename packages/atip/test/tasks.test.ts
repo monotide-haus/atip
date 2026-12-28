@@ -67,7 +67,7 @@ const workCollection = (
         errors: [QueueUnavailable, WorkNotFound],
         examples: [{ id: "w1" }],
       },
-      (args, context) => get(args.id, context.caller) as Effect.Effect<{ id: string }, never>,
+      ({ call, input }) => get(input.id, call.caller) as Effect.Effect<{ id: string }, never>,
     ),
     ...extra,
   ],

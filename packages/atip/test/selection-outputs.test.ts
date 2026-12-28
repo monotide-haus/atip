@@ -50,7 +50,7 @@ const acme = () => {
           ],
           examples: [{ view: "thing" }],
         },
-        ({ view }) => {
+        ({ input: { view } }) => {
           runs.count += 1;
           return Effect.succeed(
             view === "sizes"
@@ -78,7 +78,7 @@ const acme = () => {
           ],
           examples: [{}],
         },
-        ({ dryRun }) => {
+        ({ input: { dryRun } }) => {
           runs.count += 1;
           return Effect.succeed(
             dryRun === true

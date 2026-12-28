@@ -468,9 +468,9 @@ describe("the answer and the log (F2)", () => {
             ],
             examples: [{}],
           },
-          (_args, context) =>
+          ({ call }) =>
             Effect.promise(async () => {
-              await context.emit({ n: 1 });
+              await call.emit({ n: 1 });
               await gate;
             }).pipe(Effect.andThen(failing("ELSEWHERE_DENIED"))),
         ),
@@ -835,9 +835,9 @@ describe("batches and monitors (F4)", () => {
             ],
             examples: [{}],
           },
-          (_args, context) =>
+          ({ call }) =>
             Effect.promise(async () => {
-              for (let n = 0; n < events; n++) await context.emit({ n });
+              for (let n = 0; n < events; n++) await call.emit({ n });
             }).pipe(Effect.andThen(failing(code))),
         ),
       ],

@@ -327,13 +327,13 @@ export interface EmitOptions {
   readonly id?: string | undefined;
 }
 
-/** What a handler is given besides its arguments. */
+/** The call an operation answers: what its code is given as `call`, besides the `input`. */
 export interface OperationContext<Event = never> {
   readonly operation: string;
   readonly binding: "cli" | "http" | "mcp";
   /** The authenticated caller, when the binding has one. */
   readonly caller?: string;
-  /** The arguments as the request gave them (no defaults filled): what a step that repeats the request carries. */
+  /** The arguments as the request gave them (no defaults filled), not the `input`: what a step that repeats the request carries. */
   readonly request: JsonObject;
   /** What the operation's `context` resolver returned for this request (ATIP-0001 1.6): the answer's `meta.context`. */
   readonly context?: JsonObject;
@@ -346,13 +346,31 @@ export interface OperationContext<Event = never> {
   readonly emit: (event: Event, options?: EmitOptions) => Promise<void>;
 }
 
-/** What a `context` resolver is given besides the arguments: the request, before the handler runs. */
+/** The call before the handler runs, as `context` and `resolve` see it. */
 export type ContextRequest = Pick<OperationContext, "operation" | "binding" | "caller" | "request">;
 
-export type Handler<Args, D, F, Event = never> = (
-  args: Args,
-  context: OperationContext<Event>,
+/** What a handler is given: one object, whose members are taken by name. */
+export interface Asked<Input, Event = never> {
+  /** Who calls what, on which binding, and what the code may tell the caller while it runs. */
+  readonly call: OperationContext<Event>;
+  /** The arguments the input schema decoded, with its defaults filled. */
+  readonly input: Input;
+}
+
+/** What `context` and `resolve` are given: the `input`, and the `call` before the handler runs. */
+export interface AskedEarly<Input> {
+  readonly call: ContextRequest;
+  readonly input: Input;
+}
+
+export type Handler<Input, D, F, Event = never> = (
+  asked: Asked<Input, Event>,
 ) => Effect.Effect<D | Answer<D>, F>;
+
+/** What a `commit` is given: what its `plan` was given, and the `plan` that was previewed. */
+export interface AskedCommit<Input, D> extends Asked<Input> {
+  readonly plan: Plan<D>;
+}
 
 /** A destructive report without the members the package sets: `committed`, `planDigest` and, in a plan, `effects`. */
 type Unset<D, K extends string> = D extends object ? Omit<D, K> : D;
@@ -372,12 +390,10 @@ export interface Plan<D> {
  * A destructive operation's two halves: `plan` makes no effect; `commit` carries out the plan that was previewed and
  * answers the report without `committed` and `planDigest`, which the package sets.
  */
-export interface DestructiveHandler<Args, D, F> {
-  readonly plan: (args: Args, context: OperationContext) => Effect.Effect<Plan<D>, F>;
+export interface DestructiveHandler<Input, D, F> {
+  readonly plan: (asked: Asked<Input>) => Effect.Effect<Plan<D>, F>;
   readonly commit: (
-    args: Args,
-    plan: Plan<D>,
-    context: OperationContext,
+    asked: AskedCommit<Input, D>,
   ) => Effect.Effect<
     Unset<D, "committed" | "planDigest"> | Answer<Unset<D, "committed" | "planDigest">>,
     F
@@ -412,10 +428,10 @@ export type Reconciled<D> =
  * "the same work" (ATIP-0043 1 step 5) is a fact of the system that holds the effect, not of the key store: the handler
  * checks that system (a deployment already recorded for the environment) before it starts work under a new key.
  */
-export interface Reconciliation<Args, D, F> {
+export interface Reconciliation<Input, D, F> {
   readonly error: AnyDefinedError;
-  readonly inspect: (args: Args) => Step;
-  readonly reconcile?: (args: Args, context: OperationContext) => Effect.Effect<Reconciled<D>, F>;
+  readonly inspect: (input: Input) => Step;
+  readonly reconcile?: (asked: Asked<Input>) => Effect.Effect<Reconciled<D>, F>;
 }
 
 // ---------------------------------------------------------------------------------------------------- operations
@@ -468,24 +484,22 @@ export interface OperationSpec<
    * The request's context (ATIP-0001 1.6): the values of the context arguments the operation uses, given or resolved from
    * the environment or the workspace, under their camelCase names. It runs after validation and before an
    * `idempotencyKey` is reserved (ATIP-0024 1.1 step 4). Its result is `meta.context` on every answer of the operation and
-   * `context.context` in the handler, and is part of a key's scope (ATIP-0043 1 step 1): one key in two contexts is two
+   * `call.context` in the handler, and is part of a key's scope (ATIP-0043 1 step 1): one key in two contexts is two
    * keys. A failure refuses the request before the handler runs. Only a resolver gives an answer `meta.context`.
    */
   readonly context?: (
-    args: ArgumentsOf<I>,
-    request: ContextRequest,
+    asked: AskedEarly<ArgumentsOf<I>>,
   ) => Effect.Effect<JsonObject, FailureOf<E> | CoreFailure>;
   /**
    * Gives an argument that takes an identifier's digits (ATIP-0056) its whole value, with `matchShort`. It runs at step 4
    * of ATIP-0024 1.1, after validation and authentication and before everything else: `authorize`, `context`, the key,
-   * the plan digest, every step and the handler see what it answers. It MUST look only among what `request.caller` may
+   * the plan digest, every step and the handler see what it answers. It MUST look only among what `call.caller` may
    * see, since `authorize` has not yet said whether the caller may act. It answers the arguments; digits that fit several
    * things are its `INPUT_INVALID`, reason `INVALID_VALUE`, with `expected`, and digits that fit none stay, so that the
    * handler answers as for an unknown identifier.
    */
   readonly resolve?: (
-    args: ArgumentsOf<I>,
-    request: ContextRequest,
+    asked: AskedEarly<ArgumentsOf<I>>,
     // an `object`, not `ArgumentsOf<I>`: a spec spread from a base with a looser input must stay assignable
   ) => Effect.Effect<object, FailureOf<E> | CoreFailure>;
   /**

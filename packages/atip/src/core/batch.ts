@@ -71,7 +71,10 @@ const runItem = Effect.fnUntraced(function* (
   }
   const definition = operation.definition as AnyOperation;
   const outcome = yield* run(core, context, () =>
-    (definition.handler as Handler<unknown, unknown, unknown, unknown>)(validated.values, context),
+    (definition.handler as Handler<unknown, unknown, unknown, unknown>)({
+      call: context,
+      input: validated.values,
+    }),
   );
   if (outcome.kind === "failure")
     return { status: "failed", error: errorObject(core, outcome.failure) };

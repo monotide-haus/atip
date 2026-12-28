@@ -188,7 +188,7 @@ const reconcile = Effect.fnUntraced(function* (held: Held): Effect.fn.Return<Env
   const found =
     reconciler === undefined
       ? undefined
-      : yield* run(core, context, () => reconciler(values, context));
+      : yield* run(core, context, () => reconciler({ call: context, input: values }));
   if (found?.kind === "data" && found.value.outcome === "done") {
     const data =
       definition.spec.effect === "destructive"

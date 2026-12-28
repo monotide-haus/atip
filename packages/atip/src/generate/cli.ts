@@ -370,19 +370,19 @@ const generate = defineOperation(
       return `${files} ${data.decoders === undefined ? "is" : "are"} up to date: ${data.operations} operations\n`;
     },
   },
-  Effect.fn("atip-client.generate")(function* (args) {
+  Effect.fn("atip-client.generate")(function* ({ input }) {
     const paths = yield* Path.Path;
-    const { decoders } = args;
-    if (decoders !== undefined && paths.resolve(decoders) === paths.resolve(args.out))
+    const { decoders } = input;
+    if (decoders !== undefined && paths.resolve(decoders) === paths.resolve(input.out))
       return yield* CoreErrors.INPUT_INVALID.fail({
         message: "--decoders names the file --out names",
         field: "/decoders",
       });
-    const secret = yield* credential(args.credentialEnv);
-    const catalog = yield* load(args.source, secret);
+    const secret = yield* credential(input.credentialEnv);
+    const catalog = yield* load(input.source, secret);
     // every text is printed before a file is touched: a refusal of either leaves both
     const client = yield* refusing(
-      () => ({ out: args.out, field: "/out", text: clientSource(catalog) }) as const,
+      () => ({ out: input.out, field: "/out", text: clientSource(catalog) }) as const,
     );
     const checking =
       decoders === undefined
@@ -390,7 +390,7 @@ const generate = defineOperation(
         : yield* refusing(
             () => ({ out: decoders, field: "/decoders", text: decoderSource(catalog) }) as const,
           );
-    const check = args.check === true;
+    const check = input.check === true;
     if (check) {
       const differing: Array<string> = [];
       for (const [file, operationsOf] of [
@@ -409,7 +409,7 @@ const generate = defineOperation(
         });
     } else yield* save(checking === undefined ? [client] : [client, checking], secret);
     return {
-      out: args.out,
+      out: input.out,
       ...(decoders === undefined ? {} : { decoders }),
       operations: catalog.operations.length,
       written: !check,
@@ -440,9 +440,9 @@ const pull = defineOperation(
     examples: [{ url: "https://api.example.com/v1", out: "catalog.json" }],
     text: (data) => `saved ${data.out}: ${data.operations} operations\n`,
   },
-  Effect.fn("atip-client.pull")(function* (args) {
-    const secret = yield* credential(args.credentialEnv);
-    const catalog = yield* load(args.url, secret);
+  Effect.fn("atip-client.pull")(function* ({ input }) {
+    const secret = yield* credential(input.credentialEnv);
+    const catalog = yield* load(input.url, secret);
     // object members in name order, so that one catalog has one saved form
     const text = JSON.stringify(
       catalog,
@@ -456,8 +456,8 @@ const pull = defineOperation(
           : value,
       2,
     );
-    yield* save([{ out: args.out, field: "/out", text: `${text}\n` }], secret);
-    return { out: args.out, operations: catalog.operations.length };
+    yield* save([{ out: input.out, field: "/out", text: `${text}\n` }], secret);
+    return { out: input.out, operations: catalog.operations.length };
   }, Effect.provide(platform)),
 );
 

@@ -32,8 +32,8 @@ const probe = (input: InputSchema, example: JsonObject = {}, seen: unknown[] = [
           outputs: [report("ProbeReport", { type: "object" })],
           examples: [example],
         },
-        (args: unknown) => {
-          seen.push(args);
+        ({ input }) => {
+          seen.push(input);
           return Effect.succeed({});
         },
       ),

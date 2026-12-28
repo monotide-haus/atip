@@ -94,14 +94,14 @@ const jobsTool = (options: Partial<Pick<ToolOptions, "authorize" | "authorizeTim
           outputs: [stream("Followed", z.object({ job: z.int() }), "Said", z.object({}))],
           examples: [{}],
         },
-        (_args, context) =>
+        ({ call }) =>
           Effect.promise(async () => {
             world.entered += 1;
-            await context.emit({});
+            await call.emit({});
             await world.gate;
             world.jobs += 1;
-            await context.emit({});
-            world.late = () => context.emit({});
+            await call.emit({});
+            world.late = () => call.emit({});
             return { job: world.jobs };
           }),
       ),
@@ -344,9 +344,9 @@ describe("a stream nobody reads to its end", () => {
             outputs: [stream("Watched", z.object({}), "Seen", z.object({}))],
             examples: [{}],
           },
-          (_args, context) =>
+          ({ call }) =>
             Effect.promise(async () => {
-              await context.emit({});
+              await call.emit({});
               await gate.promise;
             }).pipe(Effect.andThen(Effect.suspend(end)), Effect.as({})),
         ),
@@ -425,9 +425,9 @@ test("a defect of the answer itself reaches the hook after the reader of the str
           outputs: [stream("Watched", z.object({}), "Seen", z.object({}))],
           examples: [{}],
         },
-        (_args, context) =>
+        ({ call }) =>
           Effect.promise(async () => {
-            await context.emit({});
+            await call.emit({});
             await gate.promise;
             return answer(
               {},
@@ -473,14 +473,13 @@ describe("a stream a caller resumes", () => {
           ],
           examples: [{}],
         },
-        (args, context) =>
+        ({ call, input }) =>
           Effect.gen(function* () {
-            const at = args.cursor === undefined ? 0 : log.indexOf(args.cursor) + 1;
-            if (args.cursor !== undefined && at === 0)
+            const at = input.cursor === undefined ? 0 : log.indexOf(input.cursor) + 1;
+            if (input.cursor !== undefined && at === 0)
               return yield* CoreErrors.CURSOR_INVALID.fail({ message: "no such position" });
             const rest = log.slice(at);
-            for (const text of rest)
-              yield* Effect.promise(() => context.emit({ text }, { id: text }));
+            for (const text of rest) yield* Effect.promise(() => call.emit({ text }, { id: text }));
             return { lines: rest.length };
           }),
       ),

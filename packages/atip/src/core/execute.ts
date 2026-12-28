@@ -135,7 +135,10 @@ export const execute = Effect.fnUntraced(function* (
   if (definition.spec.effect !== "destructive")
     return ran(
       yield* run(core, context, () =>
-        (definition.handler as Handler<unknown, unknown, unknown, unknown>)(values, context),
+        (definition.handler as Handler<unknown, unknown, unknown, unknown>)({
+          call: context,
+          input: values,
+        }),
       ),
       "unknown",
     );
@@ -194,7 +197,7 @@ export const execute = Effect.fnUntraced(function* (
     if (shown === undefined) return nothingShown();
   }
   // the plan makes no effect (ATIP-0008 2): a defect in it changed nothing
-  const planned = yield* run(core, context, () => halves.plan(values, context));
+  const planned = yield* run(core, context, () => halves.plan({ call: context, input: values }));
   if (planned.kind === "failure") return ran(planned, "release");
   const plan = planned.value as Plan<Record<string, Json>>;
   // the key determines no effect, so a preview without it covers the commit that carries it (ATIP-0041 1.2)
@@ -240,7 +243,9 @@ export const execute = Effect.fnUntraced(function* (
     if (Result.isFailure(taken)) return yield* unread(taken.failure);
     if (given === undefined && taken.success !== digest) return nothingShown();
   }
-  const committed = yield* run(core, context, () => halves.commit(values, plan, context));
+  const committed = yield* run(core, context, () =>
+    halves.commit({ call: context, input: values, plan }),
+  );
   if (committed.kind === "failure") return ran(committed, "unknown");
   return ran({ kind: "data", value: committedReport(plan.data, committed.value) }, "unknown");
 });

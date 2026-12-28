@@ -13,6 +13,8 @@ import {
   type AnyDefinedError,
   type AnyOperation,
   answer,
+  type Asked,
+  type AskedCommit,
   atMostOne,
   builtin,
   CoreErrors,
@@ -24,7 +26,6 @@ import {
   type InputSchema,
   type IdempotencyStore,
   memoryIdempotencyStore,
-  type OperationContext,
   type OperationSpec,
   type Plan,
   type Tool,
@@ -409,8 +410,8 @@ const declared = <const F extends Effect_>(spec: Declared<F>): Declared<F> => sp
 type Data = any;
 // biome-ignore lint/suspicious/noExplicitAny: the handlers fail with the declared errors and the core's
 type Failure = any;
-type Run<Args> = (args: Args, context: OperationContext<Data>) => Effect.Effect<Data, Failure>;
-const run = <Args>(handler: Run<Args>): Run<Args> => handler;
+type Run<Input> = (asked: Asked<Input, Data>) => Effect.Effect<Data, Failure>;
+const run = <Input>(handler: Run<Input>): Run<Input> => handler;
 
 const MEMBER_PATHS = [
   "name",
@@ -512,11 +513,11 @@ export const acmeOperations = (world: AcmeWorld) => ({
       examples: [{}, { verbose: 2 }, { quiet: true }],
     }),
     handler: run<{ readonly quiet?: boolean | undefined; readonly verbose: number }>(
-      (args, context) =>
+      ({ call, input }) =>
         Effect.gen(function* () {
-          if (args.quiet === true) return { artifacts: 2 };
-          if (args.verbose === 0) {
-            yield* Effect.promise(() => context.emit({ step: "compile", status: "done" }));
+          if (input.quiet === true) return { artifacts: 2 };
+          if (input.verbose === 0) {
+            yield* Effect.promise(() => call.emit({ step: "compile", status: "done" }));
             return yield* BuildFailed.fail({
               message: "step link failed: undefined symbol",
               data: { artifacts: 0 },
@@ -529,7 +530,7 @@ export const acmeOperations = (world: AcmeWorld) => ({
           ];
           for (const [index, event] of events.entries())
             yield* Effect.promise(() =>
-              context.emit(
+              call.emit(
                 event,
                 world.streamEventIds ? { id: `evt-${String(index + 1)}` } : undefined,
               ),
@@ -557,10 +558,10 @@ export const acmeOperations = (world: AcmeWorld) => ({
       maxBytes: 65536,
       examples: [{ parent: "getting-started", body: "Thanks, this helped." }],
     }),
-    handler: run<{ readonly parent: string; readonly body: string }>((args) =>
-      args.parent === "getting-started"
-        ? Effect.succeed({ id: "c2", body: args.body })
-        : pageNotFound(args.parent, "/parent"),
+    handler: run<{ readonly parent: string; readonly body: string }>(({ input }) =>
+      input.parent === "getting-started"
+        ? Effect.succeed({ id: "c2", body: input.body })
+        : pageNotFound(input.parent, "/parent"),
     ),
   },
   "comments.list": {
@@ -573,15 +574,15 @@ export const acmeOperations = (world: AcmeWorld) => ({
       maxBytes: 4096,
       examples: [{ parent: "getting-started" }, { parent: "getting-started", limit: 10 }],
     }),
-    handler: run<{ readonly parent: string }>((args) =>
-      args.parent === "getting-started"
+    handler: run<{ readonly parent: string }>(({ input }) =>
+      input.parent === "getting-started"
         ? Effect.succeed(
             answer(
               { items: [{ id: "c1", body: "Great page." }] },
               { page: { returned: 1, total: 1 } },
             ),
           )
-        : pageNotFound(args.parent, "/parent"),
+        : pageNotFound(input.parent, "/parent"),
     ),
   },
   "deploys.create": {
@@ -611,8 +612,8 @@ export const acmeOperations = (world: AcmeWorld) => ({
       ],
     }),
     handler: run<{ readonly environment: string; readonly idempotencyKey?: string | undefined }>(
-      (args) => {
-        const { environment, idempotencyKey } = args;
+      ({ input }) => {
+        const { environment, idempotencyKey } = input;
         if (environment === "canary") {
           // the deployment is recorded, then the queue drops the connection: whether it was queued is unknown
           world.canaryRecorded += 1;
@@ -678,8 +679,8 @@ export const acmeOperations = (world: AcmeWorld) => ({
       readonly id: string;
       readonly wait?: boolean | undefined;
       readonly timeout: string;
-    }>((args, context) => {
-      const { id, wait, timeout } = args;
+    }>(({ call, input }) => {
+      const { id, wait, timeout } = input;
       if (world.deployStore === "down" && id === "d-7f3a")
         return StoreUnavailable.fail({
           message: "the deploy store did not answer",
@@ -742,9 +743,9 @@ export const acmeOperations = (world: AcmeWorld) => ({
             : answer(running, { work: workOf(id, "working", "2026-12-01T09:00:12Z") }),
         );
       // the wait reports the work's state when it starts and each time it changes
-      context.progress("working");
+      call.progress("working");
       if (world.worker === "failed") {
-        context.progress("failed");
+        call.progress("failed");
         return DeploymentFailed.fail({
           message: "the deployment failed: the health check timed out",
           data: { id, environment: "staging", state: "failed" },
@@ -757,7 +758,7 @@ export const acmeOperations = (world: AcmeWorld) => ({
           data: running,
           work: workOf(id, "working", "2026-12-01T09:00:30Z"),
         });
-      context.progress("done");
+      call.progress("done");
       return Effect.succeed(done());
     }),
   },
@@ -790,8 +791,8 @@ export const acmeOperations = (world: AcmeWorld) => ({
         { filter: true, weight: 1 },
       ],
     }),
-    handler: run<{ readonly filter: unknown }>((args) =>
-      Effect.succeed({ matched: args.filter === false ? 0 : 5 }),
+    handler: run<{ readonly filter: unknown }>(({ input }) =>
+      Effect.succeed({ matched: input.filter === false ? 0 : 5 }),
     ),
   },
   lint: {
@@ -803,8 +804,8 @@ export const acmeOperations = (world: AcmeWorld) => ({
       maxBytes: 65536,
       examples: [{}, { file: ["src/a.yaml", "src/b.yaml"] }],
     }),
-    handler: run<{ readonly file: ReadonlyArray<string> }>((args) => {
-      const files = args.file.map((path) => ({ path, problems: path === "src/a.yaml" ? 2 : 0 }));
+    handler: run<{ readonly file: ReadonlyArray<string> }>(({ input }) => {
+      const files = input.file.map((path) => ({ path, problems: path === "src/a.yaml" ? 2 : 0 }));
       const failing = files.filter((file) => file.problems > 0);
       return failing.length === 0
         ? Effect.succeed({ files, clean: true })
@@ -837,10 +838,11 @@ export const acmeOperations = (world: AcmeWorld) => ({
       ],
     }),
     // an `id` in the request is the client-chosen identifier of a session that replaces this operation's document
-    handler: run<{ readonly team: string; readonly name: string; readonly id?: string }>((args) =>
-      args.team === "core"
-        ? Effect.succeed({ id: args.id ?? "42", name: args.name, profile: null, tags: [] })
-        : TeamNotFound.fail({ message: `no team ${args.team}`, field: "/team" }),
+    handler: run<{ readonly team: string; readonly name: string; readonly id?: string }>(
+      ({ input }) =>
+        input.team === "core"
+          ? Effect.succeed({ id: input.id ?? "42", name: input.name, profile: null, tags: [] })
+          : TeamNotFound.fail({ message: `no team ${input.team}`, field: "/team" }),
     ),
   },
   "members.delete": {
@@ -855,10 +857,10 @@ export const acmeOperations = (world: AcmeWorld) => ({
       examples: [{ id: "41" }],
     }),
     handler: {
-      plan: (args: { readonly id: string }): Effect.Effect<Plan<Data>, Failure> =>
-        args.id === "41"
+      plan: ({ input }: Asked<{ readonly id: string }>): Effect.Effect<Plan<Data>, Failure> =>
+        input.id === "41"
           ? Effect.succeed({
-              data: { id: args.id },
+              data: { id: input.id },
               effects: [
                 { action: "delete", target: "members/41.json", detail: "1 record" },
                 {
@@ -871,8 +873,10 @@ export const acmeOperations = (world: AcmeWorld) => ({
               staleMessage:
                 "the plan changed since the preview: the member was edited; nothing was deleted",
             })
-          : memberNotFound(args.id),
-      commit: (_args: { readonly id: string }, plan: Plan<Data>): Effect.Effect<Data, Failure> =>
+          : memberNotFound(input.id),
+      commit: ({
+        plan,
+      }: AskedCommit<{ readonly id: string }, Data>): Effect.Effect<Data, Failure> =>
         Effect.succeed({ effects: plan.effects, deleted: true }),
     },
   },
@@ -887,9 +891,9 @@ export const acmeOperations = (world: AcmeWorld) => ({
       maxBytes: 4096,
       examples: [{ team: "core" }, { team: "core", fields: ["email"] }],
     }),
-    handler: run<{ readonly team: string }>((args) =>
+    handler: run<{ readonly team: string }>(({ input }) =>
       Effect.succeed(
-        args.team === "core"
+        input.team === "core"
           ? {
               items: {
                 items: [
@@ -916,8 +920,8 @@ export const acmeOperations = (world: AcmeWorld) => ({
         { team: "core", name: "Ada" },
       ],
     }),
-    handler: run<{ readonly name: string }>((args) =>
-      Effect.succeed({ members: args.name.startsWith("Ada") ? [{ id: "1", name: "Ada" }] : [] }),
+    handler: run<{ readonly name: string }>(({ input }) =>
+      Effect.succeed({ members: input.name.startsWith("Ada") ? [{ id: "1", name: "Ada" }] : [] }),
     ),
   },
   "members.get": {
@@ -934,14 +938,12 @@ export const acmeOperations = (world: AcmeWorld) => ({
         { id: "9007199254740991" },
       ],
     }),
-    handler: run<{ readonly id: string }>((args, context) => {
-      if (args.id === "7")
+    handler: run<{ readonly id: string }>(({ call, input }) => {
+      if (input.id === "7")
         return Effect.succeed(
-          context.request["fields"] === undefined
-            ? MEMBER_7
-            : { ...MEMBER_7, ...MEMBER_7_DIRECTORY },
+          call.request["fields"] === undefined ? MEMBER_7 : { ...MEMBER_7, ...MEMBER_7_DIRECTORY },
         );
-      if (args.id === "3")
+      if (input.id === "3")
         return Effect.succeed(
           answer(
             { id: "3", name: "Alan", profile: null, tags: [], owners: [] },
@@ -952,7 +954,7 @@ export const acmeOperations = (world: AcmeWorld) => ({
             },
           ),
         );
-      return memberNotFound(args.id);
+      return memberNotFound(input.id);
     }),
   },
   "members.list": {
@@ -985,28 +987,32 @@ export const acmeOperations = (world: AcmeWorld) => ({
       readonly limit: number;
       readonly cursor?: string | undefined;
       readonly all?: boolean | undefined;
-    }>((args) => {
+    }>(({ input }) => {
       const paged =
-        args.team === "core"
-          ? page("member", CORE_MEMBERS, args)
-          : args.cursor === undefined
-            ? page("member", [], args)
+        input.team === "core"
+          ? page("member", CORE_MEMBERS, input)
+          : input.cursor === undefined
+            ? page("member", [], input)
             : undefined;
       if (paged === undefined)
         return CoreErrors.CURSOR_INVALID.fail({
           message:
-            args.team === "core"
+            input.team === "core"
               ? "the cursor was not printed by members.list"
               : "the cursor was printed for another team",
-          reason: args.team === "core" ? "FOREIGN" : "ARGUMENTS_CHANGED",
+          reason: input.team === "core" ? "FOREIGN" : "ARGUMENTS_CHANGED",
           field: "/cursor",
           hint: {
             text: "start again from the first page",
             operation: "members.list",
-            arguments: { team: args.team },
+            arguments: { team: input.team },
           },
           next: [
-            { operation: "members.list", arguments: { team: args.team }, reason: "the first page" },
+            {
+              operation: "members.list",
+              arguments: { team: input.team },
+              reason: "the first page",
+            },
           ],
         });
       const first = paged.slice[0];
@@ -1044,24 +1050,29 @@ export const acmeOperations = (world: AcmeWorld) => ({
       examples: [{ team: "core", before: "2020-01-01" }],
     }),
     handler: {
-      plan: (args: {
+      plan: ({
+        input,
+      }: Asked<{
         readonly team: string;
         readonly before: string;
-      }): Effect.Effect<Plan<Data>, Failure> =>
+      }>): Effect.Effect<Plan<Data>, Failure> =>
         Effect.succeed({
-          data: { team: args.team, before: args.before },
+          data: { team: input.team, before: input.before },
           effects: purgeEffects(world.purges),
           digest: DIGESTS[Math.min(world.purges, 1)] as string,
           staleMessage:
             "the plan changed since the preview: 3 more records match; nothing was deleted",
         }),
-      commit: (
-        args: { readonly team: string; readonly before: string },
-        plan: Plan<Data>,
-      ): Effect.Effect<Data, Failure> =>
+      commit: ({
+        input,
+        plan,
+      }: AskedCommit<{ readonly team: string; readonly before: string }, Data>): Effect.Effect<
+        Data,
+        Failure
+      > =>
         Effect.sync(() => {
           world.purges += 1;
-          return { team: args.team, before: args.before, effects: plan.effects, deleted: 800 };
+          return { team: input.team, before: input.before, effects: plan.effects, deleted: 800 };
         }),
     },
   },
@@ -1095,9 +1106,9 @@ export const acmeOperations = (world: AcmeWorld) => ({
         { team: "core", tag: ["lead", "oncall"], role: ["owner", "maintainer"] },
       ],
     }),
-    handler: run<{ readonly tag: ReadonlyArray<string> }>((args) =>
+    handler: run<{ readonly tag: ReadonlyArray<string> }>(({ input }) =>
       Effect.succeed({
-        members: args.tag.every((tag) => ["lead", "oncall"].includes(tag))
+        members: input.tag.every((tag) => ["lead", "oncall"].includes(tag))
           ? [{ id: "1", name: "Ada", tags: ["lead", "oncall"], role: "owner" }]
           : [],
       }),
@@ -1114,17 +1125,17 @@ export const acmeOperations = (world: AcmeWorld) => ({
       maxBytes: 65536,
       examples: [{ id: "7", tag: "core" }],
     }),
-    handler: run<{ readonly id: string; readonly tag: string }>((args) => {
-      const tags = world.tagged.get(args.id);
+    handler: run<{ readonly id: string; readonly tag: string }>(({ input }) => {
+      const tags = world.tagged.get(input.id);
       if (tags === undefined)
         return MemberNotFound.fail({
-          message: `no member has id ${args.id}`,
+          message: `no member has id ${input.id}`,
           reason: "NEVER_EXISTED",
         });
-      const unchanged = tags.includes(args.tag);
-      const next = unchanged ? tags : [...tags, args.tag];
-      world.tagged.set(args.id, next);
-      return Effect.succeed(answer({ id: args.id, tags: next, unchanged }, { unchanged }));
+      const unchanged = tags.includes(input.tag);
+      const next = unchanged ? tags : [...tags, input.tag];
+      world.tagged.set(input.id, next);
+      return Effect.succeed(answer({ id: input.id, tags: next, unchanged }, { unchanged }));
     }),
   },
   "members.update": {
@@ -1137,10 +1148,10 @@ export const acmeOperations = (world: AcmeWorld) => ({
       maxBytes: 4096,
       examples: [{ id: "7", name: "Ada King" }],
     }),
-    handler: run<{ readonly id: string; readonly name: string }>((args) => {
-      if (args.id !== "7") return memberNotFound(args.id);
+    handler: run<{ readonly id: string; readonly name: string }>(({ input }) => {
+      if (input.id !== "7") return memberNotFound(input.id);
       const { owners: _owners, ...member } = MEMBER_7;
-      return Effect.succeed({ ...member, name: args.name });
+      return Effect.succeed({ ...member, name: input.name });
     }),
   },
   "pages.label": {
@@ -1168,10 +1179,10 @@ export const acmeOperations = (world: AcmeWorld) => ({
       readonly id: string;
       readonly label: ReadonlyArray<string>;
       readonly dryRun?: boolean | undefined;
-    }>((args) => {
-      if (args.id !== "getting-started") return pageNotFound(args.id, "/id");
-      return args.dryRun === true
-        ? Effect.succeed({ id: args.id, labels: args.label, changed: true })
+    }>(({ input }) => {
+      if (input.id !== "getting-started") return pageNotFound(input.id, "/id");
+      return input.dryRun === true
+        ? Effect.succeed({ id: input.id, labels: input.label, changed: true })
         : StoreUnavailable.fail({
             message: "the page store did not answer",
             hint: { text: "try again in a few seconds" },
@@ -1213,8 +1224,8 @@ export const acmeOperations = (world: AcmeWorld) => ({
       readonly limit: number;
       readonly cursor?: string | undefined;
       readonly all?: boolean | undefined;
-    }>((args) => {
-      const paged = page("user", USERS, args);
+    }>(({ input }) => {
+      const paged = page("user", USERS, input);
       return paged === undefined
         ? CoreErrors.CURSOR_INVALID.fail({
             message: "the cursor was not printed by users.list",

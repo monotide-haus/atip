@@ -404,7 +404,7 @@ describe("a nested argument", () => {
           outputs: [report("Stored", z.object({ stored: z.boolean() }))],
           examples: [{ host: { name: "h", harness: "alpha" } }],
         },
-        (args) => Effect.sync(() => (log.push(args), { stored: true })),
+        ({ input }) => Effect.sync(() => (log.push(input), { stored: true })),
       ),
     ],
   });
