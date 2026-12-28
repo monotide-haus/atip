@@ -30,7 +30,7 @@
           "content-type": "text/event-stream",
           "cache-control": "no-store"
         },
-        "body": "event: start\ndata: {\"type\":\"start\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"operation\":\"build\",\"schemaVersion\":\"1.0\"}\n\nevent: event\ndata: {\"type\":\"event\",\"data\":{\"step\":\"compile\",\"status\":\"done\"}}\n\nevent: end\ndata: {\"type\":\"end\",\"result\":{\"ok\":false,\"error\":{\"code\":\"BUILD_FAILED\",\"message\":\"step link failed: undefined symbol\",\"retryable\":false,\"refused\":false},\"data\":{\"artifacts\":0},\"meta\":{\"operation\":\"build\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}}\n\n"
+        "body": "event: start\ndata: {\"type\":\"start\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"operation\":\"build\",\"schemaVersion\":\"1.0\"}\n\nevent: event\ndata: {\"type\":\"event\",\"data\":{\"step\":\"compile\",\"status\":\"done\"}}\n\nevent: end\ndata: {\"type\":\"end\",\"result\":{\"ok\":false,\"error\":{\"code\":\"BUILD_FAILED\",\"message\":\"step link failed: undefined symbol\",\"retryable\":false,\"refused\":false},\"data\":{\"artifacts\":0},\"meta\":{\"operation\":\"build\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}}\n\n"
       }
     }
   ]

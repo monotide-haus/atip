@@ -36,7 +36,7 @@
             "description": "acme over HTTP: operations under /v1. The operation schema describes every collection, operation, argument and error; the guides are the operations skills.list and skills.get.",
             "x-atip": {
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "surface": "v1",
               "level": "L2"
             }
@@ -832,7 +832,7 @@
                       }
                     }
                   },
-                  "504": {
+                  "503": {
                     "description": "The wait ran out of time",
                     "content": {
                       "application/problem+json": {
@@ -1021,7 +1021,7 @@
                       }
                     }
                   },
-                  "504": {
+                  "503": {
                     "description": "The wait ran out of time",
                     "content": {
                       "application/problem+json": {

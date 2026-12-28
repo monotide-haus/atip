@@ -65,21 +65,25 @@ pub(crate) fn openapi(ctx: &mut Ctx<'_>) -> Res<()> {
             ),
         );
     }
-    let mut derived = catalog.openapi();
     // the minor is the tool's to declare: one that uses nothing the catalog shows, such as keys an MCP server gives, may
-    // declare a later one
-    derived["info"]["x-atip"]["contractVersion"] = Value::from(ctx.minor());
+    // declare a later one, and it says how a TIMEOUT is answered
+    let derived = catalog.openapi_for(ctx.minor());
     match serde_json::from_slice::<Value>(&response.body) {
         Ok(served) if served == derived => {}
         Ok(served) => {
             let mut differences = BTreeSet::new();
             crate::checks::cli::differences(&served, &derived, "", &mut differences);
             let shown: Vec<String> = differences.into_iter().take(5).collect();
+            let fix = if ctx.minor() != atip::CONTRACT_VERSION && lists_504(&served) {
+                format!("; {}", atip::check::TIMEOUT_504_FIX)
+            } else {
+                String::new()
+            };
             ctx.fail_at(
                 ID,
                 &answer,
                 format!(
-                    "openapi.json differs from the document the catalog derives at {}",
+                    "openapi.json differs from the document the catalog derives at {}{fix}",
                     shown.join(", ")
                 ),
             );
@@ -135,4 +139,15 @@ pub(crate) fn openapi(ctx: &mut Ctx<'_>) -> Res<()> {
     }
     ctx.judged(ID);
     Ok(())
+}
+
+/// Whether an OpenAPI document lists a `504` response, as a package from before `TIMEOUT` was answered `503` derives it.
+fn lists_504(document: &Value) -> bool {
+    document["paths"].as_object().is_some_and(|paths| {
+        paths
+            .values()
+            .filter_map(Value::as_object)
+            .flat_map(serde_json::Map::values)
+            .any(|method| method["responses"].get("504").is_some())
+    })
 }

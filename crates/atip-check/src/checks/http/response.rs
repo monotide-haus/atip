@@ -66,6 +66,9 @@ fn failure_statuses(ctx: &Ctx<'_>, error: &Value) -> Vec<u16> {
     if atip::condition_of(code) == Some(atip::Condition::Expired) {
         return vec![if error["field"] == "/id" { 410 } else { 409 }];
     }
+    if atip::condition_of(code) == Some(atip::Condition::Timeout) {
+        return vec![atip::outcome::timeout_status(ctx.minor())];
+    }
     let verdict = ctx
         .known
         .row(code)
@@ -235,12 +238,23 @@ pub fn judge(ctx: &mut Ctx<'_>, answer: &Answer) {
     } else if ctx.runs("L0.http-status") && !(200..300).contains(&status) {
         // a failure answered with a 2xx contradicts the outcome signal itself, which is `L0.outcome`'s
         let want = failure_statuses(ctx, &envelope["error"]);
-        if !want.contains(&status) {
+        // a 2.1 tool answering a TIMEOUT 504 is a package from before 503: said once, with what to do
+        let code = envelope["error"]["code"].as_str().unwrap_or_default();
+        let old_timeout = status == 504
+            && want == [503]
+            && atip::condition_of(code) == Some(atip::Condition::Timeout);
+        if !want.contains(&status) && !(old_timeout && ctx.told_timeout_504) {
+            let fix = if old_timeout {
+                ctx.told_timeout_504 = true;
+                format!(": {}", atip::check::TIMEOUT_504_FIX)
+            } else {
+                String::new()
+            };
             ctx.fail_at(
                 "L0.http-status",
                 answer,
                 format!(
-                    "{} answered {} with status {status}: ATIP-0014 Table T3 makes it {want:?}",
+                    "{} answered {} with status {status}: ATIP-0014 Table T3 makes it {want:?}{fix}",
                     answer.rendering(),
                     answer.outcome_words()
                 ),

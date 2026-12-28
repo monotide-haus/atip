@@ -55,7 +55,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":true,\"data\":{\"items\":[{\"id\":\"1\",\"profile\":{\"name\":\"Ada\"},\"owners\":[{\"id\":\"u1\",\"email\":\"lead@example.org\"}]},{\"id\":\"2\",\"profile\":{\"name\":\"Grace\"},\"owners\":[]}]},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"fields\":[\"id\",\"profile.name\",\"owners[].id\",\"owners[].email\"],\"page\":{\"returned\":2,\"nextCursor\":\"bWVtYmVyOjI\",\"total\":3},\"next\":[{\"operation\":\"members.get\",\"arguments\":{\"id\":\"1\"},\"reason\":\"the first member in full\"},{\"operation\":\"members.list\",\"arguments\":{\"team\":\"core\",\"limit\":2,\"fields\":[\"profile.name\"],\"where\":{\"tags\":{\"$contains\":\"core\"}},\"sort\":[\"name\"],\"include\":{\"owners\":{\"fields\":[\"email\"]}},\"cursor\":\"bWVtYmVyOjI\"},\"reason\":\"the next page\"}]}}"
+              "text": "{\"ok\":true,\"data\":{\"items\":[{\"id\":\"1\",\"profile\":{\"name\":\"Ada\"},\"owners\":[{\"id\":\"u1\",\"email\":\"lead@example.org\"}]},{\"id\":\"2\",\"profile\":{\"name\":\"Grace\"},\"owners\":[]}]},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"fields\":[\"id\",\"profile.name\",\"owners[].id\",\"owners[].email\"],\"page\":{\"returned\":2,\"nextCursor\":\"bWVtYmVyOjI\",\"total\":3},\"next\":[{\"operation\":\"members.get\",\"arguments\":{\"id\":\"1\"},\"reason\":\"the first member in full\"},{\"operation\":\"members.list\",\"arguments\":{\"team\":\"core\",\"limit\":2,\"fields\":[\"profile.name\"],\"where\":{\"tags\":{\"$contains\":\"core\"}},\"sort\":[\"name\"],\"include\":{\"owners\":{\"fields\":[\"email\"]}},\"cursor\":\"bWVtYmVyOjI\"},\"reason\":\"the next page\"}]}}"
             }
           ],
           "structuredContent": {
@@ -86,7 +86,7 @@
             "meta": {
               "operation": "members.list",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0",
@@ -196,7 +196,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"MISSING_ARGUMENT\",\"message\":\"team is required\",\"field\":\"/team\",\"hint\":{\"text\":\"give the team\"},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"MISSING_ARGUMENT\",\"message\":\"team is required\",\"field\":\"/team\",\"hint\":{\"text\":\"give the team\"},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -215,7 +215,7 @@
             "meta": {
               "operation": "members.list",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"

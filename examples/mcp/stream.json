@@ -66,7 +66,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":true,\"data\":{\"artifacts\":2},\"meta\":{\"operation\":\"build\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":true,\"data\":{\"artifacts\":2},\"meta\":{\"operation\":\"build\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -77,7 +77,7 @@
             "meta": {
               "operation": "build",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -129,7 +129,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"BUILD_FAILED\",\"message\":\"step link failed: undefined symbol\",\"retryable\":false,\"refused\":false},\"data\":{\"artifacts\":0},\"meta\":{\"operation\":\"build\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"BUILD_FAILED\",\"message\":\"step link failed: undefined symbol\",\"retryable\":false,\"refused\":false},\"data\":{\"artifacts\":0},\"meta\":{\"operation\":\"build\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -146,7 +146,7 @@
             "meta": {
               "operation": "build",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -189,7 +189,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":true,\"data\":{\"artifacts\":2},\"meta\":{\"operation\":\"build\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":true,\"data\":{\"artifacts\":2},\"meta\":{\"operation\":\"build\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -200,7 +200,7 @@
             "meta": {
               "operation": "build",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -242,7 +242,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":true,\"data\":{\"artifacts\":2},\"meta\":{\"operation\":\"build\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":true,\"data\":{\"artifacts\":2},\"meta\":{\"operation\":\"build\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -253,7 +253,7 @@
             "meta": {
               "operation": "build",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -295,7 +295,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"UNKNOWN_ARGUMENT\",\"message\":\"an argument the operation does not declare\",\"field\":\"/bogus\",\"expected\":[\"quiet\",\"verbose\"],\"hint\":{\"text\":\"the schema operation lists the arguments\",\"operation\":\"schema\",\"arguments\":{\"operation\":\"build\"}},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"build\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"UNKNOWN_ARGUMENT\",\"message\":\"an argument the operation does not declare\",\"field\":\"/bogus\",\"expected\":[\"quiet\",\"verbose\"],\"hint\":{\"text\":\"the schema operation lists the arguments\",\"operation\":\"schema\",\"arguments\":{\"operation\":\"build\"}},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"build\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -322,7 +322,7 @@
             "meta": {
               "operation": "build",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"

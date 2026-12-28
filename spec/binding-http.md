@@ -143,7 +143,8 @@ additionally verifies:
 - every ATIP-0014 Table T3 status code mapping against `ok`, `error.refused`, the error code's condition and `verdict` (`200`,
   `201` with `Location` on `create`, `202` with `Location` on `async` start, `304` on `If-None-Match`, `400`, `401` with
   `WWW-Authenticate`, `403`, `404`, `405` with `Allow`, `409`, `410` on expired item `id`, `413`, `415`, `422` on value
-  refusals and negative verdicts, `429` with `Retry-After` on `LIMITED`, `500`, `501`, `503` with `Retry-After`, `504`),
+  refusals and negative verdicts, `429` with `Retry-After` on `LIMITED`, `500`, `501`, `503` with `Retry-After`, and
+  `503` or, from a tool that declares `2.0`, `504` on `TIMEOUT`),
   `Content-Type: application/json` on 2xx responses, and RFC 9457 `Content-Type: application/problem+json` carrying
   `type`, `title`, `status`, `detail` and the failure envelope on 4xx/5xx responses (ATIP-0014 1.1, ATIP-0015 1.1, ATIP-0014 3);
 - `GET {base}/{surface}/schema/errors/{CODE}` matching the `schema` entry for every registered error code (ATIP-0015 2.1);

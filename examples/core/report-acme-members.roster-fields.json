@@ -1,1 +1,1 @@
-{"ok":true,"data":{"member/list":[{"id":"1","email":"ada@example.org"}]},"meta":{"operation":"members.roster","contract":"atip/2","contractVersion":"2.0","schemaVersion":"1.0","tool":"acme","toolVersion":"1.0.0","fields":["id","email"]}}
+{"ok":true,"data":{"member/list":[{"id":"1","email":"ada@example.org"}]},"meta":{"operation":"members.roster","contract":"atip/2","contractVersion":"2.1","schemaVersion":"1.0","tool":"acme","toolVersion":"1.0.0","fields":["id","email"]}}

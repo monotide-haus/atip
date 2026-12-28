@@ -19,9 +19,12 @@ use crate::catalog::Catalog;
 use crate::condition::{Condition, condition_of};
 use crate::http::{Target, parse_sf_string, percent_decode, resolve};
 use crate::id;
-use crate::outcome::code_statuses;
-use crate::schema::Shape;
+use crate::outcome::{code_statuses, timeout_status};
+use crate::schema::{CONTRACT_VERSION, Shape};
 use crate::step::{CONTROL_ARGUMENTS, encode_component};
+
+/// What to tell a tool that declares `2.1` and still answers a `TIMEOUT` with `504`.
+pub const TIMEOUT_504_FIX: &str = "a tool that declares 2.1 answers TIMEOUT with 503, since a gateway may replace the body of a 504: update the package that serves it (@monotide/atip 0.22.1, crate atip 0.16.3)";
 
 const CHALLENGE: &str = "http.challenge-missing";
 const CHALLENGE_BARE: &str = "http.challenge-bare";
@@ -166,6 +169,9 @@ fn failure_status(catalog: &Catalog, envelope: &Value) -> u16 {
     }
     if condition_of(&code) == Some(Condition::Expired) {
         return if error["field"] == "/id" { 410 } else { 409 };
+    }
+    if condition_of(&code) == Some(Condition::Timeout) {
+        return timeout_status(&text(&envelope["meta"]["contractVersion"]));
     }
     let verdict = code_entry(catalog, &code).is_some_and(|entry| entry["verdict"] == true);
     code_statuses(&code, verdict, false)
@@ -617,7 +623,14 @@ pub(crate) fn http_exchange(
                 ));
             }
         } else if target == Target::OpenApi {
-            if let Some(difference) = open_api_difference(body, &catalog.openapi()) {
+            // a tool may declare 2.0 where nothing it shows needs 2.1: a TIMEOUT is then `504`
+            let declared_2_0 = body["info"]["x-atip"]["contractVersion"] == CONTRACT_VERSION;
+            let minor = if declared_2_0 && !catalog.remembers_plans() {
+                CONTRACT_VERSION
+            } else {
+                catalog.contract_version()
+            };
+            if let Some(difference) = open_api_difference(body, &catalog.openapi_for(minor)) {
                 out.push(bad(
                     rule_of(&difference),
                     format!(
@@ -1050,10 +1063,17 @@ fn status_problems(
         (failure_status(catalog, envelope), rule)
     };
     if response["status"] != want {
+        let timeout =
+            condition_of(&js_text(envelope["error"].get("code"))) == Some(Condition::Timeout);
+        let fix = if timeout && want == 503 && response["status"] == 504 {
+            format!(": {TIMEOUT_504_FIX}")
+        } else {
+            String::new()
+        };
         out.push(bad(
             rule,
             format!(
-                "status {}, but the outcome is {want} (T3)",
+                "status {}, but the outcome is {want} (T3){fix}",
                 js_text(response.get("status"))
             ),
         ));

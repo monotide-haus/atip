@@ -37,7 +37,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":true,\"data\":{\"team\":\"core\",\"before\":\"2020-01-01\",\"committed\":false,\"planDigest\":\"sha256:9f2c4e1b7a03d5c8e6f41b2a7d9c0e3f5a8b1c4d7e0f2a3b6c9d1e4f7a0b3c5d\",\"effects\":[{\"action\":\"delete\",\"target\":\"members/2019-11.jsonl\",\"detail\":\"412 records\"},{\"action\":\"delete\",\"target\":\"members/2019-12.jsonl\",\"detail\":\"388 records\"},{\"action\":\"append\",\"target\":\"audit/access.jsonl\",\"detail\":\"one audit line for this purge\"}]},\"meta\":{\"operation\":\"members.purge\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"next\":[{\"operation\":\"members.purge\",\"arguments\":{\"team\":\"core\",\"before\":\"2020-01-01\",\"commit\":true,\"planDigest\":\"sha256:9f2c4e1b7a03d5c8e6f41b2a7d9c0e3f5a8b1c4d7e0f2a3b6c9d1e4f7a0b3c5d\"},\"reason\":\"carry out exactly this plan\"}]}}"
+              "text": "{\"ok\":true,\"data\":{\"team\":\"core\",\"before\":\"2020-01-01\",\"committed\":false,\"planDigest\":\"sha256:9f2c4e1b7a03d5c8e6f41b2a7d9c0e3f5a8b1c4d7e0f2a3b6c9d1e4f7a0b3c5d\",\"effects\":[{\"action\":\"delete\",\"target\":\"members/2019-11.jsonl\",\"detail\":\"412 records\"},{\"action\":\"delete\",\"target\":\"members/2019-12.jsonl\",\"detail\":\"388 records\"},{\"action\":\"append\",\"target\":\"audit/access.jsonl\",\"detail\":\"one audit line for this purge\"}]},\"meta\":{\"operation\":\"members.purge\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"next\":[{\"operation\":\"members.purge\",\"arguments\":{\"team\":\"core\",\"before\":\"2020-01-01\",\"commit\":true,\"planDigest\":\"sha256:9f2c4e1b7a03d5c8e6f41b2a7d9c0e3f5a8b1c4d7e0f2a3b6c9d1e4f7a0b3c5d\"},\"reason\":\"carry out exactly this plan\"}]}}"
             }
           ],
           "structuredContent": {
@@ -68,7 +68,7 @@
             "meta": {
               "operation": "members.purge",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0",
@@ -129,7 +129,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":true,\"data\":{\"team\":\"core\",\"before\":\"2020-01-01\",\"committed\":true,\"effects\":[{\"action\":\"delete\",\"target\":\"members/2019-11.jsonl\",\"detail\":\"412 records\"},{\"action\":\"delete\",\"target\":\"members/2019-12.jsonl\",\"detail\":\"388 records\"},{\"action\":\"append\",\"target\":\"audit/access.jsonl\",\"detail\":\"one audit line for this purge\"}],\"deleted\":800},\"meta\":{\"operation\":\"members.purge\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":true,\"data\":{\"team\":\"core\",\"before\":\"2020-01-01\",\"committed\":true,\"effects\":[{\"action\":\"delete\",\"target\":\"members/2019-11.jsonl\",\"detail\":\"412 records\"},{\"action\":\"delete\",\"target\":\"members/2019-12.jsonl\",\"detail\":\"388 records\"},{\"action\":\"append\",\"target\":\"audit/access.jsonl\",\"detail\":\"one audit line for this purge\"}],\"deleted\":800},\"meta\":{\"operation\":\"members.purge\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -160,7 +160,7 @@
             "meta": {
               "operation": "members.purge",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -205,7 +205,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"PLAN_STALE\",\"message\":\"the plan changed since the preview: 3 more records match; nothing was deleted\",\"field\":\"/planDigest\",\"hint\":{\"text\":\"preview again for a new digest\",\"operation\":\"members.purge\",\"arguments\":{\"team\":\"core\",\"before\":\"2020-01-01\"}},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.purge\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"next\":[{\"operation\":\"members.purge\",\"arguments\":{\"team\":\"core\",\"before\":\"2020-01-01\"},\"reason\":\"preview again for a new digest\"}]}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"PLAN_STALE\",\"message\":\"the plan changed since the preview: 3 more records match; nothing was deleted\",\"field\":\"/planDigest\",\"hint\":{\"text\":\"preview again for a new digest\",\"operation\":\"members.purge\",\"arguments\":{\"team\":\"core\",\"before\":\"2020-01-01\"}},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.purge\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"next\":[{\"operation\":\"members.purge\",\"arguments\":{\"team\":\"core\",\"before\":\"2020-01-01\"},\"reason\":\"preview again for a new digest\"}]}}"
             }
           ],
           "structuredContent": {
@@ -228,7 +228,7 @@
             "meta": {
               "operation": "members.purge",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0",
@@ -285,7 +285,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":true,\"data\":{\"team\":\"core\",\"before\":\"2020-01-01\",\"committed\":false,\"planDigest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"effects\":[{\"action\":\"delete\",\"target\":\"members/2019-11.jsonl\",\"detail\":\"412 records\"},{\"action\":\"delete\",\"target\":\"members/2019-12.jsonl\",\"detail\":\"388 records\"},{\"action\":\"delete\",\"target\":\"members/2020-01.jsonl\",\"detail\":\"3 records\"},{\"action\":\"append\",\"target\":\"audit/access.jsonl\",\"detail\":\"one audit line for this purge\"}]},\"meta\":{\"operation\":\"members.purge\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"next\":[{\"operation\":\"members.purge\",\"arguments\":{\"team\":\"core\",\"before\":\"2020-01-01\",\"commit\":true,\"planDigest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"reason\":\"carry out exactly this plan\"}]}}"
+              "text": "{\"ok\":true,\"data\":{\"team\":\"core\",\"before\":\"2020-01-01\",\"committed\":false,\"planDigest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"effects\":[{\"action\":\"delete\",\"target\":\"members/2019-11.jsonl\",\"detail\":\"412 records\"},{\"action\":\"delete\",\"target\":\"members/2019-12.jsonl\",\"detail\":\"388 records\"},{\"action\":\"delete\",\"target\":\"members/2020-01.jsonl\",\"detail\":\"3 records\"},{\"action\":\"append\",\"target\":\"audit/access.jsonl\",\"detail\":\"one audit line for this purge\"}]},\"meta\":{\"operation\":\"members.purge\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"next\":[{\"operation\":\"members.purge\",\"arguments\":{\"team\":\"core\",\"before\":\"2020-01-01\",\"commit\":true,\"planDigest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"reason\":\"carry out exactly this plan\"}]}}"
             }
           ],
           "structuredContent": {
@@ -321,7 +321,7 @@
             "meta": {
               "operation": "members.purge",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0",
@@ -375,7 +375,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":true,\"data\":{\"id\":\"41\",\"committed\":false,\"planDigest\":\"sha256:9f2c4e1b7a03d5c8e6f41b2a7d9c0e3f5a8b1c4d7e0f2a3b6c9d1e4f7a0b3c5d\",\"effects\":[{\"action\":\"delete\",\"target\":\"members/41.json\",\"detail\":\"1 record\"},{\"action\":\"append\",\"target\":\"audit/access.jsonl\",\"detail\":\"one audit line for this deletion\"}]},\"meta\":{\"operation\":\"members.delete\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"next\":[{\"operation\":\"members.delete\",\"arguments\":{\"id\":\"41\",\"commit\":true,\"planDigest\":\"sha256:9f2c4e1b7a03d5c8e6f41b2a7d9c0e3f5a8b1c4d7e0f2a3b6c9d1e4f7a0b3c5d\"},\"reason\":\"carry out exactly this plan\"}]}}"
+              "text": "{\"ok\":true,\"data\":{\"id\":\"41\",\"committed\":false,\"planDigest\":\"sha256:9f2c4e1b7a03d5c8e6f41b2a7d9c0e3f5a8b1c4d7e0f2a3b6c9d1e4f7a0b3c5d\",\"effects\":[{\"action\":\"delete\",\"target\":\"members/41.json\",\"detail\":\"1 record\"},{\"action\":\"append\",\"target\":\"audit/access.jsonl\",\"detail\":\"one audit line for this deletion\"}]},\"meta\":{\"operation\":\"members.delete\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"next\":[{\"operation\":\"members.delete\",\"arguments\":{\"id\":\"41\",\"commit\":true,\"planDigest\":\"sha256:9f2c4e1b7a03d5c8e6f41b2a7d9c0e3f5a8b1c4d7e0f2a3b6c9d1e4f7a0b3c5d\"},\"reason\":\"carry out exactly this plan\"}]}}"
             }
           ],
           "structuredContent": {
@@ -400,7 +400,7 @@
             "meta": {
               "operation": "members.delete",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0",
@@ -459,7 +459,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":true,\"data\":{\"id\":\"41\",\"committed\":true,\"effects\":[{\"action\":\"delete\",\"target\":\"members/41.json\",\"detail\":\"1 record\"},{\"action\":\"append\",\"target\":\"audit/access.jsonl\",\"detail\":\"one audit line for this deletion\"}],\"deleted\":true},\"meta\":{\"operation\":\"members.delete\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":true,\"data\":{\"id\":\"41\",\"committed\":true,\"effects\":[{\"action\":\"delete\",\"target\":\"members/41.json\",\"detail\":\"1 record\"},{\"action\":\"append\",\"target\":\"audit/access.jsonl\",\"detail\":\"one audit line for this deletion\"}],\"deleted\":true},\"meta\":{\"operation\":\"members.delete\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -484,7 +484,7 @@
             "meta": {
               "operation": "members.delete",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"
@@ -528,7 +528,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"PLAN_STALE\",\"message\":\"the plan changed since the preview: the member was edited; nothing was deleted\",\"field\":\"/planDigest\",\"hint\":{\"text\":\"preview again for a new digest\",\"operation\":\"members.delete\",\"arguments\":{\"id\":\"41\"}},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.delete\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"next\":[{\"operation\":\"members.delete\",\"arguments\":{\"id\":\"41\"},\"reason\":\"preview again for a new digest\"}]}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"PLAN_STALE\",\"message\":\"the plan changed since the preview: the member was edited; nothing was deleted\",\"field\":\"/planDigest\",\"hint\":{\"text\":\"preview again for a new digest\",\"operation\":\"members.delete\",\"arguments\":{\"id\":\"41\"}},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.delete\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"next\":[{\"operation\":\"members.delete\",\"arguments\":{\"id\":\"41\"},\"reason\":\"preview again for a new digest\"}]}}"
             }
           ],
           "structuredContent": {
@@ -550,7 +550,7 @@
             "meta": {
               "operation": "members.delete",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0",

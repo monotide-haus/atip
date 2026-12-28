@@ -1,3 +1,3 @@
-{"type":"start","contract":"atip/2","contractVersion":"2.0","tool":"acme","toolVersion":"1.0.0","operation":"build","schemaVersion":"1.0"}
+{"type":"start","contract":"atip/2","contractVersion":"2.1","tool":"acme","toolVersion":"1.0.0","operation":"build","schemaVersion":"1.0"}
 {"type":"event","data":{"step":"compile","status":"done"}}
-{"type":"end","result":{"ok":false,"error":{"code":"BUILD_FAILED","message":"step link failed: undefined symbol","retryable":false,"refused":true},"data":{"artifacts":0},"meta":{"operation":"build","contract":"atip/2","contractVersion":"2.0","schemaVersion":"1.0","tool":"acme","toolVersion":"1.0.0"}}}
+{"type":"end","result":{"ok":false,"error":{"code":"BUILD_FAILED","message":"step link failed: undefined symbol","retryable":false,"refused":true},"data":{"artifacts":0},"meta":{"operation":"build","contract":"atip/2","contractVersion":"2.1","schemaVersion":"1.0","tool":"acme","toolVersion":"1.0.0"}}}

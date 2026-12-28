@@ -35,7 +35,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"retryable\":false,\"refused\":true,\"code\":\"INPUT_INVALID\",\"reason\":\"WRONG_TOOL\",\"message\":\"deploys.create has effect write: call it through the write tool\",\"field\":\"/operation\",\"hint\":{\"text\":\"call it through the write tool\",\"operation\":\"deploys.create\",\"arguments\":{\"environment\":\"production\"}}},\"meta\":{\"operation\":\"deploys.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"retryable\":false,\"refused\":true,\"code\":\"INPUT_INVALID\",\"reason\":\"WRONG_TOOL\",\"message\":\"deploys.create has effect write: call it through the write tool\",\"field\":\"/operation\",\"hint\":{\"text\":\"call it through the write tool\",\"operation\":\"deploys.create\",\"arguments\":{\"environment\":\"production\"}}},\"meta\":{\"operation\":\"deploys.create\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -58,7 +58,7 @@
             "meta": {
               "operation": "deploys.create",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0"

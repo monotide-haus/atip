@@ -1441,6 +1441,17 @@ fn schema(args: &Map<String, Value>) -> Reply {
             {
                 data["summary"] = json!("Show one thing");
             }
+            // one operation alone takes no key over MCP, as no server that gives the keys leaves it
+            if data["kind"] == "operation"
+                && data["operation"] == "items.create"
+                && seeded("parityKeyLeftOut")
+                && matches!(SERVING.get(), Some(Serving::Mcp))
+                && let Some(arguments) = data["arguments"].as_array_mut()
+            {
+                arguments.retain(|argument| {
+                    argument != "idempotencyKey" && argument["name"] != "idempotencyKey"
+                });
+            }
             if data["kind"] == "operation"
                 && data["operation"] == "schema"
                 && seeded("paritySchemaExamplesDiffer")
@@ -2535,8 +2546,8 @@ fn postprocess(envelope: &mut Value) {
         if seeded("extraMember") {
             envelope["extra"] = json!(1);
         }
-        if seeded("contractVersion21") {
-            envelope["meta"]["contractVersion"] = json!("2.1");
+        if seeded("contractVersion20") {
+            envelope["meta"]["contractVersion"] = json!("2.0");
         }
     }
     if seeded("statusNoOperation")

@@ -84,7 +84,7 @@
             "content": [
               {
                 "type": "text",
-                "text": "{\"ok\":false,\"error\":{\"code\":\"DEPLOYMENT_FAILED\",\"message\":\"the deployment failed: the health check timed out\",\"refused\":false,\"retryable\":false},\"data\":{\"id\":\"d-9a10\",\"environment\":\"production\",\"state\":\"failed\"},\"meta\":{\"operation\":\"deploys.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"work\":{\"id\":\"d-9a10\",\"state\":\"failed\",\"createdAt\":\"2026-12-01T07:00:00Z\",\"updatedAt\":\"2026-12-01T07:05:00Z\"},\"next\":[{\"operation\":\"deploys.history\",\"arguments\":{\"group\":\"production\"},\"reason\":\"the earlier deployments\"}]}}"
+                "text": "{\"ok\":false,\"error\":{\"code\":\"DEPLOYMENT_FAILED\",\"message\":\"the deployment failed: the health check timed out\",\"refused\":false,\"retryable\":false},\"data\":{\"id\":\"d-9a10\",\"environment\":\"production\",\"state\":\"failed\"},\"meta\":{\"operation\":\"deploys.get\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"work\":{\"id\":\"d-9a10\",\"state\":\"failed\",\"createdAt\":\"2026-12-01T07:00:00Z\",\"updatedAt\":\"2026-12-01T07:05:00Z\"},\"next\":[{\"operation\":\"deploys.history\",\"arguments\":{\"group\":\"production\"},\"reason\":\"the earlier deployments\"}]}}"
               }
             ],
             "structuredContent": {
@@ -103,7 +103,7 @@
               "meta": {
                 "operation": "deploys.get",
                 "contract": "atip/2",
-                "contractVersion": "2.0",
+                "contractVersion": "2.1",
                 "schemaVersion": "1.0",
                 "tool": "acme",
                 "toolVersion": "1.0.0",

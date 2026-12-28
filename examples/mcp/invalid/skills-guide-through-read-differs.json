@@ -33,7 +33,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":true,\"data\":{\"items\":[{\"id\":\"acme\",\"description\":\"How to read acme's answers and find its operations\"},{\"id\":\"deploy\",\"description\":\"How to deploy to an environment and follow the deployment\"}],\"text\":\"# changed\\n\"},\"meta\":{\"operation\":\"skills.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.0\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"page\":{\"returned\":2}}}"
+              "text": "{\"ok\":true,\"data\":{\"items\":[{\"id\":\"acme\",\"description\":\"How to read acme's answers and find its operations\"},{\"id\":\"deploy\",\"description\":\"How to deploy to an environment and follow the deployment\"}],\"text\":\"# changed\\n\"},\"meta\":{\"operation\":\"skills.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"page\":{\"returned\":2}}}"
             }
           ],
           "structuredContent": {
@@ -54,7 +54,7 @@
             "meta": {
               "operation": "skills.list",
               "contract": "atip/2",
-              "contractVersion": "2.0",
+              "contractVersion": "2.1",
               "schemaVersion": "1.0",
               "tool": "acme",
               "toolVersion": "1.0.0",

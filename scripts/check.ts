@@ -511,8 +511,11 @@ function projectOperation(op: JO): JO {
   out.outputs = asList(out.outputs).filter((o) => isObject(o) && o.batch !== true && o.kind !== "artifact")
   return out
 }
-/** The contract minor a catalog's tool declares (ATIP-0004 2.4): `2.1` where an operation remembers the plan it showed (ATIP-0041 1.6). */
-const minorOf = (cat: Catalog): string => ([...cat.ops.values()].some((op) => isObject(op.planMemory)) ? "2.1" : "2.0")
+const remembersPlans = (cat: Catalog): boolean => [...cat.ops.values()].some((op) => isObject(op.planMemory))
+/** The contract minor a catalog's tool declares (ATIP-0004 2.4): `2.1` where an operation remembers the plan it showed (ATIP-0041 1.6) or the registry holds a `TIMEOUT` code (ATIP-0014 3). */
+const minorOf = (cat: Catalog): string => (remembersPlans(cat) || cat.errors.some((e) => conditionOf(String(e.code)) === "TIMEOUT") ? "2.1" : "2.0")
+/** The HTTP status of a `TIMEOUT` failure of a tool that declares `minor` (ATIP-0014 Table T3). */
+const timeoutStatus = (minor: string): number => (minor === "2.0" ? 504 : 503)
 const hasPathArgument = (cat: Catalog, op: JO) => fullArguments(op, cat).some((a) => argType(a) === "path")
 
 /** The catalog a binding serves, from the full (CLI) catalog: no `cli`, no batch, no `path` argument without a shared file system (ATIP-0025 2.1). */
@@ -880,7 +883,7 @@ function codeStatuses(cat: Catalog, code: string, hasItemId: boolean): number[] 
     case "LIMITED": return [429]
     case "UNAVAILABLE": return [503]
     case "FAILED": return entry?.verdict === true ? [422] : [500]
-    case "TIMEOUT": return [504]
+    case "TIMEOUT": return [503]
     default: return [500]
   }
 }
@@ -891,6 +894,7 @@ function failureStatus(cat: Catalog, env: JO): number {
   if (code === "AUTHENTICATION_REQUIRED") return 401
   if (code === "INPUT_INVALID") return ["SYNTAX", "NOT_JSON", "NOT_OBJECT"].includes(String(e.reason)) ? 400 : 422
   if (conditionOf(code) === "EXPIRED") return e.field === "/id" ? 410 : 409
+  if (conditionOf(code) === "TIMEOUT") return timeoutStatus(String((env.meta as JO).contractVersion))
   return codeStatuses(cat, code, false)[0]
 }
 const STATUS_TEXT: Record<number, string> = {
@@ -1131,11 +1135,10 @@ function streamItem(eventRef: string, resultRef: string): JO {
   }
 }
 /** The failure statuses of an operation's route: its declared codes and its implied ones (the CLI-only `INPUT_CONFLICT` and `BATCH_INCOMPLETE` excepted), and `415` for a method with a body. */
-function failureStatuses(cat: Catalog, op: JO, hasBody: boolean): number[] {
-  const args = fullArguments(op, cat)
-  const codes = [...asList(op.errors).map(String), ...impliedCodes(op, args).filter((c) => !["INPUT_CONFLICT", "BATCH_INCOMPLETE"].includes(c))]
+const routeCodes = (cat: Catalog, op: JO): string[] => [...asList(op.errors).map(String), ...impliedCodes(op, fullArguments(op, cat)).filter((c) => !["INPUT_CONFLICT", "BATCH_INCOMPLETE"].includes(c))]
+function failureStatuses(cat: Catalog, op: JO, hasBody: boolean, minor: string): number[] {
   const item = isItemOperation(cat, op)
-  const statuses = new Set<number>(codes.flatMap((c) => codeStatuses(cat, c, item)))
+  const statuses = new Set<number>(routeCodes(cat, op).flatMap((c) => (conditionOf(c) === "TIMEOUT" ? [timeoutStatus(minor)] : codeStatuses(cat, c, item))))
   if (hasBody) statuses.add(415)
   return [...statuses].toSorted((a, b) => a - b)
 }
@@ -1152,7 +1155,7 @@ const OAS_SECTIONS = {
   components: rule("oas.components"),
 }
 /** The OpenAPI 3.2.1 document of a catalog: a pure function of it, in catalog order (ATIP-0052 1.1). */
-function deriveOpenApi(cat: Catalog): JO {
+function deriveOpenApi(cat: Catalog, minor = minorOf(cat)): JO {
   const paths: JO = {}
   const contract = new Map<string, ContractRef>()
   const schemas: JO = {
@@ -1198,6 +1201,9 @@ function deriveOpenApi(cat: Catalog): JO {
       rewriteContractRefs(copy, contract)
       return copy
     }
+    // `503` answers `UNAVAILABLE` and, from 2.1 on, `TIMEOUT`, whose text is the one of `504` (ATIP-0052 Table T12)
+    const conditions = new Set(routeCodes(cat, op).map(conditionOf))
+    const unavailable = !conditions.has("TIMEOUT") || timeoutStatus(minor) !== 503 ? STATUS_TEXT[503] : conditions.has("UNAVAILABLE") ? `${STATUS_TEXT[503]}. ${STATUS_TEXT[504]}` : STATUS_TEXT[504]
     const own = op.async !== undefined ? "202" : splitId(id).verb === "create" ? "201" : "200"
     const ok = own !== "200" && (names.includes("dryRun") || op.effect === "destructive") ? [own, "200"] : [own]
     const success = (status: string): JO =>
@@ -1217,8 +1223,8 @@ function deriveOpenApi(cat: Catalog): JO {
       doc.parameters = params
       if (hasBody) doc.requestBody = { required: true, content: { "application/json": { schema: bodyInput() } } }
       const responses: JO = {}
-      for (const status of [...ok, ...failureStatuses(cat, op, hasBody).map(String)].toSorted((a, b) => Number(a) - Number(b)))
-        responses[status] = ok.includes(status) ? success(status) : { description: STATUS_TEXT[Number(status)], content: { "application/problem+json": { schema: { $ref: "#/components/schemas/FailureProblem" } } } }
+      for (const status of [...ok, ...failureStatuses(cat, op, hasBody, minor).map(String)].toSorted((a, b) => Number(a) - Number(b)))
+        responses[status] = ok.includes(status) ? success(status) : { description: status === "503" ? unavailable : STATUS_TEXT[Number(status)], content: { "application/problem+json": { schema: { $ref: "#/components/schemas/FailureProblem" } } } }
       doc.responses = responses
       item[method] = doc
     }
@@ -1231,7 +1237,7 @@ function deriveOpenApi(cat: Catalog): JO {
       title: cat.tool,
       version: cat.toolVersion,
       description: `${cat.tool} over HTTP: operations under /${surface}. The operation schema describes every collection, operation, argument and error${named}.`,
-      "x-atip": { contract: "atip/2", contractVersion: minorOf(cat), surface, level: cat.level },
+      "x-atip": { contract: "atip/2", contractVersion: minor, surface, level: cat.level },
     },
     paths,
     components: { schemas },
@@ -4028,7 +4034,9 @@ function httpExchange(ex: Exchange, cat: Catalog, base: string, auth: Authentica
     if (method === "HEAD") {
       if (recorded !== undefined) out.push(bad(HTP.discoveryHead, "HEAD answers the headers of GET and no body (RFC 9110 9.3.2)"))
     } else if (discoveryKind === "openapi") {
-      const diff = openApiDifference(recorded as J, deriveOpenApi(cat))
+      // a tool may declare 2.0 where nothing it shows needs 2.1: a TIMEOUT is then `504`
+      const declared = prop(prop(prop(recorded, "info"), "x-atip"), "contractVersion")
+      const diff = openApiDifference(recorded as J, deriveOpenApi(cat, declared === "2.0" && !remembersPlans(cat) ? "2.0" : minorOf(cat)))
       if (diff) out.push(bad(ruleOf(diff), `openapi.json differs from the document derived from the catalog: ${diff.slice(diff.indexOf(": ") + 2)}`))
     } else {
       const link = isObject(recorded) && Array.isArray(recorded.linkset) ? (recorded.linkset[0] as JO) : undefined
