@@ -1,6 +1,7 @@
 /**
  * A CLI batch (ATIP-0047 2).
  */
+import { Effect } from "effect";
 import type { Catalog, CatalogOperation } from "../catalog.ts";
 import { ToolFailure } from "../codes.ts";
 import {
@@ -11,21 +12,10 @@ import {
   failureEnvelope,
   failureOf,
   outputsOf,
-  type RequestContext,
   schemaVersionOf,
   type Validated,
   withContext,
 } from "../core.ts";
-import { validate } from "./check.ts";
-import { executeOnce, keyOf } from "./once.ts";
-import {
-  authorizeFailure,
-  authorizes,
-  hosts,
-  resolveArguments,
-  resolveContext,
-  run,
-} from "./user-code.ts";
 import { refName } from "../fields.ts";
 import { type Json, type JsonObject, sortedJson } from "../json.ts";
 import {
@@ -35,6 +25,10 @@ import {
   type Handler,
   type OperationContext,
 } from "../operation.ts";
+import { validate } from "./check.ts";
+import { executeOnce, keyOf } from "./once.ts";
+import { CurrentHost } from "./services.ts";
+import { authorizeFailure, resolveArguments, resolveContext, run } from "./user-code.ts";
 
 /** A failure's pointer and message moved under batch item `index` (ATIP-0047 2.2). */
 const underItem = (failure: ToolFailure, index: number): ToolFailure => {
@@ -59,15 +53,15 @@ const underItem = (failure: ToolFailure, index: number): ToolFailure => {
  * steps, a failure's `data`) has no place in a report, as for an item without a key, whose handler's value is reported
  * as it answered it.
  */
-const runItem = async (
+const runItem = Effect.fnUntraced(function* (
   core: Core,
   catalog: Catalog,
   operation: CatalogOperation,
   validated: Validated,
   context: OperationContext<unknown>,
-): Promise<JsonObject> => {
+): Effect.fn.Return<JsonObject> {
   if (keyOf(core, operation, validated) !== undefined) {
-    const envelope = await executeOnce(core, catalog, operation, validated, context);
+    const envelope = yield* executeOnce(core, catalog, operation, validated, context);
     return envelope["ok"] === true
       ? {
           status: envelope["unchanged"] === true ? "unchanged" : "written",
@@ -76,7 +70,7 @@ const runItem = async (
       : { status: "failed", error: envelope["error"] as Json };
   }
   const definition = operation.definition as AnyOperation;
-  const outcome = await run(core, context, () =>
+  const outcome = yield* run(core, context, () =>
     (definition.handler as Handler<unknown, unknown, unknown, unknown>)(validated.values, context),
   );
   if (outcome.kind === "failure")
@@ -86,20 +80,20 @@ const runItem = async (
     status: result.extras.unchanged === true ? "unchanged" : "written",
     data: result.data as Json,
   };
-};
+});
 
 /**
  * A CLI batch (ATIP-0047 2): every item through steps 1-3 first, then each item in order until one fails, an item with
  * an `idempotencyKey` as the single request with that key (2.5). The answer is the batch report: every item written or
  * unchanged, or a stop with `BATCH_INCOMPLETE`.
  */
-export const handleBatch = async (
+export const handleBatch = Effect.fnUntraced(function* (
   core: Core,
   catalog: Catalog,
   id: string,
   items: ReadonlyArray<unknown>,
-  context: RequestContext = {},
-): Promise<Envelope> => {
+): Effect.fn.Return<Envelope> {
+  const { caller, filled } = yield* CurrentHost;
   const operation = catalog.operations.get(id) as CatalogOperation;
   const input = operation.document["input"] as JsonObject;
   const batchOutput = outputsOf(operation).find((output) => output["batch"] === true);
@@ -135,7 +129,7 @@ export const handleBatch = async (
     );
   const validated: Array<Validated> = [];
   for (const [index, item] of items.entries()) {
-    const checked = validate(catalog, operation, item, context.filled);
+    const checked = validate(catalog, operation, item, filled);
     if (checked instanceof ToolFailure)
       return failureEnvelope(core, id, version, underItem(checked, index));
     validated.push(checked);
@@ -147,36 +141,29 @@ export const handleBatch = async (
     const asking = {
       operation: id,
       binding: catalog.binding,
-      ...(context.caller === undefined ? {} : { caller: context.caller }),
+      ...(caller === undefined ? {} : { caller }),
       request: item.echo,
     };
-    const whole = await resolveArguments(core, operation, item, asking, context);
+    const whole = yield* resolveArguments(core, operation, item, asking);
     if (whole instanceof ToolFailure)
       return failureEnvelope(core, id, version, underItem(whole, index));
     validated[index] = whole;
     requests.push(whole === item ? asking : { ...asking, request: whole.echo });
   }
   // every item is authorized before any item runs, as every item is validated: a refused item leaves nothing written
-  if (authorizes(core, id))
-    for (const [index, item] of validated.entries()) {
-      const refused = await authorizeFailure(
-        core,
-        {
-          ...(requests[index] as ContextRequest),
-          arguments: item.values as Readonly<Record<string, unknown>>,
-        },
-        context.defect,
-      );
-      if (refused !== undefined)
-        return failureEnvelope(core, id, version, underItem(refused, index));
-    }
+  for (const [index, item] of validated.entries()) {
+    const refused = yield* authorizeFailure(core, {
+      ...(requests[index] as ContextRequest),
+      arguments: item.values as Readonly<Record<string, unknown>>,
+    });
+    if (refused !== undefined) return failureEnvelope(core, id, version, underItem(refused, index));
+  }
   const name = refName(batchOutput["schemaRef"] as string);
   const report: Array<JsonObject> = [];
   const contexts: Array<JsonObject | undefined> = [];
   for (const [index, item] of validated.entries()) {
     const request = requests[index] as ContextRequest;
-    hosts.set(request, context);
-    const resolved = await resolveContext(core, definition, item, request);
+    const resolved = yield* resolveContext(core, definition, item, request);
     let result: JsonObject;
     if (resolved instanceof ToolFailure)
       result = { status: "failed", error: errorObject(core, resolved) };
@@ -186,12 +173,9 @@ export const handleBatch = async (
         ...request,
         ...(resolved === undefined ? {} : { context: resolved }),
         progress: () => {},
-        emit: async () => {
-          throw new Error(`${id} has no stream output to emit an event on`);
-        },
+        emit: () => Promise.reject(new Error(`${id} has no stream output to emit an event on`)),
       };
-      hosts.set(handlerContext, context);
-      result = await runItem(core, catalog, operation, item, handlerContext);
+      result = yield* runItem(core, catalog, operation, item, handlerContext);
     }
     report.push({ index, ...result });
     if (result["status"] !== "failed") continue;
@@ -216,7 +200,7 @@ export const handleBatch = async (
     },
     shared(contexts),
   );
-};
+});
 
 /**
  * The one context of a batch's items (ATIP-0001 1.6), or `undefined` when an item resolved none or another one. ATIP-0047 2 says nothing of `meta.context` on a batch report, and one `meta` cannot hold several contexts.
