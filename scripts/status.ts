@@ -33,7 +33,7 @@ const npmFile = "packages/atip/package.json"
 const fixtureFile = "crates/atip-check/tests/self/atip.fixture.json"
 const generatedBy = { name: "atip-status", version: "3.0.0" }
 // The canon this repository is on, and the `statusVersion` of its `canon status --json` that this collector reads.
-const canonVersion = "0.61.2"
+const canonVersion = "0.70.0"
 const canonStatusVersion = 5
 const refreshRun = "run bun scripts/status.ts --run"
 // The run of the CI job "atip check of atip (ATIP 2.0 CLI L2)", whose result the states of the rows come from.

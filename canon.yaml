@@ -48,7 +48,3 @@ briefs:
 # follow this list; `canon skills-install --harness <name>` (once per name) or `--no-harness` rewrites it.
 skills:
   providers: [claude, omp]
-
-# canon's roadmap freshness check is off: the status document is generated on demand and not tracked.
-roadmap:
-  status_path: null
