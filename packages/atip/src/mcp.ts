@@ -25,10 +25,8 @@ const VERSION_KEY = "io.modelcontextprotocol/protocolVersion";
 const CAPABILITIES_KEY = "io.modelcontextprotocol/clientCapabilities";
 /** The JSON-RPC error of a version the server does not speak (MCP: UnsupportedProtocolVersionError). */
 const UNSUPPORTED_PROTOCOL_VERSION = -32022;
-/** How long a client may keep `tools/list`: a minute, as for discovery, because the list follows the catalog (ATIP-0040 4.1). */
-const TOOLS_LIST_TTL_MS = 60_000;
-/** How long a client may keep the `server/discover` result: a minute, as long as HTTP discovery by default. */
-const DISCOVER_TTL_MS = 60_000;
+/** How long a client may keep `tools/list` and the `server/discover` result by default: a minute, as long as HTTP discovery. */
+const DEFAULT_DISCOVERY_TTL_MS = 60_000;
 /** How long a client may keep the guides of the Skills extension and their resources: an hour. */
 const SKILLS_TTL_MS = 3_600_000;
 /** The Skills extension (ATIP-0053 1). */
@@ -72,6 +70,13 @@ export interface McpHandlerOptions {
    * without the party's note is refused, and the party has no digest to send instead.
    */
   readonly hidePlanDigest?: boolean;
+  /**
+   * How long a client may keep `tools/list` and the `server/discover` result, in milliseconds: the `ttlMs` of both
+   * (ATIP-0012 3.1, ATIP-0040 4.1), an integer of at least 0, 60000 by default. A cached list must not outlive the catalog
+   * it came from, so a deployment whose catalog changes under running clients takes no longer than it is willing to serve
+   * a stale one.
+   */
+  readonly discoveryTtlMs?: number;
   /**
    * The deployment's settings of the tasks it reports (ATIP-0055 2.2): `ttlMs`, how long a task is kept from its
    * creation (`null`, the default: not stated), and `pollIntervalMs`, how often a client should poll (omitted unless set).
@@ -126,6 +131,9 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
   const stdio = options.stdio ?? false;
   const ttlMs = options.tasks?.ttlMs ?? null;
   const pollIntervalMs = options.tasks?.pollIntervalMs;
+  const discoveryTtlMs = options.discoveryTtlMs ?? DEFAULT_DISCOVERY_TTL_MS;
+  if (!(Number.isInteger(discoveryTtlMs) && discoveryTtlMs >= 0))
+    throw new Error(`discoveryTtlMs ${discoveryTtlMs} is an integer of at least 0`);
   if (ttlMs !== null && !(Number.isInteger(ttlMs) && ttlMs >= 0))
     throw new Error(`tasks.ttlMs ${ttlMs} is null or an integer of at least 0`);
   if (pollIntervalMs !== undefined && !(Number.isInteger(pollIntervalMs) && pollIntervalMs > 0))
@@ -517,7 +525,7 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
           supportedVersions: [MCP_REVISION],
           capabilities,
           instructions,
-          ttlMs: DISCOVER_TTL_MS,
+          ttlMs: discoveryTtlMs,
           cacheScope: "public",
           _meta: {
             "io.modelcontextprotocol/serverInfo": { name: tool.name, version: tool.version },
@@ -526,7 +534,7 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
       case "tools/list":
         return answer(id, {
           tools: tool.toolsList(stdio) as unknown as Json,
-          ttlMs: TOOLS_LIST_TTL_MS,
+          ttlMs: discoveryTtlMs,
           cacheScope: "public",
         });
       case "tools/call":
