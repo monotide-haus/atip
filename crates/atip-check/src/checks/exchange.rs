@@ -620,7 +620,9 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
                 );
             } else if beyond_notes(&committed.changes, notes.as_deref()).is_empty() {
                 // The effects may live where no snapshot reaches (a server's memory, a database): the plan the same
-                // preview answers after the commit is then the evidence that the commit did something.
+                // preview answers after the commit is then the evidence that the commit did something. So is a member the
+                // preview did not have (an id, a receipt): the plan of a request to a remote service covers no state that
+                // the commit changes.
                 let again = ctx.send_after(
                     &preview,
                     &Request::new(op.clone(), preview.arguments.clone()),
@@ -632,8 +634,21 @@ fn destructive(ctx: &mut Ctx<'_>) -> Res<()> {
                         after["planDigest"] != data["planDigest"]
                     }
                 });
+                let receipt = committed
+                    .data()
+                    .and_then(Value::as_object)
+                    .and_then(|made| {
+                        made.keys()
+                            .find(|member| *member != "planDigest" && data.get(member).is_none())
+                    })
+                    .cloned();
                 if !replanned {
-                    if unnamed && again.data().is_some() {
+                    if let Some(member) = receipt {
+                        ctx.note(
+                            IDS[3],
+                            format!("{op} answers the same plan after its commit, whose data names what it made at /{member}: the commit is taken at its word"),
+                        );
+                    } else if unnamed && again.data().is_some() {
                         // nothing the run sees tells a commit that did nothing from one that changed the digest alone
                         ctx.note(
                             IDS[3],

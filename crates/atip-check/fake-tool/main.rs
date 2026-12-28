@@ -2125,6 +2125,10 @@ fn purge(request: &atip::input::Request) -> Reply {
                     std::fs::remove_file(item_path(item["id"].as_str().unwrap_or_default()));
             }
         }
+        // seeded `purgeReceipt`: the commit names what it made, as one whose effect is at a remote service does
+        if seeded("purgeReceipt") {
+            data["receipt"] = json!("rcp_1");
+        }
         return success(OPERATION, data);
     }
     if seeded("previewWrites") {

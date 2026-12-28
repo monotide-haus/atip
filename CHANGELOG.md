@@ -30,6 +30,17 @@ declares `planMemory` or has its MCP server give idempotency keys declares `"2.1
   is read, and so is a failure without `data`. A table row of `connect` now ends in those majors: generate the client
   again.
 
+## Checker atip-check 0.22.2 (2026-12-28)
+
+- **`L1.parity-answers` compares every operation document that `schema` answers with as the catalogs are compared (issue
+  #308, ATIP-0025 1.1, 2.1).** A fixture that lists `schema {"operation":"items.list"}` failed at an argument's `cli` for a
+  tool that declares `2.1`, though `L1.parity-catalog` passed it. The keys an MCP server gives and a `planDigest` it does
+  not show may differ there too.
+- **`L2.destructive-commit` accepts a commit whose effect is out of reach and that names what it made.** The plan of a
+  request to a remote service (a comment to post) covers no state that the commit changes, so the same preview answers
+  the same plan after it, and the check failed the tool for that. A commit whose `data` has a member the preview's had not
+  is now taken at its word, with a note; one that says no more than its preview still fails.
+
 ## Checker atip-check 0.22.1 (2026-12-28)
 
 - **`L1.parity-answers` lets the `examples` of `schema` differ (ATIP-0025 1.1).** A fixture that lists

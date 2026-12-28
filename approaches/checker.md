@@ -263,6 +263,8 @@ checker starts the binary under test with `serve.http.argv`:
   within the class is `L0.http-status`'s and `L2.http-accepted`'s, and an event stream's `200` is `L2.http-sse`'s.
 - **Effects out of reach.** A commit's effects may live where no snapshot sees them (the server's memory, a database):
   `L2.destructive-commit` then takes the plan the same preview answers after the commit, which must differ.
+  A plan that covers no state the commit changes (a comment to post at a remote service) stays the same: there the
+  commit is taken at its word when its `data` has a member the preview's had not, such as the id of what it made.
 
 A tool's CI builds its server and runs the released checker against it, with the fixture its repository keeps:
 
@@ -332,7 +334,7 @@ collections reachable on that binding), and the same envelope to the same reques
   an operation both hold, once on each binding, each in a copy no request has changed. Two envelopes that differ are
   compared again
   without the places where a second run of the same request on the first binding answers otherwise (an id, a time).
-  Where `schema` answers its own document, that document is read as `L1.parity-catalog` reads it, without `examples`.
+  Where `schema` answers an operation document, that document is read as `L1.parity-catalog` reads it.
 
 The level is the one claimed, else the lower of the two trees'. The report reads `ATIP 2.0 CLI+HTTP L2 parity met`.
 
@@ -550,7 +552,7 @@ only".
 | L2.destructive-preview | M | D | Destructive | a preview answers its plan and changes nothing; with `planMemory` it writes under its `directory` alone, its commit step may leave `planDigest` out, and on the CLI the step of a preview for a named party does; over MCP such a preview may answer no `data.planDigest` either (ATIP-0041 1.7) | ATIP-0041 1.1 |
 | L2.destructive-stale | M | D | Destructive | the commit step with a digest changed by one character is `PLAN_STALE`, leading with the preview; with `planMemory`, on the CLI, a commit without the digest of a plan another party has since changed is `PLAN_STALE` at `/commit` | ATIP-0041 1.3 |
 | L2.destructive-half | M | D | Destructive | half a commit (`commit` without `planDigest`, or the reverse) is refused; with `planMemory`, on the CLI, a commit without the digest is refused before any preview, after another party's, with no party named, and a second time on one preview | ATIP-0041 1.3 |
-| L2.destructive-commit | M | D | Destructive | the commit step commits and its effects happen: files change, or the same preview after it answers another plan (where an MCP server shows no digest and neither can be seen, the commit is taken at its word); with `planMemory`, on the CLI, the party of a preview commits without the digest | ATIP-0041 1.3 |
+| L2.destructive-commit | M | D | Destructive | the commit step commits and its effects happen: files change, or the same preview after it answers another plan (where an MCP server shows no digest and neither can be seen, or the plan stays the same and the commit's data names what it made, the commit is taken at its word); with `planMemory`, on the CLI, the party of a preview commits without the digest | ATIP-0041 1.3 |
 | L2.dry-run | M | D | Destructive | `dryRun: true` succeeds and changes nothing | ATIP-0042 1 |
 | L2.dry-run-key | M | D | Idempotency | for an operation that takes `dryRun` and `idempotencyKey`: the write under the key of a dry run does its work, and a dry run under the key of that write is not `IDEMPOTENCY_KEY_CONFLICT` | ATIP-0043 1 |
 | L2.destructive-key | M | D | Idempotency | for a `destructive` operation that takes `idempotencyKey`: a commit with a key commits after a preview without one and after a preview with the same one; the commit repeated with its key answers the first answer, but for an optional member that holds a string of `format: "password"`; a commit of another plan under its key is `IDEMPOTENCY_KEY_CONFLICT`; a preview under the key of a commit is not; two commits of one plan with one fresh key at once answer one commit; after a commit refused for a stale digest, the commit with the right digest under the same key commits | ATIP-0043 1; ATIP-0041 1.2 |
