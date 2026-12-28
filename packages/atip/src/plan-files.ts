@@ -1,7 +1,7 @@
 /** The `PlanStore` in files, one per note, for a CLI: each call is a process of its own (ATIP-0041 1.6). */
 import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { SecureRandom } from "effect/crypto";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import type { PlanStore } from "./plan-memory.ts";
 
 /** A `directory` under `.git/`: what follows `.git` in it. */

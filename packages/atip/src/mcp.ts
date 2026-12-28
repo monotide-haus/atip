@@ -11,6 +11,9 @@
  * `resultType: "complete"`; at L2 also the Skills extension and the guides' resources, and the Tasks extension when an
  * operation accepts work. `serveStdio` runs it over newline-delimited stdin and stdout.
  */
+import { Duration, Effect, Result, Stream } from "effect";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Yaml from "effect/encoding/Yaml";
 import { type CatalogOperation, MCP_TOOLS, type McpTool } from "./catalog.ts";
 import { conditionOf, type FailureDetails } from "./codes.ts";
 import { type Envelope, failureEnvelope, failureOf, tooLarge, unresolved } from "./core.ts";
@@ -23,29 +26,16 @@ const MCP_REVISION = "2026-07-28";
 /** The `_meta` keys MCP requires on every request (ATIP-0012 2.1). */
 const VERSION_KEY = "io.modelcontextprotocol/protocolVersion";
 const CAPABILITIES_KEY = "io.modelcontextprotocol/clientCapabilities";
-/** The JSON-RPC error of a version the server does not speak (MCP: UnsupportedProtocolVersionError). */
-const UNSUPPORTED_PROTOCOL_VERSION = -32022;
-/** How long a client may keep `tools/list` and the `server/discover` result by default: a minute, as long as HTTP discovery. */
-const DEFAULT_DISCOVERY_TTL_MS = 60_000;
-/** How long a client may keep the guides of the Skills extension and their resources: an hour. */
-const SKILLS_TTL_MS = 3_600_000;
+/** How long a client may keep `tools/list` and the `server/discover` result by default: as long as HTTP discovery. */
+const DEFAULT_DISCOVERY_TTL_MS = Duration.toMillis(Duration.minutes(1));
+/** How long a client may keep the guides of the Skills extension and their resources. */
+const SKILLS_TTL_MS = Duration.toMillis(Duration.hours(1));
 /** The Skills extension (ATIP-0053 1). */
 const SKILLS = "io.modelcontextprotocol/skills";
 
-/**
- * A string as a YAML scalar of one line that reads back as that string: plain when it starts with a letter, holds no
- * `:`, `#`, control or line-break character, ends in no space and is no YAML 1.1 boolean or null; otherwise
- * double-quoted, JSON's escapes being YAML's, with the characters YAML wants escaped and JSON leaves raw escaped too.
- */
-const yamlScalar = (text: string): string =>
-  /^[A-Za-z][^\p{Cc}\p{Zl}\p{Zp}:#]*$/u.test(text) &&
-  !/\s$/u.test(text) &&
-  !/^(?:y|n|yes|no|on|off|true|false|null)$/iu.test(text)
-    ? text
-    : JSON.stringify(text).replace(
-        /[\p{Cc}\u0085\u2028\u2029]/gu,
-        (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`,
-      );
+/** The frontmatter of a guide's `SKILL.md` (ATIP-0053 1.1); a mapping of two strings always prints. */
+const frontmatter = (name: string, description: string): string =>
+  Result.getOrThrow(Yaml.stringify({ name, description }));
 
 export interface McpHandlerOptions {
   /** The server shares the caller's file system (stdio): operations with a `path` argument are served (ATIP-0025 2.1). */
@@ -160,19 +150,19 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
    * resources, and the Tasks extension when an operation accepts work. */
   const l2 = level === "L2";
   const tasksOffered = l2 && monitors.length > 0;
-  const capabilities: JsonObject = {
+  const capabilities = {
     tools: {},
     ...(l2
       ? { resources: {}, extensions: { [SKILLS]: {}, ...(tasksOffered ? { [TASKS]: {} } : {}) } }
       : {}),
-  };
+  } satisfies typeof McpSchema.ServerCapabilities.Encoded;
   /** The files of each guide (ATIP-0053 1): its `SKILL.md`, and its full material when it has some. */
   const files = catalog.guides.flatMap((guide) => [
     {
       uri: `skill://${guide.id}/SKILL.md`,
       name: guide.id,
       description: guide.description,
-      text: `---\nname: ${guide.id}\ndescription: ${yamlScalar(guide.description)}\n---\n\n${guide.text}`,
+      text: `---\n${frontmatter(guide.id, guide.description)}---\n\n${guide.text}`,
     },
     ...(guide.full === undefined
       ? []
@@ -186,7 +176,7 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
         ]),
   ]);
   /** One skill per guide, in catalog order, with its static resource manifest. */
-  const skills: ReadonlyArray<JsonObject> = catalog.guides.map((guide) => ({
+  const skills = catalog.guides.map((guide) => ({
     uri: `skill://${guide.id}`,
     frontmatter: { name: guide.id, description: guide.description },
     resources: files
@@ -195,17 +185,17 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
         const bytes = new TextEncoder().encode(file.text);
         return { uri: file.uri, digest: `sha256:${sha256Hex(bytes)}`, size: bytes.length };
       }),
-  }));
+  })) satisfies ReadonlyArray<typeof McpSchema.Skill.Encoded>;
   const cached = { ttlMs: SKILLS_TTL_MS, cacheScope: "public" };
   /** A method of the Skills extension or of resources (ATIP-0053 1.1 steps 4 and 5). */
   const skillMethod = (id: Json, method: string, params: JsonObject): JsonRpcMessage => {
     switch (method) {
       case "skills/list":
-        return answer(id, { skills: skills as Json, ...cached });
+        return answer(id, { skills, ...cached });
       case "skills/get": {
-        const skill = skills.find((entry) => entry["uri"] === params["uri"]);
+        const skill = skills.find((entry) => entry.uri === params["uri"]);
         return skill === undefined
-          ? rpcError(id, -32602, "Invalid params: unknown skill")
+          ? rpcError(id, McpSchema.INVALID_PARAMS_ERROR_CODE, "Invalid params: unknown skill")
           : answer(id, { ...skill, ...cached });
       }
       case "resources/list":
@@ -215,7 +205,7 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
             name,
             description,
             mimeType: "text/markdown",
-          })),
+          })) satisfies ReadonlyArray<typeof McpSchema.Resource.Encoded>,
           ...cached,
         });
       case "resources/templates/list":
@@ -223,7 +213,7 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
       default: {
         const file = files.find((entry) => entry.uri === params["uri"]);
         return file === undefined
-          ? rpcError(id, -32602, "Invalid params: unknown resource")
+          ? rpcError(id, McpSchema.INVALID_PARAMS_ERROR_CODE, "Invalid params: unknown resource")
           : answer(id, {
               contents: [{ uri: file.uri, mimeType: "text/markdown", text: file.text }],
             });
@@ -308,13 +298,14 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
       return answer(id, { _meta: { [SUBSCRIPTION_ID]: id } });
     }
     const found = await lookup(params["taskId"]);
-    if (found.kind === "unknown") return rpcError(id, -32602, "Invalid params: unknown taskId");
+    if (found.kind === "unknown")
+      return rpcError(id, McpSchema.INVALID_PARAMS_ERROR_CODE, "Invalid params: unknown taskId");
     if (found.kind === "unreachable") {
       // the monitor's own words say why it could not look
       const error = found.envelope?.["error"];
       const why =
         isJsonObject(error) && typeof error["message"] === "string" ? `: ${error["message"]}` : "";
-      return rpcError(id, -32603, `Internal error${why}`);
+      return rpcError(id, McpSchema.INTERNAL_ERROR_CODE, `Internal error${why}`);
     }
     if (method !== "tasks/get") return answer(id, {});
     const { work } = found;
@@ -326,18 +317,15 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
       { operation: found.monitor, arguments: { id: work["id"] as string, wait: true } },
       context,
     );
-    if (waited.kind !== "envelope") return rpcError(id, -32603, "Internal error");
+    if (waited.kind !== "envelope")
+      return rpcError(id, McpSchema.INTERNAL_ERROR_CODE, "Internal error");
     const envelope = waited.envelope;
     const ended = isJsonObject(envelope["meta"])
       ? (envelope["meta"] as JsonObject)["work"]
       : undefined;
     return answer(id, {
       ...taskOf(isJsonObject(ended) ? ended : work, "completed"),
-      result: {
-        content: [{ type: "text", text: compact(envelope) }],
-        structuredContent: envelope,
-        isError: envelope["ok"] !== true,
-      },
+      result: callResult(envelope),
     });
   };
   const discover = { operation: "schema", arguments: {} };
@@ -353,12 +341,15 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
     id,
     result: { resultType: "complete", ...result },
   });
-  const result = (id: Json, envelope: JsonObject): JsonRpcMessage =>
-    answer(id, {
+  /** The result of a tool call that answered `envelope`, as `tools/call` and a completed task carry it. */
+  const callResult = (envelope: JsonObject) =>
+    ({
       content: [{ type: "text", text: compact(envelope) }],
       structuredContent: envelope,
       isError: envelope["ok"] !== true,
-    });
+    }) satisfies typeof McpSchema.CallToolResult.Encoded;
+  const result = (id: Json, envelope: JsonObject): JsonRpcMessage =>
+    answer(id, callResult(envelope));
   /** The version of the output a request of `operation` answers with (ATIP-0001 1.7): its first output's. */
   const versionOf = (operation: CatalogOperation): string => {
     const output = (operation.document["outputs"] as ReadonlyArray<JsonObject>)[0];
@@ -376,7 +367,7 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
     if (typeof name !== "string" || !(MCP_TOOLS as ReadonlyArray<string>).includes(name))
       return rpcError(
         id,
-        -32602,
+        McpSchema.INVALID_PARAMS_ERROR_CODE,
         "Unknown tool",
         refusal(undefined, "1.0", "OPERATION_NOT_FOUND", {
           message: "no MCP tool has this name: the tools are read, write and destructive",
@@ -485,7 +476,7 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
       try {
         parsed = JSON.parse(message);
       } catch {
-        return rpcError(null, -32700, "Parse error");
+        return rpcError(null, McpSchema.PARSE_ERROR_CODE, "Parse error");
       }
     }
     if (
@@ -495,7 +486,7 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
     )
       return rpcError(
         isJsonObject(parsed) ? (parsed["id"] ?? null) : null,
-        -32600,
+        McpSchema.INVALID_REQUEST_ERROR_CODE,
         "Invalid Request",
       );
     const id = parsed["id"];
@@ -507,15 +498,17 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
     if (typeof requested !== "string" || !isJsonObject(meta[CAPABILITIES_KEY]))
       return rpcError(
         id,
-        -32602,
+        McpSchema.INVALID_PARAMS_ERROR_CODE,
         `Invalid params: every request carries ${VERSION_KEY} and ${CAPABILITIES_KEY} in _meta`,
         { supported: [MCP_REVISION] },
       );
     if (requested !== MCP_REVISION)
-      return rpcError(id, UNSUPPORTED_PROTOCOL_VERSION, "Unsupported protocol version", {
-        supported: [MCP_REVISION],
-        requested,
-      });
+      return rpcError(
+        id,
+        McpSchema.UNSUPPORTED_PROTOCOL_VERSION_ERROR_CODE,
+        "Unsupported protocol version",
+        { supported: [MCP_REVISION], requested },
+      );
     // the client's capabilities on this request: a task is returned, and its methods answered, only when they name the extension
     const extensions = (meta[CAPABILITIES_KEY] as JsonObject)["extensions"];
     const tasksOn = isJsonObject(extensions) && isJsonObject(extensions[TASKS]);
@@ -528,7 +521,10 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
           ttlMs: discoveryTtlMs,
           cacheScope: "public",
           _meta: {
-            "io.modelcontextprotocol/serverInfo": { name: tool.name, version: tool.version },
+            "io.modelcontextprotocol/serverInfo": {
+              name: tool.name,
+              version: tool.version,
+            } satisfies typeof McpSchema.Implementation.Encoded,
           },
         });
       case "tools/list":
@@ -543,7 +539,8 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
       case "tasks/update":
       case "tasks/cancel":
       case "subscriptions/listen":
-        if (!tasksOffered) return rpcError(id, -32601, "Method not found");
+        if (!tasksOffered)
+          return rpcError(id, McpSchema.METHOD_NOT_FOUND_ERROR_CODE, "Method not found");
         if (!tasksOn)
           return rpcError(
             id,
@@ -561,31 +558,33 @@ export const mcpHandler = (tool: Tool, options: McpHandlerOptions = {}): McpHand
       case "resources/read":
         return l2
           ? skillMethod(id, parsed["method"], params)
-          : rpcError(id, -32601, "Method not found");
+          : rpcError(id, McpSchema.METHOD_NOT_FOUND_ERROR_CODE, "Method not found");
       default:
-        return rpcError(id, -32601, "Method not found");
+        return rpcError(id, McpSchema.METHOD_NOT_FOUND_ERROR_CODE, "Method not found");
     }
   };
   return {
     handle,
-    serveStdio: async (input, write) => {
-      let pending = "";
+    // Lines, not `encoding/Ndjson`: its decoder fails the stream at the first bad line, and here each bad line is
+    // answered with `-32700` while the next one is served.
+    serveStdio: (input, write) => {
       const decoder = new TextDecoder();
-      for await (const chunk of input) {
-        pending += typeof chunk === "string" ? chunk : decoder.decode(chunk, { stream: true });
-        let newline = pending.indexOf("\n");
-        while (newline >= 0) {
-          const line = pending.slice(0, newline).trim();
-          pending = pending.slice(newline + 1);
-          if (line !== "") {
-            const response = await handle(line, (notification) =>
-              write(`${compact(notification)}\n`),
-            );
-            if (response !== undefined) write(`${compact(response)}\n`);
-          }
-          newline = pending.indexOf("\n");
-        }
-      }
+      const send = (message: JsonRpcMessage) => write(`${compact(message)}\n`);
+      return Stream.fromAsyncIterable(input, (error) => error).pipe(
+        Stream.map((chunk) =>
+          typeof chunk === "string" ? chunk : decoder.decode(chunk, { stream: true }),
+        ),
+        Stream.splitLines,
+        Stream.map((line) => line.trim()),
+        Stream.filter((line) => line !== ""),
+        Stream.runForEach((line) =>
+          Effect.promise(async () => {
+            const response = await handle(line, send);
+            if (response !== undefined) send(response);
+          }),
+        ),
+        Effect.runPromise,
+      );
     },
   };
 };
