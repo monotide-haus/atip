@@ -1,0 +1,33 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "UndeclaredPlanReview2",
+    "role": "reviewer",
+    "session_id": "01a29df7-c640-750b-aeb6-dab2e4450031"
+  },
+  "at": "2026-12-22T13:42:47.266335129Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "undeclared-failures",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:7ed839a7709bbaddcd4be8444ab2aa434a99eebd7bfd14eb4ca12c9e4cc2d162",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "The reconciler answers no `INTERNAL`, because ATIP-0043 1 step 5 requires the `REQUIRED` refusal while the outcome is unknown. The hook still receives the `UndeclaredFailure`. Today the repeat settles the key with whatever code the reconciler failed with, if that code did not refuse.",
+    "prefix": "t key, as after a throw today.\n\n",
+    "suffix": "\n\nSource: packages/atip/src/core"
+  },
+  "file_ref": ".canon/changes/undeclared-failures/brief.md:104",
+  "kind": "finding",
+  "resolution_code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "resolution_sha": "4d2936d96065abe1c59037565ea9e59fe59b907d",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAEY9M509SWBNM4MA14W98HZ",
+  "reviewed_sha": "efa89da08a9bdf2a4d5d80cf3ea8b0ec31a47710",
+  "reviewer": "UndeclaredPlanReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 11,
+  "severity": "note",
+  "summary": "'The reconciler answers no INTERNAL' is not so: INTERNAL is always implied, so a reconciler (or a handler) that returns CoreErrors.INTERNAL, or forwards INTERNAL from a lower layer through a cast, still passes its message and data to the caller and settles the key for good (core.ts:1225-1232). Fix: treat a reconciler's INTERNAL as 'cannot tell', or narrow the sentence and say a returned INTERNAL is passed on as today.",
+  "worktree_dirty": false
+}

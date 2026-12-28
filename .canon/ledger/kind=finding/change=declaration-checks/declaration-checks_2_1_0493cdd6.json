@@ -1,0 +1,24 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "AtipPlanReview2",
+    "role": "reviewer",
+    "session_id": "AtipPlanReview2-1"
+  },
+  "at": "2026-12-22T10:23:37.699201858Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "declaration-checks",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:aa17bb73b2dea1b088c8d2f172408e2aa01587ed93613180ec35ef16c347c54c",
+  "disposition": "open",
+  "kind": "finding",
+  "review_id": "01MAEME6DQX8FG540T8C61SQ4J",
+  "reviewed_sha": "9ac33c812572a0181f98709888330c0993a5baaa",
+  "reviewer": "AtipPlanReview2",
+  "round": 2,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "summary": "P3. The field-selection fix does not cover a dry-run report. A dryRun create whose report output declares fields but has no id is refused (also when an item output with id in keep is declared first, where the package never applies the report declaration and no Location can be lost; ATIP-0030 6 allows it). The F1 message and the F6 changelog row say to list id in keep, which such a report cannot do (ATIP-0030 7); only F3 says it declares no fields. Fix: add that remedy to the F6 row for fields without id in keep. Blast radius: none in the repo, no fixture or example declares fields on a create.",
+  "worktree_dirty": false
+}

@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "AtipPlanReview",
+    "role": "reviewer",
+    "session_id": "AtipPlanReview-1"
+  },
+  "at": "2026-12-22T10:17:05.911642602Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "declaration-checks",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:1ea4f90001a57fca3d16aee4f0c771730616f769e208d9840d156e08cf102122",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- **Question:** may this change add canon scenarios? The status collector fails on the first one until it is taught to read them (`scripts/status.ts:241-244`). **Assumption:** as in the last merged change, none is added and the package tests carry the acceptance.",
+    "prefix": " root `create` is out of scope.\n",
+    "suffix": "\n\n## Out of scope\n\n- The Rust cr"
+  },
+  "file_ref": ".canon/changes/declaration-checks/brief.md:170",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAEM21V5M0E4V6EJ0T2TQHHR",
+  "reviewed_sha": "9ac33c812572a0181f98709888330c0993a5baaa",
+  "reviewer": "AtipPlanReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 4,
+  "severity": "should_fix",
+  "summary": "P2. The scenarios question omits its consequence. AGENTS.md: the ship guard needs every flow step covered by a scenario with a failure case, and behavior-changing work is never a chore; with no scenarios the subject declaration-checks cannot reach shipped and has no evidence or scenario review (parity-schema-examples is still proposed after its merge). Fix: say so in the question so the approver decides knowingly, and name where teaching scripts/status.ts (241-244) to read scenarios is tracked, or do it in this change.",
+  "worktree_dirty": false
+}

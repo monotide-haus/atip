@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "UndeclaredPlanReview",
+    "role": "reviewer",
+    "session_id": "01a29dde-9f66-77e1-bc57-23173e924e9b"
+  },
+  "at": "2026-12-22T13:18:59.537344767Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "undeclared-failures",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:430c7b8f165c7ce7fd64bbcd0b5678a789d07c914af41532b98507468ed581ee",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "| F7 | optional members, literals, an open map and a member named `examples` define | each F7 row two levels down, and a hand-written deep `anyOf`, throw and name the member |",
+    "prefix": "her shape fails the typecheck |\n",
+    "suffix": "\n| F8 | a conforming document re"
+  },
+  "file_ref": ".canon/changes/undeclared-failures/brief.md:210",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAEY9M509SWBNM4MA14W98HZ",
+  "reviewed_sha": "efa89da08a9bdf2a4d5d80cf3ea8b0ec31a47710",
+  "reviewer": "UndeclaredPlanReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "summary": "The F7 passing case 'an open map' cannot pass on zod. z.record(z.string(), X) is emitted by zod 4.6.7 as {type: object, propertyNames: {type: string}, additionalProperties: X}; propertyNames is outside the domain profile and is not an annotation the F6 rule drops, so defineTool throws for the ordinary open map (an env table, labels). Fix: say that a propertyNames of just {type: string} is dropped, and that a key check (z.record with an enum or a checked key, Effect patternProperties) is refused, with its F7 row.",
+  "worktree_dirty": false
+}

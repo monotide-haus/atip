@@ -1,0 +1,35 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "AtipPlanner",
+    "role": "planner",
+    "session_id": "AtipPlanner-1"
+  },
+  "at": "2026-12-22T10:19:57.234099802Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "declaration-checks",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:c411171eec5062d5e82d3b4bb123c2b9477f35c51e1731763d9fbaf367db57e0",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- **Assumption:** with `dryRun` and several outputs, \"at least one has `id`\" is enough. It never refuses a conforming tool. It misses a declaration whose only `id` is on the dry-run report.",
+    "prefix": "gh HTTP sends it no `Location`.\n",
+    "suffix": "\n- **Assumption:** an `async` cr"
+  },
+  "file_ref": ".canon/changes/declaration-checks/brief.md:167",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reason": "The false claim is gone; the union refusal is stated as deliberate with the two-output migration.",
+  "resolution_code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "resolution_sha": "9ac33c812572a0181f98709888330c0993a5baaa",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAEM21V5M0E4V6EJ0T2TQHHR",
+  "reviewed_sha": "9ac33c812572a0181f98709888330c0993a5baaa",
+  "reviewer": "AtipPlanReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "summary": "P2. \"It never refuses a conforming tool\" is false. A dryRun create with one output that is a union (item with id | dry-run report) answers 201 with Location for the real create and 200 with the report for the dry run today, and F2 (every branch) refuses it. The changelog fix in F6 (\"answer the item's id at the top level\") does not tell that author what to do: declare two outputs, give each a when (ATIP-0022 7 rule 7), and name the output in the handler's answer, or the operation answers INTERNAL (core.ts:920-926). Fix: drop the sentence, state this union as a deliberate refusal, and put the migration steps in F3 and the F6 changelog row.",
+  "worktree_dirty": false
+}

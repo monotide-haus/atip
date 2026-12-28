@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "SchemaPlanReview3",
+    "role": "reviewer",
+    "session_id": "01a29de7-69a7-71bc-96a2-c16620407757"
+  },
+  "at": "2026-12-22T13:24:53.908964730Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "schema-from-code",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:0726c00360803cce02bc0cff8bb630d5d2e4ee7396637e8bde3e511689b21113",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "Rollback is a revert of that commit until the first of the three release tags is pushed. A published version is never published again, so after that the rollback is a new release: the sources reverted, higher versions for all three, and a changelog entry.",
+    "prefix": " equal to the published files.\n\n",
+    "suffix": "\n\n==**From step 1 nobody edits a"
+  },
+  "file_ref": ".canon/changes/schema-from-code/brief.md:117",
+  "kind": "finding",
+  "review_id": "01MAEYQS5QS7SP59NPN7YQGDCQ",
+  "reviewed_sha": "9fc8f3761da6085639ad5dd944162f7232296b13",
+  "reviewer": "SchemaPlanReview3",
+  "round": 3,
+  "schema": 3,
+  "seq": 4,
+  "severity": "note",
+  "summary": "P3. The rollback boundary is the first pushed release tag, but publish-crate.yml, publish-check.yml and publish-ts.yml also publish on workflow_dispatch with no tag. Harm: a revert after such a publish puts back versions already taken. Fix: say until the first of the three packages is published.",
+  "worktree_dirty": false
+}

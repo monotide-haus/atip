@@ -1,0 +1,34 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "DecoderReview",
+    "role": "reviewer"
+  },
+  "at": "2026-12-23T15:52:38.651978928Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "machine-values",
+  "code_tree": "7ac15bbdc53549b8b307b2acb1feb9f2e4dff4a3",
+  "digest": "sha256:5e81a241e8191df497babe1ab3cb3b98ef0ede4d43d611b8dfc6d293d6242d48",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "The value is made from the identity of the connection, which the host gives, the JSON-RPC `id` and the call itself (operation and arguments). The call is included because MCP `2026-07-28` requires an id to be distinct only from requests still unanswered: a later call that reuses an id must not receive an earlier call's answer. A server that cannot tell its connections apart MUST NOT fill keys. A caller MUST NOT reuse an id for the same call it means to run again.",
+    "prefix": "0025 1.1 names the difference.\n\n",
+    "suffix": "\n\n### F6 Checker\n\nFor an operati"
+  },
+  "file_ref": ".canon/changes/machine-values/brief.md:82",
+  "introduced_by": "8562b85c193c77a7539ad8d97cc148a14816373e",
+  "kind": "finding",
+  "resolution_code_tree": "3b587f3c50110a10d33d4cd51c34361d68243d0a",
+  "resolution_sha": "481551b72b4b979449f18934186c28f5a749ceb0",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAHSC7GSE7R9CWXZ8J5T4TJF",
+  "reviewed_sha": "8562b85c193c77a7539ad8d97cc148a14816373e",
+  "reviewer": "DecoderReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "P2: the filled key is unsound where ids are reused or there is no stable connection. A same call under a reused id gets the old success and does not run, and the MUST on callers (who cannot see that keys are filled, and MCP 2026-07-28 allows reuse) cannot be met. Streamable HTTP has no MCP session: a redelivery on a new TCP connection runs twice, and a pooled proxy connection carries several clients. Fix: fill keys on stdio only (or where the host gives a client identity never reused over the store's lifetime, including restarts), bound the replay window, and drop the caller MUST or say what is lost.",
+  "worktree_dirty": true
+}

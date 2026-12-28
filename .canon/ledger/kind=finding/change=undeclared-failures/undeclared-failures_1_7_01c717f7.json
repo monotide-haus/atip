@@ -1,0 +1,33 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "UndeclaredPlanReview2",
+    "role": "reviewer",
+    "session_id": "01a29df7-c640-750b-aeb6-dab2e4450031"
+  },
+  "at": "2026-12-22T13:41:53.605554044Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "undeclared-failures",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:e7d7dd2d7db2cabd848433fa6e2a0945eaab2d509eb13015d3fce983ed61d8b9",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "The hooks keep their signatures: `defect` of `handle` and `handleBatch`, and `observe` of `fetchHandler`, whose event carries the value as `error`, `code` `INTERNAL` and status `500` (`200` on a stream).",
+    "prefix": "e operation does not declare`.\n\n",
+    "suffix": "\n\n`runCli` and `mcpHandler` take"
+  },
+  "file_ref": ".canon/changes/undeclared-failures/brief.md:81",
+  "kind": "finding",
+  "resolution_code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "resolution_sha": "4d2936d96065abe1c59037565ea9e59fe59b907d",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAEY9M509SWBNM4MA14W98HZ",
+  "reviewed_sha": "efa89da08a9bdf2a4d5d80cf3ea8b0ec31a47710",
+  "reviewer": "UndeclaredPlanReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 7,
+  "severity": "note",
+  "summary": "F2 says observe's event carries code INTERNAL and status 500, but for a reconciler F3 (line 104) answers the operation's REQUIRED code, so the event carries that code and its status. Fix: state that code and status are those of the answer, and only error is the UndeclaredFailure.",
+  "worktree_dirty": false
+}

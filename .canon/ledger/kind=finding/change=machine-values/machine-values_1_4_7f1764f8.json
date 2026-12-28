@@ -1,0 +1,34 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "DecoderReview",
+    "role": "reviewer"
+  },
+  "at": "2026-12-23T15:52:39.221397864Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "machine-values",
+  "code_tree": "7ac15bbdc53549b8b307b2acb1feb9f2e4dff4a3",
+  "digest": "sha256:56ceb7ce4cdb9645767b319be91aef0b6c862e7cb2d1a308f6f4ed4c9d519a6d",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "A preview that remembered leaves `planDigest` out of the commit step in `meta.next[0]`; one that could not remember (no caller identity) keeps it. `data.planDigest` stays either way.",
+    "prefix": "o longer fits is `PLAN_STALE`.\n\n",
+    "suffix": "\n\nWriting the note is not an eff"
+  },
+  "file_ref": ".canon/changes/machine-values/brief.md:64",
+  "introduced_by": "8562b85c193c77a7539ad8d97cc148a14816373e",
+  "kind": "finding",
+  "resolution_code_tree": "3b587f3c50110a10d33d4cd51c34361d68243d0a",
+  "resolution_sha": "481551b72b4b979449f18934186c28f5a749ceb0",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAHSC7GSE7R9CWXZ8J5T4TJF",
+  "reviewed_sha": "8562b85c193c77a7539ad8d97cc148a14816373e",
+  "reviewer": "DecoderReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 4,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "P2: dropping planDigest from meta.next[0] has unlisted consequences. It differs from issue 262 point 3 (meta.next keeps the digest); a 2.0 caller that runs the step as given loses the binding; the same request then answers different envelopes across bindings (ATIP-0025 1.1); and atip check's preview rule requires the step's planDigest to equal data.planDigest (crates/atip/src/check/envelope_rules.rs:1428-1434), so F6 would fail every adopting tool. Fix: keep the digest in the step, or name the 0025 exception and the checker rule.",
+  "worktree_dirty": true
+}

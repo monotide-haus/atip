@@ -1,0 +1,34 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "UndeclaredPlanReview2",
+    "role": "reviewer",
+    "session_id": "01a29df7-c640-750b-aeb6-dab2e4450031"
+  },
+  "at": "2026-12-22T13:40:52.436906912Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "undeclared-failures",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:f7ce8b1b78634f61a2cd6ad99adda27b17edd01dff05dd61ad489980d775b8e7",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- **Decoding:** reads the same wire form that was published. A `Schema.Date` or `Schema.BigInt` member is sent as its JSON string. zod has no such form, so F7 refuses `z.date()`.",
+    "prefix": "gets the schema's decoded type.\n",
+    "suffix": "\n- **References:** a schema with"
+  },
+  "file_ref": ".canon/changes/undeclared-failures/brief.md:139",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "resolution_sha": "4d2936d96065abe1c59037565ea9e59fe59b907d",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAEY9M509SWBNM4MA14W98HZ",
+  "reviewed_sha": "efa89da08a9bdf2a4d5d80cf3ea8b0ec31a47710",
+  "reviewer": "UndeclaredPlanReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "summary": "A keyed write can be silently lost or crash once a nested member decodes to Date or BigInt. Lines 139 and F3: the idempotency fingerprint is sortedJson of the decoded values (packages/atip/src/core.ts:1150-1155, json.ts writeSorted), where every Date, Set and Map is written as {} and a BigInt makes JSON.stringify throw. Reproduced on the current core with a top-level Schema.DateFromString argument: the same key with another date answered the first result and the handler ran once, instead of IDEMPOTENCY_KEY_CONFLICT. F6 puts such values inside a json argument, so a caller loses the second write (ATIP-0043 1 steps 1, 3 and 4). Fix: state that the fingerprint is taken from the wire document with its defaults filled, never from decoded values; say in the changelog what happens to keys stored before the upgrade; add acceptance cases: same key with another nested date is refused with IDEMPOTENCY_KEY_CONFLICT, and a keyed request with a BigInt member runs.",
+  "worktree_dirty": false
+}

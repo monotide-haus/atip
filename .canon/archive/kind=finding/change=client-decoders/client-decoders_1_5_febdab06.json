@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "DecoderReview",
+    "role": "reviewer"
+  },
+  "at": "2026-12-23T11:13:01.631466105Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "client-decoders",
+  "code_tree": "9fec3ca4f23ebb8864e2dfb96e3f31fa8756c647",
+  "digest": "sha256:d182ea9bd0d0c7807848f547cf929f6222b0e90598f3568c9dda94f18eb74ac9",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "Cost: a caller that assigns such a union to a closed type of its own no longer compiles until it handles the arm.",
+    "prefix": "e reaches the caller as it is.\n\n",
+    "suffix": "\n\n### F7 Phone engines\n\n- Each s"
+  },
+  "file_ref": ".canon/changes/client-decoders/brief.md:163",
+  "kind": "finding",
+  "review_id": "01MAH9NFPFC12ZY3P31ZAF1NYX",
+  "reviewed_sha": "97f451a7bec424b565a0a1b419f1f826c7f5f094",
+  "reviewer": "DecoderReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 5,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "P3: the stated cost is incomplete: a member common to all known arms can no longer be read before narrowing, since the Unlisted arm holds only the selector.",
+  "worktree_dirty": true
+}

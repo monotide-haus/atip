@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "UndeclaredPlanReview2",
+    "role": "reviewer",
+    "session_id": "01a29df7-c640-750b-aeb6-dab2e4450031"
+  },
+  "at": "2026-12-22T13:45:08.085569931Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "undeclared-failures",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:5c72e0d9b8168dfbbd3696dc3f597e08121f1950b0391a48a170f47add32f81c",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- An argument without a schema default stays absent, a boolean too: `{}` and `{\"force\": false}` are then two documents, as today.",
+    "prefix": "mbers in name order, as today.\n\n",
+    "suffix": "\n- A default inside a nested val"
+  },
+  "file_ref": ".canon/changes/undeclared-failures/brief.md:268",
+  "introduced_by": "4d2936d96065abe1c59037565ea9e59fe59b907d",
+  "kind": "finding",
+  "review_id": "01MAEZVSYCWS69VS3D6MXHBMZS",
+  "reviewed_sha": "4d2936d96065abe1c59037565ea9e59fe59b907d",
+  "reviewer": "UndeclaredPlanReview2",
+  "round": 2,
+  "schema": 3,
+  "seq": 3,
+  "severity": "note",
+  "summary": "ATIP-0019 1.1 says a boolean defaults to false, a count to 0, and an empty array passes no values as omitting the key does. F10 keeps each pair as two documents for an argument without a schema default (ran: omitted vs {\"force\":false}, vs env FORCE=0, count vs 0, list vs []), so a retry spelled the other way gets IDEMPOTENCY_KEY_CONFLICT with the hint to use a new key. Nothing runs twice unless the caller follows that hint. Filling them would change fingerprints 0.6.0 stored. Fix: say this is a kept difference from ATIP-0019 1.1 for compatibility, naming the three pairs, or normalise them and add the F10 upgrade row.",
+  "worktree_dirty": false
+}

@@ -1,5 +1,5 @@
 # canon.yaml -- scaffolded by `canon init` (s19 canon-init-scaffold).
-# Where records live is fixed: task, handoff and run in this work tree's
+# Where records live is fixed: task and run in this work tree's
 # `.canon/progress.db` (never committed), every other kind in `.canon/ledger/`.
 # `attachments` is how the evidence bytes under `.canon/artifacts` go
 # into git: `git` (plain files) or `lfs` (git's LFS filter).
@@ -15,11 +15,8 @@ plans:
   # canon's own changes live in .canon/changes/<slug>/ (`canon changes
   # create` writes brief.md there); every reader reads them
   # with no entry here. `sources` lists external plans you prepare,
-  # which canon only reads: it never writes into them, except that
-  # `canon tasks done` flips a task's checkbox in their tasks.md.
+  # which canon only reads and never writes into.
   # Their briefs and approvals live in .canon/changes/<change>/brief.md.
-  #   - dialect: openspec      # openspec/changes/<change>/proposal.md + tasks.md
-  #     root: .
   #   - dialect: superpowers   # writing-plans documents
   #     root: docs/superpowers/plans
   sources: []
@@ -47,11 +44,7 @@ briefs:
       paths: ["spec/**/*.md"]
       anchor: true
 # Harnesses the canon skill is installed for: any of claude, codex, omp, pi
-# (`[]` for none). `canon skills-install|check|doctor` follow this list;
-# `canon skills-install --harness <name>` (once per name) or `--no-harness` rewrites it.
+# (`[]` for none). `canon skills-install`, `canon skills-check` and `canon skills-doctor`
+# follow this list; `canon skills-install --harness <name>` (once per name) or `--no-harness` rewrites it.
 skills:
   providers: [claude, omp]
-
-# canon's roadmap freshness check is off: the status document is generated on demand and not tracked.
-roadmap:
-  status_path: null

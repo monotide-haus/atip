@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "DecoderReview",
+    "role": "reviewer"
+  },
+  "at": "2026-12-23T15:53:14.824079871Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "machine-values",
+  "code_tree": "c667a2fc71ac14b37f07fcbf66125ae23ce31213",
+  "digest": "sha256:80b04cc386cfb5eb3a879821e08467cc945e73df9d06c9c52443f6cdd6feac12",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- A commit that started, its digest matched and its work entered, consumes the note whatever its outcome. The next commit needs a new preview.",
+    "prefix": "cursor` never changes the note.\n",
+    "suffix": "\n- A refused or failed preview c"
+  },
+  "file_ref": ".canon/changes/machine-values/brief.md:65",
+  "kind": "finding",
+  "review_id": "01MAHSPJR2C5R3KAWMMV7AJQHP",
+  "reviewed_sha": "b976bdbbed866094e0bce69aaab41c284829ac2d",
+  "reviewer": "DecoderReview",
+  "round": 2,
+  "schema": 3,
+  "seq": 4,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "P3: a commit refused after its work was entered consumes the note, which L0.refusal-effects would report; consume atomically when the digest is taken, so two concurrent commits cannot use one preview. ATIP-0012 1 (handles passed as named arguments) deserves a sentence for the remembered plan.",
+  "worktree_dirty": true
+}

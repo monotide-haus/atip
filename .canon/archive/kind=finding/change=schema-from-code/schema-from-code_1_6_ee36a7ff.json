@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "SchemaPlanReview2",
+    "role": "reviewer"
+  },
+  "at": "2026-12-22T11:55:06.058508211Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "schema-from-code",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:882a8bb534ab9fe63c6aa975874cbdfbade4ad0376cda9739b8ffa848ec282f6",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "Verify, step 1, in this order:",
+    "prefix": "rs the mutations of F3 and F4.\n\n",
+    "suffix": "\n\n1. In a scratch checkout, copy"
+  },
+  "file_ref": ".canon/changes/schema-from-code/tasks.md:55",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAES7PC86B78JX24FN5BQ8H6",
+  "reviewed_sha": "4920ae6394530e1da3bdb81dbd46fa3abe0ee7af",
+  "reviewer": "SchemaPlanReview2",
+  "round": 1,
+  "schema": 3,
+  "seq": 6,
+  "severity": "should_fix",
+  "summary": "P2. The step 1 verify order cannot run as written. Item 1 copies the wire files of schema-generated/ over the crate copy, but that directory is first written by `bun run scripts/schemas.ts` in item 2. Fix: generate first, then run the bundling tests in the scratch checkout, then the parity check.",
+  "worktree_dirty": false
+}

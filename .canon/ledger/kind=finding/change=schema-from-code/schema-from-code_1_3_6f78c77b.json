@@ -1,0 +1,34 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "SchemaPlanReview3",
+    "role": "reviewer",
+    "session_id": "01a29de7-69a7-71bc-96a2-c16620407757"
+  },
+  "at": "2026-12-22T13:24:10.848622902Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "schema-from-code",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:1c719a5bffab8cf9dc6a9e03e7970840862ae7beec09bede36cdf8fb87b8c187",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "Step 2: `README.md`, `approaches/typescript.md`, `CHANGELOG.md` (the three versions, the `Wire` break, \"raise all three",
+    "prefix": "en.md`, `decisions/README.md`.\n\n",
+    "suffix": "\nand record `openapi.json` again"
+  },
+  "file_ref": ".canon/changes/schema-from-code/tasks.md:72",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "resolution_sha": "9fc8f3761da6085639ad5dd944162f7232296b13",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAES7PC86B78JX24FN5BQ8H6",
+  "reviewed_sha": "4920ae6394530e1da3bdb81dbd46fa3abe0ee7af",
+  "reviewer": "SchemaPlanReview2",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "summary": "P2. The release step misses files that hold the versions. spec/status.json and spec/STATUS.md record 0.8.1, 0.10.3 and the package version, and scripts/validate.sh runs `scripts/status.ts --check`, so the step 2 verify and CI fail after U4 raises the versions; neither file is in any unit. packages/atip/README.md also states the current release, and U2's edit names only the Wire section. Fix: add the two status files (regenerated with `status.ts --write`, and whether the release refreshes x-checkRun) to U4 and the README version line to U2.",
+  "worktree_dirty": false
+}

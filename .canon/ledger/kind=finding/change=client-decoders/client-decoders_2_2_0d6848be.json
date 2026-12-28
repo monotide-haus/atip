@@ -1,0 +1,34 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "DecoderBrief",
+    "session_id": "01a2a28c-adac-74de-b50f-84f025273519"
+  },
+  "at": "2026-12-23T11:17:21.093880008Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "client-decoders",
+  "code_tree": "9bfe742bcedcf610e42ce3dda3b1eb5b5020103b",
+  "digest": "sha256:097abdaf1d746d93b557afbf8dc3dfec832da73d9b622b2efe81270e6c1573a0",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- `Unlisted` is exported by `@monotide/atip/client`: a string literal type of its own that equals none of the known values, so both `switch` and `===` narrow.",
+    "prefix": "ember alone, typed `Unlisted`.\n\n",
+    "suffix": "\n- The known arms narrow as toda"
+  },
+  "file_ref": ".canon/changes/client-decoders/brief.md:163",
+  "kind": "finding",
+  "reason": "cost line states the Record keyed by the kind",
+  "resolution_code_tree": "9bfe742bcedcf610e42ce3dda3b1eb5b5020103b",
+  "resolution_sha": "7eacf0fb8a31438f8972723c7d9c17f33e8f1f12",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAH9W5B4N7VAXZ7JARX4EYWF",
+  "reviewed_sha": "3bfb06c054ea61e9b97776fb912e9f9f0a3010be",
+  "reviewer": "DecoderReview",
+  "round": 2,
+  "schema": 3,
+  "seq": 2,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "P3: the literal type is not the runtime value: a Record keyed by the kind asks for the sentinel key and types a new kind's lookup as present. The literal is right for narrowing and round 1 finding 4's brand advice was wrong (string & Brand is comparable with every literal, TypeScript 5.9.3 isTypeRelatedTo). Fix: say so in the Cost line.",
+  "worktree_dirty": false
+}

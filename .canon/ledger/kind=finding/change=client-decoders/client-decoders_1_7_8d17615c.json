@@ -1,0 +1,34 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "DecoderBrief",
+    "session_id": "01a2a28c-adac-74de-b50f-84f025273519"
+  },
+  "at": "2026-12-23T11:14:58.489654027Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "client-decoders",
+  "code_tree": "9fec3ca4f23ebb8864e2dfb96e3f31fa8756c647",
+  "digest": "sha256:ff9d193236004839b61b3aa9946464e3982f0ec5ce2a0947d8d5e7ec357610fc",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- Each schema and its decoder is a constant of the module, made when it loads and never in a call.",
+    "prefix": "the arm.\n\n### F7 Phone engines\n\n",
+    "suffix": "\n- Effect 4 interprets a schema "
+  },
+  "file_ref": ".canon/changes/client-decoders/brief.md:167",
+  "kind": "finding",
+  "reason": "printer rules stated for empty objects, integers, recursion and allOf",
+  "resolution_code_tree": "dc6116a85b608cba4221f6ec9f7c5cb913032f66",
+  "resolution_sha": "da9e0c28c4394f320a9af0e8f7f5ee76b369bed5",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAH9NFPFC12ZY3P31ZAF1NYX",
+  "reviewed_sha": "97f451a7bec424b565a0a1b419f1f826c7f5f094",
+  "reviewer": "DecoderReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 7,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "P3: printer traps unstated: Effect 4.2.1 Schema.Struct({}) accepts any non-null value; Schema.Int rejects integers past 2^53 although bounds are not checked; recursive schemas (AtipCatalogDomainNode in the consumer) need Schema.suspend with a type annotation; allOf has no stated translation.",
+  "worktree_dirty": true
+}

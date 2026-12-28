@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "SchemaPlanReview2",
+    "role": "reviewer"
+  },
+  "at": "2026-12-22T11:54:37.094479994Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "schema-from-code",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:acb2e3e5b4313a4e102d4242e4c0af6468d1084ca77b2a1dfab25d1f6d74676d",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "Step 2 is one commit. Generated files replace the hand-written ones at their paths. The zod wire module, its parity test, the old module writer, the directory comparison, the parity check and `schema-generated/` are deleted. A permanent test then holds the decoder equal to the published files. Rollback is a revert of that commit.",
+    "prefix": "md`, which the owner has read.\n\n",
+    "suffix": "\n\n==**From step 1 nobody edits a"
+  },
+  "file_ref": ".canon/changes/schema-from-code/brief.md:105",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAES7PC86B78JX24FN5BQ8H6",
+  "reviewed_sha": "4920ae6394530e1da3bdb81dbd46fa3abe0ee7af",
+  "reviewer": "SchemaPlanReview2",
+  "round": 1,
+  "schema": 3,
+  "seq": 5,
+  "severity": "should_fix",
+  "summary": "P2. `Rollback is a revert of that commit` holds only before the release. The step 2 commit also raises the three versions (tasks.md:72-74); once their tags are published, a revert puts the manifests back to versions already taken on crates.io and npm and does not withdraw the Effect `Wire` package. Fix: say the revert is the rollback before tagging, and that after publishing it is a forward release with new versions (or move the version bump to a commit of its own).",
+  "worktree_dirty": false
+}

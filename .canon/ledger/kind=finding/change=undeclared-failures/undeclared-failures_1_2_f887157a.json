@@ -1,0 +1,34 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "UndeclaredPlanReview2",
+    "role": "reviewer",
+    "session_id": "01a29df7-c640-750b-aeb6-dab2e4450031"
+  },
+  "at": "2026-12-22T13:41:01.910314646Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "undeclared-failures",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:b0622161557ebe29be43722c569b4a8059b4ef887f6e8495482cd57592cf3428",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- **Decoding:** reads the same wire form that was published. A `Schema.Date` or `Schema.BigInt` member is sent as its JSON string. zod has no such form, so F7 refuses `z.date()`.",
+    "prefix": "gets the schema's decoded type.\n",
+    "suffix": "\n- **References:** a schema with"
+  },
+  "file_ref": ".canon/changes/undeclared-failures/brief.md:139",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "resolution_sha": "4d2936d96065abe1c59037565ea9e59fe59b907d",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAEY9M509SWBNM4MA14W98HZ",
+  "reviewed_sha": "efa89da08a9bdf2a4d5d80cf3ea8b0ec31a47710",
+  "reviewer": "UndeclaredPlanReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "summary": "F6 promises what F7 refuses. Effect 4.2.1 publishes Schema.BigInt as a string with the pattern ^-?\\d+$, and \\d is not I-Regexp (ATIP-0020 3), so defineTool throws for a member the brief says is sent as a string. The same check refuses zod 4.6.7 z.iso.datetime(), z.iso.date(), z.email() and startsWith(), so zod has no date-string schema that defines, and F8's bad date string (line 211) can only be shown on Effect. F7's table lists none of this. Fix: either say the package rewrites the library's own patterns into the profile and test BigInt, or remove the BigInt promise, add a pattern row to F7 that names what to write instead, and say which library F8's date case runs on.",
+  "worktree_dirty": false
+}

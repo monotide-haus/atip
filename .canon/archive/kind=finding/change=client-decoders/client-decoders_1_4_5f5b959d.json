@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "DecoderReview",
+    "role": "reviewer"
+  },
+  "at": "2026-12-23T11:13:01.292023399Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "client-decoders",
+  "code_tree": "9fec3ca4f23ebb8864e2dfb96e3f31fa8756c647",
+  "digest": "sha256:9ea6976a66e5ecc5956ceda3855273d3a36333cb85dd61162171d384c7af468c",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- **Assumption:** TypeScript narrows the known arms beside `Unlisted` when it is declared as a literal type of its own. The type test of F6 proves it; if no declaration passes, this brief changes.",
+    "prefix": "o try, with a brief of its own.\n",
+    "suffix": "\n- **Assumption:** the catalog o"
+  },
+  "file_ref": ".canon/changes/client-decoders/brief.md:196",
+  "kind": "finding",
+  "review_id": "01MAH9NFPFC12ZY3P31ZAF1NYX",
+  "reviewed_sha": "97f451a7bec424b565a0a1b419f1f826c7f5f094",
+  "reviewer": "DecoderReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 4,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "P3: 'a literal type of its own' is not the declaration. By the checker's comparability rules use declare const u: unique symbol; type Unlisted = string & { readonly [u]: true } (required brand); string & {} or an optional brand stays in every case. Not compiled.",
+  "worktree_dirty": true
+}

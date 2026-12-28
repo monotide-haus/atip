@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "UndeclaredPlanReview",
+    "role": "reviewer",
+    "session_id": "01a29dde-9f66-77e1-bc57-23173e924e9b"
+  },
+  "at": "2026-12-22T13:20:21.613926267Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "undeclared-failures",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:4df4faa97609773a66254731e9926f726c33785245bdeac9a02099452b324d67",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "`runCli` and `mcpHandler` take no hook, and today drop every defect. With no hook, the package writes the message as one line to stderr. This holds for the CLI, MCP, HTTP without `observe` and `handle` without `defect`. The line holds the operation id and the code, never the failure's message or cause. With a hook, the package writes nothing.",
+    "prefix": "tus `500` (`200` on a stream).\n\n",
+    "suffix": "\n\nSource: packages/atip/src/core"
+  },
+  "file_ref": ".canon/changes/undeclared-failures/brief.md:83",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAEY9M509SWBNM4MA14W98HZ",
+  "reviewed_sha": "efa89da08a9bdf2a4d5d80cf3ea8b0ec31a47710",
+  "reviewer": "UndeclaredPlanReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 5,
+  "severity": "should_fix",
+  "summary": "An undeclared failure can be logged nowhere. For an HTTP stream, fetchHandler calls observe as soon as the client cancels (packages/atip/src/http.ts, sse cancel), while the handler keeps running; a defect raised afterwards is pushed to a list nobody reads again. Reproduced: cancel after the first event, then a throw: one observe call with no error. With a hook the package writes nothing (line 83), so the operation and code are lost. A defect hook that throws is dropped the same way. Fix: a failure the hook did not receive (observe already called, or the hook threw) is written to stderr; add the cancelled-stream case to F2 or F4 acceptance.",
+  "worktree_dirty": false
+}

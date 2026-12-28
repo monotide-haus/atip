@@ -1,0 +1,33 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "UndeclaredPlanReview2",
+    "role": "reviewer",
+    "session_id": "01a29df7-c640-750b-aeb6-dab2e4450031"
+  },
+  "at": "2026-12-22T13:43:00.584908937Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "undeclared-failures",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:1e5dbd046d251196d5a7ce25d21398e227db1eca844c06ac58946b576a2c6832",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "The changelog has one line for each row, with its fix. Handler types still admit every core code, so a missing declaration shows at run time, in the log.",
+    "prefix": "ve it or make it a validator |\n\n",
+    "suffix": "\n\n| File | Change |\n|---|---|\n| "
+  },
+  "file_ref": ".canon/changes/undeclared-failures/brief.md:184",
+  "kind": "finding",
+  "resolution_code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "resolution_sha": "4d2936d96065abe1c59037565ea9e59fe59b907d",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAEY9M509SWBNM4MA14W98HZ",
+  "reviewed_sha": "efa89da08a9bdf2a4d5d80cf3ea8b0ec31a47710",
+  "reviewer": "UndeclaredPlanReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 12,
+  "severity": "note",
+  "summary": "The F9 rows name only the answer. An upgrading author also gets: a key that stays unknown where a refused code used to release it (for good when the reconciliation has no reconcile), a reconciler failure that now answers REQUIRED instead of settling, and another HTTP status or a started stream. Fix: say these in the changelog lines of rows 1 and 2.",
+  "worktree_dirty": false
+}

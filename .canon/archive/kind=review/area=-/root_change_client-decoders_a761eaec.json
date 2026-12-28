@@ -1,0 +1,28 @@
+{
+  "activity": "plan-review",
+  "actor": {
+    "agent_id": "DecoderReview",
+    "role": "reviewer",
+    "session_id": "01a2a296-39e7-71ad-8b74-dc1975120a39"
+  },
+  "at": "2026-12-23T11:16:38.884263635Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "client-decoders",
+  "digest": "sha256:fb683de3e38ae9d0c3f3eb249230c34c452b6564cb9c088780d658676b86073f",
+  "kind": "review",
+  "pin": "3bfb06c054ea61e9b97776fb912e9f9f0a3010be",
+  "plan": {
+    "digest": "sha256:415026964f95347e35c21d1f8bc1b0fc9bd912108aebfa4b043af60933b44499",
+    "round": 2,
+    "verdict": "approve"
+  },
+  "project_id": "root",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/client-decoders/brief.md"
+  },
+  "review_id": "01MAH9W5B4N7VAXZ7JARX4EYWF",
+  "reviewer": "DecoderReview",
+  "reviewer_harness": "omp",
+  "reviewer_provider": "anthropic",
+  "schema": 3
+}

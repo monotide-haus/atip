@@ -1,0 +1,1013 @@
+{
+  "schema": 1,
+  "plan_digest": "sha256:f2caf1111dec58737b018dca470c554ee2be2aaffd70e083a3ae7f1951f2babb",
+  "state": "complete",
+  "baseline_commit": "4b83ce4e5cffe11aea711646b69422ccef6bf0f9",
+  "baseline_tree": "205910c4f41e63f7ee77e7a46233983fc14b1830",
+  "files": [
+    {
+      "rel_path": ".canon/archive/kind=finding/change=client-decoders/client-decoders_1_1_be2646d8.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:6c1865d159c851f14f8a8ee570278945de4d3cc60c909009ff1b008441ff31ab",
+      "after_sha256": "sha256:b1f13d189e1b9a52c730372f32dc2492e871c8eb0591eaac97feeba08834831e",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=client-decoders/client-decoders_1_2_1b05d8b4.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:6c5d84fd4c0a4bc0e0e56e4ab76903e60d35d330f5c24e5a434eb8d5234059be",
+      "after_sha256": "sha256:f61742cf98f9ea473c1448e82ab38702915374dce0237f1310cd579da0c93884",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=client-decoders/client-decoders_1_3_9b75b933.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:cb699fdb4bbe270ff7cb6600a0b8e6f220424717798e12e614074ba9766ba5b8",
+      "after_sha256": "sha256:d758a22827faa0eb3d1186672eae4e193255732f3ac889056806c51df5094b0f",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=client-decoders/client-decoders_1_4_5f5b959d.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:1feb426e726b5d085df60a7a6697678f6a0b72fbe612000e8d49ac753f4b28d5",
+      "after_sha256": "sha256:4850390b41898d2b6a90aa99837d7abade1c5d05aa17240ef61352b75ece2b02",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=client-decoders/client-decoders_1_5_febdab06.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:eafdf00024f8a5cd53949db64c660673703f3fe9ac830eed3802652d6e04014a",
+      "after_sha256": "sha256:248b565be2633b45b7fce5fd256bf8faec9f5bf9b83754004ae939d95c42dac8",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=client-decoders/client-decoders_1_6_dc86254e.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:ac5c8f6b4c3e58337752d376470e5fdcba64170c9586aaabcefb0c3e138ee2bd",
+      "after_sha256": "sha256:a8eeb9fc10c2a6573ec2bdbbc40e47a7c911a535836f8e381f89513ca8e933e1",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=client-decoders/client-decoders_1_7_ecd6355b.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:0ceb1bf7035c55952e5355e3713342d534a9b0a244949d0819d1a87758577996",
+      "after_sha256": "sha256:42f02b2ebec12d0bc6b0a28bf7afe32ec945ad70cc8c8e9425e5a16e3cae8ca7",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=client-decoders/client-decoders_2_1_5a1fe6db.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:28bbad272fe155aff1454a6d43ce568637986241564d5a68765841d8100aeccf",
+      "after_sha256": "sha256:a984bb947153bae6050082934130362338d7ebc9639676c72b08562c2fa820da",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=client-decoders/client-decoders_2_2_ecc85f6b.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:d3751321fa42fd1dfc2e8d2f354bc7956c8eaea5b4f7f1d1977ea4a893b0d304",
+      "after_sha256": "sha256:865b907f4c34d0ee211bb9ee27de2039fe989644a226658ee6926b12c5cd24b8",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=declaration-checks/declaration-checks_1_1_e78f82d3.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:68bb8c4cfc14f80ee49dbecc429dbd1c1f0cd5b4f8f3102b67bfe7620df8b5be",
+      "after_sha256": "sha256:8595caec015dc9e8388e50b61146b7cf37c7519be53450d7387f39e7f7de83b7",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=declaration-checks/declaration-checks_1_2_287ac0bd.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:e146b27720b777161c6ccba1ea923188598a633a075a873ae7eebecfbf74cdb6",
+      "after_sha256": "sha256:53b60644840a28a0eac0b48d040995381fe4152ee312e7f61bcbc3e618fb4825",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=declaration-checks/declaration-checks_1_3_f81d0e6b.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:ffb3bb5ff5d1ac8f973dcf9f812a249928ef99f848be1f253c65da94b05a2f8a",
+      "after_sha256": "sha256:0648bf04d17b461d5bb63f12c64226cbe9c5b6478dbc0f1d0661d15b4b08f085",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=declaration-checks/declaration-checks_1_4_39436034.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:344e82dd9f880ccf89e5707df9ef1517ad94a3148a0b30d3591421645f77a9bb",
+      "after_sha256": "sha256:6ce3436f0bcb0b22f7aa4657886db4c30d71a0266d00aa949abcf9bffb5d6f47",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=declaration-checks/declaration-checks_1_5_9f1fc771.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:79efcf81879317134bcbcfbf742be7d53851ae84525dbe60a09dfcd8736ee3ed",
+      "after_sha256": "sha256:7b3a3178c23a65718fcce36ab4f36d8ddc7befa7ce33f819533a5bc8d6993a45",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=machine-values/machine-values_1_1_751b84f5.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:b36391077347a40b86a6635256025752f0927ad7b0f91eac284bb70a9571f8eb",
+      "after_sha256": "sha256:1b9482828c3b78bb81b7b653a6e583f71683d79f964fe28e1e37ae773af79032",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=machine-values/machine-values_1_2_0a94b235.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:00de86847e7081cb63570cec068c47305521717198f2a58a23750dd110e8dc32",
+      "after_sha256": "sha256:1d7671b0859b9d3006151c1bef7eef09e5a9b3508d2da8082b3d009d39d5f06a",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=machine-values/machine-values_1_3_31ad81f0.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:5c0cff6a391d9af1361c108679c7d90493e283b9ac308ea8cbe5e7b197387a5c",
+      "after_sha256": "sha256:2ae6a523f2a1b36ec34722246bfb683065bf8c7e7bd59eb008d20ff6cb3eed20",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=machine-values/machine-values_1_4_334cf0fa.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:0fde2c18ff4698061d9d00c4b95e9c118b266216fbe6c2243f9957d6af24a0b4",
+      "after_sha256": "sha256:971ecaea05780cad78ca7c12a414f4f90882435522518b575d6e9b9b593503db",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=machine-values/machine-values_1_5_b07cd9b0.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:755bc5bf8048c5faa70bfdf5990bba9f4408a874ccba67088f6a788b92e3fc59",
+      "after_sha256": "sha256:cd59f29a6b080fa8f6a203e2fab1c068d2d5a4c953f94b625475b250adb6225f",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=schema-from-code/schema-from-code_1_1_3b52d625.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:73400cf7ae1de43abe6a4386e14a7e7ffc9fd896ed63dcbde85a4acaa5c56543",
+      "after_sha256": "sha256:a74feefcd521a09a225ae13305c0e7e35049a8335d5c92c9f16cf8234e19d73c",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=schema-from-code/schema-from-code_1_2_245451d8.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:c051d83fa9721c1a169fcec90febff24ccc161280ef1f90263c7dcff8ede88c2",
+      "after_sha256": "sha256:92bcc1fd58107b9e366e18c0569e3c68e8c3073940a02ad0d6198274ec54fa65",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=schema-from-code/schema-from-code_1_3_44327796.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:51f3772e7ee47cceb3c1ae4b35414bec09fe850e123d639281e7c8246257c8ba",
+      "after_sha256": "sha256:0b69f99c12c27079880192562c56043ad621a59c82a3020adf512f264b51a663",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=schema-from-code/schema-from-code_1_4_5084bf84.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:ef34a3eb46384c9a60f0258a6de3434cb53f87eeb15b138d348d8b4ca6d5b415",
+      "after_sha256": "sha256:fb61676ca18e634ee9b2c02a54b7497164e1ce3675e5f9b3b0a712ba0419c3ba",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=schema-from-code/schema-from-code_1_5_b75a87b1.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:a4d8b315a508c165db59364d8e47207a93e99d57b5cfcd7db81d7522d935d68b",
+      "after_sha256": "sha256:623c0c75cf3384bd3bd194a1e7d003998eecbe604be02e5126cef2039f3b51e6",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=schema-from-code/schema-from-code_1_6_ee36a7ff.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:2174e60f807043659386e8d0c017d5eafcde0fda6ca2f1da165b02c5395b9489",
+      "after_sha256": "sha256:80de91722b9d23980b1956eef76b297b9ef0dc23e0b23553e27592f718c123bc",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=schema-from-code/schema-from-code_1_7_88317e95.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:8da017af1468e80864b74f8f7ee07afafde2fe6b903b2eac1851d145709320a0",
+      "after_sha256": "sha256:5f686e1dd7ac04d931e75c7ff2749f437354576e66d17356ac610310a72f4494",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=schema-from-code/schema-from-code_1_8_dd7a9a6d.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:ffdfd5e9a520828a35ea278e3e688d43a6afa3aa339e1e9bf0deee3860150f4b",
+      "after_sha256": "sha256:808b4b8f8203773f343211bc195a231ea8d90edff145d2aa300865ad95b51784",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=schema-from-code/schema-from-code_1_9_57e775db.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:793670eab93278a02f665eee061853312bb5b46b8bf6b638efaa3dc3b346b0db",
+      "after_sha256": "sha256:4dfc4704ccf8556551dbd7bc97a4eac988b1bc241a1fcf6610afd44bb1785d26",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=undeclared-failures/undeclared-failures_1_10_319813bb.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:cef5074f5f589b5efb3894c3b7cf39365207478bb8ffc8a9e68d2551944073a7",
+      "after_sha256": "sha256:b6434b3cd030630c634ff9fc0a00c0e0acbed9265126840aaf51fee1da3e9349",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=undeclared-failures/undeclared-failures_1_11_9265f65d.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:59683f6ff179484915cc899d9ffa4f36d0c11320a58a94f7fdb9a594f43bf286",
+      "after_sha256": "sha256:5136f945c13256bc2782d92f155126effabd439228680becd19a095f65d8d312",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=undeclared-failures/undeclared-failures_1_12_0e619044.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:d10bdbde3d3456f6b3043e89f48a42eafc6174be2386f2616a027b94b7691cbe",
+      "after_sha256": "sha256:f8555cad255ace302010ef6a3968c311222f1090c7b4f20eeba1713d9f11aec0",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=undeclared-failures/undeclared-failures_1_1_0ad280b2.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:a14d8a13f9c8907ddf50e84a85c5885e49e10f4093f4c5f23bbdbda05799da97",
+      "after_sha256": "sha256:ac3239976bb4c2c1d40a53ae34818876330b4a73817746a7785f53c5db79060f",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=undeclared-failures/undeclared-failures_1_2_7c9aa261.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:4c51072c61a75d6b039f8954c0643dfe474718488792f767721c4df5902c7fa1",
+      "after_sha256": "sha256:9c3881758e612be600de00b97732ab072a58bedda97f4a22af800635f0ccec41",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=undeclared-failures/undeclared-failures_1_3_c38dabfa.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:0961a825b2ff813337870caca6da8b6d9802e768d21ad41d7c65b5479545f5a6",
+      "after_sha256": "sha256:77d3fcc9f54018a70b426a76eb0c45be3c160dc99bb26429a983a0fc1a0690aa",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=undeclared-failures/undeclared-failures_1_4_f5ef66d7.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:3f44dc08d231f4edc0ffd9e0574529347c67e8cf4e6a562f86e880d4e287ff1a",
+      "after_sha256": "sha256:fddee7ec65a47eb3a136510db66a808ab0360e835bfa29275bb5998c25bfd7f9",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=undeclared-failures/undeclared-failures_1_5_5b24f92f.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:baa339c28b02b0d563ef88d56fd9c335bc566f7be8aaf1bdc9c07c843174032e",
+      "after_sha256": "sha256:f953f6f7304157e729810f93ce798e0091affa623ff90784cf5543e7da2c5e82",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=undeclared-failures/undeclared-failures_1_6_252c3fca.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:c27cf0c8feb3ae73ba1d6d1c793e77a1b46cf3ae3b03d7b71da1b68c4ae24f48",
+      "after_sha256": "sha256:fd79070ed4698b182a3f26d099b88c188d3fcfadd3f31f86b2ab76eea6c9f3bc",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=undeclared-failures/undeclared-failures_1_7_b254209a.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:434a4938b98d9473e92714219fb19b4d5e9c4e537ccac7be726964162e3520c7",
+      "after_sha256": "sha256:f692cd692150874289f1b6906956eb745db2a3f799611c783d7d41449b5f3dbd",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=undeclared-failures/undeclared-failures_1_8_c7f57288.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:508a795d9e2912a913da1beb50445e21c0f0310ce73d4096364b81c2ff80719a",
+      "after_sha256": "sha256:768439043efaf8101a883a6c9455a0ecdd2ab72f0f3c0d5ce2a0cb83cb88e486",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=finding/change=undeclared-failures/undeclared-failures_1_9_d7ee33e5.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:527a024076a55d24dc03101e854f954d98f08adfdd55f06904122114fb3b81f2",
+      "after_sha256": "sha256:133049b7c73148030c4c29441fe8e683f7cb120ad54938e0a6740f34be6ce4fa",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=review/area=-/root_change_client-decoders_674e2a3e.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:77b25fe2f2082285d0b4b5e1b67a7ac064c9ae242119d1e5bd8b4bd08deade9e",
+      "after_sha256": "sha256:9c83c0984dedc4a204411f3be5d8bcf45157d6cacb1a4b51f19f9743cedfadd9",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=review/area=-/root_change_client-decoders_a761eaec.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:43528255bd4201eb1aa360e1fd2e262cab86708e54315ca5e75c064ce106ce0b",
+      "after_sha256": "sha256:c3b3d61ffb8bf9a4f4d20711684c5817d10079a1f36c7aea9e63db2645138946",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=review/area=-/root_change_machine-values_1a74068a.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:d417c5f8f818a8cb5418807755cb21324afc75af6a71e2f64d09c9bdd41ecf52",
+      "after_sha256": "sha256:3139bab5140f950a0d01d581c564024210ae43d1173ec50c9a7ddf682b0dc9f1",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=review/area=-/root_change_spec-dependencies_e6398a17.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:2d719c10c80ade3a74253590a0dc0925d9b8b3abe929faad7561bcb63fbf7c93",
+      "after_sha256": "sha256:e633ca001760e5daf831c771afaa326c1e9a8071f31543d63127154b2db81fc9",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=subject/client-decoders_80a53ee0.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:20a50333525245e936c185dfbbe9bdab24d512877ba2e68a3779e20228f7ae41",
+      "after_sha256": "sha256:4ab7ff1ad66a5eda1792fb7f03d3963fbecb5dab973eeddb32622f8964e7ecd3",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=subject/declaration-checks_73acada9.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:5d83846f35fcffe84199973fd8bb848302d36cc1447ae334135a0ecfecaca50a",
+      "after_sha256": "sha256:f71e6b3d683e76baf6b5fae24aa195577cc7ebc750689005c2dc875ed936c785",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=subject/malformed-argv_7f7ed879.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:482fc68b98ebc92190ce85315a643fe1d752d74e55c69e34bd2a0bcd223b2968",
+      "after_sha256": "sha256:8dd6b947e32fed9fd1f31a940e98f829a3350c165c041ccc88dff7c30acc3797",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=subject/parity-schema-examples_7e17d529.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:5d571d4ffa36576fa967eb405f547d21128d18329ba826a5fd83e79594ffe92e",
+      "after_sha256": "sha256:201928bed1bc06372048c70db58dc5a534f39b0cac29dbbb5f9ad18d855afe52",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=subject/schema-from-code_ade44863.json",
+      "op": "create_or_rewrite",
+      "before_sha256": null,
+      "after_sha256": "sha256:c79f52b083b259dbffae1d26edaba892761da0bc9d578746712fab8604c3b049",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=subject/spec-dependencies_88c33c32.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:c7e2346938693a5c9ef260e918435a412c1678c00d43ee7a12146a7ff131a3fd",
+      "after_sha256": "sha256:e28726a65c94aba825fa22484d6471e79dca0c0a7d667454202e316cfa04b0d5",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=subject/specs-candidate_280c4020.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:17f39787be230b7f5730301f9b6a5f09a49578b81503f958488cf53f2c6a17c5",
+      "after_sha256": "sha256:9ccf890e1fbfc4404b0828f69406e68a04e8f2ec6363c9a11cede9b13a662ccf",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=subject/typescript-client_a3671b6e.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:e521aef4c33c5c20e6181a562737693e8b1d6d653e75ceadffd06d2d423f1664",
+      "after_sha256": "sha256:aca5c841b8f4f84fc1ebae40a5926582922c475e058a216c8d3b870d0fa5217b",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=subject/undeclared-failures_68c99a88.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:7b7d9156587093598294918159a2cdc7db2ad0573761eb6c0a5c6d64974266eb",
+      "after_sha256": "sha256:d4849c0a4e3c8582113e9e5d3e6eef420682197d18c5b3c4e13343792c09c018",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=change/client-decoders_a241a3c3.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:20fbea92640a685a12be694b987b790e2060416f2a7897442394682613731419",
+      "after_sha256": "sha256:84ac08e6bd396c83c19fe60318f7968e171879969fc43d4673f9768a3aca070b",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=change/declaration-checks_89238f5a.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:d7c0953058fe1dd6a581da7316a550ee9661bfb0680a53487711b2b819b348de",
+      "after_sha256": "sha256:812fa68cae8b49ae16b5ff6d02540448557d0b2c5e8e33563c0f3345dd07283d",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=change/malformed-argv_98699c4a.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:058e9c95ab54530d3ded42f8dded57792d53b64d0f3df726125667a6276a0590",
+      "after_sha256": "sha256:00602872a190de5158c157d40c1b9412c0e7d2e46650e9a2b163564e41088f60",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=change/parity-schema-examples_50e98129.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:0d633817dc0a70ef251f80ff349941c86df8281db296f4ddb4892bbc3d166cf9",
+      "after_sha256": "sha256:a23e9e3da4ac3692c67aea9a4b1b5ca38f5c1a7b5c2559272aa5eb689cfc6cb2",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=change/schema-from-code_64eff02b.json",
+      "op": "create_or_rewrite",
+      "before_sha256": null,
+      "after_sha256": "sha256:4fbca9769e17a03277f69044ed83afafc17d6bab1535f0dbda56e44bc55de0d0",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=change/spec-dependencies_a6ec7914.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:22c9258b1bb2c15f8bcac413f589bf6adcb566de7aef1df70bcf64ed3e367b31",
+      "after_sha256": "sha256:b6eaaf39be41be45a5034cc851a25467f72de9a1e09fddd013fc7942099632c9",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=change/specs-candidate_ea940735.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:bc447242d7c2b174207e7df21607cccf974b70d00119f4293bb45b0401659b5d",
+      "after_sha256": "sha256:76d31c96a1ce8b644cb4e5ab195762f1dcf9f7ae57e7d63a993ffaa3604eae0a",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=change/typescript-client_dada759c.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:ddd82e053ff049c6e42b81ef89177ac6c642740aa5f8cff9b55eeb77371c995c",
+      "after_sha256": "sha256:6fc736f28072c6a77676dbfa903ace0945d98bdd1bf000157d436ece7620c891",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=change/undeclared-failures_5ba9a6f1.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:92e97bed7fd9fe010ce398596ed59647745481a81f6ed929d2c1292a2290e4bb",
+      "after_sha256": "sha256:c44c5e61383e596671860bbed83bdc959479f3c595543f11ff8112918d46aae9",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=client-decoders/client-decoders_1_1_46f66734.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:1d424304b0303d85bd057374a2a9706a91d87785133042688616b7f15690bc0d",
+      "after_sha256": "sha256:6f58871f03ac6d13e8849a2508b0aecf06dc07e10a23779f10c95a1b2fa4cfdd",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=client-decoders/client-decoders_1_2_a44e2c57.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:3ed0b5740eca52b02cdc4d55983764e2582be3b0c15f5e5ee5c3b5640d50a4c3",
+      "after_sha256": "sha256:e6f0a57e6e5afb4f991f83040baed93c05551d7146710609a3a0c2c9ba2c42a6",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=client-decoders/client-decoders_1_3_2062ad81.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:5a2182b4c875831b8f1bd0a4b80c1eb6ca4429abfefd36eac13792b26e94def5",
+      "after_sha256": "sha256:cad836a67e10c058d0eed86abc1c6f2da295dea1ca8b5738dd923addd2f471f1",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=client-decoders/client-decoders_1_4_c278e91a.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:a7da653c8bd0fcc6e25245c590242392d649f8eb5fc40c2799a9d170daf8b774",
+      "after_sha256": "sha256:7434ca7b8b284a1d4ee329a82aa350ffdf5bdbf2c2c7dccc9a9fba5090307805",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=client-decoders/client-decoders_1_5_aa2ded74.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:8d175dd51782bc9a86570f4a08599a7137f7cbef4d3bf148d6086bd0164cb9a6",
+      "after_sha256": "sha256:559ed91a2610e53f4591b260c34f3789b20e72532c2c954e4c41224a6ad09c95",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=client-decoders/client-decoders_1_6_2d2d4152.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:256513e04dc0744876e7cd2319abb5b7ca766fd0d18128515c5044e2de352286",
+      "after_sha256": "sha256:efb972261a65f31b146b588bfbe3e920d29da5c1dc779cfa019266d519d638e8",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=client-decoders/client-decoders_1_7_8d17615c.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:80c35ab4398b92d4741448a6cc4a76a4c6fcb8d2d7f7117fc6768f97ca9f2409",
+      "after_sha256": "sha256:08d6bd8174a29b1b9f9b8280b65db7bef20186c4c6b20518a683a76eb49d7d69",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=client-decoders/client-decoders_2_1_649a89f7.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:bbed483505a7d4d68d6a65a4d2680714ce523fddbb082ef12a32d492d85cc2a5",
+      "after_sha256": "sha256:069859c1d8447939d654b64da2af1b7fd370a6fb701ea5f7b270a7d764085d2e",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=client-decoders/client-decoders_2_2_0d6848be.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:9dd5a596b4cee8ea1aa0c1a0a57c70f32c06114dd82f99c8abf1c3dc7a72eb5c",
+      "after_sha256": "sha256:a2c22c80ad47a70ccf6f8ecab54a6ad1c6bc8c6a61afaf9a3bea7a5cdfbb6fc7",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=declaration-checks/declaration-checks_1_1_d6d0f887.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:66f3dd6e06e0bec623a4de3960908feb6a91e26f0ad44d975641d8ccc8de6d74",
+      "after_sha256": "sha256:8755df49549aa10a886f4e25cb3836c6d5088ea4ad90e5bfb3a1f22ccaf824f6",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=declaration-checks/declaration-checks_1_2_b9ecf057.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:96f1c45d8a544f355adca4de2fb20154ed93a226b8cb086956e3cb7599dc310a",
+      "after_sha256": "sha256:7e605511dfba60261b8d681c965660f69a43fa862c8faa738c61a6fa7e5696fb",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=declaration-checks/declaration-checks_1_3_73b9cb80.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:640c5196d16c8ba47b2e065f6f9252ee7909bd7cecb9e912b16a90f8f49800fd",
+      "after_sha256": "sha256:776cae52faede0927ba984ecf98d7ae8df44dc4e7cabe7246d1e6b877274bcb7",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=declaration-checks/declaration-checks_1_4_0f165097.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:a729983b1f514dfc9bead98bd6355853f16207128df996bac4b6f67f1bd3f4b4",
+      "after_sha256": "sha256:b01ac57c95259c6e54d1d495ad731cfe0a42a00fd0b4873f3b14a46fbec3bdff",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=declaration-checks/declaration-checks_1_5_fc467765.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:2a05eb0ef532c7bb0fea0e8fa3897b1bca4745a90ebeb43e8baa91340b65dcc3",
+      "after_sha256": "sha256:10aece3e56a2eddc137d23a64655291341ed3d4d5badf67ab0aa414f00cc8922",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=declaration-checks/declaration-checks_2_1_0493cdd6.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:dae2c34ddecd7198158aa702c4282011458fc1c4784658cc20625fd9325816ec",
+      "after_sha256": "sha256:38fe46dff42206dcd89b2d6d8c365a41d3c76252af828f0fb2edf583e1020430",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=declaration-checks/declaration-checks_2_2_9a799e4e.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:0454a44037cac2c2a06aa1a8a3fafa16f0ba082bcf2b4218852bbee9d81cdc6b",
+      "after_sha256": "sha256:853e1c5fc6d260ee0b19ac4aa5bce745d057362421ea08d9dcb86306de8d9e0f",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=machine-values/machine-values_1_1_9c5a08a8.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:088cd7dcedce7f9f1683810932fa0e2b8dfea1f69d7b5d4df6af183690bfdd0a",
+      "after_sha256": "sha256:ba742c30eed0cbcd0036f4809df4d8cd9470ed3d4bec999d45c4487920d040fe",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=machine-values/machine-values_1_2_685e2367.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:193a8c2528c024a1b776737dfb2783686bd2d3378e922b7bc92e33702cfa4fe7",
+      "after_sha256": "sha256:8972b73e474fa52426696ae967f9f659c29768ba22481e0f76ef2a6aedda0edd",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=machine-values/machine-values_1_3_af322c69.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:94e00c8fb17a686726624219e99024763127fe9a573616b20c9d96c3f40b1972",
+      "after_sha256": "sha256:85b55ca2d5d381cc53615b5b4c8b5ce36465fcd388b115ffc32430222a37a3f8",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=machine-values/machine-values_1_4_7f1764f8.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:fd90c0bd144cc4676f4be15d596fa6c40ce6f5bb2e030f5585c49d260820d4ae",
+      "after_sha256": "sha256:d8e0bdde88839809965fd4dd140a8d394fb9069f37fb5f29b26f39c73e734060",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=machine-values/machine-values_1_5_a9f7a68b.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:8a5809529d47f33fb6c8194c8939522835267422107654f6ab0869ca099c07e1",
+      "after_sha256": "sha256:811bc9e7582c107b67d87d02795a0f20d77b450a882f9abdd13c612eea25d17d",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=machine-values/machine-values_2_1_0d4daac2.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:2e816a444a85cc439f719a91c551f5cdde2cf0d63476aec53b7d4340cfd9dad6",
+      "after_sha256": "sha256:31af035883c8f10b571967856cc8f0aef459c2403bd1b387b2e7b26218492d98",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=machine-values/machine-values_2_2_bdfbc23d.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:785b9bde45bd6bbda64d4bf6b5a8a1a3da5e3fc0f657b4ac3aed25597ae012e8",
+      "after_sha256": "sha256:945b1a87d3f1265cb6ec02e902b3d2dad7a40c4c9a96de707798733be1b14b08",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=machine-values/machine-values_2_3_d41af7a7.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:d9826b19732ec12521af0110c824115d55212f524ecc95b31f028091aa0f2e7f",
+      "after_sha256": "sha256:d4ef09c7cabcece00d24ab570ea63d0b9c2dd05844551fff2617c88ac41065f3",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=machine-values/machine-values_2_4_2709ed49.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:af42c491c672021ecc769fbab5b6bfe69d3b7cda73a5f9f8af5d767967b6a558",
+      "after_sha256": "sha256:acb8ffb4e5a97b989837e7538fd89c9c379ad98a2f0728afc51f8ff85e5ffabe",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=schema-from-code/schema-from-code_1_1_1294df6d.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:158c18e9f75dc9562d7e82729cfe35a448d5e0c2710ea96c6568cfc7533f9b0e",
+      "after_sha256": "sha256:dfeabcff3ad37bfb6c44f0606a82a051bfde804c360826eb02b162bd0b7ce4b0",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=schema-from-code/schema-from-code_1_2_88cd3b64.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:8416d92762e41adb42df844ca275c66f413f21a3b9a5dc76f0cd7532e0754857",
+      "after_sha256": "sha256:4e8551d8737058affba7c009dbe2f9d01a88b57de07703a065424dba58b7cd05",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=schema-from-code/schema-from-code_1_3_6f78c77b.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:5c2aa6a9dc86be26037ffff2db31b22c41ee4c0209ae9704cb0b36e3ecd39f89",
+      "after_sha256": "sha256:7ef35603657866130093d0e51874a5fb8b23d2a3ef41a58f9267eaec9a3c1deb",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=schema-from-code/schema-from-code_1_4_36aab038.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:959e5a8bbf5b9b5854dc564ed1e3e2841eb338b0a616061be84a96a3a8662da4",
+      "after_sha256": "sha256:87ce0751a926ea087362f289b32a355735decd29a6d492148f1a2d22370818fb",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=schema-from-code/schema-from-code_1_5_7886866e.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:23f7b2b83a0ffec1159d2791f2f732916a9446810c42e511141f6469934c11e3",
+      "after_sha256": "sha256:26b4b3e6b56dfa9c1f0caf5014baec4bfd569d0e9cfdd3993012aa15755f538b",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=schema-from-code/schema-from-code_1_6_b81755b5.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:79e4bcb0fd3d0136ad33d2ae6fd4c7f196cd5ee217779fcd49a73f23a9eee04d",
+      "after_sha256": "sha256:e0d2aa00126f29dc903b646b5a1bf71c57e95652d752fd85566dbcf840cfb3ee",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=schema-from-code/schema-from-code_1_7_7b5d2e6e.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:f4b5f2ef91ecd1f7f667b4006e1b9f1af8c233e081d91aabadfdf8454c7ba456",
+      "after_sha256": "sha256:a34b7fe8447280321a0a17815c8d70f5c3e4a303518b47c2c4830c5de832b9f1",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=schema-from-code/schema-from-code_1_8_00a8ec30.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:8af01de67450fd2374fa84c111cf80acfb0484dad7df3431c8552bfb7a2112f0",
+      "after_sha256": "sha256:d70c4c99920126c05d212a27d35024b549a1b5d1156ee512387d81f5a6bd342c",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=schema-from-code/schema-from-code_1_9_82c1f16e.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:1eaf72e1311f97e4ff07bac205a9a4c073d840a11e6668e199bda0a0aa82fbed",
+      "after_sha256": "sha256:986411bf70a22c1bd79c7844495fc36d32a140528656892f875c1b58ebf616e3",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=schema-from-code/schema-from-code_3_1_71f62e38.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:68f732be210cab2266f35cc8978896117f8c3d5048a04b61135d7e79817e58a9",
+      "after_sha256": "sha256:3e6da8ee0fe39182dc12cc2ef297003b9fb5f67cf0d86bc0e528d4c6d1741391",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=schema-from-code/schema-from-code_3_2_4b5905e5.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:02a966d41709c51c5ff4c24864431721199582bf0768fd009aeeb77761411ee4",
+      "after_sha256": "sha256:c63983daf34b458a57d226f7a606e6dfa7346ba109da544a0226e833efd207eb",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=schema-from-code/schema-from-code_3_3_11ca3c37.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:ab587dd9ed7af518161149dba82c6a14684b9fe8b7b4605efb61920ed69fe742",
+      "after_sha256": "sha256:c7103d8e940d2bfaa97892553ec91bf11706ad1a7b3ac0ccf800af3831984dfa",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=schema-from-code/schema-from-code_3_4_b0cfefd8.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:36546990a7c260f6719e4f1620b304a17856cb19ae1ab187e12eac8df4b40eba",
+      "after_sha256": "sha256:5c56f90e97c0ef63b351f61f5b6f1d9dee3e278a25f194b2ae34a21944d9f11f",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_1_10_bdb2fc97.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:bc56c5c1f4724fc1e7e1c333524dfa3c83010da39a63fd821fabd491d79b71c1",
+      "after_sha256": "sha256:907af19efcef177eb1eea79be8fc2e242604b8cab4118c4286fe720dd5d50a91",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_1_11_87c13fe7.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:1d43c0d3efc07d2cc10209ddc83f133de1b2ed6c1d94e7d2687353d6dd6db21b",
+      "after_sha256": "sha256:e6f3af01fd85d9cc484ffe7ccbdceadcd897975e2d1b333407d53afc53a0cc9d",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_1_12_8bfee038.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:2df2cf51bc342933b6f2d061cfab801a74ff8d7d78bcf44804b03fa0de33213f",
+      "after_sha256": "sha256:a414689fd347ea4570312039708a3ae5c2e23ee2c21d0ccb98db01f012793aed",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_1_1_fc70846e.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:bdcb3944590dc7d3ce3bf30bacac4f91bca773d75dfad8cefa73742dedad797c",
+      "after_sha256": "sha256:aff72030a36ef4082f2e5dcbd363a9c0a4bafd36cadf08d352901399a97be620",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_1_2_f887157a.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:0c9383b12db4189fe3ec411c72aa0ac531eda77687511be81a6b28460f0dfc3b",
+      "after_sha256": "sha256:d2604f3e26c51b0fa085471be089807e1498d8c75b24af33ba07fbce6ad476da",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_1_3_9c7864c1.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:6bb00e23e3ad7a41cbc373133bff53dc90885572b2c62f8e2e52744d897d002c",
+      "after_sha256": "sha256:6a1aba27df91d337584c15aa7588617358341346660bd0ef3275a067eacb72ac",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_1_4_34e64812.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:35c948cfb776270f0a3332883127eebd368e80951438ae3f70dcaf69c64fc3ca",
+      "after_sha256": "sha256:db860bd638f9dc465497dcb271c0f8c66cd832f0120fbb052a2a7d11908cfa5a",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_1_5_8e88593d.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:f224b5c39c2ebe64501e11667b634180fdcd1d42cb50e99e1f2d158df8265931",
+      "after_sha256": "sha256:30ffddcf0ce0ab5747e470c88a5726b072bff073ef52da007d8829097d7cdc33",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_1_6_f385cb8f.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:3a6cc56a47881e3a8914d40a1dbce845ce1804879fcf0cde8f147363a8f0824e",
+      "after_sha256": "sha256:c17525f4d9ecddfb99d12f73a1c032fe6b3d420fc66be38f851fb97227aaa684",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_1_7_01c717f7.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:44e06186fba01d70a671a5dd541e86e8f719cfb032f74c45da21601fbc340df2",
+      "after_sha256": "sha256:93f285976db4e16213ea338301b68975c15882fa0bbbdc5f72379247f8c4f6c8",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_1_8_c5f807f1.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:0071383319a13d6fde0dbcd1d82a495a4d55962df0a9d13e171ad0e85e3aedbf",
+      "after_sha256": "sha256:de8c0965876a129966685795d9048d25b84cc6d55846207f2fcc31805df6e154",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_1_9_ffa9aede.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:862870f8a8d6cfd2f93be39b99a4a5b5eeb98715622f4260d1e1a3d0fa37d2e1",
+      "after_sha256": "sha256:5a29b1ed82ed7957311960d5ad8d8330d233818cea64f7fe546295ce06e6cdb4",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_2_1_02c461f4.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:072dce00113c55e290ccb08b61fd917d2419104169e401f1b0edd7cd94ef2fe8",
+      "after_sha256": "sha256:41e0b755f2ee8343293d85c478ca7a5c419eb3f7d0641e8d37e04ef235010a6e",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_2_2_09d78c88.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:fc77991280f16b08dbcc6aaebfa620624e6f04efcfdf7ce88bb09ec9edb59977",
+      "after_sha256": "sha256:3bd63f3036caad2e23ec0c2a03f84b9ca211043c1ab6a96e30017ab59bf44e7e",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=finding/change=undeclared-failures/undeclared-failures_2_3_2a770208.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:bf89df5f79c5a3bfb5e3e62b4e82b39b2215a560eee3b8c3e91cb595e5bfc1bb",
+      "after_sha256": "sha256:249ed2f23f568eefdaac28e6795dec27858e4ed0c38fe2d4ba4ddcc60a2dc1da",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=preservation_event/6sbrkdgjpd4vzvqxmsja4h3kf5_2e23d3df.json",
+      "op": "create_or_rewrite",
+      "before_sha256": null,
+      "after_sha256": "sha256:a6384a6523fb46752c71e2883e2d3339be6a029022f903fdc415d1f3deef390b",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=preservation_event/zpqf50wds3c7vy7x2hfgna7rsx_0aab1741.json",
+      "op": "create_or_rewrite",
+      "before_sha256": null,
+      "after_sha256": "sha256:553753ee93e5d63a724d2ee90de5078166c95815b383e12b4cec807b6651e800",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=review/area=-/root_change_client-decoders_d689c4e2.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:e7335d940693e11aeb9ab269acc4dee53f50b5dd9f7c9362f7d656cca080b0ae",
+      "after_sha256": "sha256:73850e55876308033e3e405f3156be8574aeeb2884aa1047006b0950e006a7e5",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=review/area=-/root_change_declaration-checks_99ee9e7e.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:f340cf7605ff3c66468b0d0b455c5409dfd090015c38744f46ceaf1a7c858ac4",
+      "after_sha256": "sha256:24b400cb820b19b7fb6e6f23c33f2102b18f672d4ce059c10629cef3ee43c88c",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=review/area=-/root_change_declaration-checks_e16daa63.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:056d71a04f422cd4d3a8f092ab1d5d4a0a8a4b9058d66213708e3ccb79da3003",
+      "after_sha256": "sha256:297add400708d6e8bd61795a044296a7544f1e66938301016ef17174da7b4aed",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=review/area=-/root_change_machine-values_4392a0f6.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:13329b2f0bbbc02b7206dd618a9fe30831f916c8f9ad2c72f5a9fa1c03aaa97f",
+      "after_sha256": "sha256:64ecded249b9cf79f6cd9c9b56f5279fd9bdc269548105a299df5dc3964a3859",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=review/area=-/root_change_malformed-argv_f448dda3.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:cad9e3beba13bb7e2954b501283327f47b577b295525c998ff30a623582b6340",
+      "after_sha256": "sha256:ed84760c0f2adb6896d97976f37f983aa70404a85d0f6f65fb1ef74980adafea",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=review/area=-/root_change_parity-schema-examples_5cd8caea.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:165cc237aff3b465bb5781d3505ce073aede0fa8c233699a3babc205a0345cda",
+      "after_sha256": "sha256:ec358c453a1cc92c23e1eca3a5c01d61f8a75b23f3db1136a450735f4e4bc952",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=review/area=-/root_change_schema-from-code_4db5712e.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:3eee1127b2c8462e7348e922aa5d4a6f4a4589765e2f85b7c2e33bcc4d90975e",
+      "after_sha256": "sha256:02e482ae3e17edf065ddef6694629482de55869b86946b915e8971ee22cd38d4",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=review/area=-/root_change_schema-from-code_90bcc7ef.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:56f41a3e2c303a71227b8547939099f94e48514e3ce05bac69c1af91205c8687",
+      "after_sha256": "sha256:7d424a4461e71c6ac23909c21463d6505f46d010d1d69dc5480a0c1ba24bf3e5",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=review/area=-/root_change_schema-from-code_c11f0389.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:ed65465b1e41f22f13efdc212ddeb0bcb7c7977ff599e31ffa8d99dfa32690ea",
+      "after_sha256": "sha256:29451b941d884d006b21897029d7cffec63145645d727bd216d113ccb7dbfa71",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=review/area=-/root_change_spec-dependencies_7a77327f.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:3415df6a1aa1da67eabc6bbae60be22af1b2ee69df488386caa6ef5230923d3a",
+      "after_sha256": "sha256:7f9c3b5e2f6b55ac3f5dd985a878ddc28b6be3ab9b281f3e53a2fb4481453434",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=review/area=-/root_change_typescript-client_04d0479c.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:cd4d0194afe2874501cd0b8d3e9f140b28c949658558e267b380066b90d5f1de",
+      "after_sha256": "sha256:7c78905139a9d232bdebbe027fd7143b2b750a2e17c0c2d247ceccdbf890bb98",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=review/area=-/root_change_undeclared-failures_1834881e.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:bd8e7432ec97102be3e0666796845a4490bbc922fa72140b88253b8b89f3e307",
+      "after_sha256": "sha256:46d2c6995201c3d8a8599a10ac5439f7c260102dc973b4a0cdf995f9e9779094",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=review/area=-/root_change_undeclared-failures_30fc9170.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:719214d53366fe58fc755a7522e8c4babfc2a1af88853c32c8f751a8eb115dce",
+      "after_sha256": "sha256:e54091197c4c19f2463fef0bf56f9e1b6715ba48e80857ac4d252d4e0e10ed1e",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=review/area=-/root_change_undeclared-failures_6d9b3eb3.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:6e83ceea634945ebc78db0a4da2dd7877e90ccbc20ff123de799dd495c2dc972",
+      "after_sha256": "sha256:f86de36298d2a0631a39cf341e35149d93ed2577e981cd586451ce91e136b4ea",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=subject/client-decoders_8c2ecddc.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:947c3bcb3b087faf6adf6ef77da4d5ecfcb1615c8a947b10f005b49a7f4e4611",
+      "after_sha256": "sha256:0a14601dc26c0d54258e0db456569a35242a432e34a250c9fd260ed04d15c100",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=subject/declaration-checks_f5e6d8f6.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:4a5e78cbfda9ef61365b186115bd15c3d1fabcc8f3064871164ce823fbdc78da",
+      "after_sha256": "sha256:0824803f6ef5515d9b0157a408f0c342eab5e65cb1589272e899206e5c794307",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=subject/malformed-argv_6ad118d8.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:01255c702154748e5dbf5251673df3c17a9a33d4da5cad10eb443f9bc2d22bd7",
+      "after_sha256": "sha256:af1df2b5d6e0215d258d02dcaa0a02b5a2556aecf2dcf50437429be65b50f1eb",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=subject/parity-schema-examples_6e448d8f.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:f0c6af12e4d65719907c22334060a75df277c0ecee5a565eec3cfe01327db722",
+      "after_sha256": "sha256:4616a86f6a3d8f00dedfba373d252066959a2c4fe5c18758359e45a75bce92d2",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=subject/schema-from-code_6d09b8ee.json",
+      "op": "create_or_rewrite",
+      "before_sha256": null,
+      "after_sha256": "sha256:2a0ecbda837502a3673b0bc9d71bc8719932a491cc2bd181d78145acdde02fd0",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=subject/spec-dependencies_92c5023a.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:c6467a5c86336efd9ef400170782bb4cf0e638ce3dd3e5f6798c3883da0e4759",
+      "after_sha256": "sha256:491c954dff66e8a454fa9d367b25210204023126419158c4eba83ea0f90c3b34",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=subject/specs-candidate_5f945965.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:bc495533ca4f936c097e577542ad9be1741832de884fbaebfb6e734103d0289e",
+      "after_sha256": "sha256:526ee249fc1e329d0f44e6bc157fd7a030fbcb9f2114b67ba37d4a91633ba842",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=subject/typescript-client_766cb49c.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:99cda9a982fd931461309da1191fe85e9506a70d751a1566ecf8759c08d3820f",
+      "after_sha256": "sha256:23c9741dd9f17f63d8f4218e3902a544c710eb939025ee681e11cf8fd07dcd50",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=subject/undeclared-failures_9e853d18.json",
+      "op": "create_or_rewrite",
+      "before_sha256": "sha256:bf9d4e0e193dfbfa9ee04526e4e83ccf02f3696b0a28cae8213e52ad0df5c9d9",
+      "after_sha256": "sha256:9441ba2cd1a338a068b7b9bc3037eebfa16b2dddee9b0ef95797d699b1f06bad",
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/archive/kind=subject/schema-from-code_161fddb7.json",
+      "op": "remove",
+      "before_sha256": "sha256:86c805d53ab70778661a31d3e3f8a403c35a0687bb1c61fb28cbe3d66ea21069",
+      "after_sha256": null,
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=change/schema-from-code_cddd5f92.json",
+      "op": "remove",
+      "before_sha256": "sha256:9e9c28cf36f39eb8debc16c4bd9ceea3d83063a033bb9288ad285b19e765ba16",
+      "after_sha256": null,
+      "state": "applied"
+    },
+    {
+      "rel_path": ".canon/ledger/kind=subject/schema-from-code_faf438d6.json",
+      "op": "remove",
+      "before_sha256": "sha256:754d87c8ff113a14574b56081658b2899f86a8a447720e65b66ee3e0ecc91f96",
+      "after_sha256": null,
+      "state": "applied"
+    }
+  ],
+  "sqlite_before_rows": [],
+  "sqlite_after_rows": [],
+  "backup_map": {}
+}

@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "SchemaPlanReview2",
+    "role": "reviewer"
+  },
+  "at": "2026-12-22T11:55:25.931151756Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "schema-from-code",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:a58dd5b88517b58eda7063ee38b414aaa7fbaa7c2b168b7d804eef9e3bda877d",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "3. `cargo test -p atip --features validate --test schema_parity`",
+    "prefix": "n run scripts/schema-parity.ts`\n",
+    "suffix": "\n\nVerify, step 2: `cargo test -p"
+  },
+  "file_ref": ".canon/changes/schema-from-code/tasks.md:60",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAES7PC86B78JX24FN5BQ8H6",
+  "reviewed_sha": "4920ae6394530e1da3bdb81dbd46fa3abe0ee7af",
+  "reviewer": "SchemaPlanReview2",
+  "round": 1,
+  "schema": 3,
+  "seq": 7,
+  "severity": "note",
+  "summary": "P3. The crate validator leg of the parity check has no stated source of documents. The mutations are made in TypeScript (schema-parity.ts) and the Rust reader is a separate cargo test; as written it can run over the examples alone and still pass. Fix: say that schema-parity.ts writes its document set to a file that schema_parity.rs reads, and that the test fails when the file is absent or short.",
+  "worktree_dirty": false
+}

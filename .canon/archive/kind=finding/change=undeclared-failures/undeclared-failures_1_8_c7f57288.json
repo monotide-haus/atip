@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "UndeclaredPlanReview",
+    "role": "reviewer",
+    "session_id": "01a29dde-9f66-77e1-bc57-23173e924e9b"
+  },
+  "at": "2026-12-22T13:22:27.134287419Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "undeclared-failures",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:9c57443ed1a594ed6c2c0580aae6d6d4b40a1b97ef76962f23c2d5f8d5da55c0",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "| implied by a feature of this operation | `PLAN_STALE` (`commit` or `planDigest`), `CURSOR_INVALID` (`cursor`), `IDEMPOTENCY_KEY_CONFLICT` (`idempotencyKey`), `BATCH_INCOMPLETE` (a batch) |",
+    "prefix": "ICATION_REQUIRED`, `INTERNAL` |\n",
+    "suffix": "\n\nEvery other code is undeclared"
+  },
+  "file_ref": ".canon/changes/undeclared-failures/brief.md:64",
+  "kind": "finding",
+  "review_id": "01MAEY9M509SWBNM4MA14W98HZ",
+  "reviewed_sha": "efa89da08a9bdf2a4d5d80cf3ea8b0ec31a47710",
+  "reviewer": "UndeclaredPlanReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 8,
+  "severity": "note",
+  "summary": "The HTTP and MCP catalogs drop input.batch (packages/atip/src/catalog.ts projectCatalog), so a rule reading the served document would allow BATCH_INCOMPLETE on the CLI and answer INTERNAL on the other bindings. Fix: say the allowed set is read from the CLI catalog, the same on every binding, as assumed for INPUT_CONFLICT.",
+  "worktree_dirty": false
+}

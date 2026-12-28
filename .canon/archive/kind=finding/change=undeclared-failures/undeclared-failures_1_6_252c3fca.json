@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "UndeclaredPlanReview",
+    "role": "reviewer",
+    "session_id": "01a29dde-9f66-77e1-bc57-23173e924e9b"
+  },
+  "at": "2026-12-22T13:20:55.735182807Z",
+  "authority": "policy:sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "change_id": "undeclared-failures",
+  "code_tree": "be1df79fb5d81020f46ecd3f5dd7cb7f5f5c7a55",
+  "digest": "sha256:fb4aad5de2fa1373897aae512cef6f155e9713852282224c1c98ad9a577ff55f",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "| F3 | a declared refusal releases a key; a declared `FAILED` settles it | an undeclared refusal leaves the key `unknown` and the repeat reconciles; an undeclared reconciler failure answers `REQUIRED` |",
+    "prefix": "the failure's message or data |\n",
+    "suffix": "\n| F4 | a batch item reports its"
+  },
+  "file_ref": ".canon/changes/undeclared-failures/brief.md:206",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAEY9M509SWBNM4MA14W98HZ",
+  "reviewed_sha": "efa89da08a9bdf2a4d5d80cf3ea8b0ec31a47710",
+  "reviewer": "UndeclaredPlanReview",
+  "round": 1,
+  "schema": 3,
+  "seq": 6,
+  "severity": "should_fix",
+  "summary": "Acceptance does not test behaviour the steps state. No case checks the key after an undeclared commit (unknown) or plan (released) failure, the riskiest rows of F3; F1's failing case only checks the answer. No case covers F4's monitor (tasks/get) or a stream that fails before its first event (start and end lines, HTTP 200), nor F2's reconciler hook call. Fix: add those cases to the F3 and F4 rows.",
+  "worktree_dirty": false
+}
