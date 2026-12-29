@@ -5,7 +5,8 @@ versions are at the top.
 
 ## The minor 2.1 of the contract (open)
 
-A tool that uses nothing below answers byte for byte as before and declares `contractVersion` `"2.0"`; one that
+A tool that uses nothing below answers as before and declares `contractVersion` `"2.0"`; byte for byte, but for the
+contract's schemas its `openapi.json` carries, which list the newest minor's OPTIONAL members (ATIP-0052 1.1). One that
 declares `planMemory`, `tree.groups` or the `guides` of a collection, registers a `TIMEOUT` code, has its MCP server
 give idempotency keys or bounds the length of a list declares `"2.1"` on every binding.
 
@@ -22,7 +23,8 @@ give idempotency keys or bounds the length of a list declares `"2.1"` on every b
   `schema` answers, a preview's `data` and a refusal (ATIP-0041 1.7). A digest sent all the same still counts.
 - **A caller never invents an `idempotencyKey`.** An MCP server may give the key itself and take no argument for it
   (ATIP-0043 1 step 9). Its operation documents say nothing of the key: not in `constraints`, which it judges as it
-  shows them, nor in an `IDEMPOTENCY_` code of `errors`.
+  shows them, nor in an `IDEMPOTENCY_` code of `errors` other than the reconciliation's. A call that a constraint would
+  refuse with a key runs without one.
 - **A domain says how many entries a list takes (ATIP-0020 2).** A `json` domain may hold `minItems` and `maxItems`,
   at any depth. A list outside them is refused like any value outside its domain.
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
@@ -58,8 +60,11 @@ give idempotency keys or bounds the length of a list declares `"2.1"` on every b
   argument. `routeResolver(catalog, base)` resolves a request path to its route (ATIP-0037 1.3), with the types
   `ResolvedPath`, `Route`, `RouteSegment` and `CatalogOperation`.
 - **`mcpFillsKeys` takes constraints that name `idempotencyKey` (TypeScript).** `defineTool` refused them. The MCP
-  catalog now leaves the key out of them and out of `errors` as ATIP-0043 1 step 9 says; CLI and HTTP keep them. A
-  validator that names the key is still refused.
+  catalog leaves the key out of them, out of `errors`, `required` and `rejects` as ATIP-0043 1 step 9 says; CLI and HTTP
+  keep them. The server gives no key to a call that a declared rule would then refuse, so a handler never gets two
+  arguments its rules forbid together. A validator that names the key is still refused.
+- **An operation whose input requires `idempotencyKey` takes an MCP call without it** under `mcpFillsKeys`
+  (TypeScript). The call was refused with `INVALID_VALUE`.
 - **`L1.parity-catalog` accepts those removals** between an MCP server that gives keys and another binding.
 - **List bounds (issue #255).** `jsonArgument` of an Effect Schema or zod schema with a minimum or maximum length of a
   list now derives `minItems` and `maxItems`, where `defineTool` refused the schema; a `Schema.NonEmptyArray` derives

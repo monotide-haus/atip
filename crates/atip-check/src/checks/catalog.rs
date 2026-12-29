@@ -554,7 +554,7 @@ fn catalog(ctx: &mut Ctx<'_>) {
             ID,
             Detail::new(
                 "catalog",
-                "the catalog declares planMemory, tree.groups, tree.verbs, guides or singular, of the minor 2.1, and the tool declares 2.0 (ATIP-0004 2.4)",
+                "the catalog declares planMemory, tree.groups, tree.verbs, guides, singular or a domain that bounds a list, of the minor 2.1, and the tool declares 2.0 (ATIP-0004 2.4)",
             ),
         );
     }

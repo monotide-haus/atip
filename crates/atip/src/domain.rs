@@ -580,7 +580,7 @@ impl Scan {
 ///
 /// The domain is judged by the crate itself (the module `judge`): every keyword of the profile (ATIP-0020 2) is read
 /// there, a `pattern` with the `regex` crate, and the answer is the one `compile` gives. A keyword of JSON Schema outside
-/// the profile (`anyOf`, `$ref`, `minItems`, ...) is judged only with the feature `validate`; without it the domain is
+/// the profile (`anyOf`, `$ref`, `uniqueItems`, ...) is judged only with the feature `validate`; without it the domain is
 /// an error that names the keyword.
 pub fn admits(domain: &Value, value: &Value) -> Result<bool, String> {
     match Node::compile(domain) {

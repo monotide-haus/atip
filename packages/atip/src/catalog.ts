@@ -100,8 +100,9 @@ export interface ToolSpec {
   readonly schemaExample?: string;
   /**
    * The tool's MCP server gives idempotency keys itself (ATIP-0043 1 step 9): on MCP no operation shows
-   * `idempotencyKey`, its name in `constraints` or an `IDEMPOTENCY_` code, and each request gets a fresh key. A
-   * validator cannot name it. The tool declares contract `2.1`.
+   * `idempotencyKey`, its name in `constraints` or an `IDEMPOTENCY_` code but the reconciliation's. Each request gets
+   * a fresh key, but one that a constraint would then refuse: it runs without a key. A validator cannot name it. The
+   * tool declares contract `2.1`.
    */
   readonly mcpFillsKeys?: boolean;
 }

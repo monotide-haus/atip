@@ -22,6 +22,7 @@ import {
   report,
   requires,
   runCli,
+  type Tool,
 } from "../src/index.ts";
 import { reserved } from "../src/zod.ts";
 import { noFile, told } from "./support.ts";
@@ -451,11 +452,23 @@ test("`authorize` and `context` decide on the whole identifier that digits were 
   expect(asked).toEqual([id, "c6edb0b7"]);
 });
 
+/** One request on a binding of `tool`, as its envelope. */
+const ask = async (tool: Tool, binding: "http" | "mcp", operation: string, args: object) => {
+  const answer = await Effect.runPromise(tool.handle(binding, { operation, arguments: args }, {}));
+  if (answer.kind !== "envelope") throw new Error("a stream");
+  return answer.envelope as unknown as Answered;
+};
+
 test("an MCP server that gives the keys shows nothing of the key and judges what it shows", async () => {
   const Spent = defineError({
     code: "IDEMPOTENCY_WINDOW_EXPIRED",
     meaning: "The key is past its window",
     fix: "Send a new one",
+  });
+  const Unsettled = defineError({
+    code: "IDEMPOTENCY_OUTCOME_REQUIRED",
+    meaning: "Whether the note went is unknown",
+    fix: "Read what was sent",
   });
   const Gone = defineError({
     code: "ROOM_NOT_FOUND",
@@ -475,7 +488,7 @@ test("an MCP server that gives the keys shows nothing of the key and judges what
           operation: "send",
           summary: "Send a note",
           effect: "write",
-          idempotency: "replay-safe",
+          idempotency: "once",
           input: z.object({
             to: z.string().optional().describe("A person"),
             room: z.string().optional().describe("A room"),
@@ -483,8 +496,9 @@ test("an MCP server that gives the keys shows nothing of the key and judges what
             idempotencyKey: reserved.idempotencyKey,
           }),
           constraints: [
-            // two names are left
+            // two names are left, and the next rule then reads alike
             exactlyOne("to", "room", "idempotencyKey"),
+            atMostOne("to", "room"),
             // one name is left, or the server's key meets the rule: these go
             atMostOne("idempotencyKey", "draft"),
             atLeastOne("idempotencyKey", "to", "room"),
@@ -492,10 +506,178 @@ test("an MCP server that gives the keys shows nothing of the key and judges what
             forbids("idempotencyKey", ["draft"]),
           ],
           errors: [Spent, Gone],
+          reconciliation: {
+            error: Unsettled,
+            inspect: () => ({ operation: "seen", arguments: {} }),
+          },
           outputs: [report("Sent", { type: "object" })],
           examples: [{ to: "ann" }],
         },
         () => Effect.succeed({}),
+      ),
+      defineOperation(
+        {
+          operation: "seen",
+          summary: "List what was sent",
+          effect: "read",
+          input: z.object({}),
+          outputs: [report("Seen", { type: "object" })],
+          examples: [{}],
+        },
+        () => Effect.succeed({}),
+      ),
+    ],
+  });
+
+  const shown = (await ask(tool, "mcp", "schema", { operation: "send" })).data;
+  expect(shown?.["constraints"]).toEqual([{ rule: "atMostOne", names: ["to", "room"] }]);
+  // a call delivered twice has one key: the reconciliation code can still answer it
+  expect(shown?.["errors"]).toEqual(["ROOM_NOT_FOUND", "IDEMPOTENCY_OUTCOME_REQUIRED"]);
+  expect(JSON.stringify(shown)).not.toContain("idempotencyKey");
+  const http = (await ask(tool, "http", "schema", { operation: "send" })).data;
+  expect(http?.["constraints"]).toHaveLength(6);
+  expect(http?.["errors"]).toHaveLength(3);
+
+  // neither a person nor a room: the server's key meets the declared rules
+  expect((await ask(tool, "mcp", "send", {})).ok).toBeTrue();
+  const both = await ask(tool, "mcp", "send", { to: "ann", room: "r1" });
+  expect([both.error?.code, both.error?.field]).toEqual(["INPUT_INVALID", "/room"]);
+});
+
+test("the server gives no key to a call that a declared rule would then refuse", async () => {
+  /** What each run of a handler got. */
+  const got: Array<Record<string, unknown>> = [];
+  const run = ({ input }: { readonly input: object }) =>
+    Effect.sync(() => {
+      got.push({ ...input });
+      return {};
+    });
+  const tool = defineTool({
+    name: "keeper",
+    version: "1.0.0",
+    level: "L1",
+    surface: "v1",
+    mcpFillsKeys: true,
+    idempotency: memoryIdempotencyStore(),
+    operations: [
+      defineOperation(
+        {
+          operation: "send",
+          summary: "Send a note",
+          effect: "write",
+          idempotency: "replay-safe",
+          input: z.object({
+            to: z.string().optional().describe("A person"),
+            idempotencyKey: reserved.idempotencyKey,
+          }),
+          constraints: [exactlyOne("to", "idempotencyKey")],
+          outputs: [report("Sent", { type: "object" })],
+          examples: [{ to: "ann" }],
+        },
+        run,
+      ),
+      defineOperation(
+        {
+          operation: "save",
+          summary: "Save a note",
+          effect: "write",
+          idempotency: "replay-safe",
+          input: z.object({
+            draft: z.string().optional().describe("A draft"),
+            idempotencyKey: reserved.idempotencyKey,
+          }),
+          constraints: [atMostOne("idempotencyKey", "draft")],
+          outputs: [report("Saved", { type: "object" })],
+          examples: [{}],
+        },
+        run,
+      ),
+      defineOperation(
+        {
+          operation: "purge",
+          summary: "Purge the notes",
+          effect: "destructive",
+          idempotency: "replay-safe",
+          input: z.object({
+            commit: reserved.commit,
+            planDigest: reserved.planDigest,
+            idempotencyKey: reserved.idempotencyKey,
+          }),
+          // only a commit takes a key, and it must
+          constraints: [
+            requires("commit", ["idempotencyKey"]),
+            requires("idempotencyKey", ["commit"]),
+          ],
+          outputs: [report("Purged", { type: "object" })],
+          examples: [{}],
+        },
+        {
+          plan: () => Effect.succeed({ data: {}, effects: [] }),
+          commit: run,
+        },
+      ),
+    ],
+  });
+  const key = expect.stringMatching(/^mcp:/u);
+
+  expect((await ask(tool, "mcp", "send", { to: "ann" })).ok).toBeTrue();
+  expect((await ask(tool, "mcp", "send", {})).ok).toBeTrue();
+  expect((await ask(tool, "mcp", "save", { draft: "d" })).ok).toBeTrue();
+  expect((await ask(tool, "mcp", "save", {})).ok).toBeTrue();
+  const preview = await ask(tool, "mcp", "purge", {});
+  const planDigest = preview.data?.["planDigest"];
+  expect((await ask(tool, "mcp", "purge", { commit: true, planDigest })).ok).toBeTrue();
+  expect(got).toEqual([
+    { to: "ann" },
+    { idempotencyKey: key },
+    { draft: "d" },
+    { idempotencyKey: key },
+    { commit: true, planDigest, idempotencyKey: key },
+  ]);
+});
+
+test("an operation whose input requires the key takes an MCP call without one", async () => {
+  const authorized: Array<unknown> = [];
+  const Nothing = defineError({
+    code: "AMOUNT_INVALID",
+    meaning: "Nothing to charge",
+    fix: "Give an amount",
+  });
+  const tool = defineTool({
+    name: "till",
+    version: "1.0.0",
+    level: "L1",
+    surface: "v1",
+    mcpFillsKeys: true,
+    idempotency: memoryIdempotencyStore(),
+    authorize: ({ arguments: args }) => Effect.sync(() => void authorized.push(args)),
+    operations: [
+      defineOperation(
+        {
+          operation: "charge",
+          summary: "Charge a card",
+          effect: "write",
+          idempotency: "replay-safe",
+          input: z.object({
+            amount: z.int().describe("Cents"),
+            idempotencyKey: z
+              .string()
+              .regex(/^[!-~]{1,255}$/u)
+              .describe("The key of the charge"),
+          }),
+          validators: [
+            {
+              arguments: ["amount"],
+              error: Nothing,
+              description: "amount is not 0",
+              rejects: [{ amount: 0, idempotencyKey: "k" }],
+              check: ({ amount }) => (amount === 0 ? { message: "amount is 0" } : undefined),
+            },
+          ],
+          outputs: [report("Charged", { type: "object" })],
+          examples: [{ amount: 1, idempotencyKey: "k" }],
+        },
+        ({ input }) => Effect.succeed({ key: input.idempotencyKey }),
       ),
     ],
   });
@@ -507,16 +689,14 @@ test("an MCP server that gives the keys shows nothing of the key and judges what
     return answer.envelope as unknown as Answered;
   };
 
-  const shown = (await call("mcp", "schema", { operation: "send" })).data;
-  expect(shown?.["constraints"]).toEqual([{ rule: "atMostOne", names: ["to", "room"] }]);
-  expect(shown?.["errors"]).toEqual(["ROOM_NOT_FOUND"]);
-  expect(JSON.stringify(shown)).not.toContain("idempotencyKey");
-  const http = (await call("http", "schema", { operation: "send" })).data;
-  expect(http?.["constraints"]).toHaveLength(5);
-  expect(http?.["errors"]).toEqual(["IDEMPOTENCY_WINDOW_EXPIRED", "ROOM_NOT_FOUND"]);
-
-  // neither a person nor a room: the server's key meets the declared rule
-  expect((await call("mcp", "send", {})).ok).toBeTrue();
-  const both = await call("mcp", "send", { to: "ann", room: "r1" });
-  expect([both.error?.code, both.error?.field]).toEqual(["INPUT_INVALID", "/room"]);
+  const schemas = (await call("mcp", "schema", { operation: "charge", schemas: true })).data;
+  expect(schemas).toMatchObject({
+    schemas: { Input: { required: ["amount"] } },
+    rejects: [[{ amount: 0 }]],
+  });
+  expect(JSON.stringify(schemas)).not.toContain("idempotencyKey");
+  const charged = await call("mcp", "charge", { amount: 5 });
+  expect(charged.data?.["key"]).toMatch(/^mcp:[0-9a-f-]{36}$/u);
+  expect(authorized).toEqual([{ amount: 5 }]);
+  expect((await call("http", "charge", { amount: 5 })).error?.code).toBe("INPUT_INVALID");
 });

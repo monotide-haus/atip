@@ -5,7 +5,7 @@
 import type { Binding, Catalog, CatalogOperation } from "../catalog.ts";
 import { reachable, refName } from "../fields.ts";
 import type { AnyArgument } from "../input.ts";
-import { isJsonObject, isString, type Json, omitKeys } from "../json.ts";
+import { isJsonObject, isString, type Json, omitKeys, sameJson } from "../json.ts";
 import { type Constraint, namedBy, splitId } from "../operation.ts";
 import type {
   CollectionDocument,
@@ -19,8 +19,8 @@ const takesPath = (operation: CatalogOperation): boolean =>
   operation.arguments.some((argument) => argument.valueType === "path");
 
 /**
- * `operation` as shown without its argument `name`: not in the document's arguments and examples, nor in `Input`
- * (ATIP-0025 2.1). Validation is the catalog's it was taken from.
+ * `operation` as shown without its argument `name`: not in the document's arguments and examples, nor in `Input` or a
+ * `rejects` document (ATIP-0025 2.1). Validation is the catalog's it was taken from.
  */
 const withoutArgument = (operation: CatalogOperation, name: string): CatalogOperation => {
   const { arguments: listed, examples, ...rest } = operation.document;
@@ -28,8 +28,10 @@ const withoutArgument = (operation: CatalogOperation, name: string): CatalogOper
     (entry) => (typeof entry === "string" ? entry : entry.name) !== name,
   );
   const all = operation.schemas.schemas;
-  const input = all.Input;
+  const { required, ...input } = all.Input;
   const properties = omitKeys(input.properties, [name]);
+  const demanded = (required ?? []).filter((other) => other !== name);
+  const { rejects } = operation.schemas;
   return {
     ...operation,
     arguments: operation.arguments.filter((argument) => argument.name !== name),
@@ -40,7 +42,17 @@ const withoutArgument = (operation: CatalogOperation, name: string): CatalogOper
     },
     schemas: {
       ...operation.schemas,
-      schemas: { ...all, Input: { ...input, properties } },
+      schemas: {
+        ...all,
+        Input: { ...input, properties, ...(demanded.length === 0 ? {} : { required: demanded }) },
+      },
+      ...(rejects === undefined
+        ? {}
+        : {
+            rejects: rejects.map((refused) =>
+              refused.map((document) => omitKeys(document, [name])),
+            ),
+          }),
     },
   };
 };
@@ -94,8 +106,8 @@ const withoutDigest = (operation: CatalogOperation): CatalogOperation => {
 };
 
 /**
- * `constraint` as it reads where the server gives the argument `name` (ATIP-0043 1 step 9): the caller never gives it and
- * the call always has it. `undefined` when it then asks nothing of the caller.
+ * `constraint` as it reads where the server gives the argument `name` (ATIP-0043 1 step 9), which the caller never gives
+ * and the server leaves out of a call the rule would refuse with it. `undefined` when it asks nothing of the caller.
  */
 const withoutName = (constraint: Constraint, name: string): Constraint | undefined => {
   if (!namedBy(constraint).includes(name)) return constraint;
@@ -128,12 +140,17 @@ const withoutKey = (operation: CatalogOperation): CatalogOperation => {
   if (!operation.arguments.some((argument) => argument.name === "idempotencyKey")) return operation;
   const shown = withoutArgument(operation, "idempotencyKey");
   const { constraints, errors, ...document } = shown.document;
-  const kept = (constraints ?? []).flatMap(
-    (constraint) => withoutName(constraint, "idempotencyKey") ?? [],
-  );
+  const kept: Array<Constraint> = [];
+  for (const constraint of constraints ?? []) {
+    const left = withoutName(constraint, "idempotencyKey");
+    // two rules may read alike once the key is out, and a relation is stated once (ATIP-0023 2 rule 5)
+    if (left !== undefined && !kept.some((seen) => sameJson(seen, left))) kept.push(left);
+  }
   const named = new Set([...kept, ...(document.validators ?? [])].map((rule) => rule.code));
+  // a call delivered twice has one key, so it can still be answered that its first outcome is unknown
+  const reconciliation = operation.definition?.spec.reconciliation?.error.code;
   const codes = (errors ?? []).filter(
-    (code) => named.has(code) || !code.startsWith("IDEMPOTENCY_"),
+    (code) => code === reconciliation || named.has(code) || !code.startsWith("IDEMPOTENCY_"),
   );
   return {
     ...shown,

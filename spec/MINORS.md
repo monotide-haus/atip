@@ -59,7 +59,7 @@ The working list of each wire contract's open minor, generated from the headers 
 | `ATIP-0049` | 1.1 | candidate | HTTP Idempotency-Key header |
 | `ATIP-0050` | 2.1 | candidate | HTTP streams |
 | `ATIP-0051` | 1.2 | candidate | HTTP accepted work |
-| `ATIP-0052` | 3.3 | candidate | Derived OpenAPI document |
+| `ATIP-0052` | 3.4 | candidate | Derived OpenAPI document |
 | `ATIP-0053` | 1.1 | candidate | MCP Skills extension |
 | `ATIP-0054` | 1.1 | candidate | MCP progress notifications |
 | `ATIP-0055` | 1.1 | candidate | MCP Tasks extension |

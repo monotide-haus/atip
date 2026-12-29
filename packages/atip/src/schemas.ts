@@ -294,6 +294,7 @@ const inlined = (
   const { prefixItems, items, minItems } = out;
   if (
     Array.isArray(prefixItems) &&
+    items !== undefined &&
     typeof minItems === "number" &&
     minItems >= prefixItems.length &&
     prefixItems.every((prefix) => sameJson(prefix, items))

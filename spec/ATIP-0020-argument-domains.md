@@ -13,7 +13,7 @@ x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: the keywords and patterns a tool may declare as the domain of an argument, moved from Annexes V and S without a change of rule"}
   - {rev: "1.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
-  - {rev: "1.2", date: "2026-12-30", class: minor, author: atip-COL, reviewer: PendingReview, summary: "2.1: a `json` domain may bound how many entries a list takes, with `minItems` and `maxItems` (2)"}
+  - {rev: "1.2", date: "2026-12-30", class: minor, author: atip-COL, reviewer: NeonReview, summary: "2.1: a `json` domain may bound how many entries a list takes, with `minItems` and `maxItems` (2)"}
 ---
 
 # ATIP-0020: Argument domains

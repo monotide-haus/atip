@@ -28,7 +28,7 @@ import { sha256Hex } from "../plan.ts";
 import { isValidStreamEventId } from "../wire/index.ts";
 import { operationFailure, published, refusal } from "./answer.ts";
 import { schemaAnswer, skillsGetAnswer, skillsListAnswer, unlisted } from "./builtins.ts";
-import { validate } from "./check.ts";
+import { constraintFailure, validate } from "./check.ts";
 import { executeOnce } from "./once.ts";
 import { CurrentHost } from "./services.ts";
 import { authorizeFailure, reportDefect, resolveArguments, resolveContext } from "./user-code.ts";
@@ -36,7 +36,7 @@ import { authorizeFailure, reportDefect, resolveArguments, resolveContext } from
 /**
  * A request with the key its MCP server gives it (ATIP-0043 1 step 9): a fresh one, or one of the operation, the payload
  * and an identity of the call the embedder knows, so that the same call delivered twice runs once and another operation
- * or payload is another key.
+ * or payload is another key. A call that a declared constraint would refuse with a key has none.
  */
 const withServerKey = Effect.fnUntraced(function* (
   core: Core,
@@ -46,7 +46,15 @@ const withServerKey = Effect.fnUntraced(function* (
 ): Effect.fn.Return<Validated> {
   if (catalog.binding !== "mcp" || !catalog.mcpFillsKeys) return validated;
   const declaration = operationOf(core.catalog, id);
-  if (!declaration.arguments.some((argument) => argument.name === "idempotencyKey"))
+  if (
+    !declaration.arguments.some((argument) => argument.name === "idempotencyKey") ||
+    // any value stands for the key: a rule asks whether it is given
+    constraintFailure(
+      declaration,
+      { ...validated.echo, idempotencyKey: "mcp:" },
+      "idempotencyKey",
+    ) !== undefined
+  )
     return validated;
   const { callIdentity } = yield* CurrentHost;
   const key = `mcp:${

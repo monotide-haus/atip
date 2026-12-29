@@ -107,13 +107,23 @@ fn without_constraints_on(operation: &mut Map<String, Value>, name: &str) {
 }
 
 /// An operation document without what its constraints and `errors` say of the idempotency key, as an MCP server that
-/// gives the keys shows it (ATIP-0043 1 step 9).
+/// gives the keys shows it (ATIP-0043 1 step 9). A document does not say which code answers a repeat that cannot be
+/// reconciled; step 5 gives that one the condition `REQUIRED`, so every code of that condition stays.
 fn without_key_rules(operation: &mut Map<String, Value>) {
     if let Some(constraints) = operation
         .get_mut("constraints")
         .and_then(Value::as_array_mut)
     {
         constraints.retain_mut(holds_without_key);
+        // two rules may read alike once the key is out: the first stays
+        let mut seen: Vec<Value> = Vec::new();
+        constraints.retain(|constraint| {
+            let first = !seen.contains(constraint);
+            if first {
+                seen.push(constraint.clone());
+            }
+            first
+        });
         if constraints.is_empty() {
             operation.remove("constraints");
         }
@@ -126,8 +136,11 @@ fn without_key_rules(operation: &mut Map<String, Value>) {
         .collect();
     if let Some(errors) = operation.get_mut("errors").and_then(Value::as_array_mut) {
         errors.retain(|code| {
-            code.as_str()
-                .is_none_or(|code| named.contains(code) || !code.starts_with("IDEMPOTENCY_"))
+            code.as_str().is_none_or(|code| {
+                !code.starts_with("IDEMPOTENCY_")
+                    || named.contains(code)
+                    || atip::condition_of(code) == Some(atip::Condition::Required)
+            })
         });
         if errors.is_empty() {
             operation.remove("errors");
@@ -429,24 +442,25 @@ mod tests {
     use super::normalize_for_parity;
 
     #[test]
-    fn a_filled_key_leaves_no_rule_or_code_about_it() {
+    fn a_filled_key_leaves_no_rule_about_it_and_the_reconciliation_code() {
         let declared = json!({
             "operation": "send",
             "arguments": [{ "name": "to" }, { "name": "room" }, "idempotencyKey"],
             "constraints": [
                 { "rule": "exactlyOne", "names": ["to", "room", "idempotencyKey"] },
+                { "rule": "atMostOne", "names": ["to", "room"] },
                 { "rule": "atLeastOne", "names": ["idempotencyKey", "to", "room"] },
                 { "rule": "atMostOne", "names": ["idempotencyKey", "to"] },
                 { "rule": "requires", "if": { "name": "to" }, "require": ["idempotencyKey"] },
                 { "rule": "forbids", "if": { "name": "idempotencyKey" }, "forbid": ["to"] },
             ],
-            "errors": ["IDEMPOTENCY_WINDOW_EXPIRED", "ROOM_NOT_FOUND"],
+            "errors": ["IDEMPOTENCY_OUTCOME_REQUIRED", "IDEMPOTENCY_WINDOW_EXPIRED", "ROOM_NOT_FOUND"],
         });
         let shown = json!({
             "operation": "send",
             "arguments": [{ "name": "to" }, { "name": "room" }],
             "constraints": [{ "rule": "atMostOne", "names": ["to", "room"] }],
-            "errors": ["ROOM_NOT_FOUND"],
+            "errors": ["IDEMPOTENCY_OUTCOME_REQUIRED", "ROOM_NOT_FOUND"],
         });
         let filled = |document| normalize_for_parity("send", document, true, false);
         assert_eq!(filled(&declared), filled(&shown));

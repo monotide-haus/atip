@@ -17,6 +17,7 @@ revisions:
   - {rev: "3.1", date: "2026-12-10", class: minor, author: atip-COL, reviewer: ReplayedDocsReview, summary: "1.2: a replayed credential answers `401` on the discovery routes too (ATIP-0038 Table T10 step 1)"}
   - {rev: "3.2", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
   - {rev: "3.3", date: "2026-12-28", class: minor, author: atip-COL, reviewer: Read022, status: candidate, decision: decisions/D73-timeout-503.md, summary: "1.1: a `TIMEOUT` of a tool that declares `2.1` is listed under `503`, whose description also says what `UNAVAILABLE` says where the operation has both (ATIP-0014 3); candidate"}
+  - {rev: "3.4", date: "2026-12-30", class: minor, author: atip-COL, reviewer: NeonReview, summary: "1.1: the contract's schemas the document carries are those the tool is built with, with the OPTIONAL members of a later minor for a tool that declares `2.0` too"}
 ---
 
 # ATIP-0052: Derived OpenAPI document
@@ -30,7 +31,9 @@ The key words MUST, MUST NOT, REQUIRED, SHOULD, SHOULD NOT, RECOMMENDED, MAY and
 1.1. At L1, the server MUST serve `GET {base}/{surface}/openapi.json` returning an OpenAPI 3.2.1
 (`"openapi": "3.2.1"`) JSON document with `Content-Type: application/json` and the caching headers of ATIP-0016 1. The OpenAPI
 document is a pure deterministic function of the HTTP `schema` catalog and error registry, in catalog order, and (for the
-contract's schemas it carries, item 5) of the schemas of the contract version the tool declares; it is never hand-written:
+contract's schemas it carries, item 5) of the schemas of the contract the tool is built with; it is never hand-written.
+Those schemas list the OPTIONAL members of the newest minor they have, so the components `atip.<file>.<def>` of a tool
+that declares `2.0` list them too:
 
 1. **Top-level metadata (`info` and `x-atip`)**:
    - `openapi`: `"3.2.1"`.

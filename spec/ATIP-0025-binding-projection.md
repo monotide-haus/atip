@@ -17,7 +17,7 @@ revisions:
   - {rev: "1.3", date: "2026-12-24", class: minor, author: atip-COL, reviewer: SpecTextReview, summary: "2.1: `planMemory.directory` is CLI-only, an MCP server that gives idempotency keys omits the `idempotencyKey` argument, and two bindings may differ in a commit step and in the answer to a commit without `planDigest` (1.1, issue #262)"}
   - {rev: "1.4", date: "2026-12-24", class: minor, author: atip-COL, reviewer: SpecTextReview, summary: "2.1: an MCP server may leave `planDigest` out of what it shows a party whose plan it remembers, in its catalog and in a preview's data (1.1, 2.1, ATIP-0041 1.7, issue #267)"}
   - {rev: "1.5", date: "2026-12-26", class: minor, author: atip-COL, reviewer: McpShortTreeReview, summary: "2.1: the built-in operations are entries of the tree with nothing left out, so the short MCP answer of ATIP-0022 3.1 may leave out those of `skills`"}
-  - {rev: "1.6", date: "2026-12-30", class: minor, author: atip-COL, reviewer: PendingReview, summary: "2.1: an MCP server that gives idempotency keys omits, with the argument, what `constraints` and `errors` say of the key (1.1, 2.1, ATIP-0043 1 step 9)"}
+  - {rev: "1.6", date: "2026-12-30", class: minor, author: atip-COL, reviewer: NeonReview, summary: "2.1: an MCP server that gives idempotency keys omits, with the argument, what `constraints` and `errors` say of the key (1.1, 2.1, ATIP-0043 1 step 9)"}
 ---
 
 # ATIP-0025: Binding projection
@@ -60,8 +60,8 @@ binding, and the `binding` of its `tree` (ATIP-0022 3.1) is the binding that ser
   `mediaType`, `output.batch`, `input.batch`, `input.maxItems`, `planMemory.directory`) are present in the CLI catalog
   and omitted on HTTP and MCP.
 - An MCP server that gives idempotency keys itself (ATIP-0043 1 step 9) omits the `idempotencyKey` argument from every
-  operation of its catalog, from its `Input` schema and from its examples, and with it what that step leaves out of
-  `constraints` and `errors`.
+  operation of its catalog, from its `Input` schema, from its examples and from its `rejects` documents, and with it
+  what that step leaves out of `constraints` and `errors`.
 - An MCP server that knows the party of a connection MAY leave `planDigest` out of the catalog that connection is shown,
   for the operations that declare `planMemory` (ATIP-0041 1.7). A catalog shown to no one party keeps it.
 

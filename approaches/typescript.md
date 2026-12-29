@@ -57,7 +57,8 @@ thing publish the same catalog.
    argument's own `Input` property (a default transformed off the wire type, such as `.default("42").transform(Number)`).
    A catalog states one default a caller could send; a computed one is an optional argument with a `defaultNote`.
 3. **Value type and domain from JSON Schema.** A JSON Schema `array` makes the argument repeatable, and its `items`
-   carry the value; a keyword on the list itself (`maxItems`, `uniqueItems`) is refused, since no domain states it.
+   carry the value; a keyword on the list itself (`maxItems`, `uniqueItems`) is refused, since no domain states how many
+   values a repeatable argument takes. Inside a `json` argument, `minItems` and `maxItems` stay in the domain (2.1).
    - `type: "string"` with `enum` becomes `valueType: "enum"` and `possibleValues: [...]` (`z.enum`, `Schema.Literals`).
    - `type: "boolean" | "number" | "string"` becomes that `valueType` (with `"string"` omitted in the catalog document
      because it is the default, `ATIP-0019 5.1`).
