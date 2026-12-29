@@ -476,7 +476,9 @@ fn words_value(argument: &Argument, words: &[String]) -> Result<Value, Vec<Error
 }
 
 /// Several errors of one class as one (ATIP-0002 1.1, ATIP-0024 1.1 step 2): the one error when there is one, else the first one's
-/// code, reason, field, `expected` and `suggestions` with every error in `details`. `None` for none.
+/// code, reason, field, `expected` and `suggestions` with every error in `details`. The declared arguments, which
+/// `expected` of a missing and of an unknown argument lists, stand on the error alone and not again on each item. `None`
+/// for none.
 fn combine(mut errors: Vec<Error>) -> Option<Error> {
     match errors.len() {
         0 => None,
@@ -495,7 +497,21 @@ fn combine(mut errors: Vec<Error>) -> Option<Error> {
             top = top
                 .expected(errors[0].expected_values().to_vec())
                 .suggestions(errors[0].suggested().to_vec());
-            Some(top.details(errors))
+            let details = errors
+                .into_iter()
+                .map(|error| {
+                    let lists_arguments = matches!(
+                        error.reason_name(),
+                        Some("MISSING_ARGUMENT" | "UNKNOWN_ARGUMENT")
+                    );
+                    if lists_arguments && error.expected_values() == top.expected_values() {
+                        error.expected(Vec::<String>::new())
+                    } else {
+                        error
+                    }
+                })
+                .collect();
+            Some(top.details(details))
         }
     }
 }

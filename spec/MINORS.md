@@ -9,7 +9,7 @@ The working list of each wire contract's open minor, generated from the headers 
 | Specification | Revision | Status | Title |
 | --- | --- | --- | --- |
 | `ATIP-0001` | 3.1 | candidate | Response envelope |
-| `ATIP-0002` | 4.1 | candidate | Errors |
+| `ATIP-0002` | 4.2 | candidate | Errors |
 | `ATIP-0003` | 1.1 | candidate | Warnings |
 | `ATIP-0004` | 3.2 | candidate | Versions |
 | `ATIP-0005` | 1.2 | candidate | Caller tolerance |

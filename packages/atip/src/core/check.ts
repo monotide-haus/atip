@@ -214,9 +214,13 @@ export const relationsOf = (
   });
 };
 
+/** The reasons whose `expected` is every declared argument of the operation (ATIP-0002 1.1). */
+const LISTS_ARGUMENTS: ReadonlySet<string> = new Set(["MISSING_ARGUMENT", "UNKNOWN_ARGUMENT"]);
+
 /**
  * The problems of one class of ATIP-0024 1.1 step 2 as one refusal (ATIP-0002 1.1): a problem that is alone as it is,
- * else the first one's reason, field, `expected` and `suggestions` with every problem in `details`.
+ * else the first one's reason, field, `expected` and `suggestions` with every problem in `details`. The declared
+ * arguments are listed once, on the refusal, and not again on each item.
  */
 const refusalOf = (problems: ReadonlyArray<FailureDetails>): ToolFailure | undefined => {
   const [first] = problems;
@@ -226,7 +230,14 @@ const refusalOf = (problems: ReadonlyArray<FailureDetails>): ToolFailure | undef
   return failureOf("INPUT_INVALID", {
     ...top,
     message: `the request has ${problems.length} problems`,
-    details: problems.map(({ hint: _own, ...detail }) => ({ code: "INPUT_INVALID", ...detail })),
+    details: problems.map(({ hint: _own, expected, ...detail }) => ({
+      code: "INPUT_INVALID",
+      ...detail,
+      ...(expected === undefined ||
+      (expected === top.expected && LISTS_ARGUMENTS.has(detail.reason ?? ""))
+        ? {}
+        : { expected }),
+    })),
   });
 };
 
