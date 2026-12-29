@@ -186,18 +186,39 @@ fn collection_operations(catalog: &Catalog) -> impl Iterator<Item = (&Value, &st
 /// Every rule of words the catalog breaks, one line each, `<rule>: <what>`; empty when the names are right. The rules
 /// read the tree alone.
 pub fn problems(catalog: &Catalog) -> Vec<String> {
-    let mut out = Vec::new();
-    collection_names(catalog, &mut out);
-    let declared = declarations(catalog, &mut out);
-    let mut used = BTreeSet::new();
+    let mut out = declaration_problems(catalog);
+    for summary in rows(&catalog.tree["collections"]) {
+        let name = word(&summary["collection"]);
+        if summary["singular"].is_null() && summary["singleton"] != true && !name.ends_with('s') {
+            out.push(format!(
+                "{PLURAL}: collection {name} is not plural: use the plural, or declare `singular` when the plural is irregular; for a noun with no plural, name the item that is counted"
+            ));
+        }
+    }
+    let declared = rows(&catalog.tree["verbs"])
+        .iter()
+        .map(|entry| word(&entry["verb"]))
+        .collect();
     for (_, id, _, verb) in collection_operations(catalog) {
-        used.insert(verb);
         if listed(verb).is_none()
             && let Some(problem) = verb_problem(verb, &declared)
         {
             out.push(format!("{VERB}: {id}: {problem}"));
         }
     }
+    out
+}
+
+/// What is wrong with the words the tool declares, `singular` and `tree.verbs`, one line each: all of [`problems`] that
+/// the build of a tool refuses. The names of operations and collections are judged by `atip check` alone, so that a tool
+/// that moves its names over several releases still starts.
+pub(crate) fn declaration_problems(catalog: &Catalog) -> Vec<String> {
+    let mut out = Vec::new();
+    singulars(catalog, &mut out);
+    let declared = declarations(catalog, &mut out);
+    let used = collection_operations(catalog)
+        .map(|(_, _, _, verb)| verb)
+        .collect();
     for word in declared.difference(&used) {
         out.push(format!(
             "{DECLARED}: `{word}` is declared in tree.verbs and is the verb of no operation of a collection"
@@ -237,9 +258,8 @@ fn summary_of<'c>(catalog: &'c Catalog, collection: &str) -> Option<&'c Value> {
         .find(|summary| summary["collection"] == collection)
 }
 
-/// A collection that is no singleton has a plural name: one that ends in `s`, or one whose singular it declares
-/// (ATIP-0018 1.2).
-fn collection_names(catalog: &Catalog, out: &mut Vec<String>) {
+/// The `singular` a collection declares, judged (ATIP-0018 1.2).
+fn singulars(catalog: &Catalog, out: &mut Vec<String>) {
     for summary in rows(&catalog.tree["collections"]) {
         let name = word(&summary["collection"]);
         let singleton = summary["singleton"] == true;
@@ -253,9 +273,6 @@ fn collection_names(catalog: &Catalog, out: &mut Vec<String>) {
             ),
             Some(singular) if !is_name(singular) => format!(
                 "collection {name}: the singular `{singular}` is no word of ATIP-0018 1.1: lowercase kebab, at most 64 characters"
-            ),
-            None if !singleton && !name.ends_with('s') => format!(
-                "collection {name} is not plural: use the plural, or declare `singular` when the plural is irregular; for a noun with no plural, name the item that is counted"
             ),
             Some(_) | None => continue,
         };

@@ -48,6 +48,13 @@ give idempotency keys declares `"2.1"` on every binding.
   has a plural name, or declares its `singular`. A tool that declares `2.1` must keep to these words; one that declares
   `2.0` should, and changes nothing. The shapes of `search` and of a transition are a SHOULD for both.
 
+## TypeScript 0.26.1 and crate atip 0.19.1 (2026-12-30)
+
+- **A tool starts with a name that is not listed.** 0.26.0 and 0.19.0 refused to build a tool of contract `2.1` whose
+  verb or collection name breaks ATIP-0018, so a tool that moves its names over several releases could not take them.
+  `atip check` judges those names (`L1.names`), and a wrong declaration in `verbs` or `singular` is still refused where
+  the tool is defined.
+
 ## TypeScript 0.26.0, crate atip 0.19.0 and atip-check 0.26.0 (2026-12-29)
 
 - **Declared verbs and irregular plurals (D77).** `defineTool({ verbs })`, `defineCollection({ singular })`,
