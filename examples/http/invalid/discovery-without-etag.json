@@ -7111,6 +7111,15 @@
                   "collection": {
                     "$ref": "#/components/schemas/atip.catalog.word"
                   },
+                  "guides": {
+                    "description": "Ids of guides `skills.list` lists that apply to the collection; not in its summary in the tree. Contract 2.1.",
+                    "items": {
+                      "$ref": "#/components/schemas/atip.catalog.word"
+                    },
+                    "minItems": 1,
+                    "type": "array",
+                    "uniqueItems": true
+                  },
                   "item": {
                     "$ref": "#/components/schemas/atip.catalog.schemaRef"
                   },
@@ -8154,6 +8163,14 @@
                     "minItems": 1,
                     "type": "array"
                   },
+                  "groups": {
+                    "description": "Groups of collections, in a stable order: a group name once, a collection of `collections` in at most one group. Contract 2.1.",
+                    "items": {
+                      "$ref": "#/components/schemas/atip.catalog.treeGroup"
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                  },
                   "kind": {
                     "const": "tree"
                   },
@@ -8206,6 +8223,32 @@
                   "operation",
                   "summary",
                   "effect"
+                ],
+                "type": "object"
+              },
+              "atip.catalog.treeGroup": {
+                "additionalProperties": true,
+                "description": "A group of collections of the tree, by their names. Contract 2.1.",
+                "properties": {
+                  "collections": {
+                    "items": {
+                      "$ref": "#/components/schemas/atip.catalog.word"
+                    },
+                    "minItems": 1,
+                    "type": "array",
+                    "uniqueItems": true
+                  },
+                  "group": {
+                    "$ref": "#/components/schemas/atip.catalog.word"
+                  },
+                  "summary": {
+                    "$ref": "#/components/schemas/atip.catalog.summary"
+                  }
+                },
+                "required": [
+                  "group",
+                  "summary",
+                  "collections"
                 ],
                 "type": "object"
               },
