@@ -30,6 +30,7 @@ pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
         "L1.input-type",
         "L1.input-missing",
         "L1.domains",
+        "L1.numbers",
         "L1.constraints",
         "L1.validators",
     ] {
@@ -63,6 +64,9 @@ pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
     }
     if ctx.begins("L1.domains") {
         domains(ctx, &covered)?;
+    }
+    if ctx.begins("L1.numbers") {
+        numbers(ctx, &covered)?;
     }
     if ctx.begins("L1.constraints") {
         constraints(ctx, &covered)?;
@@ -441,6 +445,80 @@ fn domains(ctx: &mut Ctx<'_>, covered: &[(String, Map<String, Value>)]) -> Res<(
         }
     }
     Ok(())
+}
+
+/// Integers outside the safe integer range ±(2^53−1) (ATIP-0019 2): `2^53`, `-2^53`, and `2^53 + 1` (odd precision loss).
+const UNSAFE_INTEGERS: [i64; 3] = [
+    9_007_199_254_740_992,
+    -9_007_199_254_740_992,
+    9_007_199_254_740_993,
+];
+
+/// `L1.numbers`: each integer argument given an integer outside ±(2^53−1) is refused at its pointer, never rounded into
+/// range (ATIP-0019 2).
+fn numbers(ctx: &mut Ctx<'_>, covered: &[(String, Map<String, Value>)]) -> Res<()> {
+    const ID: &str = "L1.numbers";
+    let mut probes = Vec::new();
+    for (id, base) in covered {
+        let Some(op) = ctx.op(id).cloned() else {
+            continue;
+        };
+        let arguments = ctx.arguments(id);
+        let constraints = op["constraints"].as_array().map_or(&[][..], Vec::as_slice);
+        let others: Vec<Map<String, Value>> = if ctx.effect(id) == "read" {
+            op["examples"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|example| example.as_object().cloned())
+                .collect()
+        } else {
+            let entries = ctx.fixture.entries(id);
+            entries
+                .ok
+                .iter()
+                .chain(&entries.preview)
+                .map(|invocation| invocation.arguments.clone())
+                .collect()
+        };
+        let requests: Vec<&Map<String, Value>> = std::iter::once(base).chain(&others).collect();
+        for argument in &arguments {
+            if atip::catalog::value_type_of(argument) != "integer" {
+                continue;
+            }
+            let name = atip::catalog::name_of(argument).to_string();
+            let wrap = |value: Value| {
+                if atip::catalog::is_repeatable(argument) {
+                    json!([value])
+                } else {
+                    value
+                }
+            };
+            let pointer = atip::pointer([name.as_str()]);
+            for value in UNSAFE_INTEGERS {
+                let what = "an integer outside the safe range:";
+                match request_for(
+                    &arguments,
+                    constraints,
+                    &requests,
+                    &name,
+                    &wrap(json!(value)),
+                    true,
+                ) {
+                    Ok(document) => {
+                        let probe = Request::new(id.clone(), document);
+                        probes.push((probe, pointer.clone(), what));
+                    }
+                    Err(at) => not_taken(ctx, ID, what, id, &name, at),
+                }
+            }
+        }
+    }
+    if probes.is_empty() {
+        ctx.set(ID, CheckResult::Unsupported);
+        return Ok(());
+    }
+    expect_refused(ctx, ID, probes)
 }
 
 /// Whether `document` gives `name` (ATIP-0023 1.1): present, with a value other than the default `arguments` declare.

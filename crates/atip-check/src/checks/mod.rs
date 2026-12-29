@@ -152,7 +152,7 @@ const M: Strength = Strength::Must;
 const S: Strength = Strength::Should;
 
 /// Every check, in the order the report lists them.
-pub const CHECKS: [Def; 108] = [
+pub const CHECKS: [Def; 111] = [
     def("L0.envelope", 0, M, true, &["ATIP-0001 1"]),
     def("L0.no-null", 0, M, true, &["ATIP-0001 1.4"]),
     def("L0.compact", 0, M, true, &["ATIP-0001 1"]),
@@ -330,13 +330,8 @@ pub const CHECKS: [Def; 108] = [
         &["ATIP-0019 1.1", "ATIP-0024 1.1"],
     ),
     def("L1.input-missing", 1, M, false, &["ATIP-0024 1.1"]),
-    def(
-        "L1.domains",
-        1,
-        M,
-        false,
-        &["ATIP-0024 1.1", "ATIP-0020", "ATIP-0019 2"],
-    ),
+    def("L1.domains", 1, M, false, &["ATIP-0024 1.1", "ATIP-0020"]),
+    def("L1.numbers", 1, M, false, &["ATIP-0019 2"]),
     def("L1.constraints", 1, M, false, &["ATIP-0023 1.1"]),
     def("L1.validators", 1, M, false, &["ATIP-0023 1.1"]),
     def("L1.check-order", 1, M, false, &["ATIP-0024 1.1"]),
@@ -372,6 +367,15 @@ pub const CHECKS: [Def; 108] = [
         M,
         false,
         &["ATIP-0033 2.4", "ATIP-0034 1", "ATIP-0034 2"],
+    )
+    .on(CLI),
+    def("L1.input-env", 1, M, false, &["ATIP-0034 3.2"]).on(CLI),
+    def(
+        "L1.input-dash-values",
+        1,
+        M,
+        false,
+        &["ATIP-0034 1.2", "ATIP-0034 2.1"],
     )
     .on(CLI),
     def(

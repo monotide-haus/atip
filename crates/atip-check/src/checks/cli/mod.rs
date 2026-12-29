@@ -14,7 +14,7 @@ use argv::{argv_grammar, argv_order, malformed_argv};
 use batch::{batch, keyed_batch_operations, keyed_batches, no_keyed_batches};
 use flags::{flag_form_run, no_env_switch};
 use help::{help_json, help_line, no_prompt};
-use input::{control_in_document, input_conflict, input_framing};
+use input::{control_in_document, input_conflict, input_dash_values, input_env, input_framing};
 use serde_json::{Map, Value, json};
 
 use super::{Ctx, Res, plain};
@@ -99,6 +99,12 @@ pub fn run_after(ctx: &mut Ctx<'_>) -> Res<()> {
     }
     if ctx.begins("L1.input-framing") {
         input_framing(ctx)?;
+    }
+    if ctx.begins("L1.input-env") {
+        input_env(ctx)?;
+    }
+    if ctx.begins("L1.input-dash-values") {
+        input_dash_values(ctx)?;
     }
     if ctx.begins("L1.argv-grammar") {
         argv_grammar(ctx)?;

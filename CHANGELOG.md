@@ -53,6 +53,17 @@ give idempotency keys or bounds the length of a list declares `"2.1"` on every b
   has a plural name, or declares its `singular`. A tool that declares `2.1` must keep to these words; one that declares
   `2.0` should, and changes nothing. The shapes of `search` and of a transition are a SHOULD for both.
 
+## atip-check 0.29.0 (unreleased)
+
+- **New check `L1.numbers` (ATIP-0019 2).** Probes every integer argument with `2^53`, `-2^53`, and `2^53 + 1` on every
+  binding and fails if any value outside ±(2^53−1) is accepted or rounded into range instead of refused at the
+  argument's pointer.
+- **New check `L1.input-env` (ATIP-0034 3.2).** For CLI arguments declaring `cli.env`, verifies that an explicit value
+  (via `--input` or flag form) beats the environment variable without `INPUT_CONFLICT`, and that omitting the argument
+  fills it from `cli.env` when omitting it breaks no constraint.
+- **New check `L1.input-dash-values` (ATIP-0034 1.2, 2.1).** Sends `-x`, `--help`, and `{not-a-file` as string values
+  via `--input` and joined flag form and fails if they are misread as CLI flags, `--help`, or `--input` framing errors.
+
 ## TypeScript 0.28.0, crate atip 0.20.1 and atip-check 0.28.0 (2026-12-30)
 
 - **A short MCP list says what each operation does (ATIP-0040 4.1).** With `mcpHandler`'s `describeOperations`, the

@@ -431,7 +431,7 @@ const KINDS: [(&str, &str); 3] = [
 fn check_command() -> Command {
     let check = Command::new("check")
         .about("Check that items carry their data")
-        .arg(string("tag", "Check only the items with this tag"));
+        .arg(string("tag", "Check only the items with this tag").env("FAKE_TAG"));
     if !seeded("kinds") {
         return check;
     }
@@ -1110,9 +1110,20 @@ fn preprocess(args: &mut Vec<String>) {
                 if document
                     .get("size")
                     .and_then(Value::as_u64)
-                    .is_some_and(|size| size > 100)
+                    .is_some_and(|size| size > 100 && size <= 9_007_199_254_740_991)
                 {
                     document.insert("size".into(), json!(100));
+                }
+            });
+        }
+        if seeded("unsafeIntegerAccepted") {
+            rewrite_input(args, |document| {
+                if document
+                    .get("size")
+                    .and_then(Value::as_i64)
+                    .is_some_and(|size| size.unsigned_abs() > 9_007_199_254_740_991)
+                {
+                    document.insert("size".into(), json!(1));
                 }
             });
         }
@@ -1212,6 +1223,40 @@ fn answer(mut args: Vec<String>) -> Reply {
                 .field(""),
         );
     }
+    if seeded("dashValueAsFlag")
+        && args.iter().any(|arg| {
+            let Some((flag, val)) = arg.split_once('=') else {
+                return false;
+            };
+            if !flag.starts_with("--") {
+                return false;
+            }
+            let is_probe = |text: &str| matches!(text, "-x" | "--help" | "{not-a-file");
+            if flag == "--input" {
+                serde_json::from_str::<Value>(val)
+                    .ok()
+                    .and_then(|doc| doc.as_object().cloned())
+                    .is_some_and(|map| {
+                        map.values().any(|entry| {
+                            entry.as_str().is_some_and(is_probe)
+                                || entry.as_array().is_some_and(|items| {
+                                    items.iter().any(|item| item.as_str().is_some_and(is_probe))
+                                })
+                        })
+                    })
+            } else {
+                is_probe(val)
+            }
+        })
+    {
+        let op = (!words.is_empty()).then(|| words.join("."));
+        return failure(
+            op.as_deref(),
+            Error::core("INPUT_INVALID", "unexpected option in value")
+                .reason("SYNTAX")
+                .field(""),
+        );
+    }
     if seeded("switchTwiceRefused") && args.iter().filter(|arg| *arg == "--all").count() > 1 {
         return failure(
             Some(&words.join(".")),
@@ -1298,7 +1343,19 @@ fn answer(mut args: Vec<String>) -> Reply {
     };
     let flags_only = !args.iter().any(|arg| arg.starts_with("--input"));
     match received {
-        Received::One(request) => run(&operation, &request, flags_only),
+        Received::One(mut request) => {
+            if operation == "items.check" {
+                if seeded("envOverridesExplicit")
+                    && let Ok(env_tag) = std::env::var("FAKE_TAG")
+                {
+                    request.arguments.insert("tag".into(), json!(env_tag));
+                }
+                if seeded("envIgnored") && !request.given.contains_key("tag") {
+                    request.arguments.remove("tag");
+                }
+            }
+            run(&operation, &request, flags_only)
+        }
         Received::Batch(requests) => batch(&operation, &requests),
     }
 }
