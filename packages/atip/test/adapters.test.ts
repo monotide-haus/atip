@@ -161,8 +161,8 @@ describe("CLI", () => {
 
   test("an operation's help tells required arguments from optional ones and shows an example", async () => {
     const list = (await cli(["members", "list", "--help"])).stdout;
-    expect(list).toContain("  -t, --team <TEAM> (required)\n");
-    expect(list).toContain("  --limit <N>\n");
+    expect(list).toContain("  -t, --team TEAM (required)\n");
+    expect(list).toContain("  --limit N\n");
     expect(list).toContain(`Example: acme members list '--input={"team":"core"}' --json\n`);
     const lint = (await cli(["lint", "--help"])).stdout;
     expect(lint).toContain("Usage: acme lint [<FILE>] [OPTIONS]\n");
