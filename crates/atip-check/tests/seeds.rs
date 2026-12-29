@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use support::{check_deep_on, check_deep_with, fixture, scratch, seeded_fake};
 
 /// Each seed of the fake tool and the one check it fails.
-const SEEDS: [(&str, &str); 92] = [
+const SEEDS: [(&str, &str); 96] = [
     ("extraMember", "L0.envelope"),
     ("nullHint", "L0.no-null"),
     ("indented", "L0.compact"),
@@ -54,6 +54,7 @@ const SEEDS: [(&str, &str); 92] = [
     ("numericStringAccepted", "L1.input-type"),
     ("nameDefaulted", "L1.input-missing"),
     ("sizeUnbounded", "L1.domains"),
+    ("unsafeIntegerAccepted", "L1.numbers"),
     ("constraintIgnored", "L1.constraints"),
     ("validatorReadsState", "L1.validators"),
     ("stateFirst", "L1.check-order"),
@@ -69,6 +70,9 @@ const SEEDS: [(&str, &str); 92] = [
     ("controlAccepted", "L1.control-in-document"),
     ("notJsonUnreadable", "L1.input-framing"),
     ("inputValueMissingUnnamed", "L1.input-framing"),
+    ("envOverridesExplicit", "L1.input-env"),
+    ("envIgnored", "L1.input-env"),
+    ("dashValueAsFlag", "L1.input-dash-values"),
     ("batchElementWhole", "L2.batch"),
     ("separateValueMisread", "L1.argv-grammar"),
     ("switchTwiceRefused", "L1.argv-grammar"),
