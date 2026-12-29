@@ -1,6 +1,6 @@
 [package]
 name = "atip"
-version = "0.16.4"
+version = "0.17.0"
 edition.workspace = true
 # The library's own floor, below the workspace's toolchain (docs/010-rust-coding-rules.md): CI's `msrv` job builds and tests
 # it on this release.
@@ -39,6 +39,8 @@ regex = { workspace = true }
 regex-syntax = "0.8"
 # The SHA-256 of a cursor's binding and of a plan digest (`cursor`, `plan`).
 sha2 = { workspace = true }
+# The words of a `search` are compared composed (NFC), as every implementation reads them.
+unicode-normalization = { workspace = true }
 
 [features]
 default = []
