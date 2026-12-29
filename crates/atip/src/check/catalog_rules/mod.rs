@@ -23,7 +23,7 @@ use super::input::{PARENT_VERB, collection_action_verbs, input_problems};
 use super::json::{has, list, same, text, texts};
 use super::validator::rejection;
 use crate::catalog::{
-    Catalog, cut_node, implied_codes, name_of_ref, reserved_argument, value_schema, value_type_of,
+    Catalog, implied_codes, name_of_ref, reserved_argument, value_schema, value_type_of,
 };
 use crate::condition::{Condition, condition_of, core_code};
 use crate::id;

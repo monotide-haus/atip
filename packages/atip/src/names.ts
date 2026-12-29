@@ -5,7 +5,7 @@
  * them; a tool of `2.0` is only advised, by `atip check`. Root operations are not judged.
  */
 import type { CollectionSummary, TreeDocument } from "./catalog/documents.ts";
-import { isJsonObject, type JsonObject } from "./json.ts";
+import { isJsonObject } from "./json.ts";
 import { splitId } from "./operation.ts";
 
 /**
@@ -181,7 +181,7 @@ const answersItems = (schemas: NamedOperation["schemas"]["schemas"], ref: string
     root = schemas[root["$ref"].slice(REF.length)];
   }
   if (!isJsonObject(root)) return false;
-  const { required, properties } = root as JsonObject;
+  const { required, properties } = root;
   const items = isJsonObject(properties) ? properties["items"] : undefined;
   return (
     Array.isArray(required) &&

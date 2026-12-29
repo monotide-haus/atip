@@ -1,6 +1,6 @@
 //! The rules of names (ATIP-0018 1.2 and 1.5 to 1.7, ATIP-0022 3.1): one catalog that keeps them and, for each rule, one
-//! change that breaks it. Scenarios checker.names.04 (verbs), .05 (declarations), .06 (plurals), .07 (transitions) and .08
-//! (`search`).
+//! change that breaks it. Scenarios checker.names.04 (verbs), .05 (declarations), .06 (plurals), .07 (transitions), .08
+//! (`search`) and .09 (every form passes).
 
 use atip::Catalog;
 use atip::names::{LISTED_VERBS, VerbKind, problems};
