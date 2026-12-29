@@ -1,11 +1,20 @@
 {
-  "policy_digest": "sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
+  "format": 2,
+  "policy_digest": "sha256:dbda6d538121f70d4d9b8f81554ada2af8250839a6c1c71e12a33f1c51740654",
   "approved_by": "journey",
-  "approved_at": "2026-12-16T10:46:18Z",
-  "note": "승상 12-16 밤 \"그.. 12,3,4,5 다 해\" (canon 위임 grant 승인). relayed via Buzz journey/pit-wall-SEN.mac msg a12ef21f",
+  "approved_at": "2026-12-29T05:26:03Z",
+  "meaning": "approval",
+  "note": "아. 저거 캐논.. 낡은 증거쪽.. 커밋 기준으로하니까...그.. 너무 빨리 낡아서. 증거 다시 밀어넣는다고 문제가 막 생기더라. 이거 일단 다들 상한 쫙 올리고.",
   "relay": {
     "role": "orchestrator",
-    "actor": "canon-owner-PER",
+    "actor": "canon-owner",
     "tool": "chat"
-  }
+  },
+  "on_behalf_of": "journey",
+  "quoted_from": {
+    "source": "chat:2026-12-29",
+    "via": "chat",
+    "exact": "아. 저거 캐논.. 낡은 증거쪽.. 커밋 기준으로하니까...그.. 너무 빨리 낡아서. 증거 다시 밀어넣는다고 문제가 막 생기더라. 이거 일단 다들 상한 쫙 올리고."
+  },
+  "operation_id": "01MB046GNZDHDE62HDDEAK0DR1"
 }
