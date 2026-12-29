@@ -100,9 +100,10 @@ export const schemaAnswer = (core: Core, catalog: Catalog, args: JsonObject): Co
       operations: search(catalog, args["search"]),
     });
   const [first] = catalog.collections.keys();
-  if (catalog.binding !== "mcp" || first === undefined) return answer(catalog.tree);
-  // ATIP-0022 3.1: `tools/list` names every operation already, so the entries of collections' operations are left out,
-  // and the step lists those of the first collection
+  const short = catalog.binding === "mcp" || catalog.tree.groups !== undefined;
+  if (!short || first === undefined) return answer(catalog.tree);
+  // ATIP-0022 3.1: on MCP `tools/list` names every operation already, and a tool declares groups because it has many:
+  // the entries of collections' operations are left out, and the step lists those of the first collection
   return answer(
     {
       ...catalog.tree,

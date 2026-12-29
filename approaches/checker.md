@@ -314,8 +314,8 @@ says how to start it: the binary under test with `serve.mcp.argv` and `serve.mcp
   Where a collection has no entry, the checker reads the collection documents, in a run that is not deep too, and
   completes the list from them in the order of the collections, so that every check judges it as a whole one. A whole
   tree passes as well. A tree that leaves out some of those entries and not all of them, a whole collection's among
-  them, or anything on the CLI or HTTP, is completed the same way and fails `L1.schema-answers`; a root operation left out is found where `tools/list` or the
-  `expected` of a refusal names it. The order across collections is not in a short tree, so there the `enum` of
+  them, or anything on the CLI or HTTP where the tree carries no `groups`, fails `L1.schema-answers`; a root operation
+  left out is found where `tools/list` or the `expected` of a refusal names it. The order across collections is not in a short tree, so there the `enum` of
   `tools/list` is judged by its ids and by the order among the root operations and within each collection.
 
 ```

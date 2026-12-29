@@ -1355,9 +1355,9 @@ function expectedSchemaData(cat: Catalog, args: JO): { data?: JO; code?: string;
     if (cat.collections.has(id)) return { data: collectionDocument(cat.collections.get(id) as JO) }
     return { code: "OPERATION_NOT_FOUND", field: "/operation" }
   }
-  return { data: cat.binding === "mcp" ? shortTree(cat.tree) : cat.tree }
+  return { data: cat.binding === "mcp" || cat.tree.groups !== undefined ? shortTree(cat.tree) : cat.tree }
 }
-/** The tree without the entries of collections' operations, which the MCP answer may leave out, all of them (ATIP-0022 3.1). */
+/** The tree without the entries of collections' operations, which the answer on MCP, and that of a tool with groups, may leave out, all of them (ATIP-0022 3.1). */
 const shortTree = (tree: JO): JO => ({ ...tree, operations: objects(tree.operations).filter((e) => splitId(String(e.operation)).collection === undefined) })
 const collectionDocument = (c: JO): JO => c
 
@@ -3781,7 +3781,7 @@ function schemaAnswerProblems(cat: Catalog, env: JO, args: JO): string[] {
     if (broken) return [bad(HTP.schemaBroken, `the schema operation answers although ${JSON.stringify(args)} breaks its input rules`)]
     if (!expected.data) return [bad(HTP.schemaUnknown, `the schema operation answers although ${JSON.stringify(args)} names nothing`)]
     const out: string[] = []
-    // an MCP tree may also be whole (ATIP-0022 3.1)
+    // a tree that may leave entries out may also be whole (ATIP-0022 3.1)
     const whole = expected.data.kind === "tree" && same(env.data, cat.tree)
     if (!whole && !same(env.data, expected.data)) out.push(bad(HTP.schemaAnswer, "the schema answer differs from the catalog's document"))
     if (meta.operation !== "schema" || meta.schemaVersion !== meta.contractVersion) out.push(bad(HTP.schemaMeta, "a schema answer has meta.operation schema and its contract minor as meta.schemaVersion"))

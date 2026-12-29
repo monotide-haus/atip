@@ -177,14 +177,7 @@ for (const [library, make] of [
     if (expected.data["query"] !== undefined) {
       // which operations a search answers and their order are the tool's choice (ATIP-0026 1.1), as check.ts judges them:
       // every entry is the tree's own, unchanged, and the rest of the answer is the recorded one
-      const tree = await Effect.runPromise(
-        tool.handle("cli", { operation: "schema", arguments: {} }),
-      );
-      const entries = (
-        (tree.kind === "envelope"
-          ? (tree.envelope as { data: Record<string, Json> }).data["operations"]
-          : []) as ReadonlyArray<Record<string, Json>>
-      ).map((entry) => sortedJson(entry));
+      const entries = tool.catalog("cli").tree.operations.map((entry) => sortedJson(entry));
       const answered = (envelope?.data["operations"] ?? []) as ReadonlyArray<Json>;
       for (const entry of answered) expect(entries).toContain(sortedJson(entry));
       const rest = (document: unknown) => {
@@ -193,6 +186,11 @@ for (const [library, make] of [
         return sortedJson({ ...others, data: members });
       };
       expect(rest(envelope)).toBe(rest(expected));
+      return;
+    }
+    if (kind === "tree") {
+      // acme has groups, so its bare answer is short (ATIP-0022 3.1); the example is the tree with nothing left out
+      expect(sortedJson(tool.catalog("cli").tree)).toBe(sortedJson(expected.data));
       return;
     }
     expect(sortedJson(envelope)).toBe(sortedJson(expected));

@@ -58,8 +58,8 @@ impl Catalog {
     /// What the `schema` operation answers for `arguments` (ATIP-0022 1): the `data` of its answer, or the refusal when
     /// they name nothing the catalog has (`INPUT_INVALID` on `/error`, `/warning` or `/schemas`; `OPERATION_NOT_FOUND` on
     /// `/operation` or `/collection`). A selector at its default (`false`) is not given. No arguments answer the tree,
-    /// and in an MCP catalog the tree without the entries of collections' operations, which `tools/list` names already
-    /// (ATIP-0022 3.1); [`Catalog::schema_step`] is the step that goes with it.
+    /// without the entries of collections' operations in an MCP catalog, whose `tools/list` names them already, and in
+    /// one that declares `groups` (ATIP-0022 3.1); [`Catalog::schema_step`] is the step that goes with it.
     ///
     /// # Errors
     /// The refusal, as above.
@@ -123,7 +123,7 @@ impl Catalog {
             };
         }
         let mut tree = self.tree.clone();
-        if self.binding() == Binding::Mcp.as_str()
+        if (self.binding() == Binding::Mcp.as_str() || tree.get("groups").is_some())
             && let Some(entries) = tree.get_mut("operations").and_then(Value::as_array_mut)
         {
             entries.retain(|entry| {
@@ -152,5 +152,46 @@ impl Catalog {
             Step::new("schema", arguments)
                 .reason("a collection's operations are listed by its name"),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A tree with a root operation and one of the collection `items`, for `binding`, with or without groups.
+    fn answered(binding: &str, grouped: bool) -> (Value, Option<Step>) {
+        let mut catalog = Catalog {
+            tree: json!({"kind": "tree", "binding": binding,
+                "collections": [{"collection": "items", "summary": "Items"}],
+                "operations": [{"operation": "status"}, {"operation": "items.list"}]}),
+            ..Catalog::default()
+        };
+        if grouped {
+            catalog.tree["groups"] =
+                json!([{"group": "things", "summary": "Things", "collections": ["items"]}]);
+        }
+        let tree = catalog
+            .schema_answer(&Map::new())
+            .unwrap_or_else(|refusal| panic!("the tree: {refusal:?}"));
+        let step = catalog.schema_step(&tree);
+        (tree["operations"].clone(), step)
+    }
+
+    #[test]
+    fn the_bare_answer_is_short_on_mcp_and_wherever_the_tree_carries_groups() {
+        for (binding, grouped, short) in [
+            ("cli", true, true),
+            ("http", true, true),
+            ("mcp", true, true),
+            ("mcp", false, true),
+            ("cli", false, false),
+            ("http", false, false),
+        ] {
+            let (operations, step) = answered(binding, grouped);
+            let count = operations.as_array().map_or(0, Vec::len);
+            assert_eq!(count, if short { 1 } else { 2 }, "{binding} {grouped}");
+            assert_eq!(step.is_some(), short, "{binding} {grouped}");
+        }
     }
 }

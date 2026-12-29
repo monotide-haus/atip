@@ -184,8 +184,8 @@ where `relaxSchemas` (`src/fields.ts`) drops `required` from object cut nodes at
 responses validate against the published output schema (ATIP-0030 5). MCP's `tools/list` is the tools `read`, `write` and `destructive` that have
 an operation (`toolsList(catalog)`), with an `{operation, arguments}` input schema (`operation` an `enum` of the ids of the
 tool's effect, carrying `"x-mcp-header": "Operation"`), the envelope as output schema and annotations by effect. Over
-MCP `schema` without arguments answers the tree without the entries of collections' operations, with a step in
-`meta.next` to the first collection (ATIP-0022 3.1); the tree of `tool.catalog("mcp")`, which `tools/list`, `search` and
+MCP, and on every binding of a tool with `groups`, `schema` without arguments answers the tree without the entries of collections' operations, with a step in
+`meta.next` to the first collection (ATIP-0022 3.1); the tree of `tool.catalog(binding)`, which `tools/list`, `search` and
 refusals are made from, stays whole.
 
 A tool that writes its OpenAPI document itself, rather than serving `openApi`'s, passes it through `bundleContract(document)`

@@ -29,7 +29,7 @@ The working list of each wire contract's open minor, generated from the headers 
 | `ATIP-0019` | 4.1 | candidate | Input document |
 | `ATIP-0020` | 1.1 | candidate | Argument domains |
 | `ATIP-0021` | 1.2 | candidate | Steps |
-| `ATIP-0022` | 2.1 | candidate | Catalog |
+| `ATIP-0022` | 2.2 | candidate | Catalog |
 | `ATIP-0023` | 1.2 | candidate | Argument constraints |
 | `ATIP-0024` | 2.1 | candidate | Request processing |
 | `ATIP-0025` | 1.5 | candidate | Binding projection |

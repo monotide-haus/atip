@@ -32,11 +32,20 @@ give idempotency keys declares `"2.1"` on every binding.
   that it did not write.
 - **Collections may be grouped and name their guides (D75).** `tree.groups` lists groups of collections, and a collection
   document may carry `guides`, ids that `skills.list` lists (ATIP-0022 3.1 and 4.1). A tool that declares either declares
-  `2.1`.
+  `2.1`. The answer of a tool with groups to `schema` without arguments may leave out the entries of the operations of
+  collections on every binding, as it already may on MCP.
 - **A deployment may omit what the caller cannot use (ATIP-0022 2.1).** It may leave out the operations of a feature that
   is off for the caller, as well as those the caller is not authorised for.
 - **`--help` says more (ATIP-0035 1.4).** The help of an operation should tell required arguments from optional ones and
   show its first example as one command line; the root help of a tool that declares `groups` should list them.
+
+## TypeScript 0.25.0, crate atip 0.18.0 and atip-check 0.25.0 (2026-12-29)
+
+- **A tool with groups answers `schema` without arguments short on every binding (ATIP-0022 3.1).** The answer holds the
+  groups, the collection summaries and the root operations, and `meta.next` names the step to the first collection.
+  Before, only MCP answered so, and the CLI of a tool of 581 operations answered 125,000 characters. A tool without groups
+  answers as before. The crate's `Catalog::schema_answer` gives the short tree and `Catalog::schema_step` its step.
+- **Checker:** a short tree of a tool with groups is completed from the collection documents on the CLI and HTTP too.
 
 ## TypeScript 0.24.0, crate atip 0.17.0 and atip-check 0.24.0 (2026-12-29)
 
