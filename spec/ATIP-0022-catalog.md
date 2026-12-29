@@ -16,6 +16,7 @@ revisions:
   - {rev: "1.2", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
   - {rev: "1.3", date: "2026-12-24", class: minor, author: atip-COL, reviewer: SpecTextReview, summary: "2.1: the OPTIONAL operation member `planMemory` (5.1, ATIP-0041 1.6, issue #262)"}
   - {rev: "2.0", date: "2026-12-26", class: major, author: atip-COL, reviewer: McpShortTreeReview, summary: "3.1: on MCP the answer to `schema` without arguments MAY leave out of `operations` the entries of the operations of collections, all of them, and SHOULD then name the step to a collection", migration: "A reader of an MCP tree takes a collection with no entry in `operations` as listed by its collection document (4.1), and takes the effect of a step from the `enum` of `tools/list` (ATIP-0040 2). A tool that answers the whole tree changes nothing."}
+  - {rev: "2.1", date: "2026-12-29", class: minor, author: atip-COL, reviewer: GroupsReview, status: candidate, summary: "2.1: the OPTIONAL `tree.groups` (3.1) and `guides` of a collection document (4.1); 2.1: a deployment MAY omit the operations of a feature that is off for the caller"}
 ---
 
 # ATIP-0022: Catalog
@@ -67,8 +68,9 @@ meaning.
 2.1. `schema` MUST answer without a local repository, workspace state, database, or environment variable, MUST NOT
 refuse for missing context, and writes nothing (ATIP-0008 2). On a deployed HTTP or MCP server, a deployment MAY require
 transport authentication before answering `schema` (refusing unauthenticated requests with `AUTHENTICATION_REQUIRED`)
-and MAY omit operations the authenticated caller is not authorised to see. For one build and caller authorisation scope,
-the `data` of `schema` answers SHOULD be byte-identical across runs; `meta` MAY differ by its `x-` members (ATIP-0004 3.1),
+and MAY omit operations the caller cannot use there: those the authenticated caller is not authorised to use, and those
+of a feature that is off for that caller. For one build, one caller authorisation scope and one set of features, the
+`data` of `schema` answers SHOULD be byte-identical across runs; `meta` MAY differ by its `x-` members (ATIP-0004 3.1),
 such as a request identifier.
 
 ## 3. `tree`
@@ -85,6 +87,12 @@ such as a request identifier.
   `{collection, summary, parent?, singleton?, item?, query?}` in the order the tool declares them, the same in every
   answer, each parent collection before its child collections. The tool places the reserved collection `skills` in that
   order like any other.
+- `groups` (OPTIONAL, contract 2.1): non-empty array of `{group, summary, collections}` in the order the tool declares
+  them, the same in every answer. `group` is a word of an operation id (ATIP-0018 1.1), `summary` a non-empty string and
+  `collections` a non-empty array of collection names. Each name in the `collections` of a group MUST be a collection of
+  the same tree. A group name MUST NOT appear twice. A collection MUST NOT be in more than one group, and it MAY be in
+  none. Every `tree` answer of a tool that declares groups carries `groups` as it carries `collections`. A binding whose
+  catalog lacks a collection leaves it out of its group, and leaves out a group left without a collection.
 - `query` (OPTIONAL): the search query string, present only on a `search` answer (ATIP-0026 1.1).
 - `operations` (REQUIRED): array of operation entries `{operation, summary, effect, on?}` in the order the tool declares
   them, the same in every answer that is not a `search` answer; a `search` answer ranks them best first (ATIP-0026 1.1).
@@ -116,6 +124,9 @@ tree's `operations` (`tree.operations`) elsewhere, it means them with nothing le
   comparison operators, sortability, includable relations (where each relation in `relations` is `{name, collection,
   many?, maxLimit?, fields?}`, with `maxLimit` REQUIRED when `many: true` and forbidden when `many` is `false` or
   omitted) and query complexity limits (ATIP-0031 2 to 5, ATIP-0032 2).
+- `guides` (OPTIONAL, contract 2.1): non-empty array of unique guide ids that apply to the collection. Each id MUST be
+  one that `skills.list` lists (ATIP-0046 1). The collection document alone carries it: a summary in `tree.collections`
+  does not.
 - `operations` (REQUIRED): non-empty array of the collection's operation entries `{operation, summary, effect, on?}` as
   in `tree.operations` (3.1).
 

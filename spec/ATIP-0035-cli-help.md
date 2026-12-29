@@ -15,6 +15,7 @@ revisions:
   - {rev: "2.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D63-level-is-per-sentence.md, summary: "what `skills get` and `skills list` print, and that a fenced command line of a guide parses, say \"At L2\": the guide is of level L2"}
   - {rev: "3.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: CoverageReview, summary: "1.3: that help names no `schema` the tool lacks binds at L0; at L1 every tool has `schema`"}
   - {rev: "3.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
+  - {rev: "3.2", date: "2026-12-29", class: minor, author: atip-COL, reviewer: GroupsReview, status: candidate, summary: "1.4: the help of an operation SHOULD tell required arguments from optional ones and show an example; the root help SHOULD list the groups"}
 ---
 
 # ATIP-0035: CLI help and discovery
@@ -41,6 +42,10 @@ or `meta.toolVersion`.
 `<tool> schema --json` (and every subcommand `--help` SHOULD). At L0, a tool that does not implement `schema` MUST NOT
 name `<tool> schema --json` in that line. At L2, that first line of the root `--help` output MUST also name `<tool> skills list` and
 `<tool> skills get <ID>`.
+
+1.4. **Arguments and groups in `--help`.** The `--help` of an operation SHOULD tell its required arguments from its
+optional ones, and SHOULD show the first of its `examples` (ATIP-0022 5.1) as one whole command line. The root `--help`
+of a tool that declares `groups` (ATIP-0022 3.1) SHOULD list the groups.
 
 ## 2. Invoking `schema` on the CLI
 
