@@ -41,6 +41,7 @@ run over stdio, so theirs keeps it. HTTP serves surface `v1` under the base `/ap
 | `deploys` (`create`, `get`, `history`) | accepted work and its monitor (`wait`, `timeout`), an idempotency key, every ending, `410` for an expired item; its `item` is the `DeployStatus` that `get` answers |
 | `pages` (`label`, `recent`) and `comments` (child of `pages`) | `dryRun`, a nested route (`POST /v1/pages/{parent}/comments`, `201` with `Location`), `STORE_UNAVAILABLE`; `pages.recent` is an action on the collection, so `recent` is no `id` of a page and no `parent` of a comment (R2); `/v1/pages` has no route of its own and answers `404`, and so does every path that stops matching: `/v1/pages/{id}/comments/{id}/nope` lists `comments.*` (the deepest collection the path resolved), `/v1/pages//comments/nope` and `/v1/pages/recent/comments/nope` list `pages.*` (an empty segment matches nothing; `recent` ends the route), `/v1/members/` and `/v1/members/%FF` list `members.*` |
 | `quota` | a singleton (`GET /v1/quota`); its `item` is the `Quota` that `get` answers |
+| the groups `delivery`, `directory` and `wiki` | `tree.groups`: every collection but `skills` in one group; `deploys` names the guide `deploy` in its collection document (`guides`) |
 | `filters` (`test`) | a `json` argument whose domain admits `true`, `false` and objects |
 | `skills` (`list`, `get`) | the guides, open without a credential, the Skills extension on MCP |
 | `build`, `lint`, `schema` | a stream, a `path` argument, the self-description |

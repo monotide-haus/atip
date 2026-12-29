@@ -213,6 +213,7 @@ export const ACME_COLLECTIONS = [
     collection: "deploys",
     summary: "Deployments: create, get, history",
     item: "DeployStatus",
+    guides: ["deploy"],
   }),
   defineCollection({ collection: "filters", summary: "Member filters: test" }),
   defineCollection({
@@ -296,6 +297,21 @@ export const ACME_COLLECTIONS = [
       limits: { depth: 1, conditions: 4, listItems: 10, maxLimit: 50 },
     },
   }),
+];
+
+/** acme's groups of collections; `skills` is in none. */
+const ACME_GROUPS = [
+  {
+    group: "delivery",
+    summary: "Deployments and the request quota",
+    collections: ["deploys", "quota"],
+  },
+  {
+    group: "directory",
+    summary: "Members, users and member filters",
+    collections: ["members", "users", "filters"],
+  },
+  { group: "wiki", summary: "Wiki pages and their comments", collections: ["pages", "comments"] },
 ];
 
 // ---------------------------------------------------------------------------------------------------- data
@@ -1265,6 +1281,7 @@ export const acmeTool = (
     level: "L2",
     surface: "v1",
     collections,
+    groups: ACME_GROUPS,
     operations: [
       ...[
         "build",

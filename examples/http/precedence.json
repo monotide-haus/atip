@@ -489,6 +489,33 @@
                 }
               }
             ],
+            "groups": [
+              {
+                "group": "delivery",
+                "summary": "Deployments and the request quota",
+                "collections": [
+                  "deploys",
+                  "quota"
+                ]
+              },
+              {
+                "group": "directory",
+                "summary": "Members, users and member filters",
+                "collections": [
+                  "members",
+                  "users",
+                  "filters"
+                ]
+              },
+              {
+                "group": "wiki",
+                "summary": "Wiki pages and their comments",
+                "collections": [
+                  "pages",
+                  "comments"
+                ]
+              }
+            ],
             "operations": [
               {
                 "operation": "build",
