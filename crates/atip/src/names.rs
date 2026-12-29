@@ -1,7 +1,8 @@
 //! The names of collections and of the verbs of their operations (ATIP-0018 1.2 and 1.5 to 1.7): the closed table of
-//! listed verbs, the words a tool declares in `tree.verbs` (ATIP-0022 3.1), the plural names of collections and the
-//! shapes a listed verb fixes. A tool that declares contract `2.1` keeps to these rules; one that declares `2.0` is
-//! advised. Root operations are not judged.
+//! listed verbs, the words a tool declares in `tree.verbs` (ATIP-0022 3.1) and the plural names of collections
+//! ([`problems`]), which a tool that declares contract `2.1` keeps to and one that declares `2.0` is advised of; and the
+//! shapes of `search` and of a transition ([`shape_advice`]), which every tool SHOULD have. Root operations are not
+//! judged.
 
 use std::collections::BTreeSet;
 
@@ -77,7 +78,10 @@ pub const LISTED_VERBS: [ListedVerb; 52] = [
     transition("approve", &["ratify", "confirm"]),
     transition("reject", &["deny", "refuse", "decline", "dismiss"]),
     transition("start", &["wake", "boot", "launch"]),
-    transition("stop", &["end", "halt", "kill", "terminate", "sleep", "disconnect"]),
+    transition(
+        "stop",
+        &["end", "halt", "kill", "terminate", "sleep", "disconnect"],
+    ),
     transition("pause", &["suspend"]),
     transition("resume", &["unpause", "unhold", "continue"]),
     transition("enable", &["activate"]),
@@ -163,39 +167,51 @@ fn verb_problem(verb: &str, declared: &BTreeSet<&str>) -> Option<String> {
     ))
 }
 
-/// Every rule of names the catalog breaks, one line each, `<rule>: <what>`; empty when the names are right. The rules
-/// read the tree, and, of the operation documents and `schemas` answers, those the catalog holds: the shape of `search`
-/// and what a transition answers are judged where they are held.
+/// The operations of collections: each tree entry with its id, collection and verb.
+fn collection_operations(catalog: &Catalog) -> impl Iterator<Item = (&Value, &str, &str, &str)> {
+    catalog.entries().iter().filter_map(|entry| {
+        let id = entry["operation"].as_str()?;
+        let (collection, verb) = id::split(id);
+        Some((entry, id, collection?, verb))
+    })
+}
+
+/// Every rule of words the catalog breaks, one line each, `<rule>: <what>`; empty when the names are right. The rules
+/// read the tree alone.
 pub fn problems(catalog: &Catalog) -> Vec<String> {
     let mut out = Vec::new();
     collection_names(catalog, &mut out);
     let declared = declarations(catalog, &mut out);
     let mut used = BTreeSet::new();
-    for entry in catalog.entries() {
-        let Some(id) = entry["operation"].as_str() else {
-            continue;
-        };
-        let (Some(collection), verb) = id::split(id) else {
-            continue;
-        };
+    for (_, id, _, verb) in collection_operations(catalog) {
         used.insert(verb);
-        match listed(verb) {
-            Some(listed) if listed.kind == VerbKind::Transition => {
-                transition_shape(catalog, collection, id, entry, &mut out);
-            }
-            Some(_) if verb == "search" => search_shape(catalog, collection, id, entry, &mut out),
-            Some(_) => {}
-            None => {
-                if let Some(problem) = verb_problem(verb, &declared) {
-                    out.push(format!("{VERB}: {id}: {problem}"));
-                }
-            }
+        if listed(verb).is_none()
+            && let Some(problem) = verb_problem(verb, &declared)
+        {
+            out.push(format!("{VERB}: {id}: {problem}"));
         }
     }
     for word in declared.difference(&used) {
         out.push(format!(
             "{DECLARED}: `{word}` is declared in tree.verbs and is the verb of no operation of a collection"
         ));
+    }
+    out
+}
+
+/// Where a `search` or a transition has another shape than ATIP-0018 1.5 and 1.6 give it, one line each, `<rule>:
+/// <what>`: advice, never a failure. It reads the tree, and, of the operation documents and `schemas` answers, those the
+/// catalog holds: the arguments and the answers are judged where they are held.
+pub fn shape_advice(catalog: &Catalog) -> Vec<String> {
+    let mut out = Vec::new();
+    for (entry, id, collection, verb) in collection_operations(catalog) {
+        match listed(verb) {
+            Some(listed) if listed.kind == VerbKind::Transition => {
+                transition_shape(catalog, collection, id, entry, &mut out);
+            }
+            Some(_) if verb == "search" => search_shape(catalog, collection, id, entry, &mut out),
+            Some(_) | None => {}
+        }
     }
     out
 }
@@ -285,9 +301,7 @@ fn transition_shape(
         "item"
     };
     if entry["on"] != on {
-        out.push(format!(
-            "{TRANSITION}: {id}: a transition acts on the {on}"
-        ));
+        out.push(format!("{TRANSITION}: {id}: a transition acts on the {on}"));
     }
     if entry["effect"] == "read" {
         out.push(format!(

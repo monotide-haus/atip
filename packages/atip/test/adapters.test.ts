@@ -499,7 +499,7 @@ describe("MCP", () => {
       (tool) => tool.inputSchema.properties.operation as { enum: string[] },
     );
     expect(read?.enum).toContain("schema");
-    expect(destructive?.enum).toEqual(["members.delete", "members.purge"]);
+    expect(destructive?.enum).toEqual(["members.delete", "members.prune"]);
   });
 
   test("an operation outside the enum is still refused by the call, not by the list: OPERATION_NOT_FOUND", async () => {
@@ -511,7 +511,7 @@ describe("MCP", () => {
 
   test("an operation through another effect's tool is WRONG_TOOL", async () => {
     const answer = (await call(2, {
-      operation: "members.purge",
+      operation: "members.prune",
       arguments: { team: "core", before: "2020-01-01" },
     })) as {
       result: { isError: boolean; structuredContent: { error: unknown } };
@@ -522,7 +522,7 @@ describe("MCP", () => {
       reason: "WRONG_TOOL",
       refused: true,
       field: "/operation",
-      hint: { text: "call it through the destructive tool", operation: "members.purge" },
+      hint: { text: "call it through the destructive tool", operation: "members.prune" },
     });
   });
 
@@ -544,7 +544,7 @@ describe("MCP", () => {
       expect(answer.result.structuredContent.error).not.toHaveProperty("received");
       expect(answer.result.structuredContent.meta.operation).toBe("schema");
     }
-    const wrong = (await call(5, { operation: "members.purge", arguments: [] })) as {
+    const wrong = (await call(5, { operation: "members.prune", arguments: [] })) as {
       result: { structuredContent: { error: { reason: string } } };
     };
     expect(wrong.result.structuredContent.error.reason).toBe("WRONG_TOOL");
@@ -578,14 +578,14 @@ describe("MCP", () => {
 
 describe("preview and commit", () => {
   let records = 3;
-  const purge = defineOperation(
+  const prune = defineOperation(
     {
-      operation: "purge",
+      operation: "prune",
       summary: "Delete the log",
       effect: "destructive",
       idempotency: "replay-safe",
       input: z.object({ commit: reserved.commit, planDigest: reserved.planDigest }),
-      outputs: [report("Purged", z.object({ committed: z.boolean(), records: z.int() }))],
+      outputs: [report("Pruned", z.object({ committed: z.boolean(), records: z.int() }))],
       examples: [{}],
     },
     {
@@ -599,7 +599,7 @@ describe("preview and commit", () => {
     version: "0.1.0",
     level: "L1",
     surface: "v1",
-    operations: [purge],
+    operations: [prune],
   });
 
   test("a tool with no operation of an effect does not list that tool (ATIP-0040 4.1)", () => {
@@ -610,7 +610,7 @@ describe("preview and commit", () => {
         (entry["inputSchema"] as { properties: { operation: { enum: string[] } } }).properties
           .operation.enum,
     );
-    expect(operations).toEqual([["schema"], ["purge"]]);
+    expect(operations).toEqual([["schema"], ["prune"]]);
   });
 
   test("a stale commit of a paged plan leads with the first page of the new plan, without the cursor (ATIP-0041 1.3, 1.5)", async () => {
@@ -622,7 +622,7 @@ describe("preview and commit", () => {
       operations: [
         defineOperation(
           {
-            operation: "purge",
+            operation: "prune",
             summary: "Delete the log",
             effect: "destructive",
             idempotency: "replay-safe",
@@ -632,7 +632,7 @@ describe("preview and commit", () => {
               commit: reserved.commit,
               planDigest: reserved.planDigest,
             }),
-            outputs: [report("Purged", z.object({ committed: z.boolean(), records: z.int() }))],
+            outputs: [report("Pruned", z.object({ committed: z.boolean(), records: z.int() }))],
             examples: [{}],
           },
           {
@@ -646,7 +646,7 @@ describe("preview and commit", () => {
     // the commit step of a preview repeats the controls, its cursor included, and the commit accepts it (ATIP-0041 1.5)
     const preview = await Effect.runPromise(
       paged.handle("http", {
-        operation: "purge",
+        operation: "prune",
         arguments: { limit: 2, cursor: "c2" },
       }),
     );
@@ -656,14 +656,14 @@ describe("preview and commit", () => {
     expect(step?.arguments).toMatchObject({ limit: 2, cursor: "c2", commit: true });
     const committed = await Effect.runPromise(
       paged.handle("http", {
-        operation: "purge",
+        operation: "prune",
         arguments: step?.arguments as JsonObject,
       }),
     );
     expect(committed.kind === "envelope" && committed.envelope["ok"]).toBe(true);
     const stale = await Effect.runPromise(
       paged.handle("http", {
-        operation: "purge",
+        operation: "prune",
         arguments: { limit: 2, cursor: "c2", commit: true, planDigest: "sha256:old" },
       }),
     );
@@ -678,7 +678,7 @@ describe("preview and commit", () => {
 
   test("the package computes the digest, and a changed plan is stale", async () => {
     const preview = await Effect.runPromise(
-      tool.handle("http", { operation: "purge", arguments: {} }),
+      tool.handle("http", { operation: "prune", arguments: {} }),
     );
     const envelope = preview.kind === "envelope" ? preview.envelope : {};
     const digest = (envelope["data"] as { planDigest: string }).planDigest;
@@ -686,7 +686,7 @@ describe("preview and commit", () => {
     records = 4;
     const stale = await Effect.runPromise(
       tool.handle("http", {
-        operation: "purge",
+        operation: "prune",
         arguments: { commit: true, planDigest: digest },
       }),
     );
@@ -695,14 +695,14 @@ describe("preview and commit", () => {
       field: "/planDigest",
     });
     const again = await Effect.runPromise(
-      tool.handle("http", { operation: "purge", arguments: {} }),
+      tool.handle("http", { operation: "prune", arguments: {} }),
     );
     const fresh = (
       (again.kind === "envelope" ? again.envelope : {})["data"] as { planDigest: string }
     ).planDigest;
     const done = await Effect.runPromise(
       tool.handle("http", {
-        operation: "purge",
+        operation: "prune",
         arguments: { commit: true, planDigest: fresh },
       }),
     );

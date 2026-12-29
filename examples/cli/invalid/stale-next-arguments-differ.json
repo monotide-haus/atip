@@ -1,13 +1,13 @@
 {
   "binding": "cli",
   "tool": "acme",
-  "title": "Preview and commit: purge, a stale digest, and delete",
+  "title": "Preview and commit: prune, a stale digest, and delete",
   "exchanges": [
     {
       "request": {
         "argv": [
           "members",
-          "purge",
+          "prune",
           "--commit",
           "--plan-digest=sha256:0000000000000000000000000000000000000000000000000000000000000000",
           "--before=2020-01-01",
@@ -27,7 +27,7 @@
               "field": "/planDigest",
               "hint": {
                 "text": "preview again for a new digest",
-                "operation": "members.purge",
+                "operation": "members.prune",
                 "arguments": {
                   "team": "core",
                   "before": "2020-01-01"
@@ -37,7 +37,7 @@
               "refused": true
             },
             "meta": {
-              "operation": "members.purge",
+              "operation": "members.prune",
               "contract": "atip/2",
               "contractVersion": "2.1",
               "schemaVersion": "1.0",
@@ -45,7 +45,7 @@
               "toolVersion": "1.0.0",
               "next": [
                 {
-                  "operation": "members.purge",
+                  "operation": "members.prune",
                   "arguments": {
                     "team": "core",
                     "before": "2019-01-01"
@@ -59,7 +59,7 @@
       }
     },
     {
-      "scenario": "report-acme-members.purge-preview-again",
+      "scenario": "report-acme-members.prune-preview-again",
       "from": {
         "exchange": 0,
         "next": 0
@@ -67,7 +67,7 @@
       "request": {
         "argv": [
           "members",
-          "purge",
+          "prune",
           "--input={\"team\":\"core\",\"before\":\"2020-01-01\"}",
           "--json"
         ]
@@ -101,12 +101,12 @@
                 {
                   "action": "append",
                   "target": "audit/access.jsonl",
-                  "detail": "one audit line for this purge"
+                  "detail": "one audit line for this prune"
                 }
               ]
             },
             "meta": {
-              "operation": "members.purge",
+              "operation": "members.prune",
               "contract": "atip/2",
               "contractVersion": "2.1",
               "schemaVersion": "1.0",
@@ -114,7 +114,7 @@
               "toolVersion": "1.0.0",
               "next": [
                 {
-                  "operation": "members.purge",
+                  "operation": "members.prune",
                   "arguments": {
                     "team": "core",
                     "before": "2020-01-01",

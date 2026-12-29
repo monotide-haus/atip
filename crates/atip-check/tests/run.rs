@@ -693,4 +693,17 @@ fn names_are_judged_without_a_deep_run_and_a_tool_of_2_0_is_advised() {
     let held = judged(&spec);
     assert_eq!(held.check("L1.names")["strength"], "MUST");
     assert_eq!(held.code, Some(1), "{}", held.stdout);
+
+    // a transition on the collection is advice for a tool of 2.1 too, never a failure
+    spec["answers"][0]["data"]["operations"]
+        .as_array_mut()
+        .expect("the operations")
+        .last_mut()
+        .expect("the entry")["operation"] = json!("skills.cancel");
+    let shaped = judged(&spec);
+    let shapes = shaped.check("L1.verb-shapes");
+    assert_eq!(shapes["strength"], "SHOULD", "{shapes}");
+    assert_eq!(shapes["result"], "fail", "{shapes}");
+    assert_eq!(shaped.check("L1.names")["result"], "pass");
+    assert_eq!(shaped.code, Some(0), "{}", shaped.stdout);
 }

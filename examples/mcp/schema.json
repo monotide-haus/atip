@@ -33,7 +33,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":true,\"data\":{\"kind\":\"tree\",\"binding\":\"mcp\",\"level\":\"L2\",\"surface\":\"v1\",\"arguments\":[{\"name\":\"team\",\"required\":true,\"help\":\"The team\"}],\"collections\":[{\"collection\":\"deploys\",\"summary\":\"Deployments: create, get, history\",\"item\":\"#/schemas/DeployStatus\"},{\"collection\":\"filters\",\"summary\":\"Member filters: test\"},{\"collection\":\"members\",\"summary\":\"Team members: create, delete, export, find, get, list, purge, roster, select, tag, update\",\"item\":\"#/schemas/Member\",\"query\":{\"defaultSort\":[\"name\"],\"fields\":[{\"name\":\"name\",\"operators\":[\"$eq\",\"$ne\",\"$in\",\"$contains\",\"$startsWith\"],\"sortable\":true,\"help\":\"The display name\"},{\"name\":\"joinedAt\",\"domain\":{\"format\":\"date\"},\"operators\":[\"$eq\",\"$lt\",\"$lte\",\"$gt\",\"$gte\",\"$exists\"],\"sortable\":true,\"help\":\"The day the member joined (YYYY-MM-DD)\"},{\"name\":\"profile.timezone\",\"valueType\":\"enum\",\"possibleValues\":[\"UTC\",\"Asia/Seoul\",\"Europe/Berlin\"],\"operators\":[\"$eq\",\"$ne\",\"$in\",\"$exists\"],\"help\":\"The member's time zone\"},{\"name\":\"tags\",\"repeatable\":true,\"operators\":[\"$contains\",\"$exists\"],\"help\":\"The tags the member carries\"},{\"name\":\"active\",\"valueType\":\"boolean\",\"operators\":[\"$eq\",\"$ne\",\"$exists\"],\"help\":\"Whether the member is active\"}],\"relations\":[{\"name\":\"owners\",\"collection\":\"users\",\"many\":true,\"maxLimit\":20}],\"limits\":{\"depth\":2,\"conditions\":8,\"listItems\":20,\"maxLimit\":100}}},{\"collection\":\"pages\",\"summary\":\"Wiki pages: label, recent\"},{\"collection\":\"skills\",\"summary\":\"Guides for agents: get, list\"},{\"collection\":\"comments\",\"summary\":\"Comments on a wiki page: create, list\",\"parent\":\"pages\",\"item\":\"#/schemas/Comment\"},{\"collection\":\"quota\",\"summary\":\"The team's request quota: get\",\"singleton\":true,\"item\":\"#/schemas/Quota\"},{\"collection\":\"users\",\"summary\":\"Users: list\",\"item\":\"#/schemas/User\",\"query\":{\"defaultSort\":[\"name\"],\"fields\":[{\"name\":\"name\",\"operators\":[\"$eq\",\"$in\",\"$contains\",\"$startsWith\"],\"sortable\":true,\"help\":\"The user's name\"},{\"name\":\"email\",\"operators\":[\"$eq\",\"$in\",\"$startsWith\"],\"help\":\"The user's email address\"}],\"limits\":{\"depth\":1,\"conditions\":4,\"listItems\":10,\"maxLimit\":50}}}],\"groups\":[{\"group\":\"delivery\",\"summary\":\"Deployments and the request quota\",\"collections\":[\"deploys\",\"quota\"]},{\"group\":\"directory\",\"summary\":\"Members, users and member filters\",\"collections\":[\"members\",\"users\",\"filters\"]},{\"group\":\"wiki\",\"summary\":\"Wiki pages and their comments\",\"collections\":[\"pages\",\"comments\"]}],\"operations\":[{\"operation\":\"build\",\"summary\":\"Build the project, streaming one event per step\",\"effect\":\"write\"},{\"operation\":\"lint\",\"summary\":\"Check project files for problems; with no file, the project file acme.yaml\",\"effect\":\"read\"},{\"operation\":\"schema\",\"summary\":\"Describe the tool: its collections, operations, arguments, schemas and errors\",\"effect\":\"read\"}]},\"meta\":{\"operation\":\"schema\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"2.1\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"next\":[{\"operation\":\"schema\",\"arguments\":{\"collection\":\"deploys\"},\"reason\":\"a collection's operations are listed by its name\"}]}}"
+              "text": "{\"ok\":true,\"data\":{\"kind\":\"tree\",\"binding\":\"mcp\",\"level\":\"L2\",\"surface\":\"v1\",\"arguments\":[{\"name\":\"team\",\"required\":true,\"help\":\"The team\"}],\"collections\":[{\"collection\":\"deploys\",\"summary\":\"Deployments: create, get, history\",\"item\":\"#/schemas/DeployStatus\"},{\"collection\":\"filters\",\"summary\":\"Member filters: test\"},{\"collection\":\"members\",\"summary\":\"Team members: create, delete, export, find, get, list, prune, roster, select, tag, update\",\"item\":\"#/schemas/Member\",\"query\":{\"defaultSort\":[\"name\"],\"fields\":[{\"name\":\"name\",\"operators\":[\"$eq\",\"$ne\",\"$in\",\"$contains\",\"$startsWith\"],\"sortable\":true,\"help\":\"The display name\"},{\"name\":\"joinedAt\",\"domain\":{\"format\":\"date\"},\"operators\":[\"$eq\",\"$lt\",\"$lte\",\"$gt\",\"$gte\",\"$exists\"],\"sortable\":true,\"help\":\"The day the member joined (YYYY-MM-DD)\"},{\"name\":\"profile.timezone\",\"valueType\":\"enum\",\"possibleValues\":[\"UTC\",\"Asia/Seoul\",\"Europe/Berlin\"],\"operators\":[\"$eq\",\"$ne\",\"$in\",\"$exists\"],\"help\":\"The member's time zone\"},{\"name\":\"tags\",\"repeatable\":true,\"operators\":[\"$contains\",\"$exists\"],\"help\":\"The tags the member carries\"},{\"name\":\"active\",\"valueType\":\"boolean\",\"operators\":[\"$eq\",\"$ne\",\"$exists\"],\"help\":\"Whether the member is active\"}],\"relations\":[{\"name\":\"owners\",\"collection\":\"users\",\"many\":true,\"maxLimit\":20}],\"limits\":{\"depth\":2,\"conditions\":8,\"listItems\":20,\"maxLimit\":100}}},{\"collection\":\"pages\",\"summary\":\"Wiki pages: label, recent\"},{\"collection\":\"skills\",\"summary\":\"Guides for agents: get, list\"},{\"collection\":\"comments\",\"summary\":\"Comments on a wiki page: create, list\",\"parent\":\"pages\",\"item\":\"#/schemas/Comment\"},{\"collection\":\"quota\",\"summary\":\"The team's request quota: get\",\"singleton\":true,\"item\":\"#/schemas/Quota\"},{\"collection\":\"users\",\"summary\":\"Users: list\",\"item\":\"#/schemas/User\",\"query\":{\"defaultSort\":[\"name\"],\"fields\":[{\"name\":\"name\",\"operators\":[\"$eq\",\"$in\",\"$contains\",\"$startsWith\"],\"sortable\":true,\"help\":\"The user's name\"},{\"name\":\"email\",\"operators\":[\"$eq\",\"$in\",\"$startsWith\"],\"help\":\"The user's email address\"}],\"limits\":{\"depth\":1,\"conditions\":4,\"listItems\":10,\"maxLimit\":50}}}],\"groups\":[{\"group\":\"delivery\",\"summary\":\"Deployments and the request quota\",\"collections\":[\"deploys\",\"quota\"]},{\"group\":\"directory\",\"summary\":\"Members, users and member filters\",\"collections\":[\"members\",\"users\",\"filters\"]},{\"group\":\"wiki\",\"summary\":\"Wiki pages and their comments\",\"collections\":[\"pages\",\"comments\"]}],\"verbs\":[{\"verb\":\"find\",\"like\":\"list\",\"meaning\":\"Find the members of a team by display name\",\"why\":\"list filters on declared fields, and find matches a display name\"},{\"verb\":\"history\",\"like\":\"list\",\"meaning\":\"List the past deployments of a deployment group\",\"why\":\"a deployment is read by id, and nothing lists the past of a group\"},{\"verb\":\"label\",\"like\":\"update\",\"meaning\":\"Add labels to a wiki page and record the change\",\"why\":\"update replaces what is stored and records no history\"},{\"verb\":\"recent\",\"like\":\"list\",\"meaning\":\"List the wiki pages changed last\",\"why\":\"list takes its order from the caller, and recent fixes it\"},{\"verb\":\"roster\",\"like\":\"get\",\"meaning\":\"Print the roster of a team as the directory publishes it\",\"why\":\"list answers the items of the tool, not the shape the directory publishes\"},{\"verb\":\"select\",\"like\":\"list\",\"meaning\":\"List the members that carry every given tag and hold one of the given roles\",\"why\":\"list compares one value in each condition, and select takes sets\"},{\"verb\":\"tag\",\"like\":\"update\",\"meaning\":\"Add a tag to a member\",\"why\":\"update replaces the tags and runs no check of a tag\"},{\"verb\":\"test\",\"like\":\"check\",\"meaning\":\"Count the members a filter matches\",\"why\":\"check reports what is wrong, and test counts matches\"}],\"operations\":[{\"operation\":\"build\",\"summary\":\"Build the project, streaming one event per step\",\"effect\":\"write\"},{\"operation\":\"lint\",\"summary\":\"Check project files for problems; with no file, the project file acme.yaml\",\"effect\":\"read\"},{\"operation\":\"schema\",\"summary\":\"Describe the tool: its collections, operations, arguments, schemas and errors\",\"effect\":\"read\"}]},\"meta\":{\"operation\":\"schema\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"2.1\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"next\":[{\"operation\":\"schema\",\"arguments\":{\"collection\":\"deploys\"},\"reason\":\"a collection's operations are listed by its name\"}]}}"
             }
           ],
           "structuredContent": {
@@ -62,7 +62,7 @@
                 },
                 {
                   "collection": "members",
-                  "summary": "Team members: create, delete, export, find, get, list, purge, roster, select, tag, update",
+                  "summary": "Team members: create, delete, export, find, get, list, prune, roster, select, tag, update",
                   "item": "#/schemas/Member",
                   "query": {
                     "defaultSort": [
@@ -235,6 +235,56 @@
                   ]
                 }
               ],
+              "verbs": [
+                {
+                  "verb": "find",
+                  "like": "list",
+                  "meaning": "Find the members of a team by display name",
+                  "why": "list filters on declared fields, and find matches a display name"
+                },
+                {
+                  "verb": "history",
+                  "like": "list",
+                  "meaning": "List the past deployments of a deployment group",
+                  "why": "a deployment is read by id, and nothing lists the past of a group"
+                },
+                {
+                  "verb": "label",
+                  "like": "update",
+                  "meaning": "Add labels to a wiki page and record the change",
+                  "why": "update replaces what is stored and records no history"
+                },
+                {
+                  "verb": "recent",
+                  "like": "list",
+                  "meaning": "List the wiki pages changed last",
+                  "why": "list takes its order from the caller, and recent fixes it"
+                },
+                {
+                  "verb": "roster",
+                  "like": "get",
+                  "meaning": "Print the roster of a team as the directory publishes it",
+                  "why": "list answers the items of the tool, not the shape the directory publishes"
+                },
+                {
+                  "verb": "select",
+                  "like": "list",
+                  "meaning": "List the members that carry every given tag and hold one of the given roles",
+                  "why": "list compares one value in each condition, and select takes sets"
+                },
+                {
+                  "verb": "tag",
+                  "like": "update",
+                  "meaning": "Add a tag to a member",
+                  "why": "update replaces the tags and runs no check of a tag"
+                },
+                {
+                  "verb": "test",
+                  "like": "check",
+                  "meaning": "Count the members a filter matches",
+                  "why": "check reports what is wrong, and test counts matches"
+                }
+              ],
               "operations": [
                 {
                   "operation": "build",
@@ -306,7 +356,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":true,\"data\":{\"kind\":\"collection\",\"collection\":\"members\",\"summary\":\"Team members: create, delete, export, find, get, list, purge, roster, select, tag, update\",\"item\":\"#/schemas/Member\",\"query\":{\"defaultSort\":[\"name\"],\"fields\":[{\"name\":\"name\",\"operators\":[\"$eq\",\"$ne\",\"$in\",\"$contains\",\"$startsWith\"],\"sortable\":true,\"help\":\"The display name\"},{\"name\":\"joinedAt\",\"domain\":{\"format\":\"date\"},\"operators\":[\"$eq\",\"$lt\",\"$lte\",\"$gt\",\"$gte\",\"$exists\"],\"sortable\":true,\"help\":\"The day the member joined (YYYY-MM-DD)\"},{\"name\":\"profile.timezone\",\"valueType\":\"enum\",\"possibleValues\":[\"UTC\",\"Asia/Seoul\",\"Europe/Berlin\"],\"operators\":[\"$eq\",\"$ne\",\"$in\",\"$exists\"],\"help\":\"The member's time zone\"},{\"name\":\"tags\",\"repeatable\":true,\"operators\":[\"$contains\",\"$exists\"],\"help\":\"The tags the member carries\"},{\"name\":\"active\",\"valueType\":\"boolean\",\"operators\":[\"$eq\",\"$ne\",\"$exists\"],\"help\":\"Whether the member is active\"}],\"relations\":[{\"name\":\"owners\",\"collection\":\"users\",\"many\":true,\"maxLimit\":20}],\"limits\":{\"depth\":2,\"conditions\":8,\"listItems\":20,\"maxLimit\":100}},\"operations\":[{\"operation\":\"members.create\",\"summary\":\"Add a member to a team\",\"effect\":\"write\"},{\"operation\":\"members.delete\",\"summary\":\"Delete a member, after a preview\",\"effect\":\"destructive\"},{\"operation\":\"members.export\",\"summary\":\"Export a team's members in the directory's paged envelope (records at /items/items)\",\"effect\":\"read\",\"on\":\"collection\"},{\"operation\":\"members.find\",\"summary\":\"Find the members of a team by display name\",\"effect\":\"read\",\"on\":\"collection\"},{\"operation\":\"members.get\",\"summary\":\"Show one member by id\",\"effect\":\"read\"},{\"operation\":\"members.list\",\"summary\":\"List the members of a team, a page at a time\",\"effect\":\"read\"},{\"operation\":\"members.purge\",\"summary\":\"Delete the member records of a team older than a date, after a preview\",\"effect\":\"destructive\",\"on\":\"collection\"},{\"operation\":\"members.roster\",\"summary\":\"Print a team's roster as published to the directory (records under the key member/list)\",\"effect\":\"read\",\"on\":\"collection\"},{\"operation\":\"members.select\",\"summary\":\"List the members of a team that carry every given tag and hold one of the given roles\",\"effect\":\"read\",\"on\":\"collection\"},{\"operation\":\"members.tag\",\"summary\":\"Add a tag to a member\",\"effect\":\"write\",\"on\":\"item\"},{\"operation\":\"members.update\",\"summary\":\"Rename a member\",\"effect\":\"write\"}]},\"meta\":{\"operation\":\"schema\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"2.1\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":true,\"data\":{\"kind\":\"collection\",\"collection\":\"members\",\"summary\":\"Team members: create, delete, export, find, get, list, prune, roster, select, tag, update\",\"item\":\"#/schemas/Member\",\"query\":{\"defaultSort\":[\"name\"],\"fields\":[{\"name\":\"name\",\"operators\":[\"$eq\",\"$ne\",\"$in\",\"$contains\",\"$startsWith\"],\"sortable\":true,\"help\":\"The display name\"},{\"name\":\"joinedAt\",\"domain\":{\"format\":\"date\"},\"operators\":[\"$eq\",\"$lt\",\"$lte\",\"$gt\",\"$gte\",\"$exists\"],\"sortable\":true,\"help\":\"The day the member joined (YYYY-MM-DD)\"},{\"name\":\"profile.timezone\",\"valueType\":\"enum\",\"possibleValues\":[\"UTC\",\"Asia/Seoul\",\"Europe/Berlin\"],\"operators\":[\"$eq\",\"$ne\",\"$in\",\"$exists\"],\"help\":\"The member's time zone\"},{\"name\":\"tags\",\"repeatable\":true,\"operators\":[\"$contains\",\"$exists\"],\"help\":\"The tags the member carries\"},{\"name\":\"active\",\"valueType\":\"boolean\",\"operators\":[\"$eq\",\"$ne\",\"$exists\"],\"help\":\"Whether the member is active\"}],\"relations\":[{\"name\":\"owners\",\"collection\":\"users\",\"many\":true,\"maxLimit\":20}],\"limits\":{\"depth\":2,\"conditions\":8,\"listItems\":20,\"maxLimit\":100}},\"operations\":[{\"operation\":\"members.create\",\"summary\":\"Add a member to a team\",\"effect\":\"write\"},{\"operation\":\"members.delete\",\"summary\":\"Delete a member, after a preview\",\"effect\":\"destructive\"},{\"operation\":\"members.export\",\"summary\":\"Export a team's members in the directory's paged envelope (records at /items/items)\",\"effect\":\"read\",\"on\":\"collection\"},{\"operation\":\"members.find\",\"summary\":\"Find the members of a team by display name\",\"effect\":\"read\",\"on\":\"collection\"},{\"operation\":\"members.get\",\"summary\":\"Show one member by id\",\"effect\":\"read\"},{\"operation\":\"members.list\",\"summary\":\"List the members of a team, a page at a time\",\"effect\":\"read\"},{\"operation\":\"members.prune\",\"summary\":\"Delete the member records of a team older than a date, after a preview\",\"effect\":\"destructive\",\"on\":\"collection\"},{\"operation\":\"members.roster\",\"summary\":\"Print a team's roster as published to the directory (records under the key member/list)\",\"effect\":\"read\",\"on\":\"collection\"},{\"operation\":\"members.select\",\"summary\":\"List the members of a team that carry every given tag and hold one of the given roles\",\"effect\":\"read\",\"on\":\"collection\"},{\"operation\":\"members.tag\",\"summary\":\"Add a tag to a member\",\"effect\":\"write\",\"on\":\"item\"},{\"operation\":\"members.update\",\"summary\":\"Rename a member\",\"effect\":\"write\"}]},\"meta\":{\"operation\":\"schema\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"2.1\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -314,7 +364,7 @@
             "data": {
               "kind": "collection",
               "collection": "members",
-              "summary": "Team members: create, delete, export, find, get, list, purge, roster, select, tag, update",
+              "summary": "Team members: create, delete, export, find, get, list, prune, roster, select, tag, update",
               "item": "#/schemas/Member",
               "query": {
                 "defaultSort": [
@@ -434,7 +484,7 @@
                   "effect": "read"
                 },
                 {
-                  "operation": "members.purge",
+                  "operation": "members.prune",
                   "summary": "Delete the member records of a team older than a date, after a preview",
                   "effect": "destructive",
                   "on": "collection"
@@ -508,7 +558,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":true,\"data\":{\"kind\":\"collection\",\"collection\":\"members\",\"summary\":\"Team members: create, delete, export, find, get, list, purge, roster, select, tag, update\",\"item\":\"#/schemas/Member\",\"query\":{\"defaultSort\":[\"name\"],\"fields\":[{\"name\":\"name\",\"operators\":[\"$eq\",\"$ne\",\"$in\",\"$contains\",\"$startsWith\"],\"sortable\":true,\"help\":\"The display name\"},{\"name\":\"joinedAt\",\"domain\":{\"format\":\"date\"},\"operators\":[\"$eq\",\"$lt\",\"$lte\",\"$gt\",\"$gte\",\"$exists\"],\"sortable\":true,\"help\":\"The day the member joined (YYYY-MM-DD)\"},{\"name\":\"profile.timezone\",\"valueType\":\"enum\",\"possibleValues\":[\"UTC\",\"Asia/Seoul\",\"Europe/Berlin\"],\"operators\":[\"$eq\",\"$ne\",\"$in\",\"$exists\"],\"help\":\"The member's time zone\"},{\"name\":\"tags\",\"repeatable\":true,\"operators\":[\"$contains\",\"$exists\"],\"help\":\"The tags the member carries\"},{\"name\":\"active\",\"valueType\":\"boolean\",\"operators\":[\"$eq\",\"$ne\",\"$exists\"],\"help\":\"Whether the member is active\"}],\"relations\":[{\"name\":\"owners\",\"collection\":\"users\",\"many\":true,\"maxLimit\":20}],\"limits\":{\"depth\":2,\"conditions\":8,\"listItems\":20,\"maxLimit\":100}},\"operations\":[{\"operation\":\"members.create\",\"summary\":\"Add a member to a team\",\"effect\":\"write\"},{\"operation\":\"members.delete\",\"summary\":\"Delete a member, after a preview\",\"effect\":\"destructive\"},{\"operation\":\"members.export\",\"summary\":\"Export a team's members in the directory's paged envelope (records at /items/items)\",\"effect\":\"read\",\"on\":\"collection\"},{\"operation\":\"members.find\",\"summary\":\"Find the members of a team by display name\",\"effect\":\"read\",\"on\":\"collection\"},{\"operation\":\"members.get\",\"summary\":\"Show one member by id\",\"effect\":\"read\"},{\"operation\":\"members.list\",\"summary\":\"List the members of a team, a page at a time\",\"effect\":\"read\"},{\"operation\":\"members.purge\",\"summary\":\"Delete the member records of a team older than a date, after a preview\",\"effect\":\"destructive\",\"on\":\"collection\"},{\"operation\":\"members.roster\",\"summary\":\"Print a team's roster as published to the directory (records under the key member/list)\",\"effect\":\"read\",\"on\":\"collection\"},{\"operation\":\"members.select\",\"summary\":\"List the members of a team that carry every given tag and hold one of the given roles\",\"effect\":\"read\",\"on\":\"collection\"},{\"operation\":\"members.tag\",\"summary\":\"Add a tag to a member\",\"effect\":\"write\",\"on\":\"item\"},{\"operation\":\"members.update\",\"summary\":\"Rename a member\",\"effect\":\"write\"}]},\"meta\":{\"operation\":\"schema\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"2.1\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":true,\"data\":{\"kind\":\"collection\",\"collection\":\"members\",\"summary\":\"Team members: create, delete, export, find, get, list, prune, roster, select, tag, update\",\"item\":\"#/schemas/Member\",\"query\":{\"defaultSort\":[\"name\"],\"fields\":[{\"name\":\"name\",\"operators\":[\"$eq\",\"$ne\",\"$in\",\"$contains\",\"$startsWith\"],\"sortable\":true,\"help\":\"The display name\"},{\"name\":\"joinedAt\",\"domain\":{\"format\":\"date\"},\"operators\":[\"$eq\",\"$lt\",\"$lte\",\"$gt\",\"$gte\",\"$exists\"],\"sortable\":true,\"help\":\"The day the member joined (YYYY-MM-DD)\"},{\"name\":\"profile.timezone\",\"valueType\":\"enum\",\"possibleValues\":[\"UTC\",\"Asia/Seoul\",\"Europe/Berlin\"],\"operators\":[\"$eq\",\"$ne\",\"$in\",\"$exists\"],\"help\":\"The member's time zone\"},{\"name\":\"tags\",\"repeatable\":true,\"operators\":[\"$contains\",\"$exists\"],\"help\":\"The tags the member carries\"},{\"name\":\"active\",\"valueType\":\"boolean\",\"operators\":[\"$eq\",\"$ne\",\"$exists\"],\"help\":\"Whether the member is active\"}],\"relations\":[{\"name\":\"owners\",\"collection\":\"users\",\"many\":true,\"maxLimit\":20}],\"limits\":{\"depth\":2,\"conditions\":8,\"listItems\":20,\"maxLimit\":100}},\"operations\":[{\"operation\":\"members.create\",\"summary\":\"Add a member to a team\",\"effect\":\"write\"},{\"operation\":\"members.delete\",\"summary\":\"Delete a member, after a preview\",\"effect\":\"destructive\"},{\"operation\":\"members.export\",\"summary\":\"Export a team's members in the directory's paged envelope (records at /items/items)\",\"effect\":\"read\",\"on\":\"collection\"},{\"operation\":\"members.find\",\"summary\":\"Find the members of a team by display name\",\"effect\":\"read\",\"on\":\"collection\"},{\"operation\":\"members.get\",\"summary\":\"Show one member by id\",\"effect\":\"read\"},{\"operation\":\"members.list\",\"summary\":\"List the members of a team, a page at a time\",\"effect\":\"read\"},{\"operation\":\"members.prune\",\"summary\":\"Delete the member records of a team older than a date, after a preview\",\"effect\":\"destructive\",\"on\":\"collection\"},{\"operation\":\"members.roster\",\"summary\":\"Print a team's roster as published to the directory (records under the key member/list)\",\"effect\":\"read\",\"on\":\"collection\"},{\"operation\":\"members.select\",\"summary\":\"List the members of a team that carry every given tag and hold one of the given roles\",\"effect\":\"read\",\"on\":\"collection\"},{\"operation\":\"members.tag\",\"summary\":\"Add a tag to a member\",\"effect\":\"write\",\"on\":\"item\"},{\"operation\":\"members.update\",\"summary\":\"Rename a member\",\"effect\":\"write\"}]},\"meta\":{\"operation\":\"schema\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"2.1\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -516,7 +566,7 @@
             "data": {
               "kind": "collection",
               "collection": "members",
-              "summary": "Team members: create, delete, export, find, get, list, purge, roster, select, tag, update",
+              "summary": "Team members: create, delete, export, find, get, list, prune, roster, select, tag, update",
               "item": "#/schemas/Member",
               "query": {
                 "defaultSort": [
@@ -636,7 +686,7 @@
                   "effect": "read"
                 },
                 {
-                  "operation": "members.purge",
+                  "operation": "members.prune",
                   "summary": "Delete the member records of a team older than a date, after a preview",
                   "effect": "destructive",
                   "on": "collection"

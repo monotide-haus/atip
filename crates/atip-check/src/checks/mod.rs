@@ -152,7 +152,7 @@ const M: Strength = Strength::Must;
 const S: Strength = Strength::Should;
 
 /// Every check, in the order the report lists them.
-pub const CHECKS: [Def; 107] = [
+pub const CHECKS: [Def; 108] = [
     def("L0.envelope", 0, M, true, &["ATIP-0001 1"]),
     def("L0.no-null", 0, M, true, &["ATIP-0001 1.4"]),
     def("L0.compact", 0, M, true, &["ATIP-0001 1"]),
@@ -270,15 +270,16 @@ pub const CHECKS: [Def; 107] = [
         1,
         M,
         true,
-        &[
-            "ATIP-0018 1.2",
-            "ATIP-0018 1.5",
-            "ATIP-0018 1.6",
-            "ATIP-0018 1.7",
-            "ATIP-0022 3.1",
-        ],
+        &["ATIP-0018 1.2", "ATIP-0018 1.7", "ATIP-0022 3.1"],
     )
     .advising_2_0(),
+    def(
+        "L1.verb-shapes",
+        1,
+        S,
+        true,
+        &["ATIP-0018 1.5", "ATIP-0018 1.6"],
+    ),
     def("L1.no-state", 1, M, false, &["ATIP-0022 2.1"]),
     def("L1.deterministic", 1, S, false, &["ATIP-0022 2.1"]),
     def(

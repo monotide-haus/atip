@@ -1,11 +1,11 @@
 /**
  * The names of collections and of the verbs of their operations (ATIP-0018 1.2 and 1.5 to 1.7): the closed table of listed
- * verbs, the words a tool declares in `tree.verbs` (ATIP-0022 3.1), the plural names of collections and the shapes a
- * listed verb fixes. A tool that declares contract `2.1` keeps to these rules, so `defineTool` refuses one that breaks
- * them; a tool of `2.0` is only advised, by `atip check`. Root operations are not judged.
+ * verbs, the words a tool declares in `tree.verbs` (ATIP-0022 3.1) and the plural names of collections. A tool that
+ * declares contract `2.1` keeps to these words, so `defineTool` refuses one that breaks them; a tool of `2.0` is only
+ * advised, by `atip check`, as every tool is of the shapes of `search` and of a transition. Root operations are not
+ * judged.
  */
 import type { CollectionSummary, TreeDocument } from "./catalog/documents.ts";
-import { isJsonObject } from "./json.ts";
 import { splitId } from "./operation.ts";
 
 /**
@@ -161,101 +161,21 @@ const declarations = (
   return { declared, problems };
 };
 
-/** What the rules read of an operation beyond its tree entry. */
-export type NamedOperation = {
-  readonly document: {
-    readonly outputs: ReadonlyArray<{ readonly schemaRef: string; readonly batch?: boolean }>;
-  };
-  readonly schemas: { readonly schemas: { readonly [name: string]: unknown } };
-  readonly arguments: ReadonlyArray<{ readonly name: string }>;
-};
-
-const REF = "#/schemas/";
-
-/** Whether the schema `ref` names is an object requiring `items`, an array of `item`: what `list` and `search` answer. */
-const answersItems = (schemas: NamedOperation["schemas"]["schemas"], ref: string, item: string) => {
-  let root = schemas[ref.slice(REF.length)];
-  const seen = new Set<unknown>();
-  while (isJsonObject(root) && typeof root["$ref"] === "string" && !seen.has(root)) {
-    seen.add(root);
-    root = schemas[root["$ref"].slice(REF.length)];
-  }
-  if (!isJsonObject(root)) return false;
-  const { required, properties } = root;
-  const items = isJsonObject(properties) ? properties["items"] : undefined;
-  return (
-    Array.isArray(required) &&
-    required.includes("items") &&
-    isJsonObject(items) &&
-    items["type"] === "array" &&
-    isJsonObject(items["items"]) &&
-    items["items"]["$ref"] === item
-  );
-};
-
-/** Every rule of names the catalog breaks, one line each; empty when the names are right. */
-export const nameProblems = (
-  tree: TreeDocument,
-  operations: ReadonlyMap<string, NamedOperation>,
-): ReadonlyArray<string> => {
-  const summaries = new Map(
-    (tree.collections ?? []).map((summary) => [summary.collection, summary]),
-  );
+/** Every rule of words the tree breaks, one line each; empty when the names are right. */
+export const nameProblems = (tree: TreeDocument): ReadonlyArray<string> => {
   const { declared, problems: declarationProblems } = declarations(tree);
   const problems = [
-    ...[...summaries.values()].flatMap((summary) => collectionProblem(summary) ?? []),
+    ...(tree.collections ?? []).flatMap((summary) => collectionProblem(summary) ?? []),
     ...declarationProblems,
   ];
   const used = new Set<string>();
-  for (const { operation: id, effect, on } of tree.operations) {
+  for (const { operation: id } of tree.operations) {
     const { collection, verb } = splitId(id);
     if (collection === undefined) continue;
     used.add(verb);
-    const summary = summaries.get(collection);
-    const singleton = summary?.singleton === true;
-    const item = summary?.item;
-    const operation = operations.get(id);
-    const known = listed(verb);
-    if (known === undefined) {
-      const problem = verbProblem(verb, declared);
-      if (problem !== undefined) problems.push(`${id}: ${problem}`);
-    } else if (known.kind === "transition") {
-      // a transition acts on one item (of a singleton, on the collection), changes state and answers the item; a
-      // destructive one answers its preview and commit reports (ATIP-0041 1)
-      const scope = singleton ? "collection" : "item";
-      if (on !== scope) problems.push(`${id}: a transition acts on the ${scope}`);
-      if (effect === "read") problems.push(`${id}: a transition is a write or destructive`);
-      if (
-        effect === "write" &&
-        item !== undefined &&
-        operation?.document.outputs.some(
-          (output) => output.batch !== true && output.schemaRef === item,
-        ) === false
-      )
-        problems.push(`${id}: a transition answers the item ${item}`);
-    } else if (verb === "search") {
-      if (on !== "collection" || effect !== "read" || singleton)
-        problems.push(
-          `${id}: search is a read on the collection, of a collection that is no singleton`,
-        );
-      if (operation === undefined) continue;
-      const missing = ["query", "limit", "cursor"].filter(
-        (name) => !operation.arguments.some((argument) => argument.name === name),
-      );
-      if (missing.length > 0)
-        problems.push(
-          `${id}: search takes query, limit and cursor, and lacks ${missing.join(", ")}`,
-        );
-      if (
-        item !== undefined &&
-        !operation.document.outputs.some(
-          (output) =>
-            output.batch !== true &&
-            answersItems(operation.schemas.schemas, output.schemaRef, item),
-        )
-      )
-        problems.push(`${id}: search answers an object requiring items, an array of ${item}`);
-    }
+    if (listed(verb) !== undefined) continue;
+    const problem = verbProblem(verb, declared);
+    if (problem !== undefined) problems.push(`${id}: ${problem}`);
   }
   for (const word of declared)
     if (!used.has(word))

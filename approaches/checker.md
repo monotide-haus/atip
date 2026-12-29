@@ -182,7 +182,7 @@ The exit is judged by ATIP-0011 Table T3: 0 for `ok: true`, 2 for a refusal, 1 f
   `L0.help-schema`,
   `L0.bare`, `L1.bare`, `L1.unknown-argument`,
   `L1.version`, `L1.version-format`, `L0.text-refusal`, `L0.json-mode`, `L0.one-document`, `L0.stderr`,
-  `L0.stderr-quiet`, `L0.no-prompt` (the control run only), `L1.tree`, `L1.names`, `L1.help-line`,
+  `L0.stderr-quiet`, `L0.no-prompt` (the control run only), `L1.tree`, `L1.names`, `L1.verb-shapes`, `L1.help-line`,
   `L1.help-length`, `L1.help-json` and `L2.help-guide`. The table is the `interface` column of `checks::CHECKS`; a check not marked there is deep.
 - **`--deep`.** Every check of the level: a fresh copy per sequence (over HTTP and MCP, see §3.4 for the requests that
   share one), every operation, argument, constraint, validator and code probed, the runs on a terminal. The report says
@@ -407,7 +407,7 @@ which the driver renders for its binding:
       "batchFailsAt": [{"input": [{"name": "delta", "size": 1}, {"name": "alpha", "size": 9}, {"name": "epsilon"}], "index": 1}],
       "keyedBatches": [[{"name": "zeta", "idempotencyKey": "batch-zeta"}, {"name": "eta", "idempotencyKey": "batch-eta"}]]
     },
-    "items.purge": {"preview": [{"operation": "items.purge", "arguments": {"below": 10}}]},
+    "items.prune": {"preview": [{"operation": "items.prune", "arguments": {"below": 10}}]},
     "jobs.create": {
       "async": {"start": {"operation": "jobs.create", "arguments": {"name": "build"}}, "worker": "FAKE_WORKER", "outcomes": ["done", "failed", "timeout"]}
     }
@@ -512,7 +512,8 @@ only".
 | L1.tree | M | I | Catalog | `schema` answers a valid tree of the run's binding at the claimed level or above, as the operation `schema` | ATIP-0022 1, 3.1, ATIP-0009 1.2 |
 | L1.catalog | M | D | Catalog | every `schema` answer is valid and the catalog has no problem of `atip::check::catalog_problems` (ATIP-0022 7, the derived `Input`, examples, schemas, registries, a code of both registries with one `meaning`, ATIP-0033 5.2, ATIP-0036 2, ATIP-0047 3) | ATIP-0022 1.4, 7; ATIP-0033 5.2; ATIP-0036 2; ATIP-0047 3 |
 | L1.schema-answers | M | D | Catalog | every `schema` answer is what the catalog says for its arguments; each registry entry answers; what names nothing is refused at its argument's pointer; a tree lists every operation, or on MCP may leave out the entries of every collection and no others | ATIP-0022 1, 1.3, 1.4, 3.1 |
-| L1.names | M (S for a tool that declares 2.0) | I | Catalog | the verb of every operation of a collection is a standard verb, a common verb, `<common verb>-<noun>` or a word of `tree.verbs` that keeps its rules; a collection that is no singleton ends in `s` or declares `singular`; a transition acts on an item and changes state; where the operation documents are read, `search` takes `query`, `limit` and `cursor` and answers the items, and a `write` transition answers the item | ATIP-0018 1.2, 1.5 to 1.7; ATIP-0022 3.1 |
+| L1.names | M (S for a tool that declares 2.0) | I | Catalog | the verb of every operation of a collection is a standard verb, a common verb, `<common verb>-<noun>` or a word of `tree.verbs` that keeps its rules; a collection that is no singleton ends in `s` or declares `singular` | ATIP-0018 1.2, 1.7; ATIP-0022 3.1 |
+| L1.verb-shapes | S | I | Catalog | a transition acts on an item and changes state; where the operation documents are read, `search` takes `query`, `limit` and `cursor` and answers the items, and a `write` transition answers the item | ATIP-0018 1.5, 1.6 |
 | L1.no-state | M | D | Catalog | `schema` answers in an empty directory without fixture variables and writes nothing | ATIP-0022 2.1 |
 | L1.deterministic | S | D | Catalog | the tree and each operation document are the same bytes twice | ATIP-0022 2.1 |
 | L1.collections | M | D | Catalog | each collection named without a verb is `OPERATION_REQUIRED` with `expected` its operations in tree order and `meta.operation` the collection (not on HTTP, where the method is the verb) | ATIP-0018 1.2, ATIP-0001 1.5 |

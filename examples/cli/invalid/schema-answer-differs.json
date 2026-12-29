@@ -140,7 +140,7 @@
                   "effect": "read"
                 },
                 {
-                  "operation": "members.purge",
+                  "operation": "members.prune",
                   "summary": "Delete the member records of a team older than a date, after a preview",
                   "effect": "destructive",
                   "on": "collection"

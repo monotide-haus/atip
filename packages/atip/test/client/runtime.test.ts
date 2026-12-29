@@ -32,9 +32,9 @@ describe("paths", () => {
     ["an empty id", "members.get", { id: "" }],
     ["a number", "members.get", { id: 7 }],
     ["no id", "members.get", {}],
-    ["the verb of a collection action", "members.delete", { id: "purge" }],
+    ["the verb of a collection action", "members.delete", { id: "prune" }],
     ["a parent that is the verb of an action", "comments.list", { parent: "recent" }],
-    ["an id that is the verb of a nested action", "comments.get", { parent: "a", id: "purge" }],
+    ["an id that is the verb of a nested action", "comments.get", { parent: "a", id: "prune" }],
   ])("%s answers unsent and nothing is sent", async (_, operation, args) => {
     const { calls, fetch } = recorder();
     const answer = await memberOf(clientOf({ fetch }), operation)?.(args);
@@ -48,10 +48,10 @@ describe("paths", () => {
   test("a verb of another collection's action is an ordinary id", async () => {
     const { calls, fetch } = recorder();
     await clientOf({ fetch }).members.get({ id: "recent" });
-    await clientOf({ fetch }).comments.get({ parent: "purge", id: "a:b@c~d" });
+    await clientOf({ fetch }).comments.get({ parent: "prune", id: "a:b@c~d" });
     expect(calls.map((call) => call.url)).toEqual([
       "https://acme.example/api/v1/members/recent",
-      "https://acme.example/api/v1/pages/purge/comments/a:b@c~d",
+      "https://acme.example/api/v1/pages/prune/comments/a:b@c~d",
     ]);
   });
 
@@ -72,7 +72,7 @@ test("a member that is undefined is in no query, header or body", async () => {
     fields: undefined,
     items: [{ role: "a", note: undefined }],
   });
-  await client.members.purge({
+  await client.members.prune({
     team: "core",
     commit: undefined,
     planDigest: undefined,
@@ -90,7 +90,7 @@ test("a member that is undefined is in no query, header or body", async () => {
       body: '{"items":[{"role":"a"}]}',
     },
     {
-      url: "https://acme.example/api/v1/members/purge",
+      url: "https://acme.example/api/v1/members/prune",
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: '{"team":"core"}',

@@ -36,7 +36,7 @@ const ROUTES: Readonly<Record<string, string>> = {
   "/api/v1/members/{id}": "GET, HEAD, QUERY, PATCH, DELETE, OPTIONS",
   "/api/v1/members/export": "QUERY, OPTIONS",
   "/api/v1/members/find": "QUERY, OPTIONS",
-  "/api/v1/members/purge": "POST, OPTIONS",
+  "/api/v1/members/prune": "POST, OPTIONS",
   "/api/v1/members/roster": "QUERY, OPTIONS",
   "/api/v1/members/select": "QUERY, OPTIONS",
   "/api/v1/members/{id}/tag": "POST, OPTIONS",

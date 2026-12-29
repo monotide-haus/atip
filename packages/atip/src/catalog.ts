@@ -401,7 +401,7 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
   };
   // the names are a MUST from 2.1 (ATIP-0018 1.7); a tool of 2.0 is only advised, by `atip check`
   if (contractVersion === "2.1") {
-    const [problem] = nameProblems(tree, operations);
+    const [problem] = nameProblems(tree);
     if (problem !== undefined) throw new Error(`${spec.name}: ${problem}`);
   }
   return {

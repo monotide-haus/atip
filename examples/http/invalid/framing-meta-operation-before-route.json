@@ -17,7 +17,7 @@
     {
       "request": {
         "method": "GET",
-        "path": "/api/v1/members/purge",
+        "path": "/api/v1/members/prune",
         "headers": {
           "authorization": "Bearer example-token",
           "content-type": "text/plain"
@@ -50,7 +50,7 @@
             "schemaVersion": "1.0",
             "tool": "acme",
             "toolVersion": "1.0.0",
-            "operation": "members.purge"
+            "operation": "members.prune"
           }
         }
       }

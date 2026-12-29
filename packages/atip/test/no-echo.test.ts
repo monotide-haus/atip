@@ -227,7 +227,7 @@ describe("HTTP", () => {
     [
       "a stale plan digest",
       "POST",
-      "/api/v1/members/purge",
+      "/api/v1/members/prune",
       JSON.stringify({ team: "core", before: "2020-01-01", commit: true, planDigest: DIGEST }),
     ],
   ];
@@ -328,7 +328,7 @@ describe("MCP", () => {
       "a stale plan digest",
       "destructive",
       {
-        operation: "members.purge",
+        operation: "members.prune",
         arguments: { team: "core", before: "2020-01-01", commit: true, planDigest: DIGEST },
       },
     ],

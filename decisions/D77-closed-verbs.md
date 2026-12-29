@@ -12,15 +12,17 @@ What it settles:
 - **`search` is the sixth standard verb (ATIP-0018 1.5).** It declares `on: "collection"` as the action it was, so its
   route, its command line and a tool of `2.0` that has one do not change.
 - **46 common verbs with one meaning each (ATIP-0018 1.6)**, and the words each replaces. Twenty are transitions of one
-  item with one shape.
+  item, which SHOULD have one shape.
 - **The verb of a collection's operation is a standard verb, a common verb, `<common verb>-<noun>` or a declared word
   (ATIP-0018 1.7)**, never a standard verb with a noun. Root operations are not judged.
 - **A tool declares a word the list lacks in `tree.verbs` (ATIP-0022 3.1)**, with the nearest listed verb, what it means
   and why a listed verb would lose something. A listed or replaced word cannot be declared, and a declared word is used.
 - **A collection's name is plural (ATIP-0018 1.2).** It ends in `s`; an irregular plural declares its `singular`. A
   singleton is not judged.
-- **It binds a tool that declares `2.1`; a tool of `2.0` is advised.** `atip check` reports `L1.names` from the `schema`
-  tree alone, so it is judged without a deep run.
+- **The words bind a tool that declares `2.1`; a tool of `2.0` is advised.** `atip check` reports `L1.names` from the
+  `schema` tree alone, so it is judged without a deep run.
+- **The words bind now; the shapes of `search` and of a transition are advice, for both minors, until the tools have
+  moved,** since another shape changes the arguments of an operation. `atip check` reports them as `L1.verb-shapes`.
 
 Precedents:
 

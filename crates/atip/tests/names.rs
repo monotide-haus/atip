@@ -3,30 +3,30 @@
 //! (`search`) and .09 (every form passes).
 
 use atip::Catalog;
-use atip::names::{LISTED_VERBS, VerbKind, problems};
+use atip::names::{LISTED_VERBS, VerbKind, problems, shape_advice};
 use serde_json::{Value, json};
 
 /// A tree of one tool with a collection of each form and an operation of each form of verb.
 fn tree() -> Value {
     json!({"kind": "tree", "binding": "cli", "level": "L1", "surface": "v1",
-        "collections": [
-            {"collection": "members", "summary": "Members", "item": "#/schemas/Member"},
-            {"collection": "people", "summary": "People", "singular": "person"},
-            {"collection": "settings", "summary": "Settings", "singleton": true},
-        ],
-        "verbs": [{"verb": "steer", "like": "update", "meaning": "Turn a running job", "why": "update replaces it"}],
-        "operations": [
-            {"operation": "deploy", "summary": "A root operation is not judged", "effect": "write"},
-            {"operation": "members.get", "summary": "Get", "effect": "read"},
-            {"operation": "members.export", "summary": "Export", "effect": "read", "on": "collection"},
-            {"operation": "members.start-challenge", "summary": "Challenge", "effect": "write", "on": "item"},
-            {"operation": "members.steer", "summary": "Steer", "effect": "write", "on": "item"},
-            {"operation": "members.cancel", "summary": "Cancel", "effect": "write", "on": "item"},
-            {"operation": "members.search", "summary": "Search", "effect": "read", "on": "collection"},
-            {"operation": "people.list", "summary": "List", "effect": "read"},
-            {"operation": "settings.reset", "summary": "Reset", "effect": "write", "on": "collection"},
-            {"operation": "settings.enable", "summary": "Enable", "effect": "write", "on": "collection"},
-        ]})
+    "collections": [
+        {"collection": "members", "summary": "Members", "item": "#/schemas/Member"},
+        {"collection": "people", "summary": "People", "singular": "person"},
+        {"collection": "settings", "summary": "Settings", "singleton": true},
+    ],
+    "verbs": [{"verb": "steer", "like": "update", "meaning": "Turn a running job", "why": "update replaces it"}],
+    "operations": [
+        {"operation": "deploy", "summary": "A root operation is not judged", "effect": "write"},
+        {"operation": "members.get", "summary": "Get", "effect": "read"},
+        {"operation": "members.export", "summary": "Export", "effect": "read", "on": "collection"},
+        {"operation": "members.start-challenge", "summary": "Challenge", "effect": "write", "on": "item"},
+        {"operation": "members.steer", "summary": "Steer", "effect": "write", "on": "item"},
+        {"operation": "members.cancel", "summary": "Cancel", "effect": "write", "on": "item"},
+        {"operation": "members.search", "summary": "Search", "effect": "read", "on": "collection"},
+        {"operation": "people.list", "summary": "List", "effect": "read"},
+        {"operation": "settings.reset", "summary": "Reset", "effect": "write", "on": "collection"},
+        {"operation": "settings.enable", "summary": "Enable", "effect": "write", "on": "collection"},
+    ]})
 }
 
 fn document(operation: &str, output: &str, arguments: &[&str]) -> Value {
@@ -41,14 +41,17 @@ fn schemas(operation: &str, items: &Value) -> Value {
     }})
 }
 
-/// The problems of [`tree`] changed by `change`, with the documents of `search` and `cancel` that keep the rules, then
-/// `documents`.
-fn found(change: impl FnOnce(&mut Value), documents: &[Value]) -> Vec<String> {
+/// [`tree`] changed by `change`, with the documents of `search` and `cancel` that keep the rules, then `documents`.
+fn catalog(change: impl FnOnce(&mut Value), documents: &[Value]) -> Catalog {
     let mut tree = tree();
     change(&mut tree);
     let mut catalog = Catalog::new("demo", "1.0.0");
     catalog.insert(tree);
-    catalog.insert(document("members.search", "#/schemas/Found", &["query", "limit", "cursor"]));
+    catalog.insert(document(
+        "members.search",
+        "#/schemas/Found",
+        &["query", "limit", "cursor"],
+    ));
     catalog.insert(schemas(
         "members.search",
         &json!({"type": "array", "items": {"$ref": "#/schemas/Member"}}),
@@ -57,12 +60,29 @@ fn found(change: impl FnOnce(&mut Value), documents: &[Value]) -> Vec<String> {
     for document in documents {
         catalog.insert(document.clone());
     }
-    problems(&catalog)
+    catalog
 }
 
-/// The one problem `change` makes: of `rule`, and saying `says`.
+/// The problems of words and the advice on shapes of [`catalog`].
+fn found(change: impl FnOnce(&mut Value), documents: &[Value]) -> (Vec<String>, Vec<String>) {
+    let catalog = catalog(change, documents);
+    (problems(&catalog), shape_advice(&catalog))
+}
+
+/// The one problem of words `change` makes: of `rule`, and saying `says`.
 fn breaks(change: impl FnOnce(&mut Value), documents: &[Value], rule: &str, says: &str) {
-    let found = found(change, documents);
+    let (words, _) = found(change, documents);
+    one(&words, rule, says);
+}
+
+/// The one advice on a shape `change` makes, which is no problem of words.
+fn advises(change: impl FnOnce(&mut Value), documents: &[Value], rule: &str, says: &str) {
+    let (words, shapes) = found(change, documents);
+    assert_eq!(words, Vec::<String>::new(), "{rule} {says}");
+    one(&shapes, rule, says);
+}
+
+fn one(found: &[String], rule: &str, says: &str) {
     assert_eq!(found.len(), 1, "{rule} {says}: {found:#?}");
     assert!(
         found[0].starts_with(&format!("{rule}: ")) && found[0].contains(says),
@@ -77,7 +97,7 @@ fn verb(word: &'static str) -> impl FnOnce(&mut Value) {
 
 #[test]
 fn a_catalog_with_every_form_of_verb_and_name_keeps_the_rules() {
-    assert_eq!(found(|_| {}, &[]), Vec::<String>::new());
+    assert_eq!(found(|_| {}, &[]), (Vec::new(), Vec::new()));
 }
 
 #[test]
@@ -85,11 +105,21 @@ fn a_verb_of_a_collection_is_listed_compound_or_declared() {
     breaks(verb("tag"), &[], "name.verb", "no listed verb");
     breaks(verb("show"), &[], "name.verb", "use `get`");
     breaks(verb("purge"), &[], "name.verb", "use `prune`");
-    breaks(verb("dismiss"), &[], "name.verb", "use `cancel` or `reject`");
+    breaks(
+        verb("dismiss"),
+        &[],
+        "name.verb",
+        "use `cancel` or `reject`",
+    );
     breaks(verb("remove-tag"), &[], "name.verb", "use `delete`");
-    breaks(verb("list-changes"), &[], "name.verb", "a noun on the standard verb `list`");
+    breaks(
+        verb("list-changes"),
+        &[],
+        "name.verb",
+        "a noun on the standard verb `list`",
+    );
     breaks(verb("roster"), &[], "name.verb", "no listed verb");
-    assert_eq!(found(verb("export-roster"), &[]), Vec::<String>::new());
+    assert_eq!(found(verb("export-roster"), &[]).0, Vec::<String>::new());
 }
 
 #[test]
@@ -101,9 +131,24 @@ fn a_declared_word_is_new_used_and_like_a_listed_verb() {
             tree["operations"][4]["operation"] = json!(format!("members.{word}"));
         }
     };
-    breaks(declare("show", "get"), &[], "name.declared", "name the operation `get`");
-    breaks(declare("list-changes", "list"), &[], "name.verb", "a noun on the standard verb");
-    breaks(declare("steer", "poke"), &[], "name.declared", "no listed verb");
+    breaks(
+        declare("show", "get"),
+        &[],
+        "name.declared",
+        "name the operation `get`",
+    );
+    breaks(
+        declare("list-changes", "list"),
+        &[],
+        "name.verb",
+        "a noun on the standard verb",
+    );
+    breaks(
+        declare("steer", "poke"),
+        &[],
+        "name.declared",
+        "no listed verb",
+    );
     breaks(
         |tree| {
             let row = tree["verbs"][0].clone();
@@ -125,7 +170,12 @@ fn a_declared_word_is_new_used_and_like_a_listed_verb() {
         "no operation of a collection",
     );
     // a listed verb declared: the operation that uses it is no problem of its own
-    breaks(declare("retry", "start"), &[], "name.declared", "a listed verb already");
+    breaks(
+        declare("retry", "start"),
+        &[],
+        "name.declared",
+        "a listed verb already",
+    );
 }
 
 #[test]
@@ -133,8 +183,18 @@ fn a_collection_is_plural_or_declares_its_singular() {
     let people = |member: &'static str, value: Value| {
         move |tree: &mut Value| tree["collections"][1][member] = value
     };
-    breaks(people("singular", Value::Null), &[], "name.plural", "use the plural, or declare `singular`");
-    breaks(people("singular", json!("people")), &[], "name.plural", "the item that is counted");
+    breaks(
+        people("singular", Value::Null),
+        &[],
+        "name.plural",
+        "use the plural, or declare `singular`",
+    );
+    breaks(
+        people("singular", json!("people")),
+        &[],
+        "name.plural",
+        "the item that is counted",
+    );
     breaks(
         |tree| tree["collections"][0]["singular"] = json!("member"),
         &[],
@@ -150,19 +210,29 @@ fn a_collection_is_plural_or_declares_its_singular() {
 }
 
 #[test]
-fn a_transition_acts_on_an_item_changes_state_and_answers_it() {
+fn a_transition_is_advised_to_act_on_an_item_change_state_and_answer_it() {
     let cancel = |member: &'static str, value: &'static str| {
         move |tree: &mut Value| tree["operations"][5][member] = json!(value)
     };
-    breaks(cancel("on", "collection"), &[], "name.transition", "acts on the item");
-    breaks(cancel("effect", "read"), &[], "name.transition", "write or destructive");
-    breaks(
+    advises(
+        cancel("on", "collection"),
+        &[],
+        "name.transition",
+        "acts on the item",
+    );
+    advises(
+        cancel("effect", "read"),
+        &[],
+        "name.transition",
+        "write or destructive",
+    );
+    advises(
         |_| {},
         &[document("members.cancel", "#/schemas/Found", &["id"])],
         "name.transition",
         "answers the item",
     );
-    breaks(
+    advises(
         |tree| tree["operations"][9]["on"] = json!("item"),
         &[],
         "name.transition",
@@ -171,22 +241,29 @@ fn a_transition_acts_on_an_item_changes_state_and_answers_it() {
 }
 
 #[test]
-fn a_search_reads_takes_query_and_pages_and_answers_the_items() {
-    breaks(
+fn a_search_is_advised_to_read_take_query_page_and_answer_the_items() {
+    advises(
         |tree| tree["operations"][6]["effect"] = json!("write"),
         &[],
         "name.search",
         "a read on the collection",
     );
-    breaks(
+    advises(
         |_| {},
-        &[document("members.search", "#/schemas/Found", &["limit", "cursor"])],
+        &[document(
+            "members.search",
+            "#/schemas/Found",
+            &["limit", "cursor"],
+        )],
         "name.search",
         "lacks query",
     );
-    breaks(
+    advises(
         |_| {},
-        &[schemas("members.search", &json!({"type": "array", "items": {"type": "string"}}))],
+        &[schemas(
+            "members.search",
+            &json!({"type": "array", "items": {"type": "string"}}),
+        )],
         "name.search",
         "an array of #/schemas/Member",
     );

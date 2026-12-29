@@ -1,7 +1,7 @@
 {
   "binding": "mcp",
   "tool": "acme",
-  "title": "Preview and commit through the destructive tool: purge, a stale digest, and delete",
+  "title": "Preview and commit through the destructive tool: prune, a stale digest, and delete",
   "transport": "stdio",
   "exchanges": [
     {

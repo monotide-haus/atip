@@ -46,7 +46,7 @@ const HTTP = join(import.meta.dir, "../../../../examples/http");
 /** The recorded refusals a route answers before an operation is known, by the operation of their request. */
 const ROUTED: Readonly<Record<string, string>> = {
   "QUERY /api/v1/members": "members.list",
-  "POST /api/v1/members/purge": "members.purge",
+  "POST /api/v1/members/prune": "members.prune",
   "GET /api/v1/members/7": "members.get",
 };
 
@@ -123,7 +123,7 @@ export const cases: ReadonlyArray<readonly [name: string, run: (env: Env) => Pro
     "F4: an id that cannot travel is unsent and fetch is not called",
     async (env) => {
       const { calls, client } = watched(env);
-      for (const id of ["..", ".", "a/b", "purge"]) {
+      for (const id of ["..", ".", "a/b", "prune"]) {
         const answer = await client.members.delete({ id });
         assert.equal(answer.error.code, "unsent", id);
         assert.equal(answer.error.refused, true, id);
@@ -198,16 +198,16 @@ export const cases: ReadonlyArray<readonly [name: string, run: (env: Env) => Pro
     async (env) => {
       const client = clientOf(env);
       const input = { team: "core", before: "2020-01-01" };
-      const plan = await client.members.purge(input);
+      const plan = await client.members.prune(input);
       assert.equal(plan.ok, true);
       assert.equal(plan.data.committed, false);
-      const stale = await client.members.purge({
+      const stale = await client.members.prune({
         ...input,
         commit: true,
         planDigest: `sha256:${"0".repeat(64)}`,
       });
       assert.deepEqual([stale.error.code, stale.error.refused], ["PLAN_STALE", true]);
-      const done = await client.members.purge({
+      const done = await client.members.prune({
         ...input,
         commit: true,
         planDigest: plan.data.planDigest,

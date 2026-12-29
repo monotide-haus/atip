@@ -394,6 +394,7 @@ fn report(mut ctx: Ctx<'_>, mode: Mode, binding: &'static str) -> Report {
         }
         const STATIC_IDS: &[&str] = &[
             "L1.names",
+            "L1.verb-shapes",
             "L2.destructive-preview",
             "L2.destructive-stale",
             "L2.destructive-half",

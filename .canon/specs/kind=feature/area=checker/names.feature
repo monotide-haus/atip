@@ -73,10 +73,10 @@ Feature: The names of verbs and collections
   @proof:package
   @flow:closed-verbs.F1
   @checker.names.07
-  Scenario: A change of state that is not on one item or does not answer it is refused
+  Scenario: A change of state that is not on one item or does not answer it is advised
     Given a cancel on the collection, or one that reads or answers another thing
     When the names are judged
-    Then it is refused
+    Then it is advised and never fails the level
 
   # canon: {"schema":1,"at":"2026-12-29T14:22:15Z","actor":{"agent_id":"atip-help-budget"}}
   @subject:closed-verbs
@@ -84,10 +84,10 @@ Feature: The names of verbs and collections
   @proof:package
   @flow:closed-verbs.F1
   @checker.names.08
-  Scenario: A search that lacks its query, its paging or its items is refused
+  Scenario: A search that lacks its query, its paging or its items is advised
     Given a search without query, or whose data holds no items of the collection
     When the names are judged
-    Then it is refused
+    Then it is advised and never fails the level
 
   # canon: {"schema":1,"at":"2026-12-29T14:22:15Z","actor":{"agent_id":"atip-help-budget"}}
   @subject:closed-verbs

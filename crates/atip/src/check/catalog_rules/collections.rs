@@ -159,7 +159,14 @@ pub(crate) fn collection_problems(catalog: &Catalog, out: &mut Vec<String>) {
             ));
             continue;
         };
-        for key in ["summary", "parent", "singleton", "singular", "item", "query"] {
+        for key in [
+            "summary",
+            "parent",
+            "singleton",
+            "singular",
+            "item",
+            "query",
+        ] {
             if !same(&summary[key], &document[key]) {
                 out.push(bad(COLLECTION_DIFFERS, format!("collection {name}: {key} differs between the tree and the collection document")));
             }

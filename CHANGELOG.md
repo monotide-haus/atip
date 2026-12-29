@@ -45,17 +45,20 @@ give idempotency keys declares `"2.1"` on every binding.
 - **The verbs of a collection are closed (ATIP-0018 1.5 to 1.7, D77).** `search` is the sixth standard verb, 46 common
   verbs have one meaning each, and the verb of a collection's operation is one of them, `<common verb>-<noun>`, or a word
   the tool declares in `tree.verbs` with the nearest listed verb, its meaning and why. A collection that is no singleton
-  has a plural name, or declares its `singular`. A tool that declares `2.1` must keep to this; one that declares `2.0`
-  should, and changes nothing.
+  has a plural name, or declares its `singular`. A tool that declares `2.1` must keep to these words; one that declares
+  `2.0` should, and changes nothing. The shapes of `search` and of a transition are a SHOULD for both.
 
 ## TypeScript 0.26.0, crate atip 0.19.0 and atip-check 0.26.0 (2026-12-29)
 
 - **Declared verbs and irregular plurals (D77).** `defineTool({ verbs })`, `defineCollection({ singular })`,
   `Table::verb` and `Collection::singular` declare them; a projection drops a word no operation of its binding uses. A
   tool that declares contract `2.1` is refused where it is defined when a verb or a collection name breaks ATIP-0018.
+- **The example tool follows the words.** acme's `members.purge` is `members.prune`, and its tree declares `find`,
+  `history`, `label`, `recent`, `roster`, `select`, `tag` and `test`.
 - **`@monotide/atip` exports `CONDITION_STATUS`,** the HTTP status of each condition (ATIP-0014 Table T3).
-- **New check `L1.names`.** It reads the `schema` tree, so the interface run, `--static` and `--static --spec` judge the
-  names too. For a tool that declares `2.0` it is an advisory.
+- **New checks `L1.names` and `L1.verb-shapes`.** They read the `schema` tree, so the interface run, `--static` and
+  `--static --spec` judge the names too. `L1.names` is an advisory for a tool that declares `2.0`; `L1.verb-shapes`, the
+  shapes of `search` and of a transition, is an advisory for every tool.
 - **New check `L1.help-length` (ATIP-0035 1.5).** The root `--help` of a tool is at most 10,000 characters. A longer one
   fails the level of a tool that declares `2.1`, and is an advisory for a tool that declares `2.0`.
 

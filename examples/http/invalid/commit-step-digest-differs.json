@@ -1,7 +1,7 @@
 {
   "binding": "http",
   "tool": "acme",
-  "title": "Preview and commit: purge, a stale digest, and delete",
+  "title": "Preview and commit: prune, a stale digest, and delete",
   "base": "/api",
   "authentication": {
     "credentials": [
@@ -15,10 +15,10 @@
   },
   "exchanges": [
     {
-      "scenario": "report-acme-members.purge-preview",
+      "scenario": "report-acme-members.prune-preview",
       "request": {
         "method": "POST",
-        "path": "/api/v1/members/purge",
+        "path": "/api/v1/members/prune",
         "headers": {
           "authorization": "Bearer example-token",
           "content-type": "application/json"
@@ -55,12 +55,12 @@
               {
                 "action": "append",
                 "target": "audit/access.jsonl",
-                "detail": "one audit line for this purge"
+                "detail": "one audit line for this prune"
               }
             ]
           },
           "meta": {
-            "operation": "members.purge",
+            "operation": "members.prune",
             "contract": "atip/2",
             "contractVersion": "2.1",
             "schemaVersion": "1.0",
@@ -68,7 +68,7 @@
             "toolVersion": "1.0.0",
             "next": [
               {
-                "operation": "members.purge",
+                "operation": "members.prune",
                 "arguments": {
                   "team": "core",
                   "before": "2020-01-01",
@@ -83,14 +83,14 @@
       }
     },
     {
-      "scenario": "report-acme-members.purge-commit",
+      "scenario": "report-acme-members.prune-commit",
       "from": {
         "exchange": 0,
         "next": 0
       },
       "request": {
         "method": "POST",
-        "path": "/api/v1/members/purge?commit=true&planDigest=sha256%3A0000000000000000000000000000000000000000000000000000000000000000",
+        "path": "/api/v1/members/prune?commit=true&planDigest=sha256%3A0000000000000000000000000000000000000000000000000000000000000000",
         "headers": {
           "authorization": "Bearer example-token",
           "content-type": "application/json"
@@ -126,13 +126,13 @@
               {
                 "action": "append",
                 "target": "audit/access.jsonl",
-                "detail": "one audit line for this purge"
+                "detail": "one audit line for this prune"
               }
             ],
             "deleted": 800
           },
           "meta": {
-            "operation": "members.purge",
+            "operation": "members.prune",
             "contract": "atip/2",
             "contractVersion": "2.1",
             "schemaVersion": "1.0",

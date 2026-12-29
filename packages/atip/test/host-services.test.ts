@@ -110,13 +110,13 @@ const shop = defineTool({
     ),
     defineOperation(
       {
-        operation: "purge",
-        summary: "Purge the orders",
+        operation: "prune",
+        summary: "Prune the orders",
         effect: "destructive",
         idempotency: "replay-safe",
         planMemory: {},
         input: z.object({ commit: reserved.commit, planDigest: reserved.planDigest }),
-        outputs: [report("Purged", { type: "object" })],
+        outputs: [report("Pruned", { type: "object" })],
         examples: [{}],
       },
       {
@@ -177,12 +177,12 @@ describe("a service of one request", () => {
       ["requestMeta", "authenticate", "session", "authorize", "reserve", "handler", "settle"],
     ],
     [
-      "purge",
+      "prune",
       { method: "POST" },
       ["requestMeta", "authenticate", "session", "authorize", "plan", "notes.write"],
     ],
     [
-      "purge?commit=true",
+      "prune?commit=true",
       { method: "POST" },
       ["requestMeta", "authenticate", "session", "authorize"].concat([
         "notes.read",
@@ -373,8 +373,8 @@ describe("a caller that leaves", () => {
         ),
         defineOperation(
           {
-            operation: "purge",
-            summary: "Purge",
+            operation: "prune",
+            summary: "Prune",
             effect: "destructive",
             idempotency: "replay-safe",
             input: z.object({
@@ -386,7 +386,7 @@ describe("a caller that leaves", () => {
               { rule: "requires", if: { name: "commit" }, require: ["planDigest"] },
               { rule: "requires", if: { name: "planDigest" }, require: ["commit"] },
             ],
-            outputs: [report("Purged", { type: "object" })],
+            outputs: [report("Pruned", { type: "object" })],
             examples: [{}],
           },
           {
@@ -410,7 +410,7 @@ describe("a caller that leaves", () => {
     ["session", request("look")],
     ["authorize", request("look")],
     ["handler", request("look")],
-    ["plan", post("purge?commit=true&planDigest=d")],
+    ["plan", post("prune?commit=true&planDigest=d")],
   ];
   for (const [name, asked] of hooks)
     test(`interrupts ${name}, is observed with 499, and leaves no key behind`, async () => {
@@ -517,7 +517,7 @@ test("a caller that leaves while the note of its plan is taken: the commit does 
   const entered = Deferred.makeUnsafe<void>();
   const gate = Deferred.makeUnsafe<void>();
   const world = { commits: 0 };
-  const purge = defineTool({
+  const prune = defineTool({
     name: "taken",
     version: "1.0.0",
     level: "L1",
@@ -533,13 +533,13 @@ test("a caller that leaves while the note of its plan is taken: the commit does 
     operations: [
       defineOperation(
         {
-          operation: "purge",
-          summary: "Purge",
+          operation: "prune",
+          summary: "Prune",
           effect: "destructive",
           idempotency: "replay-safe",
           planMemory: {},
           input: z.object({ commit: reserved.commit, planDigest: reserved.planDigest }),
-          outputs: [report("Purged", { type: "object" })],
+          outputs: [report("Pruned", { type: "object" })],
           examples: [{}],
         },
         {
@@ -550,7 +550,7 @@ test("a caller that leaves while the note of its plan is taken: the commit does 
     ],
   });
   const ask = (args: JsonObject) =>
-    purge.handle("http", { operation: "purge", arguments: args }, { session: "s" });
+    prune.handle("http", { operation: "prune", arguments: args }, { session: "s" });
   await Effect.runPromise(
     Effect.gen(function* () {
       yield* ask({});

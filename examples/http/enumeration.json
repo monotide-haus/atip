@@ -95,7 +95,7 @@
     {
       "request": {
         "method": "POST",
-        "path": "/api/v1/members/purge",
+        "path": "/api/v1/members/prune",
         "headers": {
           "content-type": "application/json"
         },

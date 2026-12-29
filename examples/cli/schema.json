@@ -42,7 +42,7 @@
                 },
                 {
                   "collection": "members",
-                  "summary": "Team members: create, delete, export, find, get, list, purge, roster, select, tag, update",
+                  "summary": "Team members: create, delete, export, find, get, list, prune, roster, select, tag, update",
                   "item": "#/schemas/Member",
                   "query": {
                     "defaultSort": [
@@ -215,6 +215,56 @@
                   ]
                 }
               ],
+              "verbs": [
+                {
+                  "verb": "find",
+                  "like": "list",
+                  "meaning": "Find the members of a team by display name",
+                  "why": "list filters on declared fields, and find matches a display name"
+                },
+                {
+                  "verb": "history",
+                  "like": "list",
+                  "meaning": "List the past deployments of a deployment group",
+                  "why": "a deployment is read by id, and nothing lists the past of a group"
+                },
+                {
+                  "verb": "label",
+                  "like": "update",
+                  "meaning": "Add labels to a wiki page and record the change",
+                  "why": "update replaces what is stored and records no history"
+                },
+                {
+                  "verb": "recent",
+                  "like": "list",
+                  "meaning": "List the wiki pages changed last",
+                  "why": "list takes its order from the caller, and recent fixes it"
+                },
+                {
+                  "verb": "roster",
+                  "like": "get",
+                  "meaning": "Print the roster of a team as the directory publishes it",
+                  "why": "list answers the items of the tool, not the shape the directory publishes"
+                },
+                {
+                  "verb": "select",
+                  "like": "list",
+                  "meaning": "List the members that carry every given tag and hold one of the given roles",
+                  "why": "list compares one value in each condition, and select takes sets"
+                },
+                {
+                  "verb": "tag",
+                  "like": "update",
+                  "meaning": "Add a tag to a member",
+                  "why": "update replaces the tags and runs no check of a tag"
+                },
+                {
+                  "verb": "test",
+                  "like": "check",
+                  "meaning": "Count the members a filter matches",
+                  "why": "check reports what is wrong, and test counts matches"
+                }
+              ],
               "operations": [
                 {
                   "operation": "build",
@@ -270,7 +320,7 @@
             "data": {
               "kind": "collection",
               "collection": "members",
-              "summary": "Team members: create, delete, export, find, get, list, purge, roster, select, tag, update",
+              "summary": "Team members: create, delete, export, find, get, list, prune, roster, select, tag, update",
               "item": "#/schemas/Member",
               "query": {
                 "defaultSort": [
@@ -390,7 +440,7 @@
                   "effect": "read"
                 },
                 {
-                  "operation": "members.purge",
+                  "operation": "members.prune",
                   "summary": "Delete the member records of a team older than a date, after a preview",
                   "effect": "destructive",
                   "on": "collection"
@@ -449,7 +499,7 @@
             "data": {
               "kind": "collection",
               "collection": "members",
-              "summary": "Team members: create, delete, export, find, get, list, purge, roster, select, tag, update",
+              "summary": "Team members: create, delete, export, find, get, list, prune, roster, select, tag, update",
               "item": "#/schemas/Member",
               "query": {
                 "defaultSort": [
@@ -569,7 +619,7 @@
                   "effect": "read"
                 },
                 {
-                  "operation": "members.purge",
+                  "operation": "members.prune",
                   "summary": "Delete the member records of a team older than a date, after a preview",
                   "effect": "destructive",
                   "on": "collection"

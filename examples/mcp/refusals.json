@@ -81,7 +81,7 @@
           "arguments": {
             "operation": "members.get",
             "arguments": {
-              "id": "purge"
+              "id": "prune"
             }
           },
           "_meta": {
@@ -1278,7 +1278,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"OPERATION_NOT_FOUND\",\"message\":\"no operation of the collection has this id\",\"expected\":[\"members.create\",\"members.delete\",\"members.export\",\"members.find\",\"members.get\",\"members.list\",\"members.purge\",\"members.roster\",\"members.select\",\"members.tag\",\"members.update\"],\"suggestions\":[\"members.list\"],\"hint\":{\"text\":\"the schema operation lists the operations of the collection\",\"operation\":\"schema\",\"arguments\":{\"collection\":\"members\"}},\"retryable\":false,\"refused\":true},\"meta\":{\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"OPERATION_NOT_FOUND\",\"message\":\"no operation of the collection has this id\",\"expected\":[\"members.create\",\"members.delete\",\"members.export\",\"members.find\",\"members.get\",\"members.list\",\"members.prune\",\"members.roster\",\"members.select\",\"members.tag\",\"members.update\"],\"suggestions\":[\"members.list\"],\"hint\":{\"text\":\"the schema operation lists the operations of the collection\",\"operation\":\"schema\",\"arguments\":{\"collection\":\"members\"}},\"retryable\":false,\"refused\":true},\"meta\":{\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -1293,7 +1293,7 @@
                 "members.find",
                 "members.get",
                 "members.list",
-                "members.purge",
+                "members.prune",
                 "members.roster",
                 "members.select",
                 "members.tag",
@@ -1421,7 +1421,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"OPERATION_REQUIRED\",\"message\":\"this is a collection, not an operation\",\"expected\":[\"members.create\",\"members.delete\",\"members.export\",\"members.find\",\"members.get\",\"members.list\",\"members.purge\",\"members.roster\",\"members.select\",\"members.tag\",\"members.update\"],\"hint\":{\"text\":\"pick one of the operations of the collection\"},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"OPERATION_REQUIRED\",\"message\":\"this is a collection, not an operation\",\"expected\":[\"members.create\",\"members.delete\",\"members.export\",\"members.find\",\"members.get\",\"members.list\",\"members.prune\",\"members.roster\",\"members.select\",\"members.tag\",\"members.update\"],\"hint\":{\"text\":\"pick one of the operations of the collection\"},\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -1436,7 +1436,7 @@
                 "members.find",
                 "members.get",
                 "members.list",
-                "members.purge",
+                "members.prune",
                 "members.roster",
                 "members.select",
                 "members.tag",
@@ -1530,7 +1530,7 @@
         "params": {
           "name": "write",
           "arguments": {
-            "operation": "members.purge",
+            "operation": "members.prune",
             "arguments": {
               "team": "core",
               "before": "2020-01-01"
@@ -1554,7 +1554,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"retryable\":false,\"refused\":true,\"code\":\"INPUT_INVALID\",\"reason\":\"WRONG_TOOL\",\"message\":\"members.purge has effect destructive: call it through the destructive tool\",\"field\":\"/operation\",\"hint\":{\"text\":\"call it through the destructive tool\",\"operation\":\"members.purge\"}},\"meta\":{\"operation\":\"members.purge\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"retryable\":false,\"refused\":true,\"code\":\"INPUT_INVALID\",\"reason\":\"WRONG_TOOL\",\"message\":\"members.prune has effect destructive: call it through the destructive tool\",\"field\":\"/operation\",\"hint\":{\"text\":\"call it through the destructive tool\",\"operation\":\"members.prune\"}},\"meta\":{\"operation\":\"members.prune\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -1564,15 +1564,15 @@
               "refused": true,
               "code": "INPUT_INVALID",
               "reason": "WRONG_TOOL",
-              "message": "members.purge has effect destructive: call it through the destructive tool",
+              "message": "members.prune has effect destructive: call it through the destructive tool",
               "field": "/operation",
               "hint": {
                 "text": "call it through the destructive tool",
-                "operation": "members.purge"
+                "operation": "members.prune"
               }
             },
             "meta": {
-              "operation": "members.purge",
+              "operation": "members.prune",
               "contract": "atip/2",
               "contractVersion": "2.1",
               "schemaVersion": "1.0",

@@ -25,7 +25,7 @@
                 "members.find",
                 "members.get",
                 "members.list",
-                "members.purge",
+                "members.prune",
                 "members.roster",
                 "members.select",
                 "members.tag",

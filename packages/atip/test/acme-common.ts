@@ -40,8 +40,8 @@ export type WorkerOutcome = "done" | "failed" | "timeout";
 export interface AcmeWorld {
   /** Members `members.tag` knows, by id, with their tags. */
   readonly tagged: Map<string, ReadonlyArray<string>>;
-  /** How many purges were committed: the plan after one has three more records. */
-  purges: number;
+  /** How many prunes were committed: the plan after one has three more records. */
+  prunes: number;
   /** How many deployments `deploys.create` recorded for the environment `canary`, whose queue drops the connection. */
   canaryRecorded: number;
   /** How the worker ends a waited-on deployment; without one, d-7f3a is done unless `timeout` is 30s. */
@@ -63,7 +63,7 @@ export const newWorld = (worker?: WorkerOutcome): AcmeWorld => ({
     ["7", []],
     ["8", ["lead"]],
   ]),
-  purges: 0,
+  prunes: 0,
   canaryRecorded: 0,
   deployEnded: false,
   deployStore: "up",
@@ -219,7 +219,7 @@ export const ACME_COLLECTIONS = [
   defineCollection({
     collection: "members",
     summary:
-      "Team members: create, delete, export, find, get, list, purge, roster, select, tag, update",
+      "Team members: create, delete, export, find, get, list, prune, roster, select, tag, update",
     item: "Member",
     query: {
       defaultSort: ["name"],
@@ -314,6 +314,58 @@ const ACME_GROUPS = [
   { group: "wiki", summary: "Wiki pages and their comments", collections: ["pages", "comments"] },
 ];
 
+/** The words of acme that no listed verb names (ATIP-0022 3.1). */
+const ACME_VERBS = [
+  {
+    verb: "find",
+    like: "list",
+    meaning: "Find the members of a team by display name",
+    why: "list filters on declared fields, and find matches a display name",
+  },
+  {
+    verb: "history",
+    like: "list",
+    meaning: "List the past deployments of a deployment group",
+    why: "a deployment is read by id, and nothing lists the past of a group",
+  },
+  {
+    verb: "label",
+    like: "update",
+    meaning: "Add labels to a wiki page and record the change",
+    why: "update replaces what is stored and records no history",
+  },
+  {
+    verb: "recent",
+    like: "list",
+    meaning: "List the wiki pages changed last",
+    why: "list takes its order from the caller, and recent fixes it",
+  },
+  {
+    verb: "roster",
+    like: "get",
+    meaning: "Print the roster of a team as the directory publishes it",
+    why: "list answers the items of the tool, not the shape the directory publishes",
+  },
+  {
+    verb: "select",
+    like: "list",
+    meaning: "List the members that carry every given tag and hold one of the given roles",
+    why: "list compares one value in each condition, and select takes sets",
+  },
+  {
+    verb: "tag",
+    like: "update",
+    meaning: "Add a tag to a member",
+    why: "update replaces the tags and runs no check of a tag",
+  },
+  {
+    verb: "test",
+    like: "check",
+    meaning: "Count the members a filter matches",
+    why: "check reports what is wrong, and test counts matches",
+  },
+];
+
 // ---------------------------------------------------------------------------------------------------- data
 
 /** The kebab-case names of tags and environments. */
@@ -382,13 +434,13 @@ const DIGESTS = [
   "sha256:9f2c4e1b7a03d5c8e6f41b2a7d9c0e3f5a8b1c4d7e0f2a3b6c9d1e4f7a0b3c5d",
   "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 ];
-const purgeEffects = (purges: number) => [
+const pruneEffects = (prunes: number) => [
   { action: "delete", target: "members/2019-11.jsonl", detail: "412 records" },
   { action: "delete", target: "members/2019-12.jsonl", detail: "388 records" },
-  ...(purges > 0
+  ...(prunes > 0
     ? [{ action: "delete", target: "members/2020-01.jsonl", detail: "3 records" }]
     : []),
-  { action: "append", target: "audit/access.jsonl", detail: "one audit line for this purge" },
+  { action: "append", target: "audit/access.jsonl", detail: "one audit line for this prune" },
 ];
 /** The deployments acme knows, with when each was recorded and last changed. */
 const DEPLOYMENTS = {
@@ -1053,9 +1105,9 @@ export const acmeOperations = (world: AcmeWorld) => ({
       );
     }),
   },
-  "members.purge": {
+  "members.prune": {
     spec: declared({
-      operation: "members.purge",
+      operation: "members.prune",
       summary: "Delete the member records of a team older than a date, after a preview",
       effect: "destructive",
       on: "collection",
@@ -1074,8 +1126,8 @@ export const acmeOperations = (world: AcmeWorld) => ({
       }>): Effect.Effect<Plan<Data>, Failure> =>
         Effect.succeed({
           data: { team: input.team, before: input.before },
-          effects: purgeEffects(world.purges),
-          digest: DIGESTS[Math.min(world.purges, 1)] as string,
+          effects: pruneEffects(world.prunes),
+          digest: DIGESTS[Math.min(world.prunes, 1)] as string,
           staleMessage:
             "the plan changed since the preview: 3 more records match; nothing was deleted",
         }),
@@ -1087,7 +1139,7 @@ export const acmeOperations = (world: AcmeWorld) => ({
         Failure
       > =>
         Effect.sync(() => {
-          world.purges += 1;
+          world.prunes += 1;
           return { team: input.team, before: input.before, effects: plan.effects, deleted: 800 };
         }),
     },
@@ -1282,6 +1334,7 @@ export const acmeTool = (
     surface: "v1",
     collections,
     groups: ACME_GROUPS,
+    verbs: ACME_VERBS,
     operations: [
       ...[
         "build",
@@ -1300,7 +1353,7 @@ export const acmeTool = (
         "find",
         "get",
         "list",
-        "purge",
+        "prune",
         "roster",
         "select",
         "tag",

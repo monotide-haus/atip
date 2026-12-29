@@ -17,7 +17,7 @@
     {
       "request": {
         "method": "GET",
-        "path": "/api/v1/members/purge",
+        "path": "/api/v1/members/prune",
         "headers": {
           "authorization": "Bearer example-token",
           "content-type": "text/plain"
@@ -46,7 +46,7 @@
             "field": ""
           },
           "meta": {
-            "operation": "members.purge",
+            "operation": "members.prune",
             "contract": "atip/2",
             "contractVersion": "2.1",
             "schemaVersion": "1.0",

@@ -139,7 +139,7 @@
                   "operation": {
                     "type": "string",
                     "enum": [
-                      "members.purge",
+                      "members.prune",
                       "members.delete"
                     ],
                     "x-mcp-header": "Operation"

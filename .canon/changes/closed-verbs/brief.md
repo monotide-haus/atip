@@ -37,7 +37,7 @@ User names: `L1.names`, `atip check`, `tree.verbs`, `singular`, `like`, `meaning
 ### F1 Judge the names of a 2.1 tool
 
 ==**The check reads the tree alone**==, so it runs by default, with `--static` and with `--static` and `--spec`. The
-shape of `search` and what a change of state answers are judged where the operation documents are read.
+shape of `search` and of a change of state is advice for every tool and never fails the level.
 
 ### F2 Advise a 2.0 tool
 

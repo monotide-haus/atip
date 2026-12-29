@@ -561,18 +561,24 @@ fn catalog(ctx: &mut Ctx<'_>) {
 }
 
 /// `L1.names`: the verbs of the operations of collections, the words `tree.verbs` declares and the names of the
-/// collections (ATIP-0018 1.2 and 1.5 to 1.7, ATIP-0022 3.1). It reads the tree, so the interface mode and the static
-/// modes run it; the shape of `search` and what a transition answers are judged where the operation documents are read.
+/// collections (ATIP-0018 1.2 and 1.7, ATIP-0022 3.1). `L1.verb-shapes`: `search` and a transition have the shape of
+/// ATIP-0018 1.5 and 1.6, a SHOULD. Both read the tree, so the interface mode and the static modes run them; the
+/// arguments and the answers of a shape are judged where the operation documents are read.
 pub fn names(ctx: &mut Ctx<'_>) {
-    const ID: &str = "L1.names";
-    if !ctx.begins(ID) {
-        return;
-    }
-    let Some(catalog) = &ctx.catalog else {
-        return;
-    };
-    for problem in atip::names::problems(catalog) {
-        ctx.fail(ID, Detail::new("catalog", problem));
+    let rules: [(&'static str, fn(&Catalog) -> Vec<String>); 2] = [
+        ("L1.names", atip::names::problems),
+        ("L1.verb-shapes", atip::names::shape_advice),
+    ];
+    for (id, problems) in rules {
+        if !ctx.begins(id) {
+            continue;
+        }
+        let Some(found) = ctx.catalog.as_ref().map(problems) else {
+            continue;
+        };
+        for problem in found {
+            ctx.fail(id, Detail::new("catalog", problem));
+        }
     }
 }
 

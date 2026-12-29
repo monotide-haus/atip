@@ -1,7 +1,7 @@
 {
   "binding": "http",
   "tool": "acme",
-  "title": "Preview and commit: purge, a stale digest, and delete",
+  "title": "Preview and commit: prune, a stale digest, and delete",
   "base": "/api",
   "authentication": {
     "credentials": [
@@ -15,10 +15,10 @@
   },
   "exchanges": [
     {
-      "scenario": "report-acme-members.purge-commit",
+      "scenario": "report-acme-members.prune-commit",
       "request": {
         "method": "POST",
-        "path": "/api/v1/members/purge",
+        "path": "/api/v1/members/prune",
         "headers": {
           "authorization": "Bearer example-token",
           "content-type": "application/json"
@@ -54,13 +54,13 @@
               {
                 "action": "append",
                 "target": "audit/access.jsonl",
-                "detail": "one audit line for this purge"
+                "detail": "one audit line for this prune"
               }
             ],
             "deleted": 800
           },
           "meta": {
-            "operation": "members.purge",
+            "operation": "members.prune",
             "contract": "atip/2",
             "contractVersion": "2.1",
             "schemaVersion": "1.0",

@@ -56,7 +56,7 @@
                       "skills.get",
                       "skills.list",
                       "users.list",
-                      "members.purge"
+                      "members.prune"
                     ],
                     "x-mcp-header": "Operation"
                   },
@@ -141,7 +141,7 @@
                     "type": "string",
                     "enum": [
                       "members.delete",
-                      "members.purge"
+                      "members.prune"
                     ],
                     "x-mcp-header": "Operation"
                   },

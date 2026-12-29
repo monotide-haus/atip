@@ -32,7 +32,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"OPERATION_NOT_FOUND\",\"message\":\"no operation members.lst\",\"expected\":[\"members.create\",\"members.delete\",\"members.export\",\"members.find\",\"members.get\",\"members.list\",\"members.purge\",\"members.roster\",\"members.select\",\"members.tag\",\"members.update\"],\"suggestions\":[\"members.list\"],\"hint\":{\"text\":\"the schema operation lists the operations of the collection\",\"operation\":\"schema\",\"arguments\":{\"collection\":\"members\"}},\"retryable\":false,\"refused\":true},\"meta\":{\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"OPERATION_NOT_FOUND\",\"message\":\"no operation members.lst\",\"expected\":[\"members.create\",\"members.delete\",\"members.export\",\"members.find\",\"members.get\",\"members.list\",\"members.prune\",\"members.roster\",\"members.select\",\"members.tag\",\"members.update\"],\"suggestions\":[\"members.list\"],\"hint\":{\"text\":\"the schema operation lists the operations of the collection\",\"operation\":\"schema\",\"arguments\":{\"collection\":\"members\"}},\"retryable\":false,\"refused\":true},\"meta\":{\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -47,7 +47,7 @@
                 "members.find",
                 "members.get",
                 "members.list",
-                "members.purge",
+                "members.prune",
                 "members.roster",
                 "members.select",
                 "members.tag",

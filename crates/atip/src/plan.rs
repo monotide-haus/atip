@@ -475,8 +475,8 @@ mod tests {
     fn the_commit_step_is_the_requests_arguments_plus_commit_and_the_digest() {
         let digest = plan("2020-01-01").digest().expect("digest");
         let request = map(json!({"team": "core", "before": "2020-01-01"}));
-        let step = commit_step("members.purge", &request, &digest);
-        assert_eq!(step.operation, "members.purge");
+        let step = commit_step("members.prune", &request, &digest);
+        assert_eq!(step.operation, "members.prune");
         assert_eq!(
             step.arguments,
             map(
@@ -487,14 +487,14 @@ mod tests {
             step.to_argv()[..4],
             [
                 "members",
-                "purge",
+                "prune",
                 "--commit",
                 &format!("--plan-digest={digest}")
             ]
             .map(String::from)
         );
         // A step built from a request that was itself a commit does not carry the old pair twice.
-        let again = commit_step("members.purge", &step.arguments, &digest);
+        let again = commit_step("members.prune", &step.arguments, &digest);
         assert_eq!(again.arguments, step.arguments);
     }
 
@@ -567,7 +567,7 @@ mod tests {
         let stale = gate(
             &Mode::Commit("sha256:old".to_string()),
             "sha256:now",
-            "members.purge",
+            "members.prune",
             &request,
         )
         .expect_err("stale");
@@ -585,14 +585,14 @@ mod tests {
             json!({"team": "core", "before": "2020-01-01", "commit": true, "planDigest": "sha256:old"}),
         );
         assert_eq!(
-            gate(&Mode::Preview, "sha256:now", "members.purge", &request),
+            gate(&Mode::Preview, "sha256:now", "members.prune", &request),
             Ok(false)
         );
         assert_eq!(
             gate(
                 &Mode::Commit("sha256:now".to_string()),
                 "sha256:now",
-                "members.purge",
+                "members.prune",
                 &request
             ),
             Ok(true)
@@ -600,7 +600,7 @@ mod tests {
         let stale = gate(
             &Mode::Commit("sha256:old".to_string()),
             "sha256:now",
-            "members.purge",
+            "members.prune",
             &request,
         )
         .expect_err("stale");
@@ -616,7 +616,7 @@ mod tests {
         );
         assert_eq!(error.received_value(), None);
         assert_eq!(stale.next.len(), 1);
-        assert_eq!(stale.next[0].operation, "members.purge");
+        assert_eq!(stale.next[0].operation, "members.prune");
         assert_eq!(
             stale.next[0].arguments,
             map(json!({"team": "core", "before": "2020-01-01"})),
@@ -628,13 +628,13 @@ mod tests {
             .expect("a hint step");
         assert_eq!(
             (hinted.operation.as_str(), &hinted.arguments),
-            ("members.purge", &stale.next[0].arguments)
+            ("members.prune", &stale.next[0].arguments)
         );
         // A digest that differs in the prefix only is another digest.
         gate(
             &Mode::Commit("aa".to_string()),
             "sha256:aa",
-            "members.purge",
+            "members.prune",
             &request,
         )
         .unwrap_err();
@@ -653,7 +653,7 @@ mod tests {
     #[test]
     fn a_commit_that_stops_part_way_reports_the_incomplete_code_with_the_refused_code_as_its_reason()
      {
-        let read = Step::new("purge_status", map(json!({"purge": "p-1"})))
+        let read = Step::new("prune_status", map(json!({"prune": "p-1"})))
             .reason("see what the stop left");
         let stopped = stopped_by_changed_plan(&INCOMPLETE, 2, 5, read.clone());
         let error = &stopped.error;
@@ -678,7 +678,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "not a reason registered")]
     fn a_stop_with_a_reason_the_code_does_not_register_is_a_bug_of_the_tools_table() {
-        let read = Step::new("purge_status", Map::new());
+        let read = Step::new("prune_status", Map::new());
         let _ = stopped_part_way(&INCOMPLETE, "CURSOR_INVALID", "m", read);
     }
 
@@ -689,8 +689,8 @@ mod tests {
         let request = map(json!({"team": "core"}));
         let digest = plan("x").digest().expect("digest");
         for step in [
-            commit_step("members.purge", &request, &digest),
-            preview_step("members.purge", &request),
+            commit_step("members.prune", &request, &digest),
+            preview_step("members.prune", &request),
         ] {
             let value = serde_json::to_value(&step).expect("JSON");
             assert_eq!(
@@ -702,7 +702,7 @@ mod tests {
         let stale = gate(
             &Mode::Commit("a".to_string()),
             "b",
-            "members.purge",
+            "members.prune",
             &request,
         )
         .expect_err("stale");

@@ -18,9 +18,9 @@
     "members.get": {
       "ok": [{ "operation": "members.get", "arguments": { "id": "7" } }]
     },
-    "members.purge": {
+    "members.prune": {
       "preview": [
-        { "operation": "members.purge", "arguments": { "team": "core", "before": "2020-01-01" } }
+        { "operation": "members.prune", "arguments": { "team": "core", "before": "2020-01-01" } }
       ]
     },
     "build": {

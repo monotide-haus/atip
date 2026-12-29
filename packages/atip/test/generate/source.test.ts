@@ -182,7 +182,7 @@ describe("F2: reading a server", () => {
     const hiding = async (request: Request): Promise<Response> => {
       if (request.method !== "QUERY") return handler(request);
       const body = (await request.clone().json()) as { operation: string };
-      if (body.operation !== "members.purge") return handler(request);
+      if (body.operation !== "members.prune") return handler(request);
       // what the server answers for an operation the caller does not see
       return handler(
         new Request(request.url, {
@@ -195,7 +195,7 @@ describe("F2: reading a server", () => {
     const error = await refusal(() =>
       readCatalog({ url: "http://acme.test/api/v1", fetch: hiding }),
     );
-    expect(error).toMatchObject({ code: "CATALOG_INVALID", operation: "members.purge" });
+    expect(error).toMatchObject({ code: "CATALOG_INVALID", operation: "members.prune" });
   });
 
   test("a closed server is read with its credential and refuses without it", async () => {

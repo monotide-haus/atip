@@ -15,7 +15,7 @@ revisions:
   - {rev: "2.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D64-id-admits-colon-and-at.md, summary: "the value of `id` and `parent` also admits `:` and `@`, which RFC 3986 §3.3 allows in a path segment: the pattern is `^[A-Za-z0-9._~:@-]+$`"}
   - {rev: "3.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D63-level-is-per-sentence.md, summary: "the `fields` argument of `list` and `get` is taken when the output declares field selection, which is optional"}
   - {rev: "3.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
-  - {rev: "3.2", date: "2026-12-29", class: minor, author: atip-COL, reviewer: VerbsReview, status: candidate, decision: decisions/D77-closed-verbs.md, summary: "from contract `2.1`: `search` is the sixth standard verb (1.5), a closed table of common verbs (1.6), the verb of a collection's operation is listed, `<common verb>-<noun>` or declared (1.7), and a collection's name is plural or declares its singular (1.2); `2.0` SHOULD"}
+  - {rev: "3.2", date: "2026-12-29", class: minor, author: atip-COL, reviewer: VerbsReview, status: candidate, decision: decisions/D77-closed-verbs.md, summary: "from contract `2.1`: `search` is the sixth standard verb (1.5), a closed table of common verbs (1.6), the verb of a collection's operation is listed, `<common verb>-<noun>` or declared (1.7), and a collection's name is plural or declares its singular (1.2); `2.0` SHOULD; the shapes of `search` and of a transition are SHOULD for both"}
 ---
 
 # ATIP-0018: Operations
@@ -128,9 +128,8 @@ five rules (section 2):
 `list` enumerates every item that its exact filters keep. `search` finds items by the words of `query` and answers a
 ranked part of them, with no promise that the part is complete; without `query` it answers items in the order the tool
 chooses, such as the recent ones. `search` alone of the standard verbs declares `on: "collection"` and is served on each
-binding as an action on a collection is, so that declaring `2.1` changes nothing on the wire. At L1, a `search` of a tool
-that declares contract `2.1` or later MUST have the scope, effect, arguments and `data` of its row; a tool that declares
-`2.0` SHOULD. A tool reads one item with `get`, never `show`, and deletes one with `delete`, never `rm` or `remove`.
+binding as an action on a collection is, so that declaring `2.1` changes nothing on the wire. At L1, a tool SHOULD give
+a `search` the scope, effect, arguments and `data` of its row. A tool reads one item with `get`, never `show`, and deletes one with `delete`, never `rm` or `remove`.
 
 An **action** is used only when none of the six standard verbs fits (`members.export`, `members.prune`,
 `deploys.cancel`). Every action on a collection declares `on: "collection"` or `on: "item"` in its tree entry (ATIP-0022 3.1) and
@@ -148,10 +147,9 @@ collection `skills` declares no `item`, because ATIP-0046 1 fixes its documents.
 of the contract adds to them, and a tool does not. The last column holds the words the verb replaces; no tool declares
 one of them (ATIP-0022 3.1).
 
-A **transition** changes the state of one item. At L1, a transition of a tool that declares contract `2.1` or later MUST
-declare `on: "item"` (`on: "collection"` on a singleton), have `effect` `"write"` or `"destructive"` and answer the item
-object (a `destructive` one answers its preview and commit reports, ATIP-0041 1); a tool that declares `2.0` SHOULD. It
-may take further arguments.
+A **transition** changes the state of one item. At L1, a tool SHOULD give a transition `on: "item"` (`on: "collection"`
+on a singleton), the `effect` `"write"` or `"destructive"` and the item object as its answer (a `destructive` one answers
+its preview and commit reports, ATIP-0041 1). It may take further arguments.
 
 | Transition | Meaning | Replaces |
 |---|---|---|
@@ -213,7 +211,7 @@ contract `2.1` or later, MUST be one of these; a tool that declares `2.0` SHOULD
 1. a standard verb (1.5);
 2. a common verb (1.6);
 3. `<common verb>-<noun>`, where the noun is a part of the item (`start-challenge`, `export-roster`); the shape of a
-   transition does not bind it;
+   transition is not asked of it;
 4. a word the tool declares in `tree.verbs` (ATIP-0022 3.1).
 
 So it is never a standard verb followed by a noun (`list-changes`): the noun is a collection of its own, or an argument
