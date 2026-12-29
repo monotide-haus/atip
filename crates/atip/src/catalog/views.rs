@@ -167,4 +167,37 @@ mod tests {
         // Two ASCII letters are no word to look for.
         assert!(found("re").is_empty());
     }
+
+    #[test]
+    fn a_search_answers_only_the_operations_with_the_best_score() {
+        let catalog = Catalog {
+            tree: json!({"kind": "tree",
+                "collections": [{"collection": "drive", "summary": "드라이브"}, {"collection": "mail", "summary": "메일"}],
+                "operations": [
+                    {"operation": "drive.list", "summary": "List files"},
+                    {"operation": "mail.list", "summary": "List messages"},
+                    {"operation": "mail.send", "summary": "Send a message"},
+                    {"operation": "drive.note", "summary": "Write a note on the re\u{e7}u"}]}),
+            ..Catalog::default()
+        };
+        let found = |task: &str| -> Vec<String> {
+            catalog.search(task)["operations"]
+                .as_array()
+                .expect("a list")
+                .iter()
+                .map(|entry| entry["operation"].as_str().expect("an id").to_owned())
+                .collect()
+        };
+        // `mail.list` shares the word `message` and no other, so it is not answered with `mail.send`.
+        assert_eq!(found("send a message"), ["mail.send"]);
+        // Operations that tie are answered in declared order.
+        assert_eq!(found("list"), ["drive.list", "mail.list"]);
+        // The collection's summary counts, and `메일에서` holds the vocabulary word `메일`.
+        assert_eq!(found("메일에서 list"), ["mail.list"]);
+        // A task's word holds a vocabulary word longer than three ASCII letters, and no shorter one.
+        assert_eq!(found("sender"), ["mail.send"]);
+        assert!(found("theory").is_empty());
+        // A word typed decomposed meets the composed one.
+        assert_eq!(found("rec\u{327}u"), ["drive.note"]);
+    }
 }
