@@ -77,7 +77,7 @@ pub struct Catalog {
     /// Whether the tool's MCP server gives idempotency keys itself (ATIP-0043 1 step 9), which makes the tool declare
     /// `2.1` on every binding. It declares only: the server is what leaves `idempotencyKey` out on MCP and gives the key.
     pub mcp_fills_keys: bool,
-    /// Whether the catalog this one was projected from declares `2.1` ([`Catalog::project`]). A tool declares one minor on
+    /// Whether the catalog this one was projected from needs `2.1` ([`Catalog::needs_2_1`]). A tool declares one minor on
     /// every binding (ATIP-0004 2.4), and what needs `2.1` may be on a collection this binding does not serve.
     pub projected_from_2_1: bool,
     /// The ids `skills.list` lists, which the `guides` of a collection are held to (`collection.guide-unknown`); empty
@@ -239,17 +239,13 @@ impl Catalog {
             })
     }
 
-    /// The contract minor the tool of this catalog declares (ATIP-0004 2.4): `2.1` where an operation remembers the plan
-    /// it showed (`planMemory`, ATIP-0041 1.6), the tree declares groups or a collection guides
-    /// ([`Catalog::declares_groups_or_guides`]), the registry holds a `TIMEOUT` code, which is answered `503`
-    /// (ATIP-0014 3), the MCP server gives idempotency keys ([`Catalog::mcp_fills_keys`]), or the catalog is a
-    /// projection of one that declares `2.1`, else [`CONTRACT_VERSION`]. A tool writes it into each
-    /// [`Meta::contract_version`](crate::Meta).
+    /// The contract minor the tool of this catalog declares (ATIP-0004 2.4): `2.1` where what it declares needs it
+    /// ([`Catalog::needs_2_1`]), the registry holds a `TIMEOUT` code, which is answered `503` (ATIP-0014 3), or the MCP
+    /// server gives idempotency keys ([`Catalog::mcp_fills_keys`]), else [`CONTRACT_VERSION`]. A tool writes it into
+    /// each [`Meta::contract_version`](crate::Meta).
     pub fn contract_version(&self) -> &'static str {
         if self.mcp_fills_keys
-            || self.projected_from_2_1
-            || self.remembers_plans()
-            || self.declares_groups_or_guides()
+            || self.needs_2_1()
             || self
                 .errors
                 .iter()
@@ -259,6 +255,12 @@ impl Catalog {
         } else {
             CONTRACT_VERSION
         }
+    }
+
+    /// Whether the tool of this catalog declares what only a tool of the minor `2.1` may, on this binding or on another:
+    /// a remembered plan, groups or guides.
+    pub fn needs_2_1(&self) -> bool {
+        self.projected_from_2_1 || self.remembers_plans() || self.declares_groups_or_guides()
     }
 
     /// Whether the tree declares `groups` or a collection document `guides`, which only a tool of the minor `2.1` may.
