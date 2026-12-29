@@ -363,7 +363,7 @@ schema-tree-acme.schema-missing.json	cat.schema-missing	cat.document-without-ent
 schema-tree-acme.schema-version-1-0.json	schema.answer-schema-version
 schema-tree-acme.search-entry-unknown.json	schema.search-lists-unknown
 schema-tree-acme.shared-argument-unused.json	cat.shared-argument-unused
-schema-tree-acme.skills-missing.json	cat.collection-operations	cat.skills-missing,cat.document-without-entry	the skills collection loses its operations; the operation documents of skills have no tree entry
+schema-tree-acme.skills-missing.json	cat.collection-operations	cat.skills-missing,cat.document-without-entry,collection.guide-unknown	the skills collection loses its operations; the operation documents of skills have no tree entry, and no guide is listed that deploys could name
 schema-tree-acme.surface-missing.json	shape.catalog
 schema-tree-acme.surface-not-a-version.json	shape.catalog
 schema-tree-acme.surface-version-zero.json	shape.catalog
@@ -410,7 +410,7 @@ schema-schemas-acme.users.list.output-without-items-required.json	cat.list-outpu
 schema-tree-acme.collection-before-parent.json	cat.collection-order
 schema-tree-acme.operation-entry-missing.json	cat.document-without-entry
 schema-tree-acme.root-operation-without-document.json	cat.operation-without-document
-schema-tree-acme.skills-operations-missing.json	cat.skills-missing	cat.document-without-entry	the operation documents of the skills collection stay when the tree entries go
+schema-tree-acme.skills-operations-missing.json	cat.skills-missing	cat.document-without-entry,collection.guide-unknown	the operation documents of the skills collection stay when the tree entries go, and no guide is listed that deploys could name
 report-failure-acme-operation-required-order.json	error.expected-differs
 report-failure-acme-operation-required-root-order.json	error.expected-differs
 report-acme-members.get-fields-map-keys-last.json	fields.meta-order
