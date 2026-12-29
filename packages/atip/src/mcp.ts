@@ -72,6 +72,18 @@ export interface McpHandlerOptions {
    */
   readonly discoveryTtlMs?: number;
   /**
+   * The deployment gives its callers different tools, `instructions` or guides, so an answer belongs to the caller that
+   * asked: every cacheable answer has the `cacheScope` `"private"` (ATIP-0012 3.1, ATIP-0040 4.1). Without it they are
+   * `"public"`, and a shared cache may hand one caller's list to another.
+   */
+  readonly perCaller?: boolean;
+  /**
+   * `tools/list` says what each operation does, one line each, in the description of a tool whose lines hold at most
+   * 4000 characters (ATIP-0040 4.1 item 2): for a client that is given a short list and should choose without a `schema`
+   * call.
+   */
+  readonly describeOperations?: boolean;
+  /**
    * The deployment's settings of the tasks it reports (ATIP-0055 2.2): `ttlMs`, how long a task is kept from its
    * creation (`null`, the default: not stated), and `pollIntervalMs`, how often a client should poll (omitted unless set).
    *
@@ -135,6 +147,7 @@ export const mcpHandler = <R = never>(
   const ttlMs = options.tasks?.ttlMs ?? null;
   const pollIntervalMs = options.tasks?.pollIntervalMs;
   const discoveryTtlMs = options.discoveryTtlMs ?? DEFAULT_DISCOVERY_TTL_MS;
+  const cacheScope = options.perCaller === true ? "private" : "public";
   if (!(Number.isInteger(discoveryTtlMs) && discoveryTtlMs >= 0))
     throw new Error(`discoveryTtlMs ${discoveryTtlMs} is an integer of at least 0`);
   if (ttlMs !== null && !(Number.isInteger(ttlMs) && ttlMs >= 0))
@@ -200,7 +213,7 @@ export const mcpHandler = <R = never>(
         return { uri: file.uri, digest: `sha256:${sha256Hex(bytes)}`, size: bytes.length };
       }),
   })) satisfies ReadonlyArray<typeof McpSchema.Skill.Encoded>;
-  const cached = { ttlMs: SKILLS_TTL_MS, cacheScope: "public" };
+  const cached = { ttlMs: SKILLS_TTL_MS, cacheScope };
   /** A method of the Skills extension or of resources (ATIP-0053 1.1 steps 4 and 5). */
   const skillMethod = (id: Json, method: string, params: JsonObject): JsonRpcMessage => {
     switch (method) {
@@ -531,7 +544,7 @@ export const mcpHandler = <R = never>(
           capabilities,
           instructions,
           ttlMs: discoveryTtlMs,
-          cacheScope: "public",
+          cacheScope,
           _meta: {
             "io.modelcontextprotocol/serverInfo": {
               name: tool.name,
@@ -541,9 +554,9 @@ export const mcpHandler = <R = never>(
         });
       case "tools/list":
         return answer(id, {
-          tools: tool.toolsList(stdio),
+          tools: tool.toolsList(stdio, options.describeOperations),
           ttlMs: discoveryTtlMs,
-          cacheScope: "public",
+          cacheScope,
         });
       case "tools/call":
         return yield* call(id, params, notify, tasksOn, delivery.callIdentity);

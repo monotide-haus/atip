@@ -117,8 +117,10 @@
 
 ## Minor changes
 
+- 2026-12-30 · ATIP-0012@2.3 · 3.1: `cacheScope` is `"private"` when the result of `server/discover` depends on the caller; 1.1: a deployment MAY translate an older revision in front of the server (author atip-COL; reviewer ToolLinesReview; status candidate)
 - 2026-12-30 · ATIP-0020@1.2 · 2.1: a `json` domain may bound how many entries a list takes, with `minItems` and `maxItems` (2) (author atip-COL; reviewer NeonReview)
 - 2026-12-30 · ATIP-0025@1.6 · 2.1: an MCP server that gives idempotency keys omits, with the argument, what `constraints` and `errors` say of the key (1.1, 2.1, ATIP-0043 1 step 9) (author atip-COL; reviewer NeonReview)
+- 2026-12-30 · ATIP-0040@4.1 · 4.1 item 2: a tool whose operations fit in 4000 characters MAY say in its `description` what each one does (author atip-COL; reviewer ToolLinesReview; status candidate)
 - 2026-12-30 · ATIP-0043@5.4 · 2.1: an MCP server that gives the key shows no `idempotencyKey` in `constraints` and no `IDEMPOTENCY_` code about it but the reconciliation code, and gives no key where a constraint would then refuse the call (1 step 9) (author atip-COL; reviewer NeonReview)
 - 2026-12-30 · ATIP-0052@3.4 · 1.1: the contract's schemas the document carries are those the tool is built with, with the OPTIONAL members of a later minor for a tool that declares `2.0` too (author atip-COL; reviewer NeonReview)
 - 2026-12-29 · ATIP-0002@4.2 · 1.1: an item of `details` for a missing or an unknown argument MAY leave out the `expected` that the error itself carries (author atip-COL; reviewer ExpectedOnceReview; status candidate)

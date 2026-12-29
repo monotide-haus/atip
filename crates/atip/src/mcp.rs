@@ -18,6 +18,8 @@
 //!   `meta.work.id` equals the id, and the id is unknown (`-32602`) only when every monitor said it is no work the caller
 //!   may see; [`task_result`] is a task object, the nested `result` without `resultType`. A task gets no progress.
 
+use std::collections::HashMap;
+
 use serde_json::{Map, Value, json};
 
 use crate::catalog::Catalog;
@@ -102,6 +104,53 @@ fn description(effect: Effect) -> String {
     )
 }
 
+/// The most characters the lines of one tool's operations hold (ATIP-0040 4.1 item 2).
+const OPERATION_LINES_MAX: usize = 4000;
+
+/// What each of `operations` does, one line each in their order, after the text of the tool (ATIP-0040 4.1 item 2), or
+/// `None` when the lines hold more than 4000 characters: the tool then has its text alone.
+fn operation_lines(catalog: &Catalog, operations: &[&str]) -> Option<String> {
+    let summaries: HashMap<&str, &str> = catalog
+        .entries()
+        .iter()
+        .filter_map(|entry| Some((entry["operation"].as_str()?, entry["summary"].as_str()?)))
+        .collect();
+    let lines: Vec<String> = operations
+        .iter()
+        .map(|id| {
+            let summary = summaries.get(id).copied().unwrap_or_default();
+            let line = summary.split('\n').next().unwrap_or_default();
+            let sentence = line.split(". ").next().unwrap_or_default();
+            format!("{id}: {sentence}")
+        })
+        .collect();
+    let lines = lines.join("\n");
+    (lines.chars().count() <= OPERATION_LINES_MAX).then(|| format!("\nOperations:\n{lines}"))
+}
+
+/// Whether `given` is a description ATIP-0040 4.1 item 2 gives the tool of `effect`: the text every server has, alone or
+/// with the lines of `operations`, the `enum` of the same tool, in its order.
+pub fn is_description(catalog: &Catalog, effect: Effect, operations: &[&str], given: &str) -> bool {
+    given
+        .strip_prefix(description(effect).as_str())
+        .is_some_and(|rest| {
+            rest.is_empty()
+                || operation_lines(catalog, operations).is_some_and(|lines| lines == rest)
+        })
+}
+
+/// `tools` of [`tools_list`], each tool whose operations fit saying what every one does (ATIP-0040 4.1 item 2).
+pub fn describe_operations(catalog: &Catalog, tools: &mut [Value]) {
+    for tool in tools {
+        let Some(effect) = tool["name"].as_str().and_then(tool_effect) else {
+            continue;
+        };
+        if let Some(lines) = operation_lines(catalog, &operations_of(catalog, effect)) {
+            tool["description"] = json!(description(effect) + &lines);
+        }
+    }
+}
+
 /// The `tools` of `tools/list` (ATIP-0040 4.1): the tools `read`, `write` and `destructive`, in that order, that
 /// have at least one operation in `catalog`; a tool with none is not listed, because an `enum` is never empty.
 pub fn tools_list(catalog: &Catalog) -> Vec<Value> {
@@ -124,7 +173,7 @@ pub fn tools_list(catalog: &Catalog) -> Vec<Value> {
 
 /// The result of `tools/list` (ATIP-0040 4.1): the tools of `catalog`, one page, cached publicly for `ttl_ms`. For a
 /// server that answers every caller the same tree; a deployment that filters `schema` per caller passes the tree of
-/// that caller to [`tools_list`] and says `"private"` itself.
+/// that caller to [`tools_list`] and says `"private"` itself, here and in [`discover_result`].
 pub fn tools_list_result(catalog: &Catalog, ttl_ms: u64) -> Value {
     json!({
         "resultType": "complete",
@@ -832,6 +881,19 @@ mod tests {
             )
         );
         assert_eq!(tools[0]["annotations"], json!({"readOnlyHint": true}));
+        let mut described = tools.clone();
+        describe_operations(&catalog(), &mut described);
+        let read = described[0]["description"].as_str().unwrap();
+        let (base, lines) = read.split_once("\nOperations:\n").unwrap();
+        assert_eq!(tools[0]["description"], base);
+        let lines: Vec<&str> = lines.split('\n').collect();
+        assert!(lines[0].starts_with("members.get: ") && lines[1].starts_with("schema: "));
+        let ids = ["members.get", "schema"];
+        let judged =
+            |ids: &[&str], given: &str| is_description(&catalog(), Effect::Read, ids, given);
+        assert!(judged(&ids, base) && judged(&ids, read));
+        assert!(!judged(&["schema", "members.get"], read));
+        assert!(!judged(&ids, &format!("{base}\nOperations:\n{}", lines[0])));
         assert_eq!(
             tools_list_result(&catalog(), 1)["tools"],
             Value::Array(tools)

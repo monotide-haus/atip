@@ -116,8 +116,8 @@ export interface Tool<R = never> {
   ): Effect.Effect<JsonObject, never, R | RContext>;
   /** The OpenAPI 3.2.1 document of the HTTP catalog (ATIP-0052 1). */
   openApi(): JsonObject;
-  /** The MCP `tools/list` entries: the effect tools `read`, `write` and `destructive` that have an operation, each with an `enum` of them (ATIP-0040 4.1). The tool serves one tree to every caller, so the list is `public`. */
-  toolsList(stdio?: boolean): ReadonlyArray<JsonObject>;
+  /** The MCP `tools/list` entries: the effect tools `read`, `write` and `destructive` that have an operation, each with an `enum` of them (ATIP-0040 4.1). With `describeOperations`, a tool whose operations fit in 4000 characters says what each one does. */
+  toolsList(stdio?: boolean, describeOperations?: boolean): ReadonlyArray<JsonObject>;
 }
 
 /**
@@ -258,6 +258,7 @@ export const defineTool = <
     handleBatch: (operation, items, context = {}) =>
       told(handleBatch(core, catalog, operation, items), context),
     openApi: () => openApi(catalogOf("http")),
-    toolsList: (stdio = false) => toolsList(catalogOf("mcp", stdio)),
+    toolsList: (stdio = false, describeOperations = false) =>
+      toolsList(catalogOf("mcp", stdio), describeOperations),
   };
 };

@@ -476,12 +476,33 @@ const MCP_DESCRIPTIONS: Readonly<Record<McpTool, string>> = {
   destructive: `destructive: run an operation that deletes or rewrites data; without commit it only previews. ${DISCOVER}`,
 };
 
+/** The most characters the lines of one tool's operations hold (ATIP-0040 4.1 item 2). */
+const OPERATION_LINES_MAX = 4000;
+
+/** The first sentence of a summary, on one line (ATIP-0040 4.1 item 2). */
+const firstSentence = (summary: string): string => {
+  const end = summary.search(/\n|\. /);
+  return end === -1 ? summary : summary.slice(0, end);
+};
+
+/** What each operation does, one line each, or nothing when the lines are too long for a description. */
+const operationLines = (catalog: Catalog, operations: ReadonlyArray<string>): string => {
+  const lines = operations
+    .map((id) => `${id}: ${firstSentence(catalog.operations.get(id)?.document.summary ?? "")}`)
+    .join("\n");
+  return [...lines].length > OPERATION_LINES_MAX ? "" : `\nOperations:\n${lines}`;
+};
+
 /**
  * The MCP `tools/list` entries of a catalog (ATIP-0040 4.1): the tools `read`, `write` and `destructive` that have an
  * operation, each taking `{operation, arguments}` with `operation` an `enum` of the ids of its effect in the order of
- * the tree, and answering the envelope; the catalog is reached through `read` with `{"operation": "schema"}`.
+ * the tree, and answering the envelope; the catalog is reached through `read` with `{"operation": "schema"}`. With
+ * `describeOperations`, a tool whose operations fit says what each one does.
  */
-export const toolsList = (catalog: Catalog): ReadonlyArray<JsonObject> =>
+export const toolsList = (
+  catalog: Catalog,
+  describeOperations = false,
+): ReadonlyArray<JsonObject> =>
   MCP_TOOLS.flatMap((name) => {
     const operations = [...catalog.operations]
       .filter(([, operation]) => operation.document.effect === name)
@@ -490,7 +511,9 @@ export const toolsList = (catalog: Catalog): ReadonlyArray<JsonObject> =>
     return [
       {
         name,
-        description: MCP_DESCRIPTIONS[name],
+        description: describeOperations
+          ? MCP_DESCRIPTIONS[name] + operationLines(catalog, operations)
+          : MCP_DESCRIPTIONS[name],
         inputSchema: {
           type: "object",
           required: ["operation"],
