@@ -29,13 +29,7 @@ import {
 import { type Collection, type CollectionSpec, collectionSummary } from "./collection.ts";
 import type { AnyArgument } from "./input.ts";
 import { isJsonObject, type JsonObject } from "./json.ts";
-import {
-  type AnyOperation,
-  type ArgumentDocument,
-  namedBy,
-  splitId,
-  WORD,
-} from "./operation.ts";
+import { type AnyOperation, type ArgumentDocument, namedBy, splitId, WORD } from "./operation.ts";
 import type { QueryScope } from "./query.ts";
 import { argumentEntries } from "./schemas.ts";
 
@@ -158,7 +152,9 @@ const checkGroups = (
   const grouped = new Map<string, string>();
   for (const { group, summary, collections: members } of groups) {
     if (!WORD.test(group) || summary === "")
-      throw new Error(`group ${group}: a group is a kebab-case word with a summary (ATIP-0022 3.1)`);
+      throw new Error(
+        `group ${group}: a group is a kebab-case word with a summary (ATIP-0022 3.1)`,
+      );
     if (names.has(group)) throw new Error(`group ${group} is declared twice (ATIP-0022 3.1)`);
     names.add(group);
     if (members.length === 0)
