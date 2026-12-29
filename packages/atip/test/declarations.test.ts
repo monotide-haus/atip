@@ -549,26 +549,11 @@ describe("the words of a tool of contract 2.1 (ATIP-0018 1.7, ATIP-0022 3.1)", (
     );
   });
 
-  test.each([
-    ["members.show", "use `get`"],
-    ["members.purge", "use `prune`"],
-    ["members.delete-all", "use `clear`"],
-    ["members.tag", "no listed verb"],
-    ["members.list-changes", "a noun on the standard verb `list`"],
-  ])("%s is refused where the tool is defined", (id, says) => {
-    expect(() =>
-      desk({ operations: [action(id), action("files.check", true), action("users.check")] }),
-    ).toThrow(says);
-  });
-
-  test("a tool of 2.0 is defined with any word", () => {
-    const collections = ["members", "files", "users"].map((collection) =>
-      defineCollection({ collection, summary: collection }),
-    );
+  test("a tool of 2.1 is defined with a word no list holds, which `atip check` refuses", () => {
     expect(() =>
       desk({
-        collections,
-        operations: [action("members.show"), action("files.check", true), action("users.check")],
+        verbs: [TAG],
+        operations: [action("members.show"), action("files.tag", true), action("users.check")],
       }),
     ).not.toThrow();
   });

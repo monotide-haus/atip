@@ -30,7 +30,7 @@ import {
 import { type Collection, type CollectionSpec, collectionSummary } from "./collection.ts";
 import type { AnyArgument } from "./input.ts";
 import { isJsonObject, type JsonObject } from "./json.ts";
-import { nameProblems } from "./names.ts";
+import { declarationProblems } from "./names.ts";
 import { type AnyOperation, type ArgumentDocument, namedBy, splitId, WORD } from "./operation.ts";
 import type { QueryScope } from "./query.ts";
 import { argumentEntries } from "./schemas.ts";
@@ -401,11 +401,8 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
     ...(spec.verbs === undefined ? {} : { verbs: spec.verbs }),
     operations: entries,
   };
-  // the names are a MUST from 2.1 (ATIP-0018 1.7); a tool of 2.0 is only advised, by `atip check`
-  if (contractVersion === "2.1") {
-    const [problem] = nameProblems(tree);
-    if (problem !== undefined) throw new Error(`${spec.name}: ${problem}`);
-  }
+  const [problem] = declarationProblems(tree);
+  if (problem !== undefined) throw new Error(`${spec.name}: ${problem}`);
   return {
     contractVersion,
     mcpFillsKeys: spec.mcpFillsKeys ?? false,

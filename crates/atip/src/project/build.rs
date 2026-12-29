@@ -1093,10 +1093,7 @@ fn project(table: &Table, root: &Command) -> Result<Projection, Problem> {
     }
     catalog.insert(errors_doc(&table.errors));
     catalog.insert(warnings_doc(&table.warnings));
-    // the names are a MUST from 2.1 (ATIP-0018 1.7); a tool of 2.0 is only advised, by `atip check`
-    if catalog.contract_version() != crate::schema::CONTRACT_VERSION
-        && let Some(problem) = crate::names::problems(&catalog).first()
-    {
+    if let Some(problem) = crate::names::declaration_problems(&catalog).first() {
         return Err(table_problem("", problem.clone()));
     }
     Ok(Projection {

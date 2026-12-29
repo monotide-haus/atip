@@ -100,43 +100,20 @@ const nounOnStandard = (word: string): string | undefined =>
   LISTED_VERBS.find((entry) => entry.kind === "standard" && word.startsWith(`${entry.verb}-`))
     ?.verb;
 
-/**
- * Why `verb`, which is no listed verb, is not the verb of an operation of a collection (ATIP-0018 1.7). A replaced word
- * is named as that first (`delete-all` is `clear`), and a declared one is its declaration's problem alone.
- */
-const verbProblem = (verb: string, declared: ReadonlySet<string>): string | undefined => {
-  const instead = replacements(verb);
-  if (instead !== undefined)
-    return declared.has(verb) ? undefined : `\`${verb}\` is replaced: use ${instead}`;
-  const noun = nounOnStandard(verb);
-  if (noun !== undefined)
-    return `\`${verb}\` puts a noun on the standard verb \`${noun}\`: make the noun a collection, or an argument of \`${noun}\``;
-  const head = verb.includes("-") ? verb.slice(0, verb.indexOf("-")) : undefined;
-  if ((head !== undefined && listed(head) !== undefined) || declared.has(verb)) return undefined;
-  const ofHead = head === undefined ? undefined : replacements(head);
-  if (ofHead !== undefined)
-    return `\`${verb}\` begins with \`${String(head)}\`, which is replaced: use ${ofHead}`;
-  return `\`${verb}\` is no listed verb: use one, \`<common verb>-<noun>\`, or declare it in tree.verbs with like, meaning and why`;
-};
-
-/** A collection that is no singleton has a plural name: one that ends in `s`, or one whose singular it declares. */
-const collectionProblem = ({
+/** Why the `singular` a collection declares is wrong (ATIP-0018 1.2). */
+const singularProblem = ({
   collection: name,
   singleton,
   singular,
 }: CollectionSummary): string | undefined => {
-  if (singular !== undefined) {
-    if (singleton === true) return `the singleton ${name} takes no \`singular\``;
-    if (name.endsWith("s")) return `collection ${name} ends in \`s\` and takes no \`singular\``;
-    if (singular === name)
-      return `collection ${name} is its own singular, a noun with no plural: name the item that is counted`;
-    return isWord(singular)
-      ? undefined
-      : `collection ${name}: the singular \`${singular}\` is no word of ATIP-0018 1.1: lowercase kebab, at most 64 characters`;
-  }
-  return singleton === true || name.endsWith("s")
+  if (singular === undefined) return undefined;
+  if (singleton === true) return `the singleton ${name} takes no \`singular\``;
+  if (name.endsWith("s")) return `collection ${name} ends in \`s\` and takes no \`singular\``;
+  if (singular === name)
+    return `collection ${name} is its own singular, a noun with no plural: name the item that is counted`;
+  return isWord(singular)
     ? undefined
-    : `collection ${name} is not plural: use the plural, or declare \`singular\` when the plural is irregular; for a noun with no plural, name the item that is counted`;
+    : `collection ${name}: the singular \`${singular}\` is no word of ATIP-0018 1.1: lowercase kebab, at most 64 characters`;
 };
 
 /** The words `tree.verbs` declares, each judged (ATIP-0022 3.1). */
@@ -175,26 +152,27 @@ const declarations = (
   return { declared, problems };
 };
 
-/** Every rule of words the tree breaks, one line each; empty when the names are right. */
-export const nameProblems = (tree: TreeDocument): ReadonlyArray<string> => {
-  const { declared, problems: declarationProblems } = declarations(tree);
-  const problems = [
-    ...(tree.collections ?? []).flatMap((summary) => collectionProblem(summary) ?? []),
-    ...declarationProblems,
+/**
+ * What is wrong with the words the tool declares, `singular` and `tree.verbs`, one line each. Whether the names of its
+ * operations and collections are listed is judged by `atip check` (`L1.names`), not where the tool is defined: a tool
+ * that moves its names over several releases still starts.
+ */
+export const declarationProblems = (tree: TreeDocument): ReadonlyArray<string> => {
+  const { declared, problems } = declarations(tree);
+  const used = new Set(
+    tree.operations.flatMap(({ operation }) => {
+      const { collection, verb } = splitId(operation);
+      return collection === undefined ? [] : [verb];
+    }),
+  );
+  return [
+    ...(tree.collections ?? []).flatMap((summary) => singularProblem(summary) ?? []),
+    ...problems,
+    ...[...declared]
+      .filter((word) => !used.has(word))
+      .map(
+        (word) =>
+          `\`${word}\` is declared in tree.verbs and is the verb of no operation of a collection`,
+      ),
   ];
-  const used = new Set<string>();
-  for (const { operation: id } of tree.operations) {
-    const { collection, verb } = splitId(id);
-    if (collection === undefined) continue;
-    used.add(verb);
-    if (listed(verb) !== undefined) continue;
-    const problem = verbProblem(verb, declared);
-    if (problem !== undefined) problems.push(`${id}: ${problem}`);
-  }
-  for (const word of declared)
-    if (!used.has(word))
-      problems.push(
-        `\`${word}\` is declared in tree.verbs and is the verb of no operation of a collection`,
-      );
-  return problems;
 };
