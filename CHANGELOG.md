@@ -24,8 +24,8 @@ binding.
   (ATIP-0043 1 step 9).
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
-- **An item of `details` need not repeat the names of the arguments (ATIP-0002 1.1).** For a missing or an unknown
-  argument the caller reads `expected` on the error itself.
+- **An item of `details` need not repeat the names of the arguments (ATIP-0002 1.1).** An item for a missing or an
+  unknown argument that has no `expected` has the list of the error itself.
 - **A batch may be refused by its state before the first write (ATIP-0047 2.2).** A tool may judge every item against
   the current state before any item executes, and answers an item refused then as a failed preflight, with nothing
   written. An operation whose writes cannot be undone may so refuse the whole batch instead of reporting items as written
