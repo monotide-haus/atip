@@ -118,7 +118,7 @@
 ## Minor changes
 
 - 2026-12-29 · ATIP-0002@4.2 · 1.1: an item of `details` for a missing or an unknown argument MAY leave out the `expected` that the error itself carries (author atip-COL; reviewer ExpectedOnceReview; status candidate)
-- 2026-12-29 · ATIP-0022@2.2 · 3.1: a tool whose tree declares `groups` MAY leave the entries of the operations of collections out of the answer to `schema` without arguments on every binding, as MCP already may (author atip-COL; reviewer ShortFirstReview; status candidate)
+- 2026-12-29 · ATIP-0022@2.2 · 3.1: an answer to `schema` without arguments whose tree carries `groups` MAY leave out the entries of the operations of collections on every binding, as MCP already may (author atip-COL; reviewer ShortFirstReview; status candidate)
 - 2026-12-29 · ATIP-0022@2.1 · 2.1: the OPTIONAL `tree.groups` (3.1) and `guides` of a collection document (4.1); 2.1: a deployment MAY omit the operations of a feature that is off for the caller (author atip-COL; reviewer GroupsReview; status candidate)
 - 2026-12-29 · ATIP-0035@3.2 · 1.4: the help of an operation SHOULD tell required arguments from optional ones and show an example; the root help SHOULD list the groups (author atip-COL; reviewer GroupsReview; status candidate)
 - 2026-12-29 · ATIP-0047@5.2 · 2.2: a tool MAY also judge every item against the current state before any item executes, and answers an item refused then as a failed preflight, with nothing written; so an operation whose writes cannot be undone may refuse the whole batch before the first write instead of reporting items as written that it did not write (author atip-COL; reviewer BatchReview)

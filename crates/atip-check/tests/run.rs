@@ -543,7 +543,41 @@ fn static_spec_mode_checks_real_spec_without_spawning_binary() {
     assert_eq!(ok.envelope()["data"]["mode"], "static");
     assert_eq!(ok.envelope()["data"]["passed"], true);
 
-    // 2. Non-standard spec format (without "answers") is refused cleanly.
+    // 2. A spec whose tree carries groups and is short (ATIP-0022 3.1) is completed from its collection documents.
+    let mut short: Value =
+        serde_json::from_str(&std::fs::read_to_string(&spec).expect("read the spec"))
+            .expect("a JSON spec");
+    let tree = &mut short["answers"][0]["data"];
+    tree["groups"] = json!([{"group": "help", "summary": "Help", "collections": ["skills"]}]);
+    tree["operations"]
+        .as_array_mut()
+        .expect("the operations")
+        .retain(|entry| !entry["operation"].as_str().is_some_and(|id| id.contains('.')));
+    let short_spec = dir.path().join("short.cli.json");
+    std::fs::write(&short_spec, short.to_string()).expect("write the short spec");
+    let guides = dir.path().join("guides.fixture.json");
+    std::fs::write(
+        &guides,
+        r#"{"operations":{"skills.list":{"ok":[{"arguments":{}}]}}}"#,
+    )
+    .expect("write the fixture");
+    let completed = check(
+        dir.path(),
+        &[
+            "check",
+            "--spec",
+            short_spec.to_str().expect("a UTF-8 path"),
+            "--fixture",
+            guides.to_str().expect("a UTF-8 path"),
+            "--level",
+            "L2",
+            "--static",
+            "--json",
+        ],
+    );
+    assert_eq!(completed.code, Some(0), "{}", completed.stdout);
+
+    // 3. Non-standard spec format (without "answers") is refused cleanly.
     let bad_spec = dir.path().join("bad.cli.json");
     std::fs::write(&bad_spec, r#"{"tree":{},"operations":{}}"#).expect("write bad spec");
     let refused = check(
@@ -563,7 +597,7 @@ fn static_spec_mode_checks_real_spec_without_spawning_binary() {
     assert_eq!(refused.code, Some(2), "{}", refused.stdout);
     assert_eq!(refused.envelope()["error"]["code"], "FIXTURE_INVALID");
 
-    // 3. --input with spec + deep:true (without static) is refused by CONSTRAINT.
+    // 4. --input with spec + deep:true (without static) is refused by CONSTRAINT.
     let bad_input = check(
         dir.path(),
         &[

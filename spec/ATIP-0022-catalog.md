@@ -17,7 +17,7 @@ revisions:
   - {rev: "1.3", date: "2026-12-24", class: minor, author: atip-COL, reviewer: SpecTextReview, summary: "2.1: the OPTIONAL operation member `planMemory` (5.1, ATIP-0041 1.6, issue #262)"}
   - {rev: "2.0", date: "2026-12-26", class: major, author: atip-COL, reviewer: McpShortTreeReview, summary: "3.1: on MCP the answer to `schema` without arguments MAY leave out of `operations` the entries of the operations of collections, all of them, and SHOULD then name the step to a collection", migration: "A reader of an MCP tree takes a collection with no entry in `operations` as listed by its collection document (4.1), and takes the effect of a step from the `enum` of `tools/list` (ATIP-0040 2). A tool that answers the whole tree changes nothing."}
   - {rev: "2.1", date: "2026-12-29", class: minor, author: atip-COL, reviewer: GroupsReview, status: candidate, summary: "2.1: the OPTIONAL `tree.groups` (3.1) and `guides` of a collection document (4.1); 2.1: a deployment MAY omit the operations of a feature that is off for the caller"}
-  - {rev: "2.2", date: "2026-12-29", class: minor, author: atip-COL, reviewer: ShortFirstReview, status: candidate, summary: "3.1: a tool whose tree declares `groups` MAY leave the entries of the operations of collections out of the answer to `schema` without arguments on every binding, as MCP already may"}
+  - {rev: "2.2", date: "2026-12-29", class: minor, author: atip-COL, reviewer: ShortFirstReview, status: candidate, summary: "3.1: an answer to `schema` without arguments whose tree carries `groups` MAY leave out the entries of the operations of collections on every binding, as MCP already may"}
 ---
 
 # ATIP-0022: Catalog
@@ -103,16 +103,16 @@ such as a request identifier.
 
 The answer to `schema` without arguments MAY leave out of `operations` the entries of the operations that belong to a
 collection in two cases: on MCP, because `tools/list` names every operation already (ATIP-0040 4.1), and on every binding
-for a tool whose tree declares `groups`, because its caller finds an operation by its group and its collection, or by
+in an answer whose tree carries `groups`, because its caller finds an operation by its group and its collection, or by
 `search`. An answer that leaves one of them out MUST leave out all of them and MUST keep every root operation (`schema`
 among them, so the array is never empty) and every collection summary in `collections`. No member says that entries are
-left out: a collection of `collections` has no entry in `operations`, and the reader takes its operations from the
-collection document (4.1). When entries are left out, the success envelope's `meta.next` SHOULD hold one step,
-`{"operation":"schema","arguments":{"collection":"<name>"},"reason":"…"}`, where `<name>` is the first collection of
-`collections` and `reason` says in a few words that a collection's operations are listed by its name (ATIP-0021 1.1). No
-other answer leaves them out: the CLI and HTTP answers of a tool without `groups`, `search` answers and collection
-documents are as this section and section 4 give them. Where this contract speaks of the tree's `operations`
-(`tree.operations`) elsewhere, it means them with nothing left out.
+left out: on every binding a collection of `collections` that has no entry in `operations` has its operations in its
+collection document (4.1), which is never empty. When entries are left out, the success envelope's `meta.next` SHOULD
+hold one step, `{"operation":"schema","arguments":{"collection":"<name>"},"reason":"…"}`, where `<name>` is the first
+collection of `collections` and `reason` says in a few words that a collection's operations are listed by its name
+(ATIP-0021 1.1). No other answer leaves them out: CLI and HTTP answers whose tree carries no `groups`, `search` answers
+and collection documents are as this section and section 4 give them. Where this contract speaks of the tree's
+`operations` (`tree.operations`) elsewhere, it means them with nothing left out.
 
 ## 4. `collection`
 

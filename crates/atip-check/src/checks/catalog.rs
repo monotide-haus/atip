@@ -153,10 +153,14 @@ fn read_documents(
     Ok(more.into_iter().zip(answers).collect())
 }
 
-/// Whether the tree leaves out entries where it may: on MCP, and where it declares `groups` (ATIP-0022 3.1).
+/// Whether the tree may leave out entries: on MCP, and where it carries `groups` (ATIP-0022 3.1).
+fn may_be_short(ctx: &Ctx<'_>, catalog: &Catalog) -> bool {
+    ctx.binding == atip::Binding::Mcp || catalog.tree.get("groups").is_some()
+}
+
+/// Whether the tree leaves out entries where it may.
 fn is_short(ctx: &Ctx<'_>, catalog: &Catalog) -> bool {
-    (ctx.binding == atip::Binding::Mcp || catalog.tree.get("groups").is_some())
-        && leaves_out_a_collection(catalog)
+    may_be_short(ctx, catalog) && leaves_out_a_collection(catalog)
 }
 
 /// Whether a collection of the tree has no entry in `operations`, as every one of a short tree.
@@ -293,7 +297,7 @@ pub fn load_spec(
             spec_path.display()
         ));
     }
-    if ctx.binding == atip::Binding::Mcp {
+    if may_be_short(ctx, &catalog) {
         ctx.completed_tree = complete_tree(&mut catalog);
     }
     ctx.set_catalog(&catalog);

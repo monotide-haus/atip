@@ -154,3 +154,44 @@ impl Catalog {
         )
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A tree with a root operation and one of the collection `items`, for `binding`, with or without groups.
+    fn answered(binding: &str, grouped: bool) -> (Value, Option<Step>) {
+        let mut catalog = Catalog {
+            tree: json!({"kind": "tree", "binding": binding,
+                "collections": [{"collection": "items", "summary": "Items"}],
+                "operations": [{"operation": "status"}, {"operation": "items.list"}]}),
+            ..Catalog::default()
+        };
+        if grouped {
+            catalog.tree["groups"] =
+                json!([{"group": "things", "summary": "Things", "collections": ["items"]}]);
+        }
+        let tree = catalog
+            .schema_answer(&Map::new())
+            .unwrap_or_else(|refusal| panic!("the tree: {refusal:?}"));
+        let step = catalog.schema_step(&tree);
+        (tree["operations"].clone(), step)
+    }
+
+    #[test]
+    fn the_bare_answer_is_short_on_mcp_and_wherever_the_tree_carries_groups() {
+        for (binding, grouped, short) in [
+            ("cli", true, true),
+            ("http", true, true),
+            ("mcp", true, true),
+            ("mcp", false, true),
+            ("cli", false, false),
+            ("http", false, false),
+        ] {
+            let (operations, step) = answered(binding, grouped);
+            let count = operations.as_array().map_or(0, Vec::len);
+            assert_eq!(count, if short { 1 } else { 2 }, "{binding} {grouped}");
+            assert_eq!(step.is_some(), short, "{binding} {grouped}");
+        }
+    }
+}

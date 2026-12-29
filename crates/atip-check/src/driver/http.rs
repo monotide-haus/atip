@@ -820,8 +820,8 @@ impl HttpDriver {
                 .filter(|envelope| envelope["ok"] == true)
                 .map(|envelope| {
                     let mut catalog = Catalog::from_answers([envelope]);
-                    // A tree that leaves operations out breaks ATIP-0022 3.1 over HTTP, which is the check's to find: a
-                    // setup request it does not list is then routed from the document of its collection.
+                    // A tree may leave operations out (ATIP-0022 3.1): a setup request it does not list is routed from the
+                    // document of its collection.
                     let left_out: BTreeSet<&str> = {
                         let listed = catalog.operation_ids();
                         let setup = fixture.setup.iter().map(|asked| asked.operation.as_str());
