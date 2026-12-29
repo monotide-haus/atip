@@ -10,6 +10,7 @@ import { schemaOperation, SKILLS_COLLECTION, skillsGet, skillsList } from "./cat
 import { catalogOperation, type Context, impliedCodes } from "./catalog/declared.ts";
 import type {
   CollectionDocument,
+  CollectionGroup,
   OperationDocument,
   SchemasDocument,
   TreeDocument,
@@ -28,7 +29,13 @@ import {
 import { type Collection, type CollectionSpec, collectionSummary } from "./collection.ts";
 import type { AnyArgument } from "./input.ts";
 import { isJsonObject, type JsonObject } from "./json.ts";
-import { type AnyOperation, type ArgumentDocument, namedBy, splitId } from "./operation.ts";
+import {
+  type AnyOperation,
+  type ArgumentDocument,
+  namedBy,
+  splitId,
+  WORD,
+} from "./operation.ts";
 import type { QueryScope } from "./query.ts";
 import { argumentEntries } from "./schemas.ts";
 
@@ -75,6 +82,11 @@ export interface ToolSpec {
   readonly surface: string;
   /** The collections in catalog order, each parent before its children; `builtin.skills` places the guide collection. */
   readonly collections?: ReadonlyArray<Collection | typeof builtin.skills>;
+  /**
+   * The groups of the collections, as every tree answer lists them, in this order (ATIP-0022 3.1): each collection in at
+   * most one. The tool declares contract `2.1`.
+   */
+  readonly groups?: ReadonlyArray<CollectionGroup>;
   /** The operations in catalog order; `builtin.schema`, `builtin.skillsList` and `builtin.skillsGet` place the package's own. */
   readonly operations: ReadonlyArray<OperationEntry<unknown>>;
   /** Codes besides the operations' own: a core code here gives it the tool's own wording. */
@@ -133,6 +145,36 @@ const raisedBy = ({ spec }: AnyOperation<unknown>): ReadonlyArray<AnyDefinedErro
   ...(spec.validators ?? []).map((validator: { error: AnyDefinedError }) => validator.error),
   ...(spec.reconciliation === undefined ? [] : [spec.reconciliation.error]),
 ];
+
+/** The groups of a tool's tree (ATIP-0022 3.1): each named once, of declared collections, a collection in at most one. */
+const checkGroups = (
+  tool: string,
+  groups: ReadonlyArray<CollectionGroup>,
+  collections: ReadonlyMap<string, CollectionSpec>,
+): void => {
+  if (groups.length === 0)
+    throw new Error(`${tool}: groups is absent or has a group (ATIP-0022 3.1)`);
+  const names = new Set<string>();
+  const grouped = new Map<string, string>();
+  for (const { group, summary, collections: members } of groups) {
+    if (!WORD.test(group) || summary === "")
+      throw new Error(`group ${group}: a group is a kebab-case word with a summary (ATIP-0022 3.1)`);
+    if (names.has(group)) throw new Error(`group ${group} is declared twice (ATIP-0022 3.1)`);
+    names.add(group);
+    if (members.length === 0)
+      throw new Error(`group ${group}: a group has a collection (ATIP-0022 3.1)`);
+    for (const name of members) {
+      if (!collections.has(name))
+        throw new Error(`group ${group}: the collection ${name} is not declared (ATIP-0022 3.1)`);
+      const other = grouped.get(name);
+      if (other !== undefined)
+        throw new Error(
+          `group ${group}: the collection ${name} is in the group ${other} already (ATIP-0022 3.1)`,
+        );
+      grouped.set(name, group);
+    }
+  }
+};
 
 /** The CLI catalog of a tool: every operation and collection in declared order, `cli` members included. */
 export const buildCatalog = (spec: ToolSpec): Catalog => {
@@ -197,6 +239,15 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
         throw new Error(
           `collection ${collection.collection}: relation ${relation.name} names the undeclared collection ${relation.collection} (ATIP-0032 2)`,
         );
+  if (spec.groups !== undefined) checkGroups(spec.name, spec.groups, collectionSpecs);
+  // the guides `skills.list` lists, which an L2 tool alone serves
+  const listed = new Set(l2 ? guides.map((guide) => guide.id) : []);
+  for (const collection of collectionOrder)
+    for (const id of collection.guides ?? [])
+      if (!listed.has(id))
+        throw new Error(
+          `collection ${collection.collection}: skills.list lists no guide ${id} (ATIP-0022 4.1)`,
+        );
   const defined = spec.operations.filter(
     (entry): entry is AnyOperation<unknown> => !isBuiltin(entry),
   );
@@ -215,9 +266,12 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
   const context: Context = { shared, collections: collectionSpecs, operations: defined };
   const exampleId = spec.schemaExample ?? defined[0]?.spec.operation ?? "schema";
   const exampleCollection = splitId(exampleId).collection ?? collectionOrder[0]?.collection;
-  // 2.1: a plan remembered, keys the MCP server gives, or a TIMEOUT code, which is answered 503 (ATIP-0014 3)
+  // 2.1: a plan remembered, keys the MCP server gives, a TIMEOUT code, which is answered 503 (ATIP-0014 3), groups of
+  // collections or the guides of one
   const contractVersion =
     spec.mcpFillsKeys === true ||
+    spec.groups !== undefined ||
+    collectionOrder.some((collection) => collection.guides !== undefined) ||
     defined.some((entry) => entry.spec.planMemory !== undefined) ||
     [...defined.flatMap(raisedBy), ...(spec.errors ?? [])].some(
       (error) => conditionOf(error.code) === "TIMEOUT",
@@ -301,6 +355,7 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
     collectionDocuments.set(collection.collection, {
       kind: "collection",
       ...collectionSummary(collection),
+      ...(collection.guides === undefined ? {} : { guides: collection.guides }),
       operations: own,
     });
   }
@@ -334,6 +389,7 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
     surface: spec.surface,
     ...(shared.size > 0 ? { arguments: [...shared.values()] } : {}),
     ...(collectionOrder.length > 0 ? { collections: collectionOrder.map(collectionSummary) } : {}),
+    ...(spec.groups === undefined ? {} : { groups: spec.groups }),
     operations: entries,
   };
   return {

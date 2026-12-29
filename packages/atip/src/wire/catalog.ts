@@ -511,6 +511,16 @@ const collectionSummary = Schema.toType(
   }),
 );
 
+const treeGroup = Schema.toType(
+  extensible({
+    group: word,
+    summary,
+    collections: Schema.Array(word).check(Schema.isMinLength(1), Schema.isUnique()),
+  }).annotate({
+    description: "A group of collections of the tree, by their names. Contract 2.1.",
+  }),
+);
+
 const tree = Schema.toType(
   extensible({
     kind: Schema.Literal("tree"),
@@ -526,6 +536,10 @@ const tree = Schema.toType(
     ).annotateKey({
       description:
         "Every collection once, a parent before its children, in a stable order. Required when an operation belongs to a collection.",
+    }),
+    groups: Schema.optionalKey(Schema.Array(treeGroup).check(Schema.isMinLength(1))).annotateKey({
+      description:
+        "Groups of collections, in a stable order: a group name once, a collection of `collections` in at most one group. Contract 2.1.",
     }),
     query: Schema.optionalKey(text()).annotateKey({
       description:
@@ -547,6 +561,12 @@ const collection = Schema.toType(
     singleton: Schema.optionalKey(Schema.Boolean),
     item: Schema.optionalKey(schemaRef),
     query: Schema.optionalKey(query),
+    guides: Schema.optionalKey(
+      Schema.Array(word).check(Schema.isMinLength(1), Schema.isUnique()),
+    ).annotateKey({
+      description:
+        "Ids of guides `skills.list` lists that apply to the collection; not in its summary in the tree. Contract 2.1.",
+    }),
     operations: Schema.Array(treeEntry).check(Schema.isMinLength(1)),
   }).annotate({
     description: "One stored collection: its members, its `query` registry and its operations.",
@@ -701,6 +721,7 @@ export const defs = {
   surface,
   treeEntry,
   collectionSummary,
+  treeGroup,
   tree,
   collection,
   operator,

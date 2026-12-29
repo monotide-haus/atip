@@ -167,7 +167,7 @@ const projectOperation = (operation: CatalogOperation): CatalogOperation => {
 /**
  * The catalog `binding` serves (ATIP-0025 2.1): the CLI catalog as it is; on HTTP and MCP without `cli` members, batches
  * and artifacts, and without the operations that take a `path` argument unless an MCP server runs over stdio; a
- * collection none of whose operations remain is left out.
+ * collection none of whose operations remain is left out, of the groups too, and a group left without one.
  */
 export const projectCatalog = (cli: Catalog, binding: Binding, stdio = false): Catalog => {
   if (binding === "cli") return cli;
@@ -188,12 +188,17 @@ export const projectCatalog = (cli: Catalog, binding: Binding, stdio = false): C
   const summaries = (cli.tree.collections ?? []).filter((summary) =>
     collections.has(summary.collection),
   );
-  const { collections: _collections, ...rest } = cli.tree;
+  const groups = (cli.tree.groups ?? []).flatMap((group) => {
+    const kept = group.collections.filter((name) => collections.has(name));
+    return kept.length === 0 ? [] : [{ ...group, collections: kept }];
+  });
+  const { collections: _collections, groups: _groups, ...rest } = cli.tree;
   const tree: TreeDocument = {
     ...rest,
     binding,
     ...(treeArguments === undefined ? {} : { arguments: treeArguments.map(withoutCli) }),
     ...(summaries.length > 0 ? { collections: summaries } : {}),
+    ...(groups.length > 0 ? { groups } : {}),
     operations: cli.tree.operations.filter((entry) => operations.has(entry.operation)),
   };
   return { ...cli, binding, stdio, tree, collections, operations };

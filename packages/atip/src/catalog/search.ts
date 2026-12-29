@@ -2,6 +2,7 @@
  * `schema` with `search` (ATIP-0026), and the tree entry it and the tree list an operation by.
  */
 import type { Catalog } from "../catalog.ts";
+import { splitId } from "../operation.ts";
 import type { OperationDocument, TreeEntry } from "./documents.ts";
 
 /** An operation as the tree lists it. */
@@ -24,8 +25,8 @@ const lettersNeeded = (word: string) => (/^[a-z0-9]*$/.test(word) ? 3 : 2);
 
 /**
  * `schema` with `search` (ATIP-0026 1.1): the operations whose words best cover the task's. Each word of the task counts
- * once for the summary and once for the id; the answer is the group with the best score, in declared order, so that it
- * stays shorter than the tree. No match is an empty answer.
+ * once for the summary, once for the id and once for the summary of the operation's collection; the answer is the
+ * operations with the best score, in declared order, so that it stays shorter than the tree. No match is an empty answer.
  */
 export const search = (catalog: Catalog, query: string): ReadonlyArray<TreeEntry> => {
   const words = [...new Set(wordsOf(query).filter((word) => word.length >= lettersNeeded(word)))];
@@ -40,10 +41,20 @@ export const search = (catalog: Catalog, query: string): ReadonlyArray<TreeEntry
       ),
     ).length;
   };
-  const scored = [...catalog.operations.values()].map((operation) => ({
-    operation,
-    score: matches(operation.document.summary) + matches(operation.document.operation),
-  }));
+  const inCollection = new Map(
+    [...catalog.collections].map(([name, { summary }]) => [name, matches(summary)]),
+  );
+  const scored = [...catalog.operations.values()].map((operation) => {
+    const { operation: id, summary } = operation.document;
+    const { collection } = splitId(id);
+    return {
+      operation,
+      score:
+        matches(summary) +
+        matches(id) +
+        (collection === undefined ? 0 : (inCollection.get(collection) ?? 0)),
+    };
+  });
   const best = Math.max(0, ...scored.map((entry) => entry.score));
   return best === 0
     ? []
