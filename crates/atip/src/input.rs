@@ -38,7 +38,7 @@ use crate::catalog::{self, Catalog, SAFE_INTEGER};
 use crate::condition::core_code;
 use crate::doc::{Argument, ArgumentItem, Cli, Constraint, InputDoc, Output, Rule, ValueType};
 use crate::domain;
-use crate::error::{CodeInfo, Error, Hint, find_code, pointer};
+use crate::error::{CodeInfo, Error, Hint, ReasonInfo, find_code, pointer};
 use crate::fields;
 use crate::help::nearest;
 use crate::id;
@@ -140,6 +140,102 @@ pub enum Frame {
     One(Map<String, Value>),
     Batch(Vec<Map<String, Value>>),
 }
+
+const fn row(reason: &'static str, meaning: &'static str, fix: &'static str) -> ReasonInfo {
+    ReasonInfo {
+        reason,
+        meaning,
+        fix,
+    }
+}
+
+/// The reasons of `INPUT_INVALID`, the closed list of ATIP-0002 4.3 (`spec/registries/reasons.json`), sorted by name: the
+/// `reasons` of the code's row in a tool's error registry. A tool gives its row the ones of the bindings it serves:
+/// `BODY_TIMEOUT` is HTTP's, `BATCH_UNSUPPORTED`, `STDIN_TTY` and `UNREADABLE` are the CLI's and `WRONG_TOOL` is MCP's.
+pub const INPUT_INVALID_REASONS: &[ReasonInfo] = &[
+    row(
+        "BATCH_UNSUPPORTED",
+        "The input is an array or NDJSON, and the operation takes no batch",
+        "Give one JSON object",
+    ),
+    row(
+        "BODY_TIMEOUT",
+        "The request body was not complete in the time the server allows",
+        "Send the whole body again",
+    ),
+    row(
+        "CONSTRAINT",
+        "The arguments break a relation of the operation's constraints",
+        "Give or leave out the argument `field` points at, as the constraint says",
+    ),
+    row(
+        "CONTROL_IN_DOCUMENT",
+        "A control argument is a key of the input document",
+        "Give the control argument on the command line",
+    ),
+    row("EMPTY", "The input source is empty", "Give one JSON object"),
+    row(
+        "INVALID_VALUE",
+        "An argument's value breaks its type, possible values or domain",
+        "Give the argument `field` points at a value of its type and domain",
+    ),
+    row(
+        "MISSING_ARGUMENT",
+        "A required argument is missing",
+        "Give the argument `field` points at",
+    ),
+    row("NOT_JSON", "The input is not JSON", "Give one JSON object"),
+    row(
+        "NOT_OBJECT",
+        "The input is JSON and not an object",
+        "Give one JSON object",
+    ),
+    row(
+        "OPERATOR_NOT_ALLOWED",
+        "A `$` operator of `where` is not allowed there",
+        "Use one of the operators in `expected`",
+    ),
+    row(
+        "RELATION_NOT_ALLOWED",
+        "A key of `include` is no relation of the collection",
+        "Use one of the relations in `expected`",
+    ),
+    row(
+        "SORT_NOT_ALLOWED",
+        "An entry of `sort` names a field that is not sortable",
+        "Use one of the fields in `expected`",
+    ),
+    row(
+        "STDIN_TTY",
+        "The input is to be read from standard input, which is a terminal",
+        "Pipe the document to standard input, or give it inline",
+    ),
+    row(
+        "SYNTAX",
+        "The request is malformed",
+        "Write the request as the operation's `schema` answer describes it",
+    ),
+    row(
+        "UNKNOWN_ARGUMENT",
+        "A given argument is not one the operation declares there",
+        "Use the arguments in `expected`",
+    ),
+    row(
+        "UNKNOWN_FIELD",
+        "A key of `where` is no queryable field of the collection",
+        "Use one of the fields in `expected`",
+    ),
+    row(
+        "UNREADABLE",
+        "The input file cannot be read",
+        "Give the path of a readable file",
+    ),
+    row(
+        "WRONG_TOOL",
+        "The operation was called through the tool of another effect",
+        "Call it through the tool of its effect",
+    ),
+];
 
 fn invalid(reason: &'static str, message: impl Into<String>) -> Error {
     Error::core("INPUT_INVALID", message).reason(reason)
@@ -1194,6 +1290,31 @@ mod tests {
     use super::*;
     use crate::condition::Condition;
     use crate::help::leaf;
+
+    #[test]
+    fn the_reasons_of_input_invalid_are_the_ones_of_the_registry() {
+        let registry: Value = serde_json::from_str(
+            &std::fs::read_to_string(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../spec/registries/reasons.json"
+            ))
+            .expect("the registry of reasons"),
+        )
+        .expect("JSON");
+        let mut registered: Vec<&str> = registry["rows"]
+            .as_array()
+            .expect("rows")
+            .iter()
+            .filter(|row| row["data"]["code"] == "INPUT_INVALID" && row["state"] == "active")
+            .filter_map(|row| row["key"].as_str()?.strip_prefix("INPUT_INVALID/"))
+            .collect();
+        registered.sort_unstable();
+        let exported: Vec<&str> = INPUT_INVALID_REASONS
+            .iter()
+            .map(|reason| reason.reason)
+            .collect();
+        assert_eq!(exported, registered);
+    }
 
     #[derive(Default)]
     struct Fake {

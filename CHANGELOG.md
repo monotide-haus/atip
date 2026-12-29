@@ -66,6 +66,14 @@ give idempotency keys or bounds the length of a list declares `"2.1"` on every b
   `minItems: 1`. The core judges them before the handler with reason `INVALID_VALUE`. The crate judges and merges them
   too, `Catalog::bounds_lists` says whether a catalog holds one, and `Catalog::needs_2_1` answers yes then.
   The contract's catalog schema lists the two members, and so do the components of every derived `openapi.json`.
+- **A table from `schema` documents (crate).** `Table::from_documents` reads the tree, collection, operation,
+  `schemas`, `errors` and `warnings` documents another program answers (`Documents::new(catalog)`) into a `Table`, so a
+  tool serves those operations on the CLI and writes only the clap tree. Unknown members are ignored; a document that
+  breaks its schema is `Problem::Document` with the operation and the member. `Table::error_registry` gives the registry
+  rows a table holds.
+- **`atip::input::INPUT_INVALID_REASONS` (crate)** is the closed list of reasons of `INPUT_INVALID`, with a meaning and a
+  fix for each, for the row of a tool's error registry.
+- **A later registry row replaces the one of its code (crate).** `Table::errors` and `Table::warnings` kept both rows.
 
 ## TypeScript 0.26.1 and crate atip 0.19.1 (2026-12-30)
 

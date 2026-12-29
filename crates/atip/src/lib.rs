@@ -24,7 +24,8 @@
 //! - [`envelope`]: [`Envelope`], [`Meta`] with `operation`, `work` and `next`, the stream lines, one compact line.
 //! - [`project`]: the catalog of a clap tree: [`Table`] holds what clap does not say (the collections among it),
 //!   [`Table::project`] builds the `schema` documents and the [`Catalog`], and the crate supplies the `schema`,
-//!   `skills list` and `skills get` commands.
+//!   `skills list` and `skills get` commands. [`Table::from_documents`] reads the table of a tool that serves what another
+//!   program declared from that program's `schema` documents.
 //! - [`constraint`]: the relations a clap command reports, as `constraints`.
 //! - [`doc`]: the catalog documents a tool builds (tree, collection, operation with its arguments and `cli` members,
 //!   `schemas`).
@@ -102,7 +103,7 @@ pub use idempotency::{MemoryStore, Store};
 pub use input::{Host, Process, Received, Spec};
 pub use outcome::{EXIT_FAILED, EXIT_REFUSED, EXIT_SUCCESS, Outcome, failure_status};
 pub use plan::{Effect, Plan, PlanDigest, Preview};
-pub use project::{ArgRow, Collection, Op, Problem, Projection, Table};
+pub use project::{ArgRow, Collection, Documents, Op, Problem, Projection, Table};
 pub use schema::{CONTRACT, CONTRACT_VERSION};
 pub use short::{ShortMatch, match_short, short_form, short_forms};
 pub use step::{HttpRequest, Step};
