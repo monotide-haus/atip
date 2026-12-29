@@ -174,6 +174,35 @@
       },
       "additionalProperties": false
     },
+    "treeGroup": {
+      "description": "A group of collections of the tree, by their names. Contract 2.1.",
+      "type": "object",
+      "required": [
+        "group",
+        "summary",
+        "collections"
+      ],
+      "properties": {
+        "group": {
+          "$ref": "#/$defs/word"
+        },
+        "summary": {
+          "$ref": "#/$defs/summary"
+        },
+        "collections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/word"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "patternProperties": {
+        "^x-[a-z][a-z0-9-]*$": {}
+      },
+      "additionalProperties": false
+    },
     "tree": {
       "type": "object",
       "required": [
@@ -209,6 +238,14 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/collectionSummary"
+          },
+          "minItems": 1
+        },
+        "groups": {
+          "description": "Groups of collections, in a stable order: a group name once, a collection of `collections` in at most one group. Contract 2.1.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/treeGroup"
           },
           "minItems": 1
         },
@@ -260,6 +297,15 @@
         },
         "query": {
           "$ref": "#/$defs/query"
+        },
+        "guides": {
+          "description": "Ids of guides `skills.list` lists that apply to the collection; not in its summary in the tree. Contract 2.1.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/word"
+          },
+          "minItems": 1,
+          "uniqueItems": true
         },
         "operations": {
           "type": "array",
