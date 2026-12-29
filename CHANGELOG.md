@@ -53,7 +53,7 @@ give idempotency keys or bounds the length of a list declares `"2.1"` on every b
   has a plural name, or declares its `singular`. A tool that declares `2.1` must keep to these words; one that declares
   `2.0` should, and changes nothing. The shapes of `search` and of a transition are a SHOULD for both.
 
-## atip-check 0.29.0 (unreleased)
+## atip-check 0.29.0 (2026-12-30)
 
 - **New check `L1.numbers` (ATIP-0019 2).** Probes every integer argument with `2^53`, `-2^53`, and `2^53 + 1` on every
   binding and fails if any value outside ±(2^53−1) is accepted or rounded into range instead of refused at the
