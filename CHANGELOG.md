@@ -30,6 +30,23 @@ binding.
   the current state before any item executes, and answers an item refused then as a failed preflight, with nothing
   written. An operation whose writes cannot be undone may so refuse the whole batch instead of reporting items as written
   that it did not write.
+- **Collections may be grouped and name their guides (D75).** `tree.groups` lists groups of collections, and a collection
+  document may carry `guides`, ids that `skills.list` lists (ATIP-0022 3.1 and 4.1). A tool that declares either declares
+  `2.1`.
+- **A deployment may omit what the caller cannot use (ATIP-0022 2.1).** It may leave out the operations of a feature that
+  is off for the caller, as well as those the caller is not authorised for.
+- **`--help` says more (ATIP-0035 1.4).** The help of an operation should tell required arguments from optional ones and
+  show its first example as one command line; the root help of a tool that declares `groups` should list them.
+
+## TypeScript 0.24.0, crate atip 0.17.0 and atip-check 0.24.0 (2026-12-29)
+
+- **Groups of collections and guides of a collection (D75).** `defineTool({ groups })` and `defineCollection({ guides })`
+  declare them; a projection drops a collection its binding lacks from its group, and a group left empty.
+- **`schema` with `search` ranks alike in both libraries.** The words of the task, split and matched as the TypeScript
+  package splits and matches them, are counted in an operation's summary, in its id and in its collection's summary; the
+  answer is the operations with the best score, in declared order.
+- **TypeScript `--help`.** An operation's help marks its required arguments, brackets an optional operand and ends with its
+  first example as one command line; the root help lists collections under their groups.
 
 ## TypeScript 0.23.1 and crate atip 0.16.4 (2026-12-29)
 
