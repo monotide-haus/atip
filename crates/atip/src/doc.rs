@@ -367,6 +367,16 @@ pub struct Query {
     pub limits: Limits,
 }
 
+/// One group of `tree.groups` (ATIP-0022 3.1): collections of the tree that belong together.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Group {
+    /// A kebab-case word, unique in the tree.
+    pub group: String,
+    pub summary: String,
+    /// Names of collections of the tree, each in no other group.
+    pub collections: Vec<String>,
+}
+
 /// A collection (ATIP-0018 1.2, ATIP-0022 3.1, 4.1): its summary in the tree and its own document, which adds the entries of its
 /// operations.
 #[derive(Debug, Clone, PartialEq)]
@@ -378,6 +388,9 @@ pub struct CollectionDoc {
     /// `#/schemas/<Name>`: the item's schema in the `schemas` answers of the collection's operations.
     pub item: Option<String>,
     pub query: Option<Query>,
+    /// The ids of the guides about this collection, each one `skills.list` lists. In the collection document only, not
+    /// in the tree's summary.
+    pub guides: Vec<String>,
     /// The entries of its operations, in tree order.
     pub operations: Vec<TreeEntry>,
     pub extensions: BTreeMap<String, Value>,
@@ -402,7 +415,7 @@ impl CollectionDoc {
         Ok(())
     }
 
-    /// The summary `tree.collections` holds: the document without `kind` and `operations`.
+    /// The summary `tree.collections` holds: the document without `kind`, `guides` and `operations`.
     pub fn summary_value(&self) -> CollectionSummary<'_> {
         CollectionSummary(self)
     }
@@ -428,6 +441,9 @@ impl Serialize for CollectionDoc {
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("kind", "collection")?;
         self.serialize_members(&mut map)?;
+        if !self.guides.is_empty() {
+            map.serialize_entry("guides", &self.guides)?;
+        }
         map.serialize_entry("operations", &self.operations)?;
         for (name, value) in &self.extensions {
             map.serialize_entry(name, value)?;
@@ -447,6 +463,8 @@ pub struct TreeDoc {
     pub arguments: Vec<Argument>,
     /// Every collection, a parent before its children.
     pub collections: Vec<CollectionDoc>,
+    /// The groups of the collections, in the order declared.
+    pub groups: Vec<Group>,
     /// The task of a `search` answer.
     pub query: Option<String>,
     pub operations: Vec<TreeEntry>,
@@ -470,6 +488,9 @@ impl Serialize for TreeDoc {
                 .map(CollectionDoc::summary_value)
                 .collect();
             map.serialize_entry("collections", &summaries)?;
+        }
+        if !self.groups.is_empty() {
+            map.serialize_entry("groups", &self.groups)?;
         }
         if let Some(query) = &self.query {
             map.serialize_entry("query", query)?;
@@ -1066,6 +1087,7 @@ mod tests {
                     max_limit: 100,
                 },
             }),
+            guides: vec!["members".into()],
             operations: vec![tag.clone()],
             extensions: BTreeMap::new(),
         };
@@ -1075,6 +1097,11 @@ mod tests {
             surface: "v1".into(),
             arguments: Vec::new(),
             collections: vec![members.clone()],
+            groups: vec![Group {
+                group: "people".into(),
+                summary: "People".into(),
+                collections: vec!["members".into()],
+            }],
             query: None,
             operations: vec![tag],
             extensions: BTreeMap::new(),
@@ -1086,10 +1113,13 @@ mod tests {
             serde_json::to_value(&tree).expect("JSON"),
             json!({"kind": "tree", "binding": "cli", "level": "L2", "surface": "v1",
                 "collections": [{"collection": "members", "summary": "Members", "item": "#/schemas/Member", "query": query}],
+                "groups": [{"group": "people", "summary": "People", "collections": ["members"]}],
                 "operations": [{"operation": "members.tag", "summary": "Tag", "effect": "write", "on": "item"}]})
         );
+        let document = serde_json::to_value(&members).expect("JSON");
+        assert_eq!(document["guides"], json!(["members"]));
         assert_eq!(
-            serde_json::to_value(&members).expect("JSON")["operations"],
+            document["operations"],
             json!([{"operation": "members.tag", "summary": "Tag", "effect": "write", "on": "item"}])
         );
         let op = OperationDoc {
@@ -1192,6 +1222,7 @@ mod tests {
             singleton: true,
             item: Some(schema_ref("Page")),
             query: Some(full_query()),
+            guides: vec!["pages".to_string()],
             operations: vec![TreeEntry {
                 operation: "pages.get".to_string(),
                 summary: "Read a page".to_string(),
@@ -1210,6 +1241,7 @@ mod tests {
             singleton: false,
             item: None,
             query: None,
+            guides: Vec::new(),
             operations: Vec::new(),
             extensions: BTreeMap::new(),
         }
@@ -1421,6 +1453,11 @@ mod tests {
                 surface: "v1".to_string(),
                 arguments: vec![full_argument()],
                 collections: vec![full_collection()],
+                groups: vec![Group {
+                    group: "content".to_string(),
+                    summary: "Content".to_string(),
+                    collections: vec!["pages".to_string()],
+                }],
                 query: Some("read a page".to_string()),
                 operations: full_collection().operations,
                 extensions: extensions(),
@@ -1431,6 +1468,7 @@ mod tests {
                 surface: String::new(),
                 arguments: Vec::new(),
                 collections: Vec::new(),
+                groups: Vec::new(),
                 query: None,
                 operations: Vec::new(),
                 extensions: BTreeMap::new(),
