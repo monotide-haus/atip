@@ -14,6 +14,9 @@ What it settles:
   caller reads them when it opens the collection.
 - **`search` counts the summary of the operation's collection.** A task that names what a collection is about finds its
   operations, though none of their summaries says it.
+- **The first answer of a tool with groups is short on every binding.** `schema` without arguments then leaves out the
+  entries of the operations of collections, as it already may on MCP, and `meta.next` names the step to a collection. A
+  tool of 581 operations answered 125,000 characters to the command that the first line of its `--help` names.
 - **All of it is optional, and a tool that declares groups or guides declares `2.1`.**
 
 Set aside:

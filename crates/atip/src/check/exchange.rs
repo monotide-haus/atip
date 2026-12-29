@@ -673,7 +673,7 @@ pub fn schema_answer_problems(
             )];
         };
         let mut out = Vec::new();
-        // an MCP tree may also be whole (ATIP-0022 3.1)
+        // a tree that may leave entries out may also be whole (ATIP-0022 3.1)
         let whole = data["kind"] == "tree"
             && data.get("query").is_none()
             && same(&envelope["data"], &catalog.tree);

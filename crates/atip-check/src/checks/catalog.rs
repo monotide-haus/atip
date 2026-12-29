@@ -98,9 +98,9 @@ pub fn discover(ctx: &mut Ctx<'_>, from_tree: bool) -> Res<()> {
     let mut found: Vec<SchemaAnswer> = asked.into_iter().zip(answers).collect();
     if let Some(mut catalog) = catalog {
         let deep = ctx.deep && (ctx.level >= 1 || ctx.asks_the_catalog());
-        // a short MCP tree (ATIP-0022 3.1) is completed from the collection documents, which a run that is not deep
-        // reads for this alone
-        if deep || (ctx.binding == atip::Binding::Mcp && leaves_out_a_collection(&catalog)) {
+        // a short tree (ATIP-0022 3.1) is completed from the collection documents, which a run that is not deep reads for
+        // this alone
+        if deep || is_short(ctx, &catalog) {
             let more = collection_requests(&catalog);
             found.extend(read_documents(ctx, &mut catalog, more)?);
             ctx.completed_tree = complete_tree(&mut catalog);
@@ -153,7 +153,13 @@ fn read_documents(
     Ok(more.into_iter().zip(answers).collect())
 }
 
-/// Whether a collection of the tree has no entry in `operations`, as every one of a short MCP tree (ATIP-0022 3.1).
+/// Whether the tree leaves out entries where it may: on MCP, and where it declares `groups` (ATIP-0022 3.1).
+fn is_short(ctx: &Ctx<'_>, catalog: &Catalog) -> bool {
+    (ctx.binding == atip::Binding::Mcp || catalog.tree.get("groups").is_some())
+        && leaves_out_a_collection(catalog)
+}
+
+/// Whether a collection of the tree has no entry in `operations`, as every one of a short tree.
 fn leaves_out_a_collection(catalog: &Catalog) -> bool {
     let listed: BTreeSet<&str> = catalog
         .operation_ids()
@@ -224,7 +230,7 @@ pub fn discover_static(ctx: &mut Ctx<'_>, from_tree: bool) -> Res<()> {
     if has_tree {
         let mut catalog = Catalog::from_answers(tree.envelope());
         catalog.stdio = ctx.binding == atip::Binding::Mcp;
-        if ctx.binding == atip::Binding::Mcp && leaves_out_a_collection(&catalog) {
+        if is_short(ctx, &catalog) {
             let more = collection_requests(&catalog);
             read_documents(ctx, &mut catalog, more)?;
             ctx.completed_tree = complete_tree(&mut catalog);

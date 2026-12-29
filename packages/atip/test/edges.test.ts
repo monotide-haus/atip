@@ -965,12 +965,31 @@ describe("the MCP answer to `schema` without arguments leaves out the operations
     });
   });
 
-  test("CLI and HTTP answer the whole tree without a step", async () => {
+  test("without groups CLI and HTTP answer the whole tree without a step", async () => {
     for (const binding of ["cli", "http"] as const) {
       const whole = await schema(tool, binding);
       expect(whole.ids).toEqual(["status", "notes.list", "tickets.list", "schema"]);
       expect(whole.next).toBeUndefined();
     }
+  });
+
+  test("a tool with groups answers short on every binding, with the same step", async () => {
+    const grouped = defineTool({
+      name: "desk",
+      version: "1.0.0",
+      level: "L1",
+      surface: "v1",
+      collections: [defineCollection({ collection: "tickets", summary: "Tickets" })],
+      groups: [{ group: "work", summary: "Work", collections: ["tickets"] }],
+      operations: [read("status"), read("tickets.list")],
+    });
+    for (const binding of ["cli", "http", "mcp"] as const) {
+      const short = await schema(grouped, binding);
+      expect(short.ids).toEqual(["status", "schema"]);
+      expect(short.collections).toEqual(["tickets"]);
+      expect(short.next).toMatchObject([{ arguments: { collection: "tickets" } }]);
+    }
+    expect((await schema(grouped, "cli", { search: "tickets" })).ids).toEqual(["tickets.list"]);
   });
 
   test("a collection asked by name lists its operations, and search answers entries of collections", async () => {

@@ -448,8 +448,8 @@ fn a_commit_that_names_what_it_made_may_answer_the_same_plan() {
 /// fake does, and one that answers the whole tree passes too; every other leaving out is found. A root operation the
 /// tree lacks is found where `tools/list` and the `expected` of a refusal name it.
 #[test]
-fn a_short_mcp_tree_or_a_whole_one_passes_and_every_other_leaving_out_is_found() {
-    let cases: [(&[&str], &str, &[&str]); 6] = [
+fn a_short_tree_on_mcp_or_with_groups_passes_and_every_other_leaving_out_is_found() {
+    let cases: [(&[&str], &str, &[&str]); 9] = [
         (&[], "mcp", &[]),
         (&["mcpTreeWhole"], "mcp", &[]),
         (&["mcpTreePartial"], "mcp", &["L1.schema-answers"]),
@@ -460,6 +460,9 @@ fn a_short_mcp_tree_or_a_whole_one_passes_and_every_other_leaving_out_is_found()
         ),
         (&["treeShort"], "cli", &["L1.schema-answers"]),
         (&["treeShort"], "http", &["L1.schema-answers"]),
+        (&["treeGroups"], "cli", &[]),
+        (&["treeGroups"], "http", &[]),
+        (&["treeGroups"], "mcp", &[]),
     ];
     for (seeds, binding, wanted) in cases {
         let dir = scratch();

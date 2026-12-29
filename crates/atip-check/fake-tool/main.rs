@@ -860,7 +860,12 @@ fn full_set(doc: &OperationDoc, shared: &[Argument], catalog: &atip::Catalog) ->
 
 static DESCRIBED: LazyLock<Described> = LazyLock::new(|| {
     let mut root = command();
-    let projection = table()
+    let mut table = table();
+    // a tool with groups answers `schema` without arguments short on every binding (ATIP-0022 3.1)
+    if seeded("treeGroups") {
+        table = table.group("things", "Things", ["items"]);
+    }
+    let projection = table
         .project(&root)
         .unwrap_or_else(|problem| panic!("fake does not project: {problem}"));
     let specs = projection
@@ -1518,7 +1523,7 @@ fn schema(args: &Map<String, Value>) -> Reply {
 }
 
 /// The seeds that change which entries the tree of a `schema` answer holds (ATIP-0022 3.1). `mcpTreeWhole` breaks no
-/// rule: an MCP tree may be whole.
+/// rule: a tree that may leave entries out may be whole.
 fn leave_out(data: &mut Value) {
     if data["kind"] != "tree" || data.get("query").is_some() {
         return;

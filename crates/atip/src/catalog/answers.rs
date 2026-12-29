@@ -58,8 +58,8 @@ impl Catalog {
     /// What the `schema` operation answers for `arguments` (ATIP-0022 1): the `data` of its answer, or the refusal when
     /// they name nothing the catalog has (`INPUT_INVALID` on `/error`, `/warning` or `/schemas`; `OPERATION_NOT_FOUND` on
     /// `/operation` or `/collection`). A selector at its default (`false`) is not given. No arguments answer the tree,
-    /// and in an MCP catalog the tree without the entries of collections' operations, which `tools/list` names already
-    /// (ATIP-0022 3.1); [`Catalog::schema_step`] is the step that goes with it.
+    /// without the entries of collections' operations in an MCP catalog, whose `tools/list` names them already, and in
+    /// one that declares `groups` (ATIP-0022 3.1); [`Catalog::schema_step`] is the step that goes with it.
     ///
     /// # Errors
     /// The refusal, as above.
@@ -123,7 +123,7 @@ impl Catalog {
             };
         }
         let mut tree = self.tree.clone();
-        if self.binding() == Binding::Mcp.as_str()
+        if (self.binding() == Binding::Mcp.as_str() || tree.get("groups").is_some())
             && let Some(entries) = tree.get_mut("operations").and_then(Value::as_array_mut)
         {
             entries.retain(|entry| {
