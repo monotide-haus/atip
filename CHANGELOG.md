@@ -47,6 +47,11 @@ binding.
   answer is the operations with the best score, in declared order.
 - **TypeScript `--help`.** An operation's help marks its required arguments, brackets an optional operand and ends with its
   first example as one command line; the root help lists collections under their groups.
+- **Crate atip:** `Table::group`, `Collection::guides` and `doc::Group` are new, and so are the catalog rules
+  `tree.group-collection-unknown`, `tree.group-collection-twice`, `tree.group-twice` and `collection.guide-unknown`. This
+  breaks a struct literal of `TreeDoc`, `CollectionDoc`, `project::Collection` or `Catalog`: each has a new field.
+- **Checker:** `L1.catalog` judges the groups and asks for `2.1` of a tool that declares groups or guides, and `L2.skills`
+  fails a collection that names a guide `skills.list` does not list.
 
 ## TypeScript 0.23.1 and crate atip 0.16.4 (2026-12-29)
 
