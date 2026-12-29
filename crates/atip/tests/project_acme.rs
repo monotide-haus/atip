@@ -622,7 +622,25 @@ fn acme_table(answers: &BTreeMap<String, Value>) -> Table {
         .schemas(output_schemas(answers))
         .schema_example("members.list")
         .guides(["acme", "deploy"])
-        .collection("deploys", Collection::new().item("DeployStatus"))
+        .group(
+            "delivery",
+            "Deployments and the request quota",
+            ["deploys", "quota"],
+        )
+        .group(
+            "directory",
+            "Members, users and member filters",
+            ["members", "users", "filters"],
+        )
+        .group(
+            "wiki",
+            "Wiki pages and their comments",
+            ["pages", "comments"],
+        )
+        .collection(
+            "deploys",
+            Collection::new().item("DeployStatus").guides(["deploy"]),
+        )
         .collection("filters", Collection::new())
         .collection("members", Collection::new().item("Member").query(members_query()))
         .collection("pages", Collection::new())

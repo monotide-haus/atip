@@ -118,6 +118,8 @@
 ## Minor changes
 
 - 2026-12-29 · ATIP-0002@4.2 · 1.1: an item of `details` for a missing or an unknown argument MAY leave out the `expected` that the error itself carries (author atip-COL; reviewer ExpectedOnceReview; status candidate)
+- 2026-12-29 · ATIP-0022@2.1 · 2.1: the OPTIONAL `tree.groups` (3.1) and `guides` of a collection document (4.1); 2.1: a deployment MAY omit the operations of a feature that is off for the caller (author atip-COL; reviewer GroupsReview; status candidate)
+- 2026-12-29 · ATIP-0035@3.2 · 1.4: the help of an operation SHOULD tell required arguments from optional ones and show an example; the root help SHOULD list the groups (author atip-COL; reviewer GroupsReview; status candidate)
 - 2026-12-29 · ATIP-0047@5.2 · 2.2: a tool MAY also judge every item against the current state before any item executes, and answers an item refused then as a failed preflight, with nothing written; so an operation whose writes cannot be undone may refuse the whole batch before the first write instead of reporting items as written that it did not write (author atip-COL; reviewer BatchReview)
 - 2026-12-28 · ATIP-0014@2.3 · 3: a `TIMEOUT` of a tool that declares `2.1` is answered `503`, which keeps its body through a gateway; a tool that declares `2.0` keeps `504`; candidate (author atip-COL; reviewer Read022; status candidate; decision decisions/D73-timeout-503.md)
 - 2026-12-28 · ATIP-0051@1.2 · 1.2: a wait that runs out is `503` of a tool that declares `2.1`, `504` of one that declares `2.0` (ATIP-0014 3); candidate (author atip-COL; reviewer Read022; status candidate; decision decisions/D73-timeout-503.md)

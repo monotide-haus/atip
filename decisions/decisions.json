@@ -519,6 +519,13 @@
       "version": "2.1 (open)",
       "title": "What a host and the package give each other is an Effect",
       "file": "D74-effect-edges.md"
+    },
+    {
+      "id": "D75",
+      "date": "2026-12-29",
+      "version": "2.1 (open)",
+      "title": "A tool groups its collections and a collection names its guides",
+      "file": "D75-groups-and-guides.md"
     }
   ]
 }

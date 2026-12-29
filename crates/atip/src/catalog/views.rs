@@ -1,13 +1,54 @@
 //! The catalog each binding serves, and search over it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::LazyLock;
 
+use regex::Regex;
 use serde_json::{Value, json};
+use unicode_normalization::UnicodeNormalization;
 
 use super::Catalog;
 use super::arguments::list;
 use super::schemas::{output_refs, project_operation, reach, schema_refs, without};
 use crate::doc::Binding;
+use crate::id;
+
+/// What is between two words: everything but a letter, a mark or a number of any script.
+static BETWEEN_WORDS: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"[^\p{L}\p{M}\p{N}]+").expect("the pattern compiles"));
+
+/// The words of `text`, composed (NFC) and in lower case. A combining mark belongs to its letter.
+fn words_of(text: &str) -> Vec<String> {
+    let text = text.nfc().collect::<String>().to_lowercase();
+    BETWEEN_WORDS
+        .split(&text)
+        .filter(|word| !word.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The letters a word needs to be told from a particle: three in ASCII, two in another script (`메일`, `会議`).
+fn letters_needed(word: &str) -> usize {
+    if word.is_ascii() { 3 } else { 2 }
+}
+
+/// How many of the task's `words` the vocabulary of `text` holds: a word of `text` starts with it, or it starts with a
+/// word of `text` longer than three ASCII letters or one of another script (a task's `notes` holds `note`, and
+/// `메일에서` holds `메일`). A length is TypeScript's, in UTF-16 code units.
+fn matches(words: &BTreeSet<String>, text: &str) -> usize {
+    let vocabulary = words_of(text);
+    words
+        .iter()
+        .filter(|word| {
+            vocabulary.iter().any(|term| {
+                let longer_than = if term.is_ascii() { 3 } else { 1 };
+                term.starts_with(word.as_str())
+                    || (word.starts_with(term.as_str())
+                        && term.encode_utf16().count() > longer_than)
+            })
+        })
+        .count()
+}
 
 impl Catalog {
     /// The catalog `binding` serves, from this CLI catalog (ATIP-0025 2.1 and 4 rule 16): on HTTP, and on MCP unless
@@ -85,6 +126,22 @@ impl Catalog {
             } else {
                 object.insert("collections".into(), Value::Array(kept));
             }
+            if let Some(Value::Array(groups)) = object.get_mut("groups") {
+                groups.retain_mut(|group| {
+                    group
+                        .get_mut("collections")
+                        .and_then(Value::as_array_mut)
+                        .is_some_and(|names| {
+                            names.retain(|name| {
+                                collections.contains_key(name.as_str().unwrap_or_default())
+                            });
+                            !names.is_empty()
+                        })
+                });
+                if groups.is_empty() {
+                    object.remove("groups");
+                }
+            }
         }
         Catalog {
             tool: self.tool.clone(),
@@ -95,46 +152,52 @@ impl Catalog {
             schemas,
             errors: self.errors.clone(),
             warnings: self.warnings.clone(),
+            guides: self.guides.clone(),
             stdio,
             mcp_fills_keys: self.mcp_fills_keys,
+            projected_from_2_1: self.needs_2_1(),
         }
     }
 
-    /// The `search` answer of `task` (ATIP-0026 1.1): the tree with `query` and the entries whose id or summary holds a
-    /// word of the task, ranked by the number of words they hold, ties in tree order. Every entry is the tree's,
-    /// unchanged; which ones and in what order is the tool's choice.
+    /// The `search` answer of `task` (ATIP-0026 1.1): the tree with `query` and the entries whose words best cover the
+    /// task's, in tree order. Each word of the task counts once for an entry's summary, once for its id and once for
+    /// its collection's summary; the answer is the entries with the best score, none where no word matches. Every entry
+    /// is the tree's, unchanged.
     pub fn search(&self, task: &str) -> Value {
-        let words: Vec<String> = task
-            .split(|c: char| !c.is_alphanumeric())
-            // Three ASCII letters tell a word from a particle; in another script two do.
-            .filter(|word| word.chars().count() > if word.is_ascii() { 2 } else { 1 })
-            .map(str::to_lowercase)
+        let words: BTreeSet<String> = words_of(task)
+            .into_iter()
+            .filter(|word| word.encode_utf16().count() >= letters_needed(word))
             .collect();
-        let mut ranked: Vec<(usize, usize, &Value)> = self
-            .entries()
+        let of_collection: BTreeMap<&str, usize> = list(&self.tree["collections"])
             .iter()
-            .enumerate()
-            .filter_map(|(at, entry)| {
-                let text = format!(
-                    "{} {}",
-                    entry["operation"].as_str().unwrap_or_default(),
-                    entry["summary"].as_str().unwrap_or_default()
-                )
-                .to_lowercase();
-                let score = words
-                    .iter()
-                    .filter(|word| text.contains(word.as_str()))
-                    .count();
-                (score > 0).then_some((score, at, entry))
+            .filter_map(|collection| {
+                let summary = collection["summary"].as_str().unwrap_or_default();
+                Some((collection["collection"].as_str()?, matches(&words, summary)))
             })
             .collect();
-        ranked.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+        let scored: Vec<(usize, &Value)> = self
+            .entries()
+            .iter()
+            .map(|entry| {
+                let operation = entry["operation"].as_str().unwrap_or_default();
+                let score = matches(&words, entry["summary"].as_str().unwrap_or_default())
+                    + matches(&words, operation)
+                    + id::split(operation)
+                        .0
+                        .and_then(|name| of_collection.get(name))
+                        .copied()
+                        .unwrap_or(0);
+                (score, entry)
+            })
+            .collect();
+        let best = scored.iter().map(|(score, _)| *score).max().unwrap_or(0);
         let mut tree = self.tree.clone();
         tree["query"] = json!(task);
         tree["operations"] = Value::Array(
-            ranked
+            scored
                 .into_iter()
-                .map(|(_, _, entry)| entry.clone())
+                .filter(|(score, _)| best > 0 && *score == best)
+                .map(|(_, entry)| entry.clone())
                 .collect(),
         );
         tree
@@ -166,5 +229,90 @@ mod tests {
         assert!(found("달력").is_empty());
         // Two ASCII letters are no word to look for.
         assert!(found("re").is_empty());
+    }
+
+    #[test]
+    fn a_search_answers_only_the_operations_with_the_best_score() {
+        let catalog = Catalog {
+            tree: json!({"kind": "tree",
+                "collections": [{"collection": "drive", "summary": "드라이브"}, {"collection": "mail", "summary": "메일"}],
+                "operations": [
+                    {"operation": "drive.list", "summary": "List files"},
+                    {"operation": "mail.list", "summary": "List messages"},
+                    {"operation": "mail.send", "summary": "Send a message"},
+                    {"operation": "drive.note", "summary": "Write a note on the re\u{e7}u"}]}),
+            ..Catalog::default()
+        };
+        let found = |task: &str| -> Vec<String> {
+            catalog.search(task)["operations"]
+                .as_array()
+                .expect("a list")
+                .iter()
+                .map(|entry| entry["operation"].as_str().expect("an id").to_owned())
+                .collect()
+        };
+        // `mail.list` shares the word `message` and no other, so it is not answered with `mail.send`.
+        assert_eq!(found("send a message"), ["mail.send"]);
+        // Operations that tie are answered in declared order.
+        assert_eq!(found("list"), ["drive.list", "mail.list"]);
+        // The collection's summary counts, and `메일에서` holds the vocabulary word `메일`.
+        assert_eq!(found("메일에서 list"), ["mail.list"]);
+        // A task's word holds a vocabulary word longer than three ASCII letters, and no shorter one.
+        assert_eq!(found("sender"), ["mail.send"]);
+        assert!(found("theory").is_empty());
+        // A word typed decomposed meets the composed one.
+        assert_eq!(found("rec\u{327}u"), ["drive.note"]);
+    }
+
+    #[test]
+    fn a_binding_drops_from_the_groups_the_collections_it_does_not_serve() {
+        let operation = |id: &str, value_type: &str| {
+            json!({"kind": "operation", "operation": id, "summary": "Run", "effect": "read",
+                "arguments": [{"name": "file", "valueType": value_type}]})
+        };
+        let mut catalog = Catalog {
+            tree: json!({"kind": "tree", "binding": "cli",
+                "collections": [{"collection": "files", "summary": "Files"}, {"collection": "mail", "summary": "Mail"}],
+                "groups": [{"group": "local", "summary": "Local", "collections": ["files"]},
+                    {"group": "all", "summary": "All", "collections": ["files", "mail"]}],
+                "operations": [{"operation": "files.run"}, {"operation": "mail.run"}]}),
+            ..Catalog::default()
+        };
+        for (id, value_type) in [("files.run", "path"), ("mail.run", "string")] {
+            let (collection, _) = id.split_once('.').expect("a collection");
+            catalog.insert(operation(id, value_type));
+            catalog.insert(json!({"kind": "collection", "collection": collection,
+                "operations": [{"operation": id}]}));
+        }
+        assert_eq!(catalog.contract_version(), "2.1");
+        assert_eq!(
+            catalog.project(Binding::Cli, false).tree["groups"],
+            catalog.tree["groups"]
+        );
+        // `files.run` takes a path, which HTTP does not serve.
+        assert_eq!(
+            catalog.project(Binding::Http, false).tree["groups"],
+            json!([{"group": "all", "summary": "All", "collections": ["mail"]}])
+        );
+        // guides alone need the minor 2.1 too
+        catalog
+            .tree
+            .as_object_mut()
+            .expect("a tree")
+            .remove("groups");
+        assert_eq!(catalog.contract_version(), "2.0");
+        catalog.collections.get_mut("mail").expect("mail")["guides"] = json!(["writing"]);
+        assert_eq!(catalog.contract_version(), "2.1");
+        // one minor on every binding (ATIP-0004 2.4): HTTP serves none of what needs 2.1 here
+        let collections = &mut catalog.collections;
+        collections
+            .get_mut("mail")
+            .and_then(Value::as_object_mut)
+            .expect("mail")
+            .remove("guides");
+        collections.get_mut("files").expect("files")["guides"] = json!(["writing"]);
+        let http = catalog.project(Binding::Http, false);
+        assert!(!http.declares_groups_or_guides() && http.needs_2_1());
+        assert_eq!(http.contract_version(), "2.1");
     }
 }

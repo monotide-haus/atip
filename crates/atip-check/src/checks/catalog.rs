@@ -532,7 +532,7 @@ fn catalog(ctx: &mut Ctx<'_>) {
     let Some(catalog) = &ctx.catalog else {
         return;
     };
-    let later = catalog.remembers_plans();
+    let later = catalog.needs_2_1();
     for problem in atip::check::catalog_problems(catalog) {
         ctx.fail(ID, Detail::new("catalog", problem));
     }
@@ -541,7 +541,7 @@ fn catalog(ctx: &mut Ctx<'_>) {
             ID,
             Detail::new(
                 "catalog",
-                "an operation declares planMemory, of the minor 2.1, and the tool declares 2.0 (ATIP-0004 2.4)",
+                "the catalog declares planMemory, tree.groups or guides, of the minor 2.1, and the tool declares 2.0 (ATIP-0004 2.4)",
             ),
         );
     }

@@ -5,12 +5,13 @@ use std::collections::BTreeSet;
 use serde_json::{Map, Value, json};
 
 use crate::checks::{Ctx, Res};
-use crate::driver::{Request, State};
+use crate::driver::{Answer, Request, State};
 use crate::report::Detail;
 
 /// `L2.skills` and `L2.guide-commands`: `skills.list` answers without state and changes nothing, `skills.get` answers
-/// each guide it lists, an unknown id is refused at `/id` with `expected`, and every fenced line of a guide that starts
-/// with the tool name parses as a request of the catalog once its placeholders are filled (ATIP-0046 1, ATIP-0035 3).
+/// each guide it lists, an unknown id is refused at `/id` with `expected`, every guide a collection document names is
+/// one it lists, and every fenced line of a guide that starts with the tool name parses as a request of the catalog
+/// once its placeholders are filled (ATIP-0046 1, ATIP-0035 3).
 pub(crate) fn skills(ctx: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L2.skills";
     let listed = ctx.send(&Request::new("skills.list", Map::new()).in_state(State::Empty))?;
@@ -42,6 +43,7 @@ pub(crate) fn skills(ctx: &mut Ctx<'_>) -> Res<()> {
     if ids.is_empty() {
         ctx.fail_at(ID, &listed, "skills.list lists no guide".to_string());
     }
+    collection_guides(ctx, &listed, &ids)?;
     let mut requests: Vec<Request> = ids
         .iter()
         .map(|id| Request::new("skills.get", Map::new()).with("id", json!(id)))
@@ -82,6 +84,56 @@ pub(crate) fn skills(ctx: &mut Ctx<'_>) -> Res<()> {
     }
     if ctx.runs("L2.guide-commands") {
         guide_commands(ctx, &texts);
+    }
+    Ok(())
+}
+
+/// The `guides` of the collection documents are ids `skills.list` lists, on this page or a later one
+/// (`collection.guide-unknown`).
+fn collection_guides(ctx: &mut Ctx<'_>, listed: &Answer, ids: &[String]) -> Res<()> {
+    const ID: &str = "L2.skills";
+    let Some(catalog) = ctx.catalog.clone() else {
+        return Ok(());
+    };
+    let mut unlisted: Vec<(&str, &str)> = catalog
+        .collections
+        .iter()
+        .flat_map(|(name, document)| {
+            document["guides"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(move |guide| Some((name.as_str(), guide.as_str()?)))
+        })
+        .filter(|(_, guide)| !ids.iter().any(|id| id == guide))
+        .collect();
+    let mut cursor = listed.meta()["page"]["nextCursor"]
+        .as_str()
+        .map(str::to_string);
+    let mut followed = BTreeSet::new();
+    while !unlisted.is_empty()
+        && let Some(next) = cursor.take()
+        && followed.insert(next.clone())
+    {
+        let page = ctx.send(
+            &Request::new("skills.list", Map::new())
+                .with("cursor", json!(next))
+                .in_state(State::Empty),
+        )?;
+        let items = page.data().and_then(|data| data["items"].as_array());
+        unlisted.retain(|(_, guide)| !items.into_iter().flatten().any(|item| item["id"] == *guide));
+        cursor = page.meta()["page"]["nextCursor"]
+            .as_str()
+            .map(str::to_string);
+    }
+    for (collection, guide) in unlisted {
+        ctx.fail_at(
+            ID,
+            listed,
+            format!(
+                "the collection {collection} names the guide {guide}, which skills.list does not list"
+            ),
+        );
     }
     Ok(())
 }

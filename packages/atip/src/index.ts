@@ -82,6 +82,7 @@ export {
   type McpTool,
   type ToolSpec,
 } from "./catalog.ts";
+export type { CollectionGroup } from "./catalog/documents.ts";
 export {
   type Collection,
   type CollectionSpec,

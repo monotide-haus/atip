@@ -58,6 +58,8 @@ export type CollectionSpec = {
   /** The name of the item's JSON Schema in the `schemas` answers of the collection's operations (`Member`). */
   readonly item?: string;
   readonly query?: QueryRegistry;
+  /** Ids of the tool's guides that apply to the collection; in its document, not in the tree. */
+  readonly guides?: ReadonlyArray<string>;
 };
 
 /** A defined collection. */
@@ -119,6 +121,9 @@ export const defineCollection = (spec: CollectionSpec): Collection => {
   if (spec.summary === "") throw new Error(`${name}: a collection has a summary (ATIP-0022 4.1)`);
   if (spec.item !== undefined && !/^[A-Za-z][A-Za-z0-9]*$/.test(spec.item))
     throw new Error(`${name}: item names a schema (ATIP-0022 4.1)`);
+  const guides = spec.guides;
+  if (guides !== undefined && (guides.length === 0 || new Set(guides).size !== guides.length))
+    throw new Error(`${name}: guides names each guide once and at least one (ATIP-0022 4.1)`);
   const query = spec.query;
   if (query !== undefined) {
     const where = `${name}: query`;

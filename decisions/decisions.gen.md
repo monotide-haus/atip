@@ -80,3 +80,4 @@
 | <a id="decisions-D72"></a>D72 | 2026-12-28 | 2.1 (open) | An operation's code is given one object, by name | D72-one-argument.md |
 | <a id="decisions-D73"></a>D73 | 2026-12-28 | 2.1 (open) | A wait that runs out is answered `503` | D73-timeout-503.md |
 | <a id="decisions-D74"></a>D74 | 2026-12-28 | 2.1 (open) | What a host and the package give each other is an Effect | D74-effect-edges.md |
+| <a id="decisions-D75"></a>D75 | 2026-12-29 | 2.1 (open) | A tool groups its collections and a collection names its guides | D75-groups-and-guides.md |

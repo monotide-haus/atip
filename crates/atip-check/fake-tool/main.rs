@@ -674,9 +674,11 @@ fn table() -> Table {
         .warnings(WARNINGS)
         .schema_example("items.list")
         .guides(["fake"])
-        .collection("items", Collection::new().item("Item"))
+        .collection("items", Collection::new().item("Item").guides(["fake"]))
         .collection("backups", Collection::new().item("JobStatus"))
         .collection("jobs", Collection::new().item("JobStatus"))
+        .group("store", "What is kept", ["items", "backups"])
+        .group("work", "Accepted work", ["jobs"])
         .schema("Item", item)
         // shared by the jobs and the backups
         .schema("JobAccepted", object(&["id", "name"], json!({"id": {"type": "string"}, "name": {"type": "string"}, "dryRun": {"type": "boolean"}})))
@@ -893,6 +895,12 @@ static DESCRIBED: LazyLock<Described> = LazyLock::new(|| {
     let mut catalog = projection.catalog;
     // `fillsKeys`: the tool declares `2.1` for the keys its MCP server gives, and remembers no plan
     catalog.mcp_fills_keys = seeded("fillsKeys");
+    // a collection that names a guide `skills.list` does not list
+    if seeded("guideUnlisted")
+        && let Some(items) = catalog.collections.get_mut("items")
+    {
+        items["guides"] = json!(["nosuch"]);
+    }
     // a warning that takes an error code's name for another meaning (ATIP-0022 1.4)
     if seeded("warningMeaningDiffers") {
         catalog.warnings.insert(
