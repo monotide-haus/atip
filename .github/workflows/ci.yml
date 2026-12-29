@@ -65,19 +65,19 @@ jobs:
         with:
           bun-version-file: packages/atip/package.json
 
-      - uses: monotide-haus/ci/actions/pack-check@bc3667b3994f1a97c429a2ef56408b309f2d1fd8 # v1.12.0
+      - uses: monotide-haus/ci/actions/pack-check@a81538d8fa0b906fadcc2b149ecbb769fb277c2f # v1.14.0
         with:
           pack: stack-standard
 
-      - uses: monotide-haus/ci/actions/pack-check@bc3667b3994f1a97c429a2ef56408b309f2d1fd8 # v1.12.0
+      - uses: monotide-haus/ci/actions/pack-check@a81538d8fa0b906fadcc2b149ecbb769fb277c2f # v1.14.0
         with:
           pack: writing
 
-      - uses: monotide-haus/ci/actions/pack-check@bc3667b3994f1a97c429a2ef56408b309f2d1fd8 # v1.12.0
+      - uses: monotide-haus/ci/actions/pack-check@a81538d8fa0b906fadcc2b149ecbb769fb277c2f # v1.14.0
         with:
           pack: docs
 
-      - uses: monotide-haus/ci/actions/pack-check@bc3667b3994f1a97c429a2ef56408b309f2d1fd8 # v1.12.0
+      - uses: monotide-haus/ci/actions/pack-check@a81538d8fa0b906fadcc2b149ecbb769fb277c2f # v1.14.0
         with:
           pack: rust
 
@@ -85,7 +85,7 @@ jobs:
       - name: bun install --frozen-lockfile
         run: bun install --frozen-lockfile
 
-      - uses: monotide-haus/ci/actions/pack-check@bc3667b3994f1a97c429a2ef56408b309f2d1fd8 # v1.12.0
+      - uses: monotide-haus/ci/actions/pack-check@a81538d8fa0b906fadcc2b149ecbb769fb277c2f # v1.14.0
         with:
           pack: effect-ts
 
