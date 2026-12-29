@@ -159,6 +159,24 @@ describe("CLI", () => {
     expect(run.stdout.split("\n")[0]).toContain("`acme skills get <ID>`");
   });
 
+  test("an operation's help tells required arguments from optional ones and shows an example", async () => {
+    const list = (await cli(["members", "list", "--help"])).stdout;
+    expect(list).toContain("  -t, --team <TEAM> (required)\n");
+    expect(list).toContain("  --limit <N>\n");
+    expect(list).toContain(`Example: acme members list '--input={"team":"core"}' --json\n`);
+    const lint = (await cli(["lint", "--help"])).stdout;
+    expect(lint).toContain("Usage: acme lint [<FILE>] [OPTIONS]\n");
+    expect(lint).toContain("Example: acme lint --json\n");
+  });
+
+  test("the root help lists the groups, each with its collections", async () => {
+    const help = (await cli(["--help"])).stdout;
+    expect(help).toContain(
+      "\nMembers, users and member filters (directory):\n  members  Team members",
+    );
+    expect(help.indexOf("  skills  ")).toBeLessThan(help.indexOf("(delivery):"));
+  });
+
   test("--help with --json resolves the words, then points to schema", async () => {
     const run = await cli(["members", "list", "--help", "--json"]);
     expect(run.exit).toBe(2);
