@@ -565,7 +565,8 @@ fn catalog(ctx: &mut Ctx<'_>) {
 /// ATIP-0018 1.5 and 1.6, a SHOULD. Both read the tree, so the interface mode and the static modes run them; the
 /// arguments and the answers of a shape are judged where the operation documents are read.
 pub fn names(ctx: &mut Ctx<'_>) {
-    let rules: [(&'static str, fn(&Catalog) -> Vec<String>); 2] = [
+    type Rule = fn(&Catalog) -> Vec<String>;
+    let rules: [(&'static str, Rule); 2] = [
         ("L1.names", atip::names::problems),
         ("L1.verb-shapes", atip::names::shape_advice),
     ];

@@ -100,7 +100,7 @@
     {"spec":"ATIP-0022","section":"5.1","text":"`operation` (REQUIRED): the operation id (ATIP-0018 1.1).","checks":["L1.catalog"]},
     {"spec":"ATIP-0022","section":"5.1","text":"`summary` (REQUIRED): non-empty description of what the operation does.","checks":["L1.catalog"]},
     {"spec":"ATIP-0022","section":"5.1","text":"`effect` (REQUIRED): `\"read\"`, `\"write\"` or `\"destructive\"` (ATIP-0008 1).","checks":["L1.catalog"]},
-    {"spec":"ATIP-0022","section":"5.1","text":"`on` (REQUIRED when `operation` is a custom action on a collection; omitted for the five standard verbs and root operations): `\"collection\"` or `\"item\"` (ATIP-0018 1.5).","checks":["L1.catalog"]},
+    {"spec":"ATIP-0022","section":"5.1","text":"`on` (REQUIRED when `operation` is an action on a collection, `search` among them; omitted for `list`, `get`, `create`, `update`, `delete` and root operations): `\"collection\"` or `\"item\"` (ATIP-0018 1.5).","checks":["L1.catalog"]},
     {"spec":"ATIP-0022","section":"5.1","text":"`idempotency` (REQUIRED for `write` and `destructive`, omitted for `read`): `\"replay-safe\"`, `\"content-keyed\"`, `\"appends\"` or `\"once\"` (ATIP-0008 3).","checks":["L1.catalog"]},
     {"spec":"ATIP-0022","section":"5.1","text":"`outputs` (REQUIRED): non-empty array of output declarations (5.3).","checks":["L1.catalog"]},
     {"spec":"ATIP-0022","section":"5.1","text":"`input` (REQUIRED): `{maxBytes, batch?, maxItems?}` bounding input size (and declaring CLI batch support where offered, ATIP-0047 2).","checks":["L1.catalog"]},
