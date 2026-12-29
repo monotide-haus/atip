@@ -1,11 +1,9 @@
 //! The flag form of a request and the answers it gives: the environment switches and the same answer either way.
 
-use std::collections::BTreeSet;
-
 use serde_json::{Map, Value, json};
 
 use super::{send_calls, words_of};
-use crate::checks::{Ctx, Res};
+use crate::checks::{Ctx, Res, compare};
 use crate::driver::{Answer, Request};
 use crate::exec::Call;
 use crate::report::Detail;
@@ -150,51 +148,19 @@ pub fn flag_form(
     Some(argv)
 }
 
-/// The JSON pointers at which two values differ, leaf by leaf.
-pub fn differences(a: &Value, b: &Value, at: &str, out: &mut BTreeSet<String>) {
-    match (a, b) {
-        (Value::Object(x), Value::Object(y)) => {
-            for key in x.keys().chain(y.keys()) {
-                let path = format!("{at}/{key}");
-                differences(
-                    x.get(key).unwrap_or(&Value::Null),
-                    y.get(key).unwrap_or(&Value::Null),
-                    &path,
-                    out,
-                );
-            }
-        }
-        (Value::Array(x), Value::Array(y)) if x.len() == y.len() => {
-            for (index, (x, y)) in x.iter().zip(y).enumerate() {
-                differences(x, y, &format!("{at}/{index}"), out);
-            }
-        }
-        (x, y) if x != y => {
-            out.insert(at.to_string());
-        }
-        _ => {}
-    }
-}
-
 /// What two answers to the same request are compared by: the outcome, and `data` without the paths `volatile` names.
-pub(crate) fn same_answer(a: &Answer, b: &Answer, volatile: &BTreeSet<String>) -> bool {
+pub(crate) fn same_answer(a: &Answer, b: &Answer, volatile: &[String]) -> bool {
     if (a.ok(), a.code(), a.field()) != (b.ok(), b.code(), b.field())
         || a.cli().exit != b.cli().exit
     {
         return false;
     }
-    let mut differ = BTreeSet::new();
-    differences(
+    compare::beyond(
         a.data().unwrap_or(&Value::Null),
         b.data().unwrap_or(&Value::Null),
-        "",
-        &mut differ,
-    );
-    differ.iter().all(|path| {
-        volatile
-            .iter()
-            .any(|known| path.starts_with(known.as_str()))
-    })
+        volatile,
+    )
+    .is_empty()
 }
 
 /// The requests the CLI checks compare forms of, in operation id order: each fixture `ok` request and, for a `read`
@@ -234,12 +200,9 @@ fn flag_form_check(ctx: &mut Ctx<'_>, requests: &[(String, Map<String, Value>)])
         let flags = ctx.cli().run(&Call::new(argv))?;
         let second = ctx.send(&request)?;
         ctx.seen(&flags);
-        let mut volatile = BTreeSet::new();
-        differences(
+        let volatile = compare::differences(
             first.data().unwrap_or(&Value::Null),
             second.data().unwrap_or(&Value::Null),
-            "",
-            &mut volatile,
         );
         if !same_answer(&first, &flags, &volatile) {
             ctx.fail_at(

@@ -63,6 +63,9 @@ give idempotency keys or bounds the length of a list declares `"2.1"` on every b
   fills it from `cli.env` when omitting it breaks no constraint.
 - **New check `L1.input-dash-values` (ATIP-0034 1.2, 2.1).** Sends `-x`, `--help`, and `{not-a-file` as string values
   via `--input` and joined flag form and fails if they are misread as CLI flags, `--help`, or `--input` framing errors.
+- **Fix exponential JSON diff in `L1.http-openapi` and CLI answer comparisons.** Removed the duplicate `cli::differences`
+  helper (which traversed every shared object key twice per nesting level, `O(2^depth)`) and unified all callers on the
+  linear-time `compare::differences` walker.
 
 ## TypeScript 0.28.0, crate atip 0.20.1 and atip-check 0.28.0 (2026-12-30)
 
