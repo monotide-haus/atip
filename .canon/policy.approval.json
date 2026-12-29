@@ -1,11 +1,77 @@
 {
-  "policy_digest": "sha256:f5e41e597a82a6805ebf44bc6f1bc90128f81a11771fc8bc2cd6567b86443263",
-  "approved_by": "journey",
-  "approved_at": "2026-12-16T10:46:18Z",
-  "note": "승상 12-16 밤 \"그.. 12,3,4,5 다 해\" (canon 위임 grant 승인). relayed via Buzz journey/pit-wall-SEN.mac msg a12ef21f",
+  "format": 2,
+  "policy_digest": "sha256:01234874d5fac00a1ce444efccd59e2df5d437fe57c9a2b842afafabf9de5119",
+  "approved_by": "trial",
+  "approved_at": "2026-12-28T18:09:44Z",
+  "meaning": "approval",
+  "note": "trial",
   "relay": {
     "role": "orchestrator",
-    "actor": "canon-owner-PER",
+    "actor": "trial",
     "tool": "chat"
-  }
+  },
+  "on_behalf_of": "trial",
+  "quoted_from": {
+    "source": "GT-1",
+    "via": "chat",
+    "exact": "trial"
+  },
+  "operation_id": "01MAYXG4SW1RWME1539E18DG2S",
+  "history": [
+    {
+      "at": "1970-01-01T00:00:00Z",
+      "rules": {
+        "blocker-unverified": {
+          "level": "error",
+          "options": {
+            "distinct_actor": true,
+            "scope": [
+              "verifying",
+              "shipped"
+            ]
+          }
+        },
+        "case-missing": {
+          "level": "error",
+          "options": {
+            "cases": [
+              "failure"
+            ],
+            "scope": "all"
+          }
+        },
+        "evidence-divergent": {
+          "level": "error",
+          "options": {
+            "scope": "all"
+          }
+        },
+        "evidence-missing": {
+          "level": "error",
+          "options": {
+            "scope": "all"
+          }
+        },
+        "open-blocker": {
+          "level": "error",
+          "options": {
+            "scope": [
+              "verifying",
+              "shipped"
+            ]
+          }
+        },
+        "review-missing": {
+          "level": "error",
+          "options": {
+            "distinct_actor": true,
+            "scope": [
+              "verifying",
+              "shipped"
+            ]
+          }
+        }
+      }
+    }
+  ]
 }

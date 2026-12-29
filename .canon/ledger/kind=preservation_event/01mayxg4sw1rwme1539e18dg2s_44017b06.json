@@ -1,0 +1,27 @@
+{
+  "actor": {
+    "agent_id": "trial",
+    "role": "orchestrator"
+  },
+  "at": "2026-12-28T18:09:44Z",
+  "authority": "decision:GT-1",
+  "detail": "approved policy `.canon/policy.yaml` (sha256:01234874d5fac00a1ce444efccd59e2df5d437fe57c9a2b842afafabf9de5119) by `trial`",
+  "digest": "sha256:7b28e02c613c0fe902fc1561303312289731358b5266b23243522d9c7a6fcdfa",
+  "event_type": "policy assignment",
+  "kind": "preservation_event",
+  "objects": [
+    {
+      "digest": "sha256:01234874d5fac00a1ce444efccd59e2df5d437fe57c9a2b842afafabf9de5119",
+      "ref": ".canon/policy.yaml"
+    }
+  ],
+  "on_behalf_of": "trial",
+  "operation_id": "01MAYXG4SW1RWME1539E18DG2S",
+  "outcome": "success",
+  "quoted_from": {
+    "exact": "trial",
+    "source": "GT-1",
+    "via": "chat"
+  },
+  "schema": 1
+}

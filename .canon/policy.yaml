@@ -5,19 +5,15 @@
 # should review and approve it, and every later change to it, with
 # `canon policy approve --approver <who>`: the agent doing the work should not
 # write the rules it is graded by.
-spec_coverage:
-  # Every scenario in the spec corpus needs evidence (`canon evidence
-  # add`). Add `scope: [building, verifying]` to check only scenarios
-  # whose subject is in one of those statuses.
-  require_evidence: true
-  # Every feature surface (`<area>.<surface>`) needs at least one
-  # `@case:failure` scenario, so no feature is specified by its golden
-  # path alone.
-  require_cases: [failure]
-  # Every scenario of a subject in `verifying` or `shipped` needs a
-  # review (`canon review scenario`) by an actor other than its evidence
-  # author, and an open blocker finding on an adopted change blocks.
-  require_review: {}
+# review (`canon review scenario`) by an actor other than its evidence
+lint:
+  rules:
+    review-missing: error
+    open-blocker: error
+    blocker-unverified: error
+    evidence-missing: { level: error, options: { scope: all } }
+    evidence-divergent: { level: error, options: { scope: all } }
+    case-missing: { level: error, options: { scope: all, cases: [failure] } }
 
 # To let an agent role approve briefs while you are away, uncomment this and run `canon policy approve --approver <who>`:
 # delegation:
