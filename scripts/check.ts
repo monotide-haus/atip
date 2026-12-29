@@ -247,6 +247,8 @@ type Catalog = {
   schemas: Map<string, JO>
   errors: JO[]
   warnings: JO[]
+  /** The ids `skills.list` lists, which the `guides` of a collection are held to; empty where they are not known. */
+  guides: string[]
 }
 /** The operations of the tree in its order. */
 const opIds = (cat: Catalog) => objects(cat.tree.operations).map((e) => String(e.operation))
@@ -512,8 +514,10 @@ function projectOperation(op: JO): JO {
   return out
 }
 const remembersPlans = (cat: Catalog): boolean => [...cat.ops.values()].some((op) => isObject(op.planMemory))
-/** The contract minor a catalog's tool declares (ATIP-0004 2.4): `2.1` where an operation remembers the plan it showed (ATIP-0041 1.6) or the registry holds a `TIMEOUT` code (ATIP-0014 3). */
-const minorOf = (cat: Catalog): string => (remembersPlans(cat) || cat.errors.some((e) => conditionOf(String(e.code)) === "TIMEOUT") ? "2.1" : "2.0")
+/** What only a tool of the minor `2.1` may declare: a remembered plan, `tree.groups` or the `guides` of a collection. */
+const declares21 = (cat: Catalog): boolean => remembersPlans(cat) || cat.tree.groups !== undefined || [...cat.collections.values()].some((c) => c.guides !== undefined)
+/** The contract minor a catalog's tool declares (ATIP-0004 2.4): `2.1` where it declares what only that minor may (`declares21`) or the registry holds a `TIMEOUT` code (ATIP-0014 3). */
+const minorOf = (cat: Catalog): string => (declares21(cat) || cat.errors.some((e) => conditionOf(String(e.code)) === "TIMEOUT") ? "2.1" : "2.0")
 /** The HTTP status of a `TIMEOUT` failure of a tool that declares `minor` (ATIP-0014 Table T3). */
 const timeoutStatus = (minor: string): number => (minor === "2.0" ? 504 : 503)
 const hasPathArgument = (cat: Catalog, op: JO) => fullArguments(op, cat).some((a) => argType(a) === "path")
@@ -546,6 +550,10 @@ function projectCatalog(cli: Catalog, binding: string, stdio = false): Catalog {
   }
   tree.collections = asList(tree.collections).filter((c) => collections.has(String(prop(c, "collection"))))
   if (asList(tree.collections).length === 0) delete tree.collections
+  if (Array.isArray(tree.groups)) {
+    tree.groups = objects(tree.groups).map((g) => ({ ...g, collections: asList(g.collections).filter((c) => collections.has(String(c))) })).filter((g) => g.collections.length > 0)
+    if (asList(tree.groups).length === 0) delete tree.groups
+  }
   return { ...cli, binding, stdio, tree, collections, ops, schemas, errors: clone(cli.errors), warnings: clone(cli.warnings) }
 }
 
@@ -1939,6 +1947,10 @@ const CAT = {
   queryDefaultSort: rule("cat.query-default-sort"),
   queryRelation: rule("cat.query-relation"),
   queryRelationMax: rule("cat.query-relation-max-limit"),
+  groupCollectionUnknown: rule("tree.group-collection-unknown"),
+  groupCollectionTwice: rule("tree.group-collection-twice"),
+  groupTwice: rule("tree.group-twice"),
+  guideUnknown: rule("collection.guide-unknown"),
   queryArguments: rule("cat.query-arguments"),
   layers: rule("cat.query-layers"),
   argId: rule("cat.argument-ends-in-id"),
@@ -2308,7 +2320,34 @@ function collectionProblems(cat: Catalog, out: string[]): void {
   const skills = entries.filter((e) => splitId(String(e.operation)).collection === "skills").map((e) => String(e.operation))
   if (skills.some((s) => !["skills.list", "skills.get"].includes(s))) out.push(bad(CAT.r5, "skills offers only skills.list and skills.get (R5)"))
   if (cat.level === "L2" && !(skills.includes("skills.list") && skills.includes("skills.get"))) out.push(bad(CAT.skillsMissing, "an L2 tree lists skills.list and skills.get"))
-  void summaries
+  groupProblems(cat, names, out)
+  guideProblems(cat, names, ids, out)
+}
+
+/** `tree.groups`: each group once, naming collections of the tree, each in one group at most (ATIP-0022 3.1). */
+function groupProblems(cat: Catalog, names: string[], out: string[]): void {
+  const groups = new Set<string>()
+  const grouped = new Set<string>()
+  for (const g of asList(cat.tree.groups) as JO[]) {
+    const group = String(g.group)
+    if (groups.has(group)) out.push(bad(CAT.groupTwice, `group ${group} appears twice in tree.groups`))
+    groups.add(group)
+    for (const name of asList(g.collections).map(String)) {
+      if (!names.includes(name)) out.push(bad(CAT.groupCollectionUnknown, `group ${group}: its collection ${name} is not in tree.collections`))
+      if (grouped.has(name)) out.push(bad(CAT.groupCollectionTwice, `group ${group}: collection ${name} is in a group already`))
+      grouped.add(name)
+    }
+  }
+}
+
+/** Each guide of a collection document is one `skills.list` lists: none where the tree has no `skills.list`, and judged where the listed ids are known. */
+function guideProblems(cat: Catalog, names: string[], ids: string[], out: string[]): void {
+  const listing = ids.includes("skills.list")
+  for (const name of names) {
+    for (const guide of asList(cat.collections.get(name)?.guides).map(String)) {
+      if (!listing || (cat.guides.length > 0 && !cat.guides.includes(guide))) out.push(bad(CAT.guideUnknown, `collection ${name}: its guide ${guide} is none skills.list lists`))
+    }
+  }
 }
 
 
@@ -4036,7 +4075,7 @@ function httpExchange(ex: Exchange, cat: Catalog, base: string, auth: Authentica
     } else if (discoveryKind === "openapi") {
       // a tool may declare 2.0 where nothing it shows needs 2.1: a TIMEOUT is then `504`
       const declared = prop(prop(prop(recorded, "info"), "x-atip"), "contractVersion")
-      const diff = openApiDifference(recorded as J, deriveOpenApi(cat, declared === "2.0" && !remembersPlans(cat) ? "2.0" : minorOf(cat)))
+      const diff = openApiDifference(recorded as J, deriveOpenApi(cat, declared === "2.0" && !declares21(cat) ? "2.0" : minorOf(cat)))
       if (diff) out.push(bad(ruleOf(diff), `openapi.json differs from the document derived from the catalog: ${diff.slice(diff.indexOf(": ") + 2)}`))
     } else {
       const link = isObject(recorded) && Array.isArray(recorded.linkset) ? (recorded.linkset[0] as JO) : undefined
@@ -4546,7 +4585,7 @@ const EXF = {
 
 /** The catalog of the reference tool, from the valid `schema-*` answers of core/. */
 function loadCatalog(docs: Iterable<[string, JO]>): Catalog {
-  const cat: Catalog = { tool: "", toolVersion: "", binding: "cli", level: "L1", stdio: false, tree: {}, collections: new Map(), ops: new Map(), schemas: new Map(), errors: [], warnings: [] }
+  const cat: Catalog = { tool: "", toolVersion: "", binding: "cli", level: "L1", stdio: false, tree: {}, collections: new Map(), ops: new Map(), schemas: new Map(), errors: [], warnings: [], guides: [] }
   for (const [name, env] of docs) {
     const m = SCHEMA_FILE.exec(name)
     const data = env.data as JO
@@ -4853,6 +4892,7 @@ function main() {
     if (f.endsWith(".ndjson")) streams.set(f.replace(/\.ndjson$/, ""), readLines(join(coreDir, f)))
     else if (!f.startsWith("input-") && !f.startsWith("schema-")) envelopes.set(f.replace(/\.json$/, ""), readJson(join(coreDir, f)) as JO)
   }
+  cat.guides = [...envelopes.values()].filter((e) => e.ok === true && prop(e.meta, "tool") === cat.tool && prop(e.meta, "operation") === "skills.list").flatMap((e) => objects(prop(e.data, "items")).map((g) => String(g.id)))
   const ref: Reference = { cat, envelopes, streams: streams as Map<string, JO[]> }
   report("core/ the reference catalog of acme (ATIP-0022 7, the registries)", true, catalogProblems(cat))
   report("advisories/ the keywords a generator cannot type in the schemas of acme's operations (ATIP-0052 1.1 item 5)", true, generatorAdvisoryProblems(cat))

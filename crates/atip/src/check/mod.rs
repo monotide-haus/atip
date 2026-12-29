@@ -137,6 +137,55 @@ mod tests {
     }
 
     #[test]
+    fn a_group_names_collections_of_the_tree_once_and_a_guide_is_one_that_is_listed() {
+        // the rules broken by one change of a catalog that has a group and a guide, each listed
+        let rules = |change: fn(&mut Catalog)| {
+            let mut catalog = acme();
+            catalog.tree["groups"] =
+                json!([{"group": "work", "summary": "Work", "collections": ["deploys"]}]);
+            catalog.collections.get_mut("deploys").expect("deploys")["guides"] = json!(["acme"]);
+            catalog.guides = vec!["acme".into()];
+            change(&mut catalog);
+            catalog_problems(&catalog)
+                .iter()
+                .map(|problem| rule_of(problem).to_string())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(rules(|_| ()), Vec::<String>::new());
+        assert_eq!(
+            rules(|catalog| {
+                catalog.tree["groups"][0]["collections"] = json!(["nosuch"]);
+            }),
+            ["tree.group-collection-unknown"]
+        );
+        assert_eq!(
+            rules(|catalog| {
+                catalog.tree["groups"] = json!([
+                    {"group": "work", "summary": "Work", "collections": ["deploys"]},
+                    {"group": "more", "summary": "More", "collections": ["deploys"]}]);
+            }),
+            ["tree.group-collection-twice"]
+        );
+        assert_eq!(
+            rules(|catalog| {
+                catalog.tree["groups"] = json!([
+                    {"group": "work", "summary": "Work", "collections": ["deploys"]},
+                    {"group": "work", "summary": "More", "collections": ["users"]}]);
+            }),
+            ["tree.group-twice"]
+        );
+        assert_eq!(
+            rules(|catalog| catalog.guides = vec!["other".into()]),
+            ["collection.guide-unknown"]
+        );
+        // where the listed ids are not known, the guide is not judged
+        assert_eq!(
+            rules(|catalog| catalog.guides.clear()),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
     fn a_destructive_operation_that_lacks_the_plan_digest_is_refused() {
         let mut catalog = acme();
         let purge = catalog
