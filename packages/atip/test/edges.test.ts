@@ -724,6 +724,34 @@ describe("every violation of the class that fails is in details, the first one o
         expected: [...expected],
       });
   });
+
+  test("a refusal of several arguments lists the declared ones once, and each item still says what is near", async () => {
+    const error = errorOf(
+      await Effect.runPromise(
+        acme().handle("http", { operation: "members.list", arguments: { limt: 1 } }),
+      ),
+    );
+    expect(error).toEqual(
+      expect.objectContaining({
+        expected: expect.arrayContaining(["team", "limit"]),
+        details: [
+          {
+            code: "INPUT_INVALID",
+            reason: "MISSING_ARGUMENT",
+            message: "team is required",
+            field: "/team",
+          },
+          {
+            code: "INPUT_INVALID",
+            reason: "UNKNOWN_ARGUMENT",
+            message: "an argument the operation does not declare",
+            field: "/limt",
+            suggestions: ["limit"],
+          },
+        ],
+      }),
+    );
+  });
 });
 
 describe("the package's own search ranking (ATIP-0026 1.1: the ranking is the tool's choice)", () => {

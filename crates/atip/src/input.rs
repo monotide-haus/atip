@@ -1641,7 +1641,12 @@ mod tests {
             shape(&details[1]),
             ("INPUT_INVALID", Some("UNKNOWN_ARGUMENT"), Some("/bogus"))
         );
-        assert!(details[1].expected_values().contains(&"team".to_string()));
+        assert!(
+            details
+                .iter()
+                .all(|detail| detail.expected_values().is_empty()),
+            "the declared names are listed once, on the error"
+        );
         let alone = refusal(run(
             &spec,
             &["--team", "a", "--input", r#"{"formt":"csv"}"#],
