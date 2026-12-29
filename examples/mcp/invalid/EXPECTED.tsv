@@ -3,7 +3,7 @@ arguments-too-large-wrong-reason.json	mcp.arguments-too-large
 commit-through-elicitation.json	mcp.protocol-fields
 content-not-text.json	mcp.content-block
 destructive-operation-through-read.json	mcp.wrong-tool
-discover-cache-scope-private.json	mcp.discover
+discover-cache-scope-other.json	mcp.discover
 discover-other-version.json	mcp.discover
 discover-tools-list-changed.json	mcp.discover
 discover-ttl-negative.json	mcp.discover

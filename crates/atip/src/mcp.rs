@@ -102,6 +102,70 @@ fn description(effect: Effect) -> String {
     )
 }
 
+/// The most characters the lines of one tool's operations hold (ATIP-0040 4.1 item 2).
+const OPERATION_LINES_MAX: usize = 4000;
+
+/// What each operation of `effect` does, one line each (ATIP-0040 4.1 item 2), or `None` when the lines hold more than
+/// 4000 characters: the tool then has its `description` alone.
+fn operation_lines(catalog: &Catalog, effect: Effect) -> Option<Vec<String>> {
+    let lines: Vec<String> = catalog
+        .entries()
+        .iter()
+        .filter(|entry| entry["effect"] == tool_name(effect))
+        .map(|entry| {
+            let id = entry["operation"].as_str().unwrap_or_default();
+            let summary = entry["summary"].as_str().unwrap_or_default();
+            let line = summary.split('\n').next().unwrap_or_default();
+            let sentence = line.split(". ").next().unwrap_or_default();
+            format!("{id}: {sentence}")
+        })
+        .collect();
+    let characters = lines.iter().map(|line| line.chars().count()).sum::<usize>()
+        + lines.len().saturating_sub(1);
+    (characters <= OPERATION_LINES_MAX).then_some(lines)
+}
+
+/// Whether `given` is a description ATIP-0040 4.1 item 2 gives the tool of `effect`: the text every server has, alone or
+/// with the line of each operation. `any_order` takes the lines in any order, for a catalog put together from several
+/// `schema` answers, whose order is not the server's.
+pub fn is_description(catalog: &Catalog, effect: Effect, given: &str, any_order: bool) -> bool {
+    let base = description(effect);
+    let Some(rest) = given.strip_prefix(base.as_str()) else {
+        return false;
+    };
+    if rest.is_empty() {
+        return true;
+    }
+    let (Some(given), Some(mut wanted)) = (
+        rest.strip_prefix("\nOperations:\n"),
+        operation_lines(catalog, effect),
+    ) else {
+        return false;
+    };
+    let mut given: Vec<&str> = given.split('\n').collect();
+    if any_order {
+        given.sort_unstable();
+        wanted.sort_unstable();
+    }
+    given == wanted
+}
+
+/// `tools` of [`tools_list`], each tool whose operations fit saying what every one does (ATIP-0040 4.1 item 2).
+pub fn describe_operations(catalog: &Catalog, tools: &mut [Value]) {
+    for tool in tools {
+        let Some(effect) = tool["name"].as_str().and_then(tool_effect) else {
+            continue;
+        };
+        if let Some(lines) = operation_lines(catalog, effect) {
+            tool["description"] = json!(format!(
+                "{}\nOperations:\n{}",
+                description(effect),
+                lines.join("\n")
+            ));
+        }
+    }
+}
+
 /// The `tools` of `tools/list` (ATIP-0040 4.1): the tools `read`, `write` and `destructive`, in that order, that
 /// have at least one operation in `catalog`; a tool with none is not listed, because an `enum` is never empty.
 pub fn tools_list(catalog: &Catalog) -> Vec<Value> {
@@ -124,7 +188,7 @@ pub fn tools_list(catalog: &Catalog) -> Vec<Value> {
 
 /// The result of `tools/list` (ATIP-0040 4.1): the tools of `catalog`, one page, cached publicly for `ttl_ms`. For a
 /// server that answers every caller the same tree; a deployment that filters `schema` per caller passes the tree of
-/// that caller to [`tools_list`] and says `"private"` itself.
+/// that caller to [`tools_list`] and says `"private"` itself, here and in [`discover_result`].
 pub fn tools_list_result(catalog: &Catalog, ttl_ms: u64) -> Value {
     json!({
         "resultType": "complete",
@@ -832,6 +896,20 @@ mod tests {
             )
         );
         assert_eq!(tools[0]["annotations"], json!({"readOnlyHint": true}));
+        let mut described = tools.clone();
+        describe_operations(&catalog(), &mut described);
+        let read = described[0]["description"].as_str().unwrap();
+        let (base, lines) = read.split_once("\nOperations:\n").unwrap();
+        assert_eq!(tools[0]["description"], base);
+        let lines: Vec<&str> = lines.split('\n').collect();
+        assert!(lines[0].starts_with("members.get: ") && lines[1].starts_with("schema: "));
+        assert!(is_description(&catalog(), Effect::Read, base, false));
+        assert!(is_description(&catalog(), Effect::Read, read, false));
+        let turned = format!("{base}\nOperations:\n{}\n{}", lines[1], lines[0]);
+        assert!(!is_description(&catalog(), Effect::Read, &turned, false));
+        assert!(is_description(&catalog(), Effect::Read, &turned, true));
+        let partial = format!("{base}\nOperations:\n{}", lines[0]);
+        assert!(!is_description(&catalog(), Effect::Read, &partial, true));
         assert_eq!(
             tools_list_result(&catalog(), 1)["tools"],
             Value::Array(tools)

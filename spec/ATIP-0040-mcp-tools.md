@@ -16,6 +16,7 @@ revisions:
   - {rev: "3.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: ToolTextReview, summary: "4.1 item 2: a tool's `description` points at the `schema` entry of one operation, and at the whole listing only when no name of the `enum` fits (issue #230)"}
   - {rev: "3.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
   - {rev: "4.0", date: "2026-12-26", class: major, author: atip-COL, reviewer: McpShortTreeReview, summary: "4.1: `tools/list` is derived from the operations the caller may see, not from the short `schema` answer of ATIP-0022 3.1; a tool's `description` says how to reach a collection's operations; 2: the `effect` of a step is read from the `enum`", migration: "A tool takes the new `description` text of 4.1 item 2 and derives `tools/list` from every operation the caller may see. A caller names the tool whose `enum` holds the operation of a step."}
+  - {rev: "4.1", date: "2026-12-30", class: minor, author: atip-COL, reviewer: ToolLinesReview, status: candidate, summary: "4.1 item 2: a tool whose operations fit in 4000 characters MAY say in its `description` what each one does"}
 ---
 
 # ATIP-0040: MCP tools
@@ -89,9 +90,14 @@ has:
    {"operation":"schema","arguments":{"operation":"<id>"}}. Only when no name fits, call read with
    {"operation":"schema"} for the collections, then {"operation":"schema","arguments":{"collection":"<name>"}} for the
    operations of one.` (`write`: `run an operation that writes`; `destructive`: `run an operation that deletes or
-   rewrites data; without commit it only previews`). `<id>` and `<name>` stand as written. The description does not
-   list the operations: the `enum` of `inputSchema` does, so it sends the caller to the listings only when no name of the
-   `enum` fits.
+   rewrites data; without commit it only previews`). `<id>` and `<name>` stand as written. The `enum` of
+   `inputSchema` lists the operations, so the description sends the caller to the listings only when no name of the
+   `enum` fits. A server whose list is short MAY also say what each operation of a tool does: the text
+   above, a line break, `Operations:`, and for every id of the `enum`, in its order, a line break and `<id>: <summary>`.
+   `<summary>` is the operation's `summary` up to its first line break or its first full stop that a space follows,
+   without that full stop. The lines from the first `<id>` on hold at most 4000 characters, line breaks between them
+   included; a tool whose lines would hold more has the text above alone, so a description names all operations of its
+   tool or none.
 3. `inputSchema`, the same for all listed tools but for the `enum`:
    `{"type": "object", "required": ["operation"], "additionalProperties": false, "properties": {"operation": {"type":
    "string", "enum": [<ids>], "x-mcp-header": "Operation"}, "arguments": {"type": "object"}}}`. `<ids>` are the

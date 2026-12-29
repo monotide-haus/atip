@@ -38,7 +38,7 @@
           },
           "instructions": "acme: call the tool `read` with {\"operation\":\"schema\"} to find operations, their arguments and errors; the guides are `read` with {\"operation\":\"skills.list\"} and {\"operation\":\"skills.get\"}. Every answer is one envelope in structuredContent.",
           "ttlMs": 60000,
-          "cacheScope": "private",
+          "cacheScope": "shared",
           "_meta": {
             "io.modelcontextprotocol/serverInfo": {
               "name": "acme",

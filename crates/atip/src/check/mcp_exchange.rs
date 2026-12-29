@@ -13,8 +13,8 @@ use crate::catalog::Catalog;
 use crate::condition::{Condition, condition_of};
 use crate::jcs::sha256_hex;
 use crate::mcp::{
-    CAPABILITIES_KEY, REVISION, SERVER_INFO_KEY, SKILLS, TASKS, TOOLS, VERSION_KEY, tool_name,
-    tools_list,
+    CAPABILITIES_KEY, REVISION, SERVER_INFO_KEY, SKILLS, TASKS, TOOLS, VERSION_KEY, is_description,
+    tool_effect, tool_name, tools_list,
 };
 use crate::schema::Shape;
 
@@ -125,8 +125,12 @@ fn skill_entries(guides: &[Guide]) -> Vec<Value> {
 }
 
 /// A `tools/list` entry without the `enum` of its `operation`, to compare what the enum rule does not judge.
+/// A tool without what `tools/list` is judged for on its own: the `enum` and the `description`.
 fn without_enum(tool: &Value) -> Value {
     let mut tool = tool.clone();
+    if let Some(members) = tool.as_object_mut() {
+        members.remove("description");
+    }
     if let Some(operation) = tool["inputSchema"]["properties"]["operation"].as_object_mut() {
         operation.remove("enum");
     }
@@ -304,13 +308,13 @@ pub(crate) fn mcp_exchange(
                 format!("server/discover declares the capabilities {wanted} (ATIP-0012 3.1, ATIP-0053 2.1, ATIP-0055 3.1)"),
             ));
         }
-        if result["cacheScope"] != "public"
+        if !["public", "private"].contains(&result["cacheScope"].as_str().unwrap_or_default())
             || !is_integer(&result["ttlMs"])
             || result["ttlMs"].as_f64().is_some_and(|ttl| ttl < 0.0)
         {
             out.push(bad(
                 DISCOVER,
-                "server/discover has cacheScope public and an integer ttlMs of at least 0",
+                "server/discover has cacheScope public or private and an integer ttlMs of at least 0",
             ));
         }
         if !result["_meta"][SERVER_INFO_KEY].is_object() {
@@ -359,6 +363,16 @@ pub(crate) fn mcp_exchange(
             else {
                 continue;
             };
+            if !tool_effect(text(name).as_ref()).is_some_and(|effect| {
+                actual["description"]
+                    .as_str()
+                    .is_some_and(|given| is_description(catalog, effect, given, false))
+            }) {
+                out.push(bad(
+                    TOOLS_LIST,
+                    format!("the description of the tool {} is the text of ATIP-0040 4.1, alone or with the line of every operation of its enum", text(name)),
+                ));
+            }
             let given = &actual["inputSchema"]["properties"]["operation"]["enum"];
             if !same(
                 given,

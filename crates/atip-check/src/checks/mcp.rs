@@ -195,7 +195,7 @@ fn result_problems(exchange: &Exchange) -> Vec<String> {
 }
 
 /// `L1.mcp-tools-list`: `tools/list` is the list of ATIP-0040 4: `read`, `write`, `destructive` in that order, those
-/// with an operation in the catalog, each with its description, its `inputSchema` whose `operation` is an `enum` of the
+/// with an operation in the catalog, each with its description (alone or with the line of every operation), its `inputSchema` whose `operation` is an `enum` of the
 /// ids of its effect in the order of the catalog, the shared `outputSchema` and the annotations of ATIP-0040 Table T3b, nothing
 /// else (no `title`, no `execution`, no `openWorldHint`); the result of `resultType` `"complete"`, with no
 /// `nextCursor`, an integer `ttlMs` of at least 0 and `cacheScope` `"public"` or `"private"`. The catalog it compares
@@ -247,7 +247,20 @@ fn tools_list(ctx: &mut Ctx<'_>) -> Res<()> {
         let Some(tool) = tools.iter().find(|tool| tool["name"] == name) else {
             continue;
         };
-        for member in ["description", "inputSchema", "outputSchema", "annotations"] {
+        let described = atip::mcp::tool_effect(name).is_some_and(|effect| {
+            ctx.catalog.as_ref().is_some_and(|catalog| {
+                tool["description"].as_str().is_some_and(|given| {
+                    atip::mcp::is_description(catalog, effect, given, ctx.completed_tree)
+                })
+            })
+        });
+        if !described {
+            problems.push(format!(
+                "{name}.description is not one ATIP-0040 4.1 gives: the text of the tool, alone or with the line of every operation of its enum ({})",
+                show(&tool["description"], &expected["description"], "")
+            ));
+        }
+        for member in ["inputSchema", "outputSchema", "annotations"] {
             let (given, wanted) = if member == "inputSchema" && ctx.completed_tree {
                 (
                     Cow::Owned(by_collection(tool[member].clone())),
@@ -430,7 +443,7 @@ fn revision(ctx: &mut Ctx<'_>) -> Res<()> {
 }
 
 /// `L0.mcp-discover`: `server/discover` answers a result of `resultType` `"complete"` naming `2026-07-28` alone in
-/// `supportedVersions`, with `capabilities` and the caching hints (`cacheScope` `"public"`, an integer `ttlMs`)
+/// `supportedVersions`, with `capabilities` and the caching hints (`cacheScope` `"public"` or `"private"`, an integer `ttlMs`)
 /// (ATIP-0012 3.1). `L1.mcp-discover`: the `tools` capability, and the first line of its `instructions` points at `read`
 /// with `{"operation":"schema"}` (ATIP-0040 3.1, ATIP-0012 3.1). What the discovery of an L2 server adds is
 /// `L2.mcp-skills`' and `L2.mcp-tasks`'.
@@ -468,9 +481,10 @@ fn discover(ctx: &mut Ctx<'_>) -> Res<()> {
             } else if !result["capabilities"]["tools"].is_object() {
                 tools.push("capabilities declares no tools".to_string());
             }
-            if result["cacheScope"] != "public" || result["ttlMs"].as_u64().is_none() {
+            if !["public", "private"].contains(&result["cacheScope"].as_str().unwrap_or_default())
+                || result["ttlMs"].as_u64().is_none() {
                 base.push(format!(
-                    "the caching hints are ttlMs {} and cacheScope {}, not an integer of at least 0 and \"public\"",
+                    "the caching hints are ttlMs {} and cacheScope {}, not an integer of at least 0 and \"public\" or \"private\"",
                     result["ttlMs"], result["cacheScope"]
                 ));
             }

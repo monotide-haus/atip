@@ -14,6 +14,7 @@ revisions:
   - {rev: "2.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D65-four-level-rows.md, summary: "an MCP server at L0 maps results and framing failures, answers `tools/call` with the envelope and answers `server/discover`; the `instructions` and `capabilities.tools` of its result, `tools/list` and the umbrella tools are L1"}
   - {rev: "2.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
   - {rev: "2.2", date: "2026-12-24", class: minor, author: atip-COL, reviewer: SpecTextReview, summary: "2.1: what a tool stores, such as the note of a shown plan or an idempotency key, is its state and no session of the protocol (1.1, issue #262)"}
+  - {rev: "2.3", date: "2026-12-30", class: minor, author: atip-COL, reviewer: ToolLinesReview, status: candidate, summary: "3.1: `cacheScope` is `\"private\"` when the result of `server/discover` depends on the caller; 1.1: a deployment MAY translate an older revision in front of the server"}
 ---
 
 # ATIP-0012: MCP revision
@@ -31,6 +32,8 @@ uses `server/discover`, `tools/list`, `tools/call`, `notifications/progress` (wi
 caching hints `ttlMs` and `cacheScope`, JSON-RPC 2.0 errors, and at L2 the MCP Tasks extension
 (`io.modelcontextprotocol/tasks`, ATIP-0055 2) and the MCP Skills extension (`io.modelcontextprotocol/skills` with `resources`,
 ATIP-0053 1). Transport framing (stdio or Streamable HTTP) and HTTP transport headers belong to the MCP library the server uses.
+A deployment whose clients speak an older revision MAY translate their requests in front of the server; what the server
+itself receives and answers is `2026-07-28`.
 An ATIP MCP server keeps no protocol session state across requests: every context or resource handle is passed
 explicitly as a named argument in the input document. What a tool stores, such as the note of a shown plan
 (ATIP-0041 1.6) or an idempotency key (ATIP-0043 1), is the tool's state and no session of the protocol.
@@ -74,8 +77,9 @@ answer.
 3.1. **`server/discover`.** The server answers `server/discover` (a request with only the protocol fields of section 2 in
 its params) with a result that has `resultType: "complete"`, `supportedVersions: ["2026-07-28"]`, `capabilities`,
 `_meta["io.modelcontextprotocol/serverInfo"]` (the tool's name and version), and the caching
-hints MCP requires of it (`cacheScope: "public"`, since the result names no caller, and `ttlMs`, an integer of at least
-`0` chosen by the deployment). At L1, the result also has the `instructions` of ATIP-0040 3.1 and:
+hints MCP requires of it: `cacheScope`, which is `"public"` when every caller gets the same result and `"private"` when
+the result, its `instructions` for one, depends on the caller, and `ttlMs`, an integer of at least `0` chosen by the
+deployment. At L1, the result also has the `instructions` of ATIP-0040 3.1 and:
 
 - At L1, `capabilities` holds `tools: {}` (the list is that of the catalog the server serves, which does not change while
   the server runs, so there is no `listChanged`).

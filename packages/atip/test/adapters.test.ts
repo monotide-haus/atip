@@ -613,6 +613,56 @@ describe("preview and commit", () => {
     expect(operations).toEqual([["schema"], ["prune"]]);
   });
 
+  test("a described list says what each operation does, all of a tool's or none (ATIP-0040 4.1)", () => {
+    const text = (from: typeof tool, described: boolean) =>
+      from.toolsList(false, described).map((entry) => String(entry["description"]));
+    const [read = "", destructive = ""] = text(tool, true);
+    const [, plain = ""] = text(tool, false);
+    expect(read).toContain("\nOperations:\nschema: ");
+    expect(destructive).toBe(`${plain}\nOperations:\nprune: ${prune.document.summary}`);
+    const long = defineTool({
+      name: "logs",
+      version: "0.1.0",
+      level: "L1",
+      surface: "v1",
+      operations: [
+        { ...prune, document: { ...prune.document, summary: `Delete. ${"x".repeat(5000)}` } },
+      ],
+    });
+    expect(text(long, true)[1]).toBe(`${plain}\nOperations:\nprune: Delete`);
+    const tooLong = defineTool({
+      name: "logs",
+      version: "0.1.0",
+      level: "L1",
+      surface: "v1",
+      operations: [{ ...prune, document: { ...prune.document, summary: "x".repeat(4000) } }],
+    });
+    expect(text(tooLong, true)[1]).toBe(plain);
+  });
+
+  test("a server whose list depends on the caller marks its answers private (ATIP-0012 3.1, ATIP-0040 4.1)", async () => {
+    const scope = async (perCaller: boolean, method: string) => {
+      const answered = await Effect.runPromise(
+        mcpHandler(tool, { perCaller }).handle({
+          jsonrpc: "2.0",
+          id: 1,
+          method,
+          params: {
+            _meta: {
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+              "io.modelcontextprotocol/clientCapabilities": {},
+            },
+          },
+        }),
+      );
+      return (answered as { result: { cacheScope: string } }).result.cacheScope;
+    };
+    for (const method of ["tools/list", "server/discover"]) {
+      expect(await scope(true, method)).toBe("private");
+      expect(await scope(false, method)).toBe("public");
+    }
+  });
+
   test("a stale commit of a paged plan leads with the first page of the new plan, without the cursor (ATIP-0041 1.3, 1.5)", async () => {
     const paged = defineTool({
       name: "logs",

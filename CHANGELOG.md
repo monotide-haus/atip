@@ -53,6 +53,18 @@ give idempotency keys or bounds the length of a list declares `"2.1"` on every b
   has a plural name, or declares its `singular`. A tool that declares `2.1` must keep to these words; one that declares
   `2.0` should, and changes nothing. The shapes of `search` and of a transition are a SHOULD for both.
 
+## TypeScript 0.28.0, crate atip 0.20.1 and atip-check 0.28.0 (2026-12-30)
+
+- **A short MCP list says what each operation does (ATIP-0040 4.1).** With `mcpHandler`'s `describeOperations`, the
+  `description` of a tool ends with one line for each operation, `<id>: <first sentence of its summary>`, so a client
+  that is given few operations chooses without a `schema` call. A tool whose lines hold more than 4000 characters keeps
+  the text it had. In Rust, `mcp::describe_operations` adds the lines and `mcp::is_description` judges them.
+- **A server that serves callers differently says so (ATIP-0012 3.1, ATIP-0040 4.1).** `mcpHandler` marked every
+  cacheable answer `public`, also where the embedder gives each caller its own tool, so a shared cache could hand one
+  caller's list to another. With `perCaller`, `server/discover`, `tools/list` and the answers about skills are
+  `private`. A server with one list for all changes nothing.
+- `atip check` takes both descriptions, and `private` on `server/discover`.
+
 ## TypeScript 0.27.0, crate atip 0.20.0 and atip-check 0.27.0 (2026-12-30)
 
 - **`@monotide/atip` exports what a server asks before the core does.** `constraintFailure(operation, args, naming?)` is
