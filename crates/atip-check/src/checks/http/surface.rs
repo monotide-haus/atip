@@ -1,10 +1,9 @@
 //! The checks of the surface documents a tool derives: the generator schemas and OpenAPI.
 
-use std::collections::BTreeSet;
-
 use serde_json::Value;
 
 use super::state;
+use crate::checks::compare;
 use crate::checks::{Ctx, Res};
 use crate::driver::http::Raw;
 use crate::report::Detail;
@@ -71,8 +70,8 @@ pub(crate) fn openapi(ctx: &mut Ctx<'_>) -> Res<()> {
     match serde_json::from_slice::<Value>(&response.body) {
         Ok(served) if served == derived => {}
         Ok(served) => {
-            let mut differences = BTreeSet::new();
-            crate::checks::cli::differences(&served, &derived, "", &mut differences);
+            let mut differences = compare::differences(&served, &derived);
+            differences.sort();
             let shown: Vec<String> = differences.into_iter().take(5).collect();
             let fix = if ctx.minor() != atip::CONTRACT_VERSION && lists_504(&served) {
                 format!("; {}", atip::check::TIMEOUT_504_FIX)

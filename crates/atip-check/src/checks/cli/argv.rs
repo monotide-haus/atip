@@ -1,13 +1,11 @@
 //! The checks of argv: malformed command lines, the order of words and the comma lists.
 
-use std::collections::BTreeSet;
-
 use serde_json::Value;
 
-use super::flags::{compared, differences, flag_form, same_answer};
+use super::flags::{compared, flag_form, same_answer};
 use super::input::changing_nothing;
 use super::{argv_of, before_json, one_per, refuses_malformed, send_calls};
-use crate::checks::{Ctx, Res, valid_value};
+use crate::checks::{Ctx, Res, compare, valid_value};
 use crate::exec::Call;
 use crate::report::CheckResult;
 
@@ -271,12 +269,9 @@ fn switch_again(ctx: &mut Ctx<'_>, tried: &mut bool) -> Res<()> {
     let between = send_calls(ctx, &twice)?;
     let last = send_calls(ctx, &once)?;
     for ((first, twice), last) in first.iter().zip(&between).zip(&last) {
-        let mut volatile = BTreeSet::new();
-        differences(
+        let volatile = compare::differences(
             first.data().unwrap_or(&Value::Null),
             last.data().unwrap_or(&Value::Null),
-            "",
-            &mut volatile,
         );
         if !same_answer(first, twice, &volatile) {
             ctx.fail_at(
@@ -353,12 +348,9 @@ pub(crate) fn argv_grammar(ctx: &mut Ctx<'_>) -> Res<()> {
     let last = send_calls(ctx, &joined)?;
     let mut between = between.iter();
     for ((first, last), count) in first.iter().zip(&last).zip(counts) {
-        let mut volatile = BTreeSet::new();
-        differences(
+        let volatile = compare::differences(
             first.data().unwrap_or(&Value::Null),
             last.data().unwrap_or(&Value::Null),
-            "",
-            &mut volatile,
         );
         for answer in between.by_ref().take(count) {
             if !same_answer(first, answer, &volatile) {
@@ -480,20 +472,19 @@ fn comma_lists(ctx: &mut Ctx<'_>, tried: &mut bool) -> Res<()> {
         }
     }
     for (list, [split, repeated]) in paired.into_iter().zip(pairs.as_chunks().0) {
-        if same_answer(split, repeated, &BTreeSet::new()) {
+        if same_answer(split, repeated, &[]) {
             continue;
         }
         // What differs between two runs of the split form is left out, a clock reading say.
-        let mut volatile = BTreeSet::new();
-        if list.still {
+        let volatile = if list.still {
             let again = send_calls(ctx, std::slice::from_ref(&list.split))?.remove(0);
-            differences(
+            compare::differences(
                 split.data().unwrap_or(&Value::Null),
                 again.data().unwrap_or(&Value::Null),
-                "",
-                &mut volatile,
-            );
-        }
+            )
+        } else {
+            Vec::new()
+        };
         if !same_answer(split, repeated, &volatile) {
             let flag = &list.flag;
             ctx.fail_at(

@@ -24,7 +24,7 @@ use crate::exec::{Call, Exit};
 use crate::progress;
 use crate::report::{CheckResult, Detail};
 
-pub use flags::{SWITCHES, differences};
+pub use flags::SWITCHES;
 
 /// The argv of `request` without its closing `--json`.
 fn words_of(request: &Request) -> Vec<String> {

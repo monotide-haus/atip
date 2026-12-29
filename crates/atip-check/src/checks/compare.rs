@@ -97,4 +97,16 @@ mod tests {
         assert_eq!(show(&a, &b, "/data/id"), "/data/id: 1 and 2");
         assert_eq!(differences(&json!(1), &json!(2)), [""]);
     }
+
+    #[test]
+    fn deeply_nested_objects_are_compared_in_linear_time() {
+        let mut left = json!("a");
+        let mut right = json!("b");
+        for _ in 0..40 {
+            left = json!({"nested": left});
+            right = json!({"nested": right});
+        }
+        let expected = "/nested".repeat(40);
+        assert_eq!(differences(&left, &right), [expected]);
+    }
 }

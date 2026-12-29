@@ -4,10 +4,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Map, Value, json};
 
-use super::flags::{compared, differences, flag_form, same_answer};
+use super::flags::{compared, flag_form, same_answer};
 use super::{argv_of, before_json, one_per, refuses_malformed, send_call, send_calls};
 use crate::checks::input::broken;
-use crate::checks::{Ctx, Res};
+use crate::checks::{Ctx, Res, compare};
 use crate::driver::cli::render;
 use crate::exec::Call;
 use crate::report::{CheckResult, Detail};
@@ -540,16 +540,15 @@ pub(crate) fn input_env(ctx: &mut Ctx<'_>) -> Res<()> {
                 idx
             });
             let answers = send_calls(ctx, &probes)?;
-            let mut volatile = BTreeSet::new();
-            if still.is_some() {
+            let volatile = if still.is_some() {
                 let second = send_call(ctx, &base_call)?;
-                differences(
+                compare::differences(
                     baseline.data().unwrap_or(&Value::Null),
                     second.data().unwrap_or(&Value::Null),
-                    "",
-                    &mut volatile,
-                );
-            }
+                )
+            } else {
+                Vec::new()
+            };
 
             let check_explicit = |ctx: &mut Ctx<'_>,
                                   label: &str,
