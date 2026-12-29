@@ -421,7 +421,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"MISSING_ARGUMENT\",\"message\":\"the request has 2 problems\",\"field\":\"/team\",\"expected\":[\"team\",\"limit\",\"cursor\",\"all\",\"where\",\"sort\",\"include\",\"fields\"],\"details\":[{\"code\":\"INPUT_INVALID\",\"reason\":\"MISSING_ARGUMENT\",\"message\":\"team is required\",\"field\":\"/team\",\"expected\":[\"team\",\"limit\",\"cursor\",\"all\",\"where\",\"sort\",\"include\",\"fields\"]},{\"code\":\"INPUT_INVALID\",\"reason\":\"UNKNOWN_ARGUMENT\",\"message\":\"an argument the operation does not declare\",\"field\":\"/bogus\",\"expected\":[\"team\",\"limit\",\"cursor\",\"all\",\"where\",\"sort\",\"include\",\"fields\"]}],\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
+              "text": "{\"ok\":false,\"error\":{\"code\":\"INPUT_INVALID\",\"reason\":\"MISSING_ARGUMENT\",\"message\":\"the request has 2 problems\",\"field\":\"/team\",\"expected\":[\"team\",\"limit\",\"cursor\",\"all\",\"where\",\"sort\",\"include\",\"fields\"],\"details\":[{\"code\":\"INPUT_INVALID\",\"reason\":\"MISSING_ARGUMENT\",\"message\":\"team is required\",\"field\":\"/team\"},{\"code\":\"INPUT_INVALID\",\"reason\":\"UNKNOWN_ARGUMENT\",\"message\":\"an argument the operation does not declare\",\"field\":\"/bogus\"}],\"retryable\":false,\"refused\":true},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\"}}"
             }
           ],
           "structuredContent": {
@@ -446,33 +446,13 @@
                   "code": "INPUT_INVALID",
                   "reason": "MISSING_ARGUMENT",
                   "message": "team is required",
-                  "field": "/team",
-                  "expected": [
-                    "team",
-                    "limit",
-                    "cursor",
-                    "all",
-                    "where",
-                    "sort",
-                    "include",
-                    "fields"
-                  ]
+                  "field": "/team"
                 },
                 {
                   "code": "INPUT_INVALID",
                   "reason": "UNKNOWN_ARGUMENT",
                   "message": "an argument the operation does not declare",
-                  "field": "/bogus",
-                  "expected": [
-                    "team",
-                    "limit",
-                    "cursor",
-                    "all",
-                    "where",
-                    "sort",
-                    "include",
-                    "fields"
-                  ]
+                  "field": "/bogus"
                 }
               ],
               "retryable": false,
