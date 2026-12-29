@@ -482,7 +482,8 @@ fn discover(ctx: &mut Ctx<'_>) -> Res<()> {
                 tools.push("capabilities declares no tools".to_string());
             }
             if !["public", "private"].contains(&result["cacheScope"].as_str().unwrap_or_default())
-                || result["ttlMs"].as_u64().is_none() {
+                || result["ttlMs"].as_u64().is_none()
+            {
                 base.push(format!(
                     "the caching hints are ttlMs {} and cacheScope {}, not an integer of at least 0 and \"public\" or \"private\"",
                     result["ttlMs"], result["cacheScope"]

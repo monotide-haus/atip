@@ -578,22 +578,24 @@ describe("MCP", () => {
 
 describe("preview and commit", () => {
   let records = 3;
-  const prune = defineOperation(
-    {
-      operation: "prune",
-      summary: "Delete the log",
-      effect: "destructive",
-      idempotency: "replay-safe",
-      input: z.object({ commit: reserved.commit, planDigest: reserved.planDigest }),
-      outputs: [report("Pruned", z.object({ committed: z.boolean(), records: z.int() }))],
-      examples: [{}],
-    },
-    {
-      plan: () =>
-        Effect.succeed({ data: { records }, effects: [{ action: "delete", target: "log" }] }),
-      commit: () => Effect.sync(() => ({ records: 0 })),
-    },
-  );
+  const pruneSaying = (summary: string) =>
+    defineOperation(
+      {
+        operation: "prune",
+        summary,
+        effect: "destructive",
+        idempotency: "replay-safe",
+        input: z.object({ commit: reserved.commit, planDigest: reserved.planDigest }),
+        outputs: [report("Pruned", z.object({ committed: z.boolean(), records: z.int() }))],
+        examples: [{}],
+      },
+      {
+        plan: () =>
+          Effect.succeed({ data: { records }, effects: [{ action: "delete", target: "log" }] }),
+        commit: () => Effect.sync(() => ({ records: 0 })),
+      },
+    );
+  const prune = pruneSaying("Delete the log");
   const tool = defineTool({
     name: "logs",
     version: "0.1.0",
@@ -619,25 +621,19 @@ describe("preview and commit", () => {
     const [read = "", destructive = ""] = text(tool, true);
     const [, plain = ""] = text(tool, false);
     expect(read).toContain("\nOperations:\nschema: ");
-    expect(destructive).toBe(`${plain}\nOperations:\nprune: ${prune.document.summary}`);
-    const long = defineTool({
-      name: "logs",
-      version: "0.1.0",
-      level: "L1",
-      surface: "v1",
-      operations: [
-        { ...prune, document: { ...prune.document, summary: `Delete. ${"x".repeat(5000)}` } },
-      ],
-    });
-    expect(text(long, true)[1]).toBe(`${plain}\nOperations:\nprune: Delete`);
-    const tooLong = defineTool({
-      name: "logs",
-      version: "0.1.0",
-      level: "L1",
-      surface: "v1",
-      operations: [{ ...prune, document: { ...prune.document, summary: "x".repeat(4000) } }],
-    });
-    expect(text(tooLong, true)[1]).toBe(plain);
+    expect(destructive).toBe(`${plain}\nOperations:\nprune: Delete the log`);
+    const saying = (summary: string) =>
+      defineTool({
+        name: "logs",
+        version: "0.1.0",
+        level: "L1",
+        surface: "v1",
+        operations: [pruneSaying(summary)],
+      });
+    expect(text(saying(`Delete. ${"x".repeat(5000)}`), true)[1]).toBe(
+      `${plain}\nOperations:\nprune: Delete`,
+    );
+    expect(text(saying("x".repeat(4000)), true)[1]).toBe(plain);
   });
 
   test("a server whose list depends on the caller marks its answers private (ATIP-0012 3.1, ATIP-0040 4.1)", async () => {
