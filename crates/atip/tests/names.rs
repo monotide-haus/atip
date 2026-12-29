@@ -137,11 +137,12 @@ fn a_declared_word_is_new_used_and_like_a_listed_verb() {
         "name.declared",
         "name the operation `get`",
     );
-    breaks(
-        declare("list-changes", "list"),
-        &[],
-        "name.verb",
-        "a noun on the standard verb",
+    // a noun on a standard verb is refused as the name of its operation too, declared or not
+    let (words, _) = found(declare("list-changes", "list"), &[]);
+    assert!(
+        matches!(words.as_slice(), [declared, verb]
+            if declared.starts_with("name.declared: ") && verb.starts_with("name.verb: ")),
+        "{words:#?}"
     );
     breaks(
         declare("steer", "poke"),
