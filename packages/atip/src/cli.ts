@@ -343,7 +343,7 @@ const helpText = (
   operation: CatalogOperation | undefined,
 ): string => {
   const catalog = tool.catalog("cli");
-  const pointer = `Agents: run \`${tool.name} schema --json\` for every operation, argument and error${
+  const pointer = `Agents: \`${tool.name} schema --json\` lists what ${tool.name} does and \`${tool.name} schema <ID> --json\` describes one operation or collection${
     catalog.level === "L2"
       ? `; \`${tool.name} skills list\` and \`${tool.name} skills get <ID>\` for the guides`
       : ""

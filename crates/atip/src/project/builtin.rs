@@ -184,10 +184,13 @@ pub fn skills_list_row() -> Op {
 /// The first line of `--help` (ATIP-0035 1.3): it names `<tool> schema --json` and, at L2, `<tool> skills list` and
 /// `<tool> skills get <ID>`.
 pub fn help_line(tool: &str, level: Level) -> String {
+    let schema = format!(
+        "Agents: \"{tool} schema --json\" lists what {tool} does and \"{tool} schema <ID> --json\" describes one operation or collection"
+    );
     match level {
-        Level::L1 => format!("Agents: \"{tool} schema --json\" describes every operation."),
+        Level::L1 => format!("{schema}."),
         Level::L2 => format!(
-            "Agents: \"{tool} schema --json\" describes every operation; \"{tool} skills list\" lists the guides and \"{tool} skills get <ID>\" shows one."
+            "{schema}; \"{tool} skills list\" lists the guides and \"{tool} skills get <ID>\" shows one."
         ),
     }
 }

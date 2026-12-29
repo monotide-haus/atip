@@ -39,6 +39,11 @@ give idempotency keys declares `"2.1"` on every binding.
 - **`--help` says more (ATIP-0035 1.4).** The help of an operation should tell required arguments from optional ones and
   show its first example as one command line; the root help of a tool that declares `groups` should list them.
 
+## TypeScript 0.25.1 and crate atip 0.18.1 (2026-12-29)
+
+- **The first line of `--help` says what `schema` answers now.** It promised every operation of `schema --json`, which a
+  tool with groups no longer lists there. It names `schema <ID> --json` too, for one operation or collection.
+
 ## TypeScript 0.25.0, crate atip 0.18.0 and atip-check 0.25.0 (2026-12-29)
 
 - **A tool with groups answers `schema` without arguments short on every binding (ATIP-0022 3.1).** The answer holds the
