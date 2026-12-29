@@ -25,13 +25,16 @@ publish = false
 
 [workspace.dependencies]
 # Internal crates. `atip` is the atip/2 crate of this checkout; `atip-probe` and the checker `atip-check` build against it.
-atip = { path = "crates/atip", version = "0.16.4" }
+atip = { path = "crates/atip", version = "0.17.0" }
 
 # CLI
 clap = { version = "4.5", features = ["derive", "env"] }
 
 # Content hashing (cursor binding, plan digest)
 sha2 = "0.11"
+
+# NFC, as the TypeScript library composes the words of a `search` (ATIP-0026)
+unicode-normalization = "0.1"
 
 # Regex
 regex = "1"
