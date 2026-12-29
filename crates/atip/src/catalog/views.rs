@@ -294,7 +294,11 @@ mod tests {
             json!([{"group": "all", "summary": "All", "collections": ["mail"]}])
         );
         // guides alone need the minor 2.1 too
-        catalog.tree.as_object_mut().expect("a tree").remove("groups");
+        catalog
+            .tree
+            .as_object_mut()
+            .expect("a tree")
+            .remove("groups");
         assert_eq!(catalog.contract_version(), "2.0");
         catalog.collections.get_mut("mail").expect("mail")["guides"] = json!(["writing"]);
         assert_eq!(catalog.contract_version(), "2.1");

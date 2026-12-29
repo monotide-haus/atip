@@ -480,14 +480,18 @@ fn groups_name_collections_of_the_tool_and_a_guide_is_one_that_skills_list_lists
     let table = || Table::new("tool", "0.1.0", Level::L1);
     let bundle = || Collection::new().item("Bundle");
 
-    let grouped = projected(table().group("text", "Text", ["prompts"]), bundle())
-        .expect("the projection");
+    let grouped =
+        projected(table().group("text", "Text", ["prompts"]), bundle()).expect("the projection");
     assert_eq!(
         grouped.catalog.tree["groups"],
         json!([{"group": "text", "summary": "Text", "collections": ["prompts"]}])
     );
     for (refused, collection, word) in [
-        (table().group("text", "Text", ["nosuch"]), bundle(), "`nosuch`"),
+        (
+            table().group("text", "Text", ["nosuch"]),
+            bundle(),
+            "`nosuch`",
+        ),
         (
             table()
                 .group("text", "Text", ["prompts"])

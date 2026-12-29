@@ -121,9 +121,7 @@ fn collection_guides(ctx: &mut Ctx<'_>, listed: &Answer, ids: &[String]) -> Res<
                 .in_state(State::Empty),
         )?;
         let items = page.data().and_then(|data| data["items"].as_array());
-        unlisted.retain(|(_, guide)| {
-            !items.into_iter().flatten().any(|item| item["id"] == *guide)
-        });
+        unlisted.retain(|(_, guide)| !items.into_iter().flatten().any(|item| item["id"] == *guide));
         cursor = page.meta()["page"]["nextCursor"]
             .as_str()
             .map(str::to_string);
