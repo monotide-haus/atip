@@ -7,7 +7,7 @@ import type { CollectionSummary } from "./catalog/documents.ts";
 import { domainProblem } from "./domain.ts";
 import { parseFieldPath } from "./fields.ts";
 import type { JsonObject } from "./json.ts";
-import { WORD } from "./operation.ts";
+import { isWord } from "./operation.ts";
 
 /** A queryable field of a collection's items (ATIP-0031 2). */
 export type QueryField = {
@@ -112,7 +112,7 @@ const positive = (value: number): boolean => Number.isSafeInteger(value) && valu
 /** One collection (ATIP-0018 1.2, ATIP-0022 4.1); throws on what its document or query registry cannot say. */
 export const defineCollection = (spec: CollectionSpec): Collection => {
   const name = spec.collection;
-  if (!WORD.test(name) || name.length > 64)
+  if (!isWord(name))
     throw new Error(`${name}: a collection name is a kebab-case noun (ATIP-0018 1.1)`);
   if (name === "schema" || name === "skills")
     throw new Error(`${name}: the name is reserved (ATIP-0018 1.3 R5)`);

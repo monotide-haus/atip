@@ -7601,7 +7601,7 @@
                 ]
               },
               "atip.catalog.on": {
-                "description": "Where a custom action acts: on the collection, or on one item of it (`id`). The five standard verbs and root operations have no `on`.",
+                "description": "Where an action of a collection acts: on the collection, or on one item of it (`id`). `list`, `get`, `create`, `update`, `delete` and root operations have no `on`.",
                 "enum": [
                   "collection",
                   "item"
@@ -8170,7 +8170,7 @@
               },
               "atip.catalog.treeEntry": {
                 "additionalProperties": true,
-                "description": "One operation of the tree or of a collection document: its id, summary and effect, and `on` for a custom action of a collection.",
+                "description": "One operation of the tree or of a collection document: its id, summary and effect, and `on` for an action of a collection, `search` among them.",
                 "properties": {
                   "effect": {
                     "$ref": "#/components/schemas/atip.catalog.effect"

@@ -243,6 +243,8 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
           `collection ${collection.collection}: relation ${relation.name} names the undeclared collection ${relation.collection} (ATIP-0032 2)`,
         );
   if (spec.groups !== undefined) checkGroups(spec.name, spec.groups, collectionSpecs);
+  if (spec.verbs?.length === 0)
+    throw new Error(`${spec.name}: verbs is absent or has a verb (ATIP-0022 3.1)`);
   // the guides `skills.list` lists, which an L2 tool alone serves
   const listed = new Set(l2 ? guides.map((guide) => guide.id) : []);
   for (const collection of collectionOrder)

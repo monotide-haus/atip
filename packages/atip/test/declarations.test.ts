@@ -523,9 +523,36 @@ describe("the words of a tool of contract 2.1 (ATIP-0018 1.7, ATIP-0022 3.1)", (
     expect(await described(tool, {}, "http")).not.toHaveProperty("verbs");
   });
 
+  test("an empty list of verbs is refused", () => {
+    expect(() => desk({ verbs: [] })).toThrow("verbs is absent or has a verb");
+  });
+
+  test.each([
+    ["a blank meaning", [{ ...TAG, meaning: " " }], "the `meaning` of `tag` is empty"],
+    ["a blank why", [{ ...TAG, why: "" }], "the `why` of `tag` is empty"],
+    ["a verb that is no word", [TAG, { ...TAG, verb: "Tag" }], "`Tag` is no word"],
+  ])("%s is refused", (_, verbs, says) => {
+    expect(() =>
+      desk({
+        verbs,
+        operations: [action("members.check"), action("files.tag", true), action("users.check")],
+      }),
+    ).toThrow(says);
+  });
+
+  test("a singular that is no word is refused", () => {
+    const collections = [
+      defineCollection({ collection: "people", summary: "People", singular: "Person" }),
+    ];
+    expect(() => desk({ collections, operations: [action("people.check")] })).toThrow(
+      "the singular `Person` is no word",
+    );
+  });
+
   test.each([
     ["members.show", "use `get`"],
     ["members.purge", "use `prune`"],
+    ["members.delete-all", "use `clear`"],
     ["members.tag", "no listed verb"],
     ["members.list-changes", "a noun on the standard verb `list`"],
   ])("%s is refused where the tool is defined", (id, says) => {

@@ -142,9 +142,19 @@ fn noun_on_standard(word: &str) -> Option<&str> {
         .map(|listed| listed.verb)
 }
 
+/// Whether `word` is a word of ATIP-0018 1.1: lowercase kebab, at most 64 characters.
+fn is_name(word: &str) -> bool {
+    id::is_word(word) && word.len() <= id::MAX_OPERATION_ID
+}
+
 /// Why `verb`, which is no listed verb, is not the verb of an operation of a collection (ATIP-0018 1.7): none for
-/// `<common verb>-<noun>` and for a declared word.
+/// `<common verb>-<noun>` and for a declared word. A replaced word is named as that first (`delete-all` is `clear`), and
+/// one that is declared is its declaration's problem alone.
 fn verb_problem(verb: &str, declared: &BTreeSet<&str>) -> Option<String> {
+    if let Some(use_instead) = replacements(verb) {
+        return (!declared.contains(verb))
+            .then(|| format!("`{verb}` is replaced: use {use_instead}"));
+    }
     if let Some(standard) = noun_on_standard(verb) {
         return Some(format!(
             "`{verb}` puts a noun on the standard verb `{standard}`: make the noun a collection, or an argument of `{standard}`"
@@ -153,9 +163,6 @@ fn verb_problem(verb: &str, declared: &BTreeSet<&str>) -> Option<String> {
     let head = verb.split_once('-').map(|(head, _)| head);
     if head.and_then(listed).is_some() || declared.contains(verb) {
         return None;
-    }
-    if let Some(use_instead) = replacements(verb) {
-        return Some(format!("`{verb}` is replaced: use {use_instead}"));
     }
     if let Some((head, use_instead)) = head.and_then(|head| Some((head, replacements(head)?))) {
         return Some(format!(
@@ -244,6 +251,9 @@ fn collection_names(catalog: &Catalog, out: &mut Vec<String>) {
             Some(singular) if singular == name => format!(
                 "collection {name} is its own singular, a noun with no plural: name the item that is counted"
             ),
+            Some(singular) if !is_name(singular) => format!(
+                "collection {name}: the singular `{singular}` is no word of ATIP-0018 1.1: lowercase kebab, at most 64 characters"
+            ),
             None if !singleton && !name.ends_with('s') => format!(
                 "collection {name} is not plural: use the plural, or declare `singular` when the plural is irregular; for a noun with no plural, name the item that is counted"
             ),
@@ -259,9 +269,20 @@ fn declarations<'c>(catalog: &'c Catalog, out: &mut Vec<String>) -> BTreeSet<&'c
     for entry in rows(&catalog.tree["verbs"]) {
         let verb = word(&entry["verb"]);
         let like = word(&entry["like"]);
+        if !is_name(verb) {
+            out.push(format!(
+                "{DECLARED}: `{verb}` is no word of ATIP-0018 1.1: lowercase kebab, at most 64 characters"
+            ));
+            continue;
+        }
         if !declared.insert(verb) {
             out.push(format!("{DECLARED}: `{verb}` is declared twice"));
             continue;
+        }
+        for member in ["meaning", "why"] {
+            if word(&entry[member]).trim().is_empty() {
+                out.push(format!("{DECLARED}: the `{member}` of `{verb}` is empty"));
+            }
         }
         if listed(verb).is_some() {
             out.push(format!(

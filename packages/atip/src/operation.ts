@@ -29,6 +29,9 @@ import { inputNames } from "./adapters.ts";
 /** One word of an operation id: a collection name or a verb (ATIP-0018 1.1). */
 export const WORD = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 
+/** Whether `word` is a word of ATIP-0018 1.1: lowercase kebab, at most 64 characters. */
+export const isWord = (word: string): boolean => WORD.test(word) && word.length <= 64;
+
 /** The id grammar (ATIP-0018 1.1): `[collection "."] verb`. */
 export const OPERATION_ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*(\.[a-z][a-z0-9]*(-[a-z0-9]+)*)?$/;
 

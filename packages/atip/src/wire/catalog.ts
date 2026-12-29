@@ -39,7 +39,7 @@ const summary = Schema.toType(text());
 const on = Schema.toType(
   Schema.Literals(["collection", "item"]).annotate({
     description:
-      "Where a custom action acts: on the collection, or on one item of it (`id`). The five standard verbs and root operations have no `on`.",
+      "Where an action of a collection acts: on the collection, or on one item of it (`id`). `list`, `get`, `create`, `update`, `delete` and root operations have no `on`.",
   }),
 );
 const surface = Schema.toType(
@@ -486,7 +486,7 @@ const treeEntry = Schema.toType(
     on: Schema.optionalKey(on),
   }).annotate({
     description:
-      "One operation of the tree or of a collection document: its id, summary and effect, and `on` for a custom action of a collection.",
+      "One operation of the tree or of a collection document: its id, summary and effect, and `on` for an action of a collection, `search` among them.",
   }),
 );
 

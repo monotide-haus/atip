@@ -105,6 +105,7 @@ fn a_verb_of_a_collection_is_listed_compound_or_declared() {
     breaks(verb("tag"), &[], "name.verb", "no listed verb");
     breaks(verb("show"), &[], "name.verb", "use `get`");
     breaks(verb("purge"), &[], "name.verb", "use `prune`");
+    breaks(verb("delete-all"), &[], "name.verb", "use `clear`");
     breaks(
         verb("dismiss"),
         &[],
@@ -177,6 +178,52 @@ fn a_declared_word_is_new_used_and_like_a_listed_verb() {
         "name.declared",
         "a listed verb already",
     );
+}
+
+#[test]
+fn a_declaration_has_a_meaning_and_a_why() {
+    for member in ["meaning", "why"] {
+        breaks(
+            |tree| tree["verbs"][0][member] = json!(" "),
+            &[],
+            "name.declared",
+            &format!("the `{member}` of `steer` is empty"),
+        );
+    }
+}
+
+#[test]
+fn a_declared_verb_and_a_singular_are_words() {
+    for word in ["Steer", &"a".repeat(65)] {
+        breaks(
+            |tree| {
+                let mut row = tree["verbs"][0].clone();
+                row["verb"] = json!(word);
+                tree["verbs"].as_array_mut().expect("verbs").push(row);
+            },
+            &[],
+            "name.declared",
+            "is no word",
+        );
+    }
+    breaks(
+        |tree| tree["collections"][1]["singular"] = json!("Person"),
+        &[],
+        "name.plural",
+        "is no word",
+    );
+}
+
+/// A `--static --spec` file may hold no collection document.
+#[test]
+fn a_singular_of_the_tree_alone_is_of_the_minor_2_1() {
+    let catalog = catalog(
+        |tree| {
+            tree.as_object_mut().expect("tree").remove("verbs");
+        },
+        &[],
+    );
+    assert_eq!(catalog.contract_version(), "2.1");
 }
 
 #[test]

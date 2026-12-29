@@ -6,7 +6,7 @@
  * judged.
  */
 import type { CollectionSummary, TreeDocument } from "./catalog/documents.ts";
-import { splitId } from "./operation.ts";
+import { isWord, splitId } from "./operation.ts";
 
 /**
  * What a listed verb is: one of the six standard verbs; a common verb that changes the state of one item and answers it
@@ -100,15 +100,19 @@ const nounOnStandard = (word: string): string | undefined =>
   LISTED_VERBS.find((entry) => entry.kind === "standard" && word.startsWith(`${entry.verb}-`))
     ?.verb;
 
-/** Why `verb`, which is no listed verb, is not the verb of an operation of a collection (ATIP-0018 1.7). */
+/**
+ * Why `verb`, which is no listed verb, is not the verb of an operation of a collection (ATIP-0018 1.7). A replaced word
+ * is named as that first (`delete-all` is `clear`), and a declared one is its declaration's problem alone.
+ */
 const verbProblem = (verb: string, declared: ReadonlySet<string>): string | undefined => {
+  const instead = replacements(verb);
+  if (instead !== undefined)
+    return declared.has(verb) ? undefined : `\`${verb}\` is replaced: use ${instead}`;
   const noun = nounOnStandard(verb);
   if (noun !== undefined)
     return `\`${verb}\` puts a noun on the standard verb \`${noun}\`: make the noun a collection, or an argument of \`${noun}\``;
   const head = verb.includes("-") ? verb.slice(0, verb.indexOf("-")) : undefined;
   if ((head !== undefined && listed(head) !== undefined) || declared.has(verb)) return undefined;
-  const instead = replacements(verb);
-  if (instead !== undefined) return `\`${verb}\` is replaced: use ${instead}`;
   const ofHead = head === undefined ? undefined : replacements(head);
   if (ofHead !== undefined)
     return `\`${verb}\` begins with \`${String(head)}\`, which is replaced: use ${ofHead}`;
@@ -124,9 +128,11 @@ const collectionProblem = ({
   if (singular !== undefined) {
     if (singleton === true) return `the singleton ${name} takes no \`singular\``;
     if (name.endsWith("s")) return `collection ${name} ends in \`s\` and takes no \`singular\``;
-    return singular === name
-      ? `collection ${name} is its own singular, a noun with no plural: name the item that is counted`
-      : undefined;
+    if (singular === name)
+      return `collection ${name} is its own singular, a noun with no plural: name the item that is counted`;
+    return isWord(singular)
+      ? undefined
+      : `collection ${name}: the singular \`${singular}\` is no word of ATIP-0018 1.1: lowercase kebab, at most 64 characters`;
   }
   return singleton === true || name.endsWith("s")
     ? undefined
@@ -139,12 +145,20 @@ const declarations = (
 ): { readonly declared: ReadonlySet<string>; readonly problems: ReadonlyArray<string> } => {
   const declared = new Set<string>();
   const problems: Array<string> = [];
-  for (const { verb, like } of tree.verbs ?? []) {
+  for (const { verb, like, meaning, why } of tree.verbs ?? []) {
+    if (!isWord(verb)) {
+      problems.push(
+        `\`${verb}\` is no word of ATIP-0018 1.1: lowercase kebab, at most 64 characters`,
+      );
+      continue;
+    }
     if (declared.has(verb)) {
       problems.push(`\`${verb}\` is declared twice`);
       continue;
     }
     declared.add(verb);
+    if (meaning.trim() === "") problems.push(`the \`meaning\` of \`${verb}\` is empty`);
+    if (why.trim() === "") problems.push(`the \`why\` of \`${verb}\` is empty`);
     const instead = replacements(verb);
     const noun = nounOnStandard(verb);
     if (listed(verb) !== undefined)
