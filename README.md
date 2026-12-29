@@ -5,8 +5,8 @@ declaration is served on the command line, over HTTP and over MCP.
 
 The transport-free core (`atip/2`) fixes what a tool offers and how it answers:
 
-- collections and operations, named `[collection "."] verb`, with the five standard verbs `list`, `get`, `create`,
-  `update` and `delete`, and custom actions;
+- collections and operations, named `[collection "."] verb`, with the six standard verbs `list`, `get`, `create`,
+  `update`, `delete` and `search`, a closed list of common verbs, and words a tool declares;
 - the JSON input document and the JSON response envelope;
 - errors and their registry, and the `schema` self-description;
 - paging, field selection and the query profile (`where`, `sort`, `include`);

@@ -6,7 +6,7 @@ import type { Binding, Catalog, CatalogOperation } from "../catalog.ts";
 import { reachable, refName } from "../fields.ts";
 import type { AnyArgument } from "../input.ts";
 import { isJsonObject, isString, type Json, omitKeys } from "../json.ts";
-import { namedBy } from "../operation.ts";
+import { namedBy, splitId } from "../operation.ts";
 import type {
   CollectionDocument,
   OperationDocument,
@@ -192,14 +192,24 @@ export const projectCatalog = (cli: Catalog, binding: Binding, stdio = false): C
     const kept = group.collections.filter((name) => collections.has(name));
     return kept.length === 0 ? [] : [{ ...group, collections: kept }];
   });
-  const { collections: _collections, groups: _groups, ...rest } = cli.tree;
+  const served = cli.tree.operations.filter((entry) => operations.has(entry.operation));
+  // a declared word no operation of this binding uses is left out (ATIP-0022 3.1)
+  const used = new Set(
+    served.flatMap((entry) => {
+      const { collection, verb } = splitId(entry.operation);
+      return collection === undefined ? [] : [verb];
+    }),
+  );
+  const verbs = (cli.tree.verbs ?? []).filter((row) => used.has(row.verb));
+  const { collections: _collections, groups: _groups, verbs: _verbs, ...rest } = cli.tree;
   const tree: TreeDocument = {
     ...rest,
     binding,
     ...(treeArguments === undefined ? {} : { arguments: treeArguments.map(withoutCli) }),
     ...(summaries.length > 0 ? { collections: summaries } : {}),
     ...(groups.length > 0 ? { groups } : {}),
-    operations: cli.tree.operations.filter((entry) => operations.has(entry.operation)),
+    ...(verbs.length > 0 ? { verbs } : {}),
+    operations: served,
   };
   return { ...cli, binding, stdio, tree, collections, operations };
 };

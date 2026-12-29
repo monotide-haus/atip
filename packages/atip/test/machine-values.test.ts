@@ -25,10 +25,10 @@ const work = mkdtempSync(join(tmpdir(), "atip-plans-"));
 afterAll(() => rmSync(work, { recursive: true, force: true }));
 
 /** A tool whose plan is of the state `world.state`; `world.ran` counts the commits and the adds. */
-const purger = (directory: string) => {
+const pruner = (directory: string) => {
   const world = { state: 1, ran: 0 };
   const tool = defineTool({
-    name: "purger",
+    name: "pruner",
     version: "1.0.0",
     level: "L1",
     surface: "v1",
@@ -38,13 +38,13 @@ const purger = (directory: string) => {
     operations: [
       defineOperation(
         {
-          operation: "purge",
+          operation: "prune",
           summary: "Delete the old records",
           effect: "destructive",
           idempotency: "once",
           planMemory: { directory },
           input: z.object({ commit: reserved.commit, planDigest: reserved.planDigest }),
-          outputs: [report("Purge", { type: "object" })],
+          outputs: [report("Prune", { type: "object" })],
           examples: [{}],
         },
         {
@@ -96,11 +96,11 @@ interface Answered {
 }
 
 const cliOf = (directory: string) => {
-  const { tool, world } = purger(directory);
+  const { tool, world } = pruner(directory);
   const run = async (session: string | undefined, ...flags: ReadonlyArray<string>) => {
     let stdout = "";
     await Effect.runPromise(
-      runCli(tool, ["purge", ...flags, "--json"], {
+      runCli(tool, ["prune", ...flags, "--json"], {
         env: session === undefined ? {} : { PURGER_SESSION: session },
         stdinIsTty: false,
         readStdin: Effect.sync(() => new Uint8Array()),
@@ -146,7 +146,7 @@ describe("where a CLI keeps the notes", () => {
   });
 
   test("a directory under `~` is refused when the operation is declared", () => {
-    expect(() => purger("~/plans")).toThrow("takes no ~");
+    expect(() => pruner("~/plans")).toThrow("takes no ~");
   });
 });
 
@@ -185,12 +185,12 @@ describe("a remembered plan on the CLI", () => {
 });
 
 test("over HTTP the party is what the embedder names, not the caller", async () => {
-  const { tool, world } = purger(join(work, "http"));
+  const { tool, world } = pruner(join(work, "http"));
   const call = async (args: object, session?: string) => {
     const answer = await Effect.runPromise(
       tool.handle(
         "http",
-        { operation: "purge", arguments: args },
+        { operation: "prune", arguments: args },
         { caller: "team", ...(session === undefined ? {} : { session }) },
       ),
     );
@@ -206,7 +206,7 @@ test("over HTTP the party is what the embedder names, not the caller", async () 
 
 describe("a key the MCP server gives", () => {
   const served = () => {
-    const { tool, world } = purger(join(work, "mcp"));
+    const { tool, world } = pruner(join(work, "mcp"));
     const mcp = mcpHandler(tool);
     const call = async (id: number, args: object, callIdentity?: string, operation = "add") => {
       const response = await Effect.runPromise(
@@ -266,7 +266,7 @@ describe("a key the MCP server gives", () => {
 });
 
 test("an MCP party that is shown no planDigest previews and commits without one", async () => {
-  const { tool, world } = purger(join(work, "hidden"));
+  const { tool, world } = pruner(join(work, "hidden"));
   const connect = (options: Parameters<typeof mcpHandler>[1]) => {
     const mcp = mcpHandler(tool, options);
     return async (name: "read" | "destructive", operation: string, args: object) => {
@@ -297,33 +297,33 @@ test("an MCP party that is shown no planDigest previews and commits without one"
   };
   const call = connect({ session: "a", hidePlanDigest: true });
 
-  const unshown = await call("destructive", "purge", { commit: true });
+  const unshown = await call("destructive", "prune", { commit: true });
   expect([unshown.error?.code, unshown.error?.field]).toEqual(["INPUT_INVALID", "/commit"]);
   expect(JSON.stringify(unshown)).not.toContain("planDigest");
   // the names a refusal lists, those in its `details` among them
-  const unknown = await call("destructive", "purge", { one: 1, two: 2 });
+  const unknown = await call("destructive", "prune", { one: 1, two: 2 });
   expect(unknown.error?.code).toBe("INPUT_INVALID");
   expect(JSON.stringify(unknown)).not.toContain("planDigest");
-  const preview = await call("destructive", "purge", {});
+  const preview = await call("destructive", "prune", {});
   expect(JSON.stringify(preview)).not.toContain("planDigest");
   // a digest sent all the same still counts
-  const given = await call("destructive", "purge", { commit: true, planDigest: "stale" });
+  const given = await call("destructive", "prune", { commit: true, planDigest: "stale" });
   expect([given.error?.code, given.error?.field]).toEqual(["PLAN_STALE", "/planDigest"]);
   world.state += 1;
-  const stale = await call("destructive", "purge", { commit: true });
+  const stale = await call("destructive", "prune", { commit: true });
   expect([stale.error?.code, stale.error?.field]).toEqual(["PLAN_STALE", "/commit"]);
   expect(JSON.stringify(stale)).not.toContain("planDigest");
-  await call("destructive", "purge", {});
-  expect((await call("destructive", "purge", { commit: true })).ok).toBeTrue();
+  await call("destructive", "prune", {});
+  expect((await call("destructive", "prune", { commit: true })).ok).toBeTrue();
 
-  const schema = await call("read", "schema", { operation: "purge" });
+  const schema = await call("read", "schema", { operation: "prune" });
   expect(schema.ok).toBeTrue();
   expect(JSON.stringify(schema)).not.toContain("planDigest");
 
   // no party, so the digest is the only way to commit: it stays
   const partyless = connect({ hidePlanDigest: true });
-  expect((await partyless("destructive", "purge", {})).data?.["planDigest"]).toBeString();
-  expect(JSON.stringify(await partyless("read", "schema", { operation: "purge" }))).toContain(
+  expect((await partyless("destructive", "prune", {})).data?.["planDigest"]).toBeString();
+  expect(JSON.stringify(await partyless("read", "schema", { operation: "prune" }))).toContain(
     "planDigest",
   );
 });

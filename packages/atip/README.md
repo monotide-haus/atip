@@ -136,7 +136,7 @@ kebab-case word, at most 64 characters (`ATIP-0018 1.1`). The standard verbs `li
 `delete` keep their meaning (`list` and `create` act on the collection, `get`, `update` and `delete` on one item, by
 the reserved argument `id`); any other verb of a collection is a custom action and declares `on: "collection"` or
 `on: "item"` when the verb alone does not say which. The CLI joins the words (`acme members list`), HTTP derives a route
-from them (`GET /v1/members`, `POST /v1/members/purge`, `POST /v1/members/{id}/tag`), and MCP takes the id as
+from them (`GET /v1/members`, `POST /v1/members/prune`, `POST /v1/members/{id}/tag`), and MCP takes the id as
 `operation`.
 
 Two declarations that break the contract are refused when they are made, by an error that names the operation and the
@@ -559,9 +559,9 @@ An operation with `effect: "destructive"` must include `commit: reserved.commit`
 in its `input` and pass a two-part `{ plan, commit }` handler (`DestructiveHandler`, `ATIP-0041 1`):
 
 ```ts
-const memberPurge = defineOperation(
+const memberPrune = defineOperation(
   {
-    operation: "members.purge",
+    operation: "members.prune",
     summary: "Delete member records of a team older than a date, after a preview",
     effect: "destructive",
     idempotency: "replay-safe",
@@ -576,7 +576,7 @@ const memberPurge = defineOperation(
     }),
     outputs: [
       report(
-        "PurgeReport",
+        "PruneReport",
         z.object({
           team: z.string(),
           before: z.string(),

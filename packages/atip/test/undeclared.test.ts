@@ -80,7 +80,7 @@ const failing = (code: string): Effect.Effect<never, never> =>
 type Stage = "handler" | "context" | "plan" | "commit";
 
 /**
- * The operations `run` (read, with a validator, a cursor and a batch), `write` (keyed, replay-safe), `purge` (keyed,
+ * The operations `run` (read, with a validator, a cursor and a batch), `write` (keyed, replay-safe), `prune` (keyed,
  * destructive) and `other`, which lists `ELSEWHERE_DENIED`. The piece of code `at` answers `outcome()`; `entered` counts
  * the runs of the pieces that make an effect.
  */
@@ -144,8 +144,8 @@ const jobs = (at: Stage, outcome: () => Effect.Effect<never, never> | undefined)
       ),
       defineOperation(
         {
-          operation: "purge",
-          summary: "Purge the jobs",
+          operation: "prune",
+          summary: "Prune the jobs",
           effect: "destructive",
           idempotency: "replay-safe",
           input: z.object({
@@ -153,7 +153,7 @@ const jobs = (at: Stage, outcome: () => Effect.Effect<never, never> | undefined)
             planDigest: reserved.planDigest,
             idempotencyKey: reserved.idempotencyKey,
           }),
-          outputs: [report("Purged", z.object({ committed: z.boolean() }))],
+          outputs: [report("Pruned", z.object({ committed: z.boolean() }))],
           examples: [{}],
           context,
         },
@@ -183,8 +183,8 @@ const COMMIT = { commit: true, planDigest: `sha256:${"0".repeat(64)}`, idempoten
 const STAGES: ReadonlyArray<readonly [Stage, string, JsonObject]> = [
   ["handler", "run", {}],
   ["context", "run", {}],
-  ["plan", "purge", { idempotencyKey: "k1" }],
-  ["commit", "purge", COMMIT],
+  ["plan", "prune", { idempotencyKey: "k1" }],
+  ["commit", "prune", COMMIT],
 ];
 
 /** The envelope of one request on `handle`, with what its defect hook received. */
@@ -596,8 +596,8 @@ describe("idempotency keys (F3)", () => {
     const { tool, entered } = jobs("plan", () =>
       failures++ === 0 ? failing("ELSEWHERE_DENIED") : undefined,
     );
-    expect((await call(tool, "purge", COMMIT)).error).toEqual(DEFECT);
-    expect((await call(tool, "purge", COMMIT)).envelope["data"]).toMatchObject({
+    expect((await call(tool, "prune", COMMIT)).error).toEqual(DEFECT);
+    expect((await call(tool, "prune", COMMIT)).envelope["data"]).toMatchObject({
       committed: true,
     });
     expect(entered.count).toBe(1);

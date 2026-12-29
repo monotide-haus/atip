@@ -24,7 +24,7 @@ describe("empty control strings (ATIP-0019 4.1)", () => {
   test("an empty planDigest is PLAN_STALE", async () => {
     const answer = await Effect.runPromise(
       acme().handle("http", {
-        operation: "members.purge",
+        operation: "members.prune",
         arguments: { team: "core", before: "2020-01-01", commit: true, planDigest: "" },
       }),
     );
@@ -90,7 +90,7 @@ describe("the 401 of an HTTP deployment", () => {
   test("an unknown route and a closed operation without a caller are answered alike", async () => {
     const closed = toWebHandler(fetchHandler(acme(), { base: "/api", authenticate }));
     const unknown = await post(closed, "nowhere");
-    const known = await post(closed, "members/purge");
+    const known = await post(closed, "members/prune");
     expect(known.status).toBe(401);
     expect(known.status).toBe(unknown.status);
     expect(Object.fromEntries(known.headers)).toEqual(Object.fromEntries(unknown.headers));
@@ -102,9 +102,9 @@ describe("the 401 of an HTTP deployment", () => {
   test("the default challenge is Bearer with the tool's realm, and an invalid credential adds error=invalid_token (RFC 6750)", async () => {
     const handler = toWebHandler(fetchHandler(acme(), { base: "/api", authenticate }));
     const realm = `Bearer realm="${acme().catalog("http").tool}"`;
-    expect((await post(handler, "members/purge")).headers.get("www-authenticate")).toBe(realm);
+    expect((await post(handler, "members/prune")).headers.get("www-authenticate")).toBe(realm);
     expect(
-      (await post(handler, "members/purge", { authorization: "Bearer x" })).headers.get(
+      (await post(handler, "members/prune", { authorization: "Bearer x" })).headers.get(
         "www-authenticate",
       ),
     ).toBe(`${realm}, error="invalid_token"`);
@@ -119,7 +119,7 @@ describe("the 401 of an HTTP deployment", () => {
       }),
     );
     expect(
-      (await post(handler, "members/purge", { authorization: "Bearer x" })).headers.get(
+      (await post(handler, "members/prune", { authorization: "Bearer x" })).headers.get(
         "www-authenticate",
       ),
     ).toBe('Basic realm="acme"');

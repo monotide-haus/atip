@@ -70,9 +70,9 @@ const effectSpec = {
 } as const;
 
 test("what an operation is given is one object: a handler of positional arguments does not compile", () => {
-  const purge = {
+  const prune = {
     ...spec,
-    operation: "purge",
+    operation: "prune",
     effect: "destructive",
     idempotency: "replay-safe",
     input: z.object({
@@ -104,15 +104,15 @@ test("what an operation is given is one object: a handler of positional argument
   // @ts-expect-error the arguments are under input
   defineOperation(spec, (args) => Effect.succeed({ name: String(args.number) }));
 
-  defineOperation(purge, {
+  defineOperation(prune, {
     plan: ({ input }) => Effect.succeed({ ...plan, effects: [{ number: input.number }] }),
     commit: ({ call, input, plan: previewed }) =>
       Effect.succeed({ name: `${call.operation} ${input.number} ${previewed.data.name}` }),
   });
   // @ts-expect-error plan takes one object
-  defineOperation(purge, { plan: (_input, _call) => Effect.succeed(plan), commit: () => ada });
+  defineOperation(prune, { plan: (_input, _call) => Effect.succeed(plan), commit: () => ada });
   // @ts-expect-error commit takes one object
-  defineOperation(purge, { plan: () => Effect.succeed(plan), commit: (_input, _plan) => ada });
+  defineOperation(prune, { plan: () => Effect.succeed(plan), commit: (_input, _plan) => ada });
 
   const pending = Effect.succeed({ outcome: "unknown" } as const);
   defineOperation(

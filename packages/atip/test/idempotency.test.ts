@@ -598,7 +598,7 @@ describe("a destructive operation's plan makes no effect (ATIP-0008 2)", () => {
       operations: [
         defineOperation(
           {
-            operation: "purge",
+            operation: "prune",
             summary: "Delete the old files",
             effect: "destructive",
             idempotency: "replay-safe",
@@ -609,7 +609,7 @@ describe("a destructive operation's plan makes no effect (ATIP-0008 2)", () => {
             }),
             outputs: [
               report(
-                "Purged",
+                "Pruned",
                 z.object({
                   committed: z.boolean(),
                   planDigest: z.string().optional(),
@@ -638,10 +638,10 @@ describe("a destructive operation's plan makes no effect (ATIP-0008 2)", () => {
       ],
     });
     // the digest covers the arguments of the preview but the key, which determines no effect (ATIP-0041 1.2)
-    const planDigest = planDigestOf({ operation: "purge", arguments: {}, effects, data: {} });
+    const planDigest = planDigestOf({ operation: "prune", arguments: {}, effects, data: {} });
     broken = true;
     const commit = {
-      operation: "purge",
+      operation: "prune",
       arguments: { commit: true, planDigest, idempotencyKey: "k1" },
     };
     expect(error(await Effect.runPromise(tool.handle("http", commit)))).toMatchObject({
@@ -671,7 +671,7 @@ describe("a refused second run keeps an unknown key (ATIP-0043 1 steps 5 and 8)"
       operations: [
         defineOperation(
           {
-            operation: "purge",
+            operation: "prune",
             summary: "Delete the old files",
             effect: "destructive",
             idempotency: "replay-safe",
@@ -682,7 +682,7 @@ describe("a refused second run keeps an unknown key (ATIP-0043 1 steps 5 and 8)"
             }),
             outputs: [
               report(
-                "Purged",
+                "Pruned",
                 z.object({
                   committed: z.boolean(),
                   planDigest: z.string().optional(),
@@ -708,7 +708,7 @@ describe("a refused second run keeps an unknown key (ATIP-0043 1 steps 5 and 8)"
       ],
     });
     const call = (args: JsonObject) =>
-      Effect.runPromise(tool.handle("http", { operation: "purge", arguments: args }));
+      Effect.runPromise(tool.handle("http", { operation: "prune", arguments: args }));
     const first = data(await call({})) as { planDigest: string };
     const commit = { commit: true, planDigest: first.planDigest, idempotencyKey: "k1" };
     expect(error(await call(commit))).toMatchObject({ code: "INTERNAL", refused: false });

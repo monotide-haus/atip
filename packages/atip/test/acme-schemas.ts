@@ -709,8 +709,8 @@ export const acmeSchemas: Record<string, Record<string, JsonSchema>> = {
       additionalProperties: false,
     },
   },
-  "members.purge": {
-    PurgeReport: {
+  "members.prune": {
+    PruneReport: {
       type: "object",
       required: ["team", "before", "committed", "effects"],
       additionalProperties: false,

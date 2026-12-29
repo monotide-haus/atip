@@ -104,11 +104,16 @@ impl<'a> Ctx<'a> {
     }
 
     /// The contract minor the tool declares (ATIP-0004 2.4): the `meta.contractVersion` of its tree where that is a minor
-    /// of `atip/2`, else `2.0`.
+    /// of `atip/2`, else `2.0`. A spec file holds no envelope: it is the minor its catalog takes.
     pub fn minor(&self) -> &'static str {
-        self.schema_answers
-            .first()
-            .and_then(|(_, answer)| answer.meta()["contractVersion"].as_str())
+        let Some((_, answer)) = self.schema_answers.first() else {
+            return self
+                .catalog
+                .as_ref()
+                .map_or(atip::CONTRACT_VERSION, atip::Catalog::contract_version);
+        };
+        answer.meta()["contractVersion"]
+            .as_str()
             .and_then(|declared| {
                 atip::schema::MINORS
                     .into_iter()

@@ -25,16 +25,16 @@ The working list of each wire contract's open minor, generated from the headers 
 | `ATIP-0015` | 2.2 | candidate | HTTP problem details |
 | `ATIP-0016` | 1.1 | candidate | HTTP caching |
 | `ATIP-0017` | 1.3 | candidate | HTTP authentication |
-| `ATIP-0018` | 3.1 | candidate | Operations |
+| `ATIP-0018` | 3.2 | candidate | Operations |
 | `ATIP-0019` | 4.1 | candidate | Input document |
 | `ATIP-0020` | 1.1 | candidate | Argument domains |
 | `ATIP-0021` | 1.2 | candidate | Steps |
-| `ATIP-0022` | 2.2 | candidate | Catalog |
+| `ATIP-0022` | 2.3 | candidate | Catalog |
 | `ATIP-0023` | 1.2 | candidate | Argument constraints |
 | `ATIP-0024` | 2.1 | candidate | Request processing |
 | `ATIP-0025` | 1.5 | candidate | Binding projection |
 | `ATIP-0026` | 1.2 | candidate | Catalog search |
-| `ATIP-0027` | 2.1 | candidate | Operation design |
+| `ATIP-0027` | 2.2 | candidate | Operation design |
 | `ATIP-0028` | 2.2 | candidate | Paging |
 | `ATIP-0029` | 1.1 | candidate | Field paths |
 | `ATIP-0030` | 2.2 | candidate | Field selection |
@@ -42,7 +42,7 @@ The working list of each wire contract's open minor, generated from the headers 
 | `ATIP-0032` | 1.1 | candidate | Included relations |
 | `ATIP-0033` | 3.1 | candidate | CLI command line |
 | `ATIP-0034` | 3.1 | candidate | CLI input document |
-| `ATIP-0035` | 3.2 | candidate | CLI help and discovery |
+| `ATIP-0035` | 3.3 | candidate | CLI help and discovery |
 | `ATIP-0036` | 1.1 | candidate | CLI artifacts |
 | `ATIP-0037` | 4.2 | candidate | HTTP request |
 | `ATIP-0038` | 3.4 | candidate | HTTP request order |

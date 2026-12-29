@@ -57,7 +57,7 @@ const written: ReadonlyArray<StepLike> = [
     },
   },
   {
-    operation: "members.purge",
+    operation: "members.prune",
     arguments: { planDigest: "sha256:a b&c", team: "core", before: "2020-01-01", commit: true },
   },
   { operation: "members.delete", arguments: { id: "41", commit: true, planDigest: "sha256:0" } },
@@ -66,7 +66,7 @@ const written: ReadonlyArray<StepLike> = [
     arguments: { environment: "staging", idempotencyKey: 'a"b\\c' },
   },
   { operation: "comments.create", arguments: { parent: "team:core@1.0", body: "Thanks 🙂" } },
-  { operation: "members.get", arguments: { id: "purge" } },
+  { operation: "members.get", arguments: { id: "prune" } },
   { operation: "members.get", arguments: { id: ".." } },
 ];
 

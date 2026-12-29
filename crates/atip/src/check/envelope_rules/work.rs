@@ -253,7 +253,7 @@ mod tests {
         for (operation, effect, arguments) in [
             ("jobs.create", "write", json!(["dryRun"])),
             ("jobs.start", "write", json!([])),
-            ("jobs.purge", "destructive", json!(["commit"])),
+            ("jobs.prune", "destructive", json!(["commit"])),
         ] {
             catalog.insert(json!({"kind": "operation", "operation": operation, "summary": "s", "effect": effect,
                 "on": "collection", "async": {"monitor": "jobs.get"}, "arguments": arguments}));
@@ -291,13 +291,13 @@ mod tests {
         assert!(rules("jobs.create", json!({}), false, dry()).is_empty());
         assert!(rules("jobs.create", json!({}), false, None).is_empty());
         assert!(rules("jobs.create", json!({}), true, Some(json!({}))).is_empty());
-        assert!(rules("jobs.purge", plan(), false, Some(json!({}))).is_empty());
+        assert!(rules("jobs.prune", plan(), false, Some(json!({}))).is_empty());
         assert_eq!(
             rules("jobs.create", json!({}), true, dry()),
             ["work.on-other-operation"]
         );
         assert_eq!(
-            rules("jobs.purge", plan(), true, Some(json!({}))),
+            rules("jobs.prune", plan(), true, Some(json!({}))),
             ["work.on-other-operation"]
         );
         assert_eq!(

@@ -398,10 +398,10 @@ describe("IDEMPOTENCY_KEY_CONFLICT is declared only with idempotencyKey (ATIP-00
     check: () => undefined,
   };
   const constraint = { rule: "atMostOne", names: ["name"], code: conflict.code };
-  const purge = (spec: Record<string, unknown>, keyed: boolean) =>
+  const prune = (spec: Record<string, unknown>, keyed: boolean) =>
     defineOperation(
       {
-        operation: "purge",
+        operation: "prune",
         summary: "Delete the old files",
         effect: "write",
         idempotency: "replay-safe",
@@ -409,7 +409,7 @@ describe("IDEMPOTENCY_KEY_CONFLICT is declared only with idempotencyKey (ATIP-00
           name: z.string().optional().describe("The files' name"),
           ...(keyed ? { idempotencyKey: reserved.idempotencyKey } : {}),
         }),
-        outputs: [report("Purged", z.object({}))],
+        outputs: [report("Pruned", z.object({}))],
         examples: [{}],
         ...spec,
       },
@@ -422,13 +422,13 @@ describe("IDEMPOTENCY_KEY_CONFLICT is declared only with idempotencyKey (ATIP-00
   ] as const;
 
   test.each(declarations)("without the key, %s naming it is refused", (_, spec) => {
-    expect(() => purge(spec, false)).toThrow(
-      "purge: IDEMPOTENCY_KEY_CONFLICT is declared only by an operation that takes idempotencyKey (ATIP-0022 5.2, ATIP-0043 1 step 4)",
+    expect(() => prune(spec, false)).toThrow(
+      "prune: IDEMPOTENCY_KEY_CONFLICT is declared only by an operation that takes idempotencyKey (ATIP-0022 5.2, ATIP-0043 1 step 4)",
     );
   });
 
   test.each(declarations)("with the key, %s naming it is defined", (_, spec) => {
-    expect(() => purge(spec, true)).not.toThrow();
+    expect(() => prune(spec, true)).not.toThrow();
   });
 
   test("the catalog of a keyed operation leaves the implied code out of its errors", () => {
@@ -438,9 +438,9 @@ describe("IDEMPOTENCY_KEY_CONFLICT is declared only with idempotencyKey (ATIP-00
       level: "L1",
       surface: "v1",
       idempotency: memoryIdempotencyStore(),
-      operations: [purge({ errors: [conflict, Busy] }, true)],
+      operations: [prune({ errors: [conflict, Busy] }, true)],
     });
-    expect(tool.catalog("cli").operations.get("purge")?.document["errors"]).toEqual([Busy.code]);
+    expect(tool.catalog("cli").operations.get("prune")?.document["errors"]).toEqual([Busy.code]);
   });
 });
 
@@ -469,7 +469,7 @@ const members = (guides?: ReadonlyArray<string>) =>
 
 /** `members` and `users` answer on every binding; `files` only where a path argument can be taken. */
 const desk = (
-  spec: Partial<Pick<ToolSpec, "collections" | "groups">> & {
+  spec: Partial<Pick<ToolSpec, "collections" | "groups" | "verbs">> & {
     readonly operations?: ReadonlyArray<ReturnType<typeof action>>;
   } = {},
 ) =>
@@ -505,6 +505,74 @@ const described = async (tool: ReturnType<typeof desk>, args: JsonObject, bindin
   expect(wireProblems(Wire.schemaAnswer, answered.envelope)).toEqual([]);
   return answered.envelope["data"] as JsonObject;
 };
+
+describe("the words of a tool of contract 2.1 (ATIP-0018 1.7, ATIP-0022 3.1)", () => {
+  const TAG = {
+    verb: "tag",
+    like: "update",
+    meaning: "Add a tag",
+    why: "update replaces the tags",
+  };
+
+  test("a declared word is carried, and left out where no operation of the binding has it", async () => {
+    const tool = desk({
+      verbs: [TAG],
+      operations: [action("members.check"), action("files.tag", true), action("users.check")],
+    });
+    expect((await described(tool, {}))["verbs"]).toEqual([TAG]);
+    expect(await described(tool, {}, "http")).not.toHaveProperty("verbs");
+  });
+
+  test("an empty list of verbs is refused", () => {
+    expect(() => desk({ verbs: [] })).toThrow("verbs is absent or has a verb");
+  });
+
+  test.each([
+    ["a blank meaning", [{ ...TAG, meaning: " " }], "the `meaning` of `tag` is empty"],
+    ["a blank why", [{ ...TAG, why: "" }], "the `why` of `tag` is empty"],
+    ["a verb that is no word", [TAG, { ...TAG, verb: "Tag" }], "`Tag` is no word"],
+  ])("%s is refused", (_, verbs, says) => {
+    expect(() =>
+      desk({
+        verbs,
+        operations: [action("members.check"), action("files.tag", true), action("users.check")],
+      }),
+    ).toThrow(says);
+  });
+
+  test("a singular that is no word is refused", () => {
+    const collections = [
+      defineCollection({ collection: "people", summary: "People", singular: "Person" }),
+    ];
+    expect(() => desk({ collections, operations: [action("people.check")] })).toThrow(
+      "the singular `Person` is no word",
+    );
+  });
+
+  test.each([
+    ["members.show", "use `get`"],
+    ["members.purge", "use `prune`"],
+    ["members.delete-all", "use `clear`"],
+    ["members.tag", "no listed verb"],
+    ["members.list-changes", "a noun on the standard verb `list`"],
+  ])("%s is refused where the tool is defined", (id, says) => {
+    expect(() =>
+      desk({ operations: [action(id), action("files.check", true), action("users.check")] }),
+    ).toThrow(says);
+  });
+
+  test("a tool of 2.0 is defined with any word", () => {
+    const collections = ["members", "files", "users"].map((collection) =>
+      defineCollection({ collection, summary: collection }),
+    );
+    expect(() =>
+      desk({
+        collections,
+        operations: [action("members.show"), action("files.check", true), action("users.check")],
+      }),
+    ).not.toThrow();
+  });
+});
 
 describe("the groups of a tool's collections (ATIP-0022 3.1)", () => {
   test("every tree answer carries them in the declared order", async () => {

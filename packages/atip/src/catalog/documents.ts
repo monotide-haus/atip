@@ -76,6 +76,7 @@ export type CollectionSummary = JsonObject & {
   readonly summary: string;
   readonly parent?: string;
   readonly singleton?: true;
+  readonly singular?: string;
   /** A reference to the item's schema. */
   readonly item?: string;
   readonly query?: QueryRegistry;
@@ -95,6 +96,16 @@ export type CollectionGroup = {
   readonly collections: ReadonlyArray<string>;
 };
 
+/** A verb of the tool's own as the tree declares it (ATIP-0022 3.1). */
+export type DeclaredVerb = {
+  readonly verb: string;
+  /** The listed verb whose handling is nearest (ATIP-0018 1.5, 1.6). */
+  readonly like: string;
+  readonly meaning: string;
+  /** What a listed verb would lose. */
+  readonly why: string;
+};
+
 /** The tree (ATIP-0022 3.1). */
 export type TreeDocument = JsonObject & {
   readonly kind: "tree";
@@ -104,5 +115,6 @@ export type TreeDocument = JsonObject & {
   readonly arguments?: ReadonlyArray<ArgumentDocument>;
   readonly collections?: ReadonlyArray<CollectionSummary>;
   readonly groups?: ReadonlyArray<CollectionGroup>;
+  readonly verbs?: ReadonlyArray<DeclaredVerb>;
   readonly operations: ReadonlyArray<TreeEntry>;
 };

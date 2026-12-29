@@ -34,7 +34,7 @@ use serde_json::{Map, Value};
 use crate::catalog::Catalog;
 use crate::doc::{
     Constraint, Effect, Fields, Group, Idempotency, Level, On, OperationDoc, Output, PlanMemory,
-    Query, SchemasDoc, TreeDoc, Validator, ValueType,
+    Query, SchemasDoc, TreeDoc, Validator, ValueType, VerbDecl,
 };
 use crate::error::{CodeInfo, WarningInfo};
 
@@ -403,6 +403,8 @@ impl Op {
 pub struct Collection {
     pub parent: Option<String>,
     pub singleton: bool,
+    /// The singular of a plural name that does not end in `s`.
+    pub singular: Option<String>,
     /// The name of the item's schema in the table.
     pub item: Option<String>,
     pub query: Option<Query>,
@@ -421,6 +423,13 @@ impl Collection {
     #[must_use]
     pub fn parent(mut self, collection: impl Into<String>) -> Collection {
         self.parent = Some(collection.into());
+        self
+    }
+
+    /// `singular`: the name is a plural that does not end in `s` (`people`, of `person`).
+    #[must_use]
+    pub fn singular(mut self, singular: impl Into<String>) -> Collection {
+        self.singular = Some(singular.into());
         self
     }
 
@@ -482,6 +491,8 @@ pub struct Table {
     collections: Vec<(String, Collection)>,
     /// The groups of the collections, in declared order.
     groups: Vec<Group>,
+    /// The verbs of the tool's own, in declared order.
+    verbs: Vec<VerbDecl>,
     schema_example: Option<String>,
     guides: Vec<String>,
     operations: BTreeMap<String, Op>,
@@ -505,6 +516,7 @@ impl Table {
             extensions: BTreeMap::new(),
             collections: Vec::new(),
             groups: Vec::new(),
+            verbs: Vec::new(),
             schema_example: None,
             guides: Vec::new(),
             operations: BTreeMap::new(),
@@ -550,6 +562,26 @@ impl Table {
             group: name.into(),
             summary: summary.into(),
             collections: collections.into_iter().map(Into::into).collect(),
+        });
+        self
+    }
+
+    /// The word `verb` of `tree.verbs`: a verb of the tool's own, nearest to the listed verb `like`, with what it means
+    /// and what a listed verb would lose (ATIP-0022 3.1). The projection refuses a word that is listed or replaced, and one
+    /// no operation of a collection uses.
+    #[must_use]
+    pub fn verb(
+        mut self,
+        verb: impl Into<String>,
+        like: impl Into<String>,
+        meaning: impl Into<String>,
+        why: impl Into<String>,
+    ) -> Table {
+        self.verbs.push(VerbDecl {
+            verb: verb.into(),
+            like: like.into(),
+            meaning: meaning.into(),
+            why: why.into(),
         });
         self
     }

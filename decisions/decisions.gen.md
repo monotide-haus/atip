@@ -81,3 +81,5 @@
 | <a id="decisions-D73"></a>D73 | 2026-12-28 | 2.1 (open) | A wait that runs out is answered `503` | D73-timeout-503.md |
 | <a id="decisions-D74"></a>D74 | 2026-12-28 | 2.1 (open) | What a host and the package give each other is an Effect | D74-effect-edges.md |
 | <a id="decisions-D75"></a>D75 | 2026-12-29 | 2.1 (open) | A tool groups its collections and a collection names its guides | D75-groups-and-guides.md |
+| <a id="decisions-D76"></a>D76 | 2026-12-29 | 2.1 (open) | The text of the root `--help` is at most 10,000 characters | D76-root-help-length.md |
+| <a id="decisions-D77"></a>D77 | 2026-12-29 | 2.1 (open) | The verbs of a collection are a closed list, and a tool declares a word of its own | D77-closed-verbs.md |

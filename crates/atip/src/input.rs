@@ -1718,7 +1718,7 @@ mod tests {
             .filter_map(reserved)
             .collect();
         let spec = Spec {
-            operation: "purge",
+            operation: "prune",
             arguments: &set,
             constraints: &[],
             input: input(1024, false),

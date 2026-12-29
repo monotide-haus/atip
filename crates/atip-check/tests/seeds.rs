@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use support::{check_deep_on, check_deep_with, fixture, scratch, seeded_fake};
 
 /// Each seed of the fake tool and the one check it fails.
-const SEEDS: [(&str, &str); 90] = [
+const SEEDS: [(&str, &str); 92] = [
     ("extraMember", "L0.envelope"),
     ("nullHint", "L0.no-null"),
     ("indented", "L0.compact"),
@@ -40,6 +40,7 @@ const SEEDS: [(&str, &str); 90] = [
     ("treeLevelL1", "L1.tree"),
     ("defaultMember", "L1.catalog"),
     ("unknownCodeNotFound", "L1.schema-answers"),
+    ("verbUnused", "L1.names"),
     ("schemaWrites", "L1.no-state"),
     ("schemaUnstable", "L1.deterministic"),
     ("collectionExpectedShort", "L1.collections"),
@@ -61,6 +62,7 @@ const SEEDS: [(&str, &str); 90] = [
     ("fieldsLeaveUnselected", "L1.fields"),
     ("serveEnds", "L1.not-run"),
     ("helpLine", "L1.help-line"),
+    ("helpTooLong", "L1.help-length"),
     ("helpJsonTree", "L1.help-json"),
     ("flagFormDiffers", "L1.flag-form"),
     ("conflictAsInvalid", "L1.input-conflict"),
@@ -213,7 +215,8 @@ fn conforming(binding: &str, seeds: &[(&str, &str)], owned: &[(&str, &str)]) {
         .filter(|(_, _, result)| result != "pass")
         .collect();
     assert!(blocking.is_empty(), "{blocking:?}");
-    for (id, _, _) in &results {
+    // `L1.verb-shapes` is violated on a spec file (tests/run.rs): the fake has no `search` and no transition
+    for (id, _, _) in results.iter().filter(|(id, _, _)| id != "L1.verb-shapes") {
         assert!(
             seeds.iter().any(|(_, owner)| owner == id),
             "{id} has no seed on {binding}"
@@ -363,6 +366,33 @@ fn every_parity_seed_fails_exactly_its_own_check() {
     each_seed("cli,mcp", &PARITY_SEEDS);
 }
 
+/// The root `--help` is held to 10,000 characters, counted as code points and not bytes (ATIP-0035 1.5): a tool that
+/// declares 2.1 fails the level with one more, and a tool that declares 2.0 is only advised. Scenarios
+/// checker.root-help.01 (at the limit), .02 (one over) and .03 (a tool of 2.0).
+#[test]
+fn the_root_help_is_held_to_10000_characters_and_a_tool_of_2_0_is_advised() {
+    let cases: [(&[&str], &str, &str, i32); 3] = [
+        (&["helpAtLimit"], "MUST", "pass", 0),
+        (&["helpTooLong"], "MUST", "fail", 1),
+        (&["helpTooLong", "declares20"], "SHOULD", "fail", 0),
+    ];
+    for (seeds, strength, result, code) in cases {
+        let dir = scratch();
+        let bin = seeded_fake(dir.path(), seeds);
+        let output = check_deep_on(dir.path(), &bin, "L1", "cli");
+        let check = output.check("L1.help-length");
+        assert_eq!(check["strength"], strength, "{seeds:?}: {check}");
+        assert_eq!(check["result"], result, "{seeds:?}: {check}");
+        assert_eq!(output.code, Some(code), "{seeds:?}: {}", output.stdout);
+        if result == "fail" {
+            let reason = check["reason"].as_str().unwrap_or_default();
+            assert!(reason.contains("10001 characters"), "{reason}");
+            assert!(reason.contains("10000"), "{reason}");
+            assert!(reason.contains("groups"), "{reason}");
+        }
+    }
+}
+
 /// Built-in `schema` examples may differ across bindings because each binding names operations and collections reachable
 /// on that binding (ATIP-0025 1.1, issue #200), in the catalogs and in the answer of `schema` that shows its own
 /// document; other fields of `schema` and `examples` of other operations still fail when they differ.
@@ -420,7 +450,7 @@ fn the_document_schema_answers_with_may_differ_as_the_catalogs_may() {
             .map(|(id, _, _)| id)
             .collect()
     };
-    let asked = ["items.list", "items.create", "items.purge"];
+    let asked = ["items.list", "items.create", "items.prune"];
     let conforming: [&[&str]; 3] = [&[], &["fillsKeys"], &["remembers", "digestHidden"]];
     for seeds in conforming {
         assert_eq!(failed(seeds, &asked), Vec::<String>::new(), "{seeds:?}");
@@ -437,7 +467,7 @@ fn the_document_schema_answers_with_may_differ_as_the_catalogs_may() {
 fn a_commit_that_names_what_it_made_may_answer_the_same_plan() {
     for binding in ["cli", "http", "mcp"] {
         let dir = scratch();
-        let bin = seeded_fake(dir.path(), &["purgeReceipt", "commitNoop"]);
+        let bin = seeded_fake(dir.path(), &["pruneReceipt", "commitNoop"]);
         let output = check_deep_on(dir.path(), &bin, "L2", binding);
         let commit = output.check("L2.destructive-commit");
         assert_eq!(commit["result"], "pass", "{binding}: {commit}");
@@ -714,7 +744,7 @@ fn a_domain_probe_keeps_a_constraint_on_commit() {
     assert_eq!(
         skipped(&check),
         [
-            "a value outside the domain: items.purge reason: every request with it breaks a constraint, the first items.purge constraint 2"
+            "a value outside the domain: items.prune reason: every request with it breaks a constraint, the first items.prune constraint 2"
         ]
     );
 }
@@ -779,9 +809,9 @@ fn a_list_that_needs_an_argument_is_paged_through_its_ok_requests() {
 /// nothing to page.
 #[test]
 fn a_destructive_operation_that_pages_is_asked_with_its_listed_preview() {
-    let (check, _) = check_with(&["purgePages"], |_| {}, "L1.paging");
+    let (check, _) = check_with(&["prunePages"], |_| {}, "L1.paging");
     assert_eq!(check["result"], "pass", "{check}");
-    let nothing = "items.purge: lists 1 item(s) in the fixture state, nothing to page";
+    let nothing = "items.prune: lists 1 item(s) in the fixture state, nothing to page";
     assert!(
         skipped(&check).iter().any(|line| line == nothing),
         "{check}"

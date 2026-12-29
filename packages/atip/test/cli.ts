@@ -46,13 +46,13 @@ if (worker !== undefined && !OUTCOMES.includes(worker)) {
 const WORLD = "acme-world.json";
 interface Saved {
   readonly tagged: ReadonlyArray<readonly [string, ReadonlyArray<string>]>;
-  readonly purges: number;
+  readonly prunes: number;
   readonly canaryRecorded: number;
 }
 const saved = (world: AcmeWorld): string =>
   JSON.stringify({
     tagged: [...world.tagged],
-    purges: world.purges,
+    prunes: world.prunes,
     canaryRecorded: world.canaryRecorded,
   } satisfies Saved);
 const load = (): AcmeWorld => {
@@ -62,7 +62,7 @@ const load = (): AcmeWorld => {
   return {
     ...world,
     tagged: new Map(kept.tagged),
-    purges: kept.purges,
+    prunes: kept.prunes,
     canaryRecorded: kept.canaryRecorded,
   };
 };

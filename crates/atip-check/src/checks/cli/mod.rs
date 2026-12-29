@@ -64,7 +64,12 @@ pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
     text_refusal(ctx)?;
     progress::check("L0.json-mode");
     probe_variants(ctx)?;
-    if ctx.begins("L0.help-schema") || ctx.begins("L1.help-line") || ctx.begins("L2.help-guide") {
+    if ctx.begins_any(&[
+        "L0.help-schema",
+        "L1.help-line",
+        "L1.help-length",
+        "L2.help-guide",
+    ]) {
         help_line(ctx)?;
     }
     if ctx.begins("L1.help-json") {

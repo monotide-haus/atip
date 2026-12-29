@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon-plan-import-canon"
+  },
+  "at": "2026-12-29T14:21:27.531310236Z",
+  "authority": "policy:sha256:60e6e1de0647e6bb15592b16198c1182bb0390657b214a7a6b66e99a76b664c5",
+  "change_id": "closed-verbs",
+  "digest": "sha256:90724be00af8e9220c497ec57a6f0619fd8d318da81032ce37a809f1f0b67c11",
+  "kind": "change",
+  "schema": 3,
+  "status": "proposed",
+  "subject_ids": [
+    "closed-verbs"
+  ],
+  "summary": "The verbs of a collection are closed and its name is plural",
+  "title": "closed-verbs"
+}

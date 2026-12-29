@@ -36,7 +36,7 @@ run over stdio, so theirs keeps it. HTTP serves surface `v1` under the base `/ap
 
 | Collection / operation | What it witnesses |
 |---|---|
-| `members` (`list`, `get`, `create`, `update`, `delete`, `tag`, `select`, `purge`, `export`, `roster`, `find`) | the query profile (`where`, `sort`, `include`, the relation `owners`, `limits`), field selection with relations and with two keys of one declared map (`attributes.region`, `attributes["http.status-code"]`, listed in `meta.fields` at the place of `attributes`), an item action (`tag`), collection actions (`select`, `purge`), a destructive preview and commit, a batch, a validator and its `rejects` |
+| `members` (`list`, `get`, `create`, `update`, `delete`, `tag`, `select`, `prune`, `export`, `roster`, `find`) | the query profile (`where`, `sort`, `include`, the relation `owners`, `limits`), field selection with relations and with two keys of one declared map (`attributes.region`, `attributes["http.status-code"]`, listed in `meta.fields` at the place of `attributes`), an item action (`tag`), collection actions (`select`, `prune`), a destructive preview and commit, a batch, a validator and its `rejects` |
 | `users` | the target of the relation `owners`; a collection with a query registry and `GET` routes |
 | `deploys` (`create`, `get`, `history`) | accepted work and its monitor (`wait`, `timeout`), an idempotency key, every ending, `410` for an expired item; its `item` is the `DeployStatus` that `get` answers |
 | `pages` (`label`, `recent`) and `comments` (child of `pages`) | `dryRun`, a nested route (`POST /v1/pages/{parent}/comments`, `201` with `Location`), `STORE_UNAVAILABLE`; `pages.recent` is an action on the collection, so `recent` is no `id` of a page and no `parent` of a comment (R2); `/v1/pages` has no route of its own and answers `404`, and so does every path that stops matching: `/v1/pages/{id}/comments/{id}/nope` lists `comments.*` (the deepest collection the path resolved), `/v1/pages//comments/nope` and `/v1/pages/recent/comments/nope` list `pages.*` (an empty segment matches nothing; `recent` ends the route), `/v1/members/` and `/v1/members/%FF` list `members.*` |
@@ -78,7 +78,7 @@ A file in `cli/`, `http/` or `mcp/` is one session: `{binding, tool, title, base
 `base` is the HTTP URL prefix, `"transport": "stdio"` marks an MCP server that shares a file system with its caller.
 `catalog` is `{operations?, collections?, schemas?}`, each a list of documents: the session talks to the reference catalog of `acme`
 with those documents replaced (`http/openapi-async-preview.json`: an async `deploys.create` that can dry-run, an async destructive
-`members.purge`; `mcp/tasks-lookup.json`: a `deploys.get` that can answer `STORE_UNAVAILABLE`, `DEPLOYMENT_DENIED` and
+`members.prune`; `mcp/tasks-lookup.json`: a `deploys.get` that can answer `STORE_UNAVAILABLE`, `DEPLOYMENT_DENIED` and
 `INPUT_INVALID` on `/id`; `http/relations-limits.json`: `users` with two `many` relations; `http/create-with-id.json`: a `create` that declares a client-chosen `id`, a member of the body). The replaced catalog is
 judged like any other. Each exchange has a `request` and a `response`, and optionally `scenario` (a document of `core/` the recorded envelope
 must equal), `from` (`{exchange, next}`: the request is the rendering, ATIP-0034 Table T9, ATIP-0037 Table T9, ATIP-0040 Table T9, of that `meta.next` step) and, on MCP,

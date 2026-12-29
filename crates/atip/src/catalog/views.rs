@@ -142,6 +142,23 @@ impl Catalog {
                     object.remove("groups");
                 }
             }
+            // a declared word no operation of this binding uses is left out (ATIP-0022 3.1)
+            if object.contains_key("verbs") {
+                let used: BTreeSet<String> = list(object.get("operations").unwrap_or(&Value::Null))
+                    .iter()
+                    .filter_map(|entry| entry["operation"].as_str())
+                    .filter_map(|id| {
+                        let (collection, verb) = crate::id::split(id);
+                        collection.map(|_| verb.to_string())
+                    })
+                    .collect();
+                if let Some(Value::Array(verbs)) = object.get_mut("verbs") {
+                    verbs.retain(|row| used.contains(row["verb"].as_str().unwrap_or_default()));
+                    if verbs.is_empty() {
+                        object.remove("verbs");
+                    }
+                }
+            }
         }
         Catalog {
             tool: self.tool.clone(),
@@ -312,7 +329,7 @@ mod tests {
             .remove("guides");
         collections.get_mut("files").expect("files")["guides"] = json!(["writing"]);
         let http = catalog.project(Binding::Http, false);
-        assert!(!http.declares_groups_or_guides() && http.needs_2_1());
+        assert!(!http.declares_members_of_2_1() && http.needs_2_1());
         assert_eq!(http.contract_version(), "2.1");
     }
 }

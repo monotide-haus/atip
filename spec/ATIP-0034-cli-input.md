@@ -109,11 +109,11 @@ A caller renders a core step `{operation, arguments}` into a CLI invocation by a
 
 For example, the commit step `{"operation": "members.delete", "arguments": {"id": "41", "commit": true, "planDigest":
 "sha256:9f2c…"}}` renders as `<tool> members delete 41 --commit --plan-digest=sha256:9f2c… --json` (or with `id` in
-`--input='{"id":"41"}'`), and `{"operation": "members.purge", "arguments": {"before": "2020-01-01", "commit": true,
+`--input='{"id":"41"}'`), and `{"operation": "members.prune", "arguments": {"before": "2020-01-01", "commit": true,
 "planDigest": "sha256:9f2c…"}}` renders to:
 
 ```
-<tool> members purge --commit --plan-digest=sha256:9f2c… --input='{"before":"2020-01-01"}' --json
+<tool> members prune --commit --plan-digest=sha256:9f2c… --input='{"before":"2020-01-01"}' --json
 ```
 
 Because every operation accepts `--input` (1.1), `--input` rendering works without consulting the catalog, and a

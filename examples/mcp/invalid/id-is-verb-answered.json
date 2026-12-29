@@ -15,7 +15,7 @@
           "arguments": {
             "operation": "members.get",
             "arguments": {
-              "id": "purge"
+              "id": "prune"
             }
           },
           "_meta": {

@@ -9,7 +9,7 @@
         "argv": [
           "members",
           "get",
-          "purge",
+          "prune",
           "--json"
         ]
       },

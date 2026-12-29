@@ -30,7 +30,7 @@ Shape: `schema/step.schema.json`.
 
 ```json
 {
-  "operation": "members.purge",
+  "operation": "members.prune",
   "arguments": {
     "before": "2020-01-01",
     "commit": true,

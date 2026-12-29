@@ -16,6 +16,7 @@ revisions:
   - {rev: "3.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: CoverageReview, summary: "1.3: that help names no `schema` the tool lacks binds at L0; at L1 every tool has `schema`"}
   - {rev: "3.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
   - {rev: "3.2", date: "2026-12-29", class: minor, author: atip-COL, reviewer: GroupsReview, status: candidate, summary: "1.4: the help of an operation SHOULD tell required arguments from optional ones and show an example; the root help SHOULD list the groups"}
+  - {rev: "3.3", date: "2026-12-29", class: minor, author: atip-COL, reviewer: HelpBudgetReview, status: candidate, decision: decisions/D76-root-help-length.md, summary: "1.5: the root `--help` of a tool that declares `2.1` prints at most 10,000 characters; that of a tool that declares `2.0` SHOULD keep to it"}
 ---
 
 # ATIP-0035: CLI help and discovery
@@ -46,6 +47,12 @@ name `<tool> schema --json` in that line. At L2, that first line of the root `--
 1.4. **Arguments and groups in `--help`.** The `--help` of an operation SHOULD tell its required arguments from its
 optional ones, and SHOULD show the first of its `examples` (ATIP-0022 5.1) as one whole command line. The root `--help`
 of a tool that declares `groups` (ATIP-0022 3.1) SHOULD list the groups.
+
+1.5. **Length of the root `--help`.** At L1, the text that the root `--help` prints MUST be at most 10,000 characters
+(Unicode code points, the whole of stdout) when the tool declares contract minor `2.1` or later; a tool that declares
+`2.0` SHOULD keep to that limit. A tool with many collections gets there by declaring `groups` (ATIP-0022 3.1), and so
+`2.1`: its root `--help` shows the groups and leaves the operations to `<tool> <collection> --help` and `schema`. This
+section limits neither the number of collections nor the `--help` of a subcommand.
 
 ## 2. Invoking `schema` on the CLI
 

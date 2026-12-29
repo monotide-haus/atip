@@ -42,6 +42,7 @@ export const Wire = {
   collection: catalog.defs.collection,
   collectionSummary: catalog.defs.collectionSummary,
   treeGroup: catalog.defs.treeGroup,
+  treeVerb: catalog.defs.treeVerb,
   operation: catalog.defs.operation,
   argument: catalog.defs.argument,
   output: catalog.defs.output,
@@ -99,6 +100,8 @@ export type CollectionDocument = (typeof Wire.collection)["Type"];
 export type CollectionSummary = (typeof Wire.collectionSummary)["Type"];
 /** catalog.schema.json `treeGroup`. */
 export type TreeGroup = (typeof Wire.treeGroup)["Type"];
+/** catalog.schema.json `treeVerb`. */
+export type TreeVerb = (typeof Wire.treeVerb)["Type"];
 /** catalog.schema.json `operation`. */
 export type OperationDocument = (typeof Wire.operation)["Type"];
 /** catalog.schema.json `argument`. */

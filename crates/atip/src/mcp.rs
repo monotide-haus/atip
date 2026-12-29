@@ -824,7 +824,7 @@ mod tests {
             enum_of(&tools[0]),
             json!({"type": "string", "enum": ["members.get", "schema"], "x-mcp-header": "Operation"})
         );
-        assert_eq!(enum_of(&tools[1])["enum"], json!(["members.purge"]));
+        assert_eq!(enum_of(&tools[1])["enum"], json!(["members.prune"]));
         assert_eq!(
             tools[0]["description"],
             json!(
@@ -848,11 +848,11 @@ mod tests {
         assert!(instructions_guides_problem(&instructions("acme", Level::L1)).is_some());
     }
 
-    /// `members` with the destructive `members.purge` and the read `members.get`.
+    /// `members` with the destructive `members.prune` and the read `members.get`.
     fn catalog() -> Catalog {
         let mut catalog = Catalog::new("acme", "1.0.0");
         let entries = json!([{"operation": "members.get", "summary": "s", "effect": "read"},
-            {"operation": "members.purge", "summary": "Purge", "effect": "destructive", "on": "collection"},
+            {"operation": "members.prune", "summary": "Prune", "effect": "destructive", "on": "collection"},
             {"operation": "schema", "summary": "s", "effect": "read"}]);
         catalog.insert(
             json!({"kind": "tree", "binding": "mcp", "level": "L1", "surface": "v1",
@@ -885,11 +885,11 @@ mod tests {
         let Err(Refusal::Refused { error, operation }) = call(
             &catalog,
             "write",
-            json!({"operation": "members.purge", "arguments": {"team": "core"}}),
+            json!({"operation": "members.prune", "arguments": {"team": "core"}}),
         ) else {
             panic!("a wrong tool is refused");
         };
-        assert_eq!(operation.as_deref(), Some("members.purge"));
+        assert_eq!(operation.as_deref(), Some("members.prune"));
         assert_eq!(
             (error.reason_name(), error.field_pointer()),
             (Some("WRONG_TOOL"), Some("/operation"))
@@ -900,10 +900,10 @@ mod tests {
             .expect("a runnable hint");
         assert_eq!(
             step.to_mcp(Effect::Destructive),
-            json!({"name": "destructive", "arguments": {"operation": "members.purge", "arguments": {}}})
+            json!({"name": "destructive", "arguments": {"operation": "members.prune", "arguments": {}}})
         );
         assert!(matches!(
-            call(&catalog, "members.purge", json!({})),
+            call(&catalog, "members.prune", json!({})),
             Err(Refusal::UnknownTool(_))
         ));
         assert!(matches!(call(&catalog, "read", json!({})),
@@ -912,9 +912,9 @@ mod tests {
             call(
                 &catalog,
                 "destructive",
-                json!({"operation": "members.purge"})
+                json!({"operation": "members.prune"})
             ),
-            Ok(("members.purge".to_string(), Map::new()))
+            Ok(("members.prune".to_string(), Map::new()))
         );
         assert_eq!(
             Step::new("schema", Map::new()).to_mcp(Effect::Read)["name"],
@@ -938,7 +938,7 @@ mod tests {
             "the root operations, then the collections"
         );
         let (_, error) = refused("members.lst");
-        assert_eq!(error.expected_values(), ["members.get", "members.purge"]);
+        assert_eq!(error.expected_values(), ["members.get", "members.prune"]);
         let (operation, error) = refused("members");
         assert_eq!(
             (operation.as_deref(), error.code()),
@@ -953,19 +953,19 @@ mod tests {
             let refused = call(
                 &catalog,
                 "destructive",
-                json!({"operation": "members.purge", "arguments": given}),
+                json!({"operation": "members.prune", "arguments": given}),
             );
             let Err(Refusal::Refused { operation, error }) = refused else {
                 panic!("arguments {given} is refused: {refused:?}");
             };
-            assert_eq!(operation.as_deref(), Some("members.purge"));
+            assert_eq!(operation.as_deref(), Some("members.prune"));
             assert_eq!(
                 (error.code(), error.reason_name(), error.field_pointer()),
                 ("INPUT_INVALID", Some("NOT_OBJECT"), Some("/arguments"))
             );
             assert_eq!(error.received_value(), None, "{given}");
         }
-        let large = json!({"operation": "members.purge", "arguments": {"team": "a long team name over the bound"}});
+        let large = json!({"operation": "members.prune", "arguments": {"team": "a long team name over the bound"}});
         assert!(matches!(call(&catalog, "write", large.clone()),
             Err(Refusal::Refused { error, .. }) if error.reason_name() == Some("WRONG_TOOL")));
         assert!(matches!(call(&catalog, "destructive", large),

@@ -15,15 +15,16 @@ revisions:
   - {rev: "2.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D64-id-admits-colon-and-at.md, summary: "the value of `id` and `parent` also admits `:` and `@`, which RFC 3986 §3.3 allows in a path segment: the pattern is `^[A-Za-z0-9._~:@-]+$`"}
   - {rev: "3.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D63-level-is-per-sentence.md, summary: "the `fields` argument of `list` and `get` is taken when the output declares field selection, which is optional"}
   - {rev: "3.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
+  - {rev: "3.2", date: "2026-12-29", class: minor, author: atip-COL, reviewer: VerbsReview, status: candidate, decision: decisions/D77-closed-verbs.md, summary: "from contract `2.1`: `search` is the sixth standard verb (1.5), a closed table of common verbs (1.6), the verb of a collection's operation is listed, `<common verb>-<noun>` or declared (1.7), and a collection's name is plural or declares its singular (1.2); `2.0` SHOULD; the shapes of `search` and of a transition are SHOULD for both"}
 ---
 
 # ATIP-0018: Operations
 
-This specification defines, in the `atip/2` contract, how an operation is named, what collections, parents, singletons and root operations are, what the five standard verbs mean, and the rules on `id` and `parent`.
+This specification defines, in the `atip/2` contract, how an operation is named, what collections, parents, singletons and root operations are, what the standard and the common verbs mean, which words the verb of a collection's operation and the name of a collection may be, and the rules on `id` and `parent`.
 
 The key words MUST, MUST NOT, REQUIRED, SHOULD, SHOULD NOT, RECOMMENDED, MAY and OPTIONAL are to be read as in BCP 14 (RFC 2119, RFC 8174) when, and only when, they appear in all capitals.
 
-## 1. Operation identity, collections and standard verbs
+## 1. Operation identity, collections and verbs
 
 1.1. **Grammar.** An operation is identified by its **operation id**, either `{collection}.{verb}` or a bare `verb`
 for a root operation, of at most 64 characters:
@@ -45,6 +46,11 @@ Neither `.` nor `_` occurs inside a `word`, so `{collection}.{verb}` splits unam
 - A **collection** is a plural kebab-case noun that names items the tool stores and can list (`members`, `deploys`,
   `plan-items`). The catalog declares each collection once in `tree.collections` (ATIP-0022 3.1) and in its own collection
   document (ATIP-0022 4.1). Every item of a non-singleton collection has a string member `id`.
+- **Plural names.** At L1, the name of a collection that is not a singleton, of a tool that declares contract `2.1` or
+  later, MUST end in `s` unless the collection declares `singular` (ATIP-0022 3.1), the singular of a plural that does
+  not (`people` declares `person`); a tool that declares `2.0` SHOULD name it so. `singular` MUST NOT be declared on a
+  singleton, on a name that ends in `s`, or with the name itself: a noun with no plural takes the name of the item that is
+  counted (`feedback-reports`, never `feedback`).
 - **One level of nesting.** A collection MAY declare one `parent` collection (`plan-items` with `parent: "plans"`). A
   collection that has a `parent` MUST NOT itself be a `parent` of any collection. Every operation of a collection that
   has a `parent` takes the reserved argument `parent` (the `id` of the parent collection's item, ATIP-0019 4.1), with
@@ -52,7 +58,7 @@ Neither `.` nor `_` occurs inside a `word`, so `{collection}.{verb}` splits unam
   or queryable field.
 - A **singleton** is a collection declared with `singleton: true`: the single instance of its kind in the tool, or
   within each item of its `parent` (`quota`, or `profile` with `parent: "members"`). Its `collection` name is a
-  singular kebab-case noun. Its operations take no `id`. A singleton offers `get`, `update` when it can change, and
+  singular kebab-case noun, or a noun that has only a plural (`settings`). Its operations take no `id`. A singleton offers `get`, `update` when it can change, and
   actions declared with `on: "collection"`; it MUST NOT offer `list`, `create`, `delete` or any action with
   `on: "item"`, and it MUST NOT be a `parent` of another collection.
 - A **root operation** has no collection (`schema`, `lint`, `build`). An operation that does not act on a stored
@@ -107,9 +113,8 @@ five rules (section 2):
    values: a value of another type, like a missing required `id` or `parent`, is a failure of the `Input` schema
    (ATIP-0024 1.1 step 2 (e)), refused as any argument of the wrong type or any missing argument is.
 
-1.5. **The five standard verbs and actions.** A verb on a collection is either one of the five **standard verbs** or a
-custom **action**. The five standard verbs have fixed meanings, effects, target scopes and data shapes across every
-binding:
+1.5. **The six standard verbs and actions.** A verb on a collection is either one of the six **standard verbs** or an
+**action**. The standard verbs have fixed meanings, effects, target scopes and data shapes across every binding:
 
 | Standard verb | Scope (`on`) | `effect` | Arguments | `data` on success |
 |---|---|---|---|---|
@@ -118,18 +123,99 @@ binding:
 | `create` | collection | `"write"` | `parent` (if nested); the arguments for a new item (including an optional or required `id` only if the tool lets the caller choose the new item's id); `dryRun`, `idempotencyKey` where offered | The created item object (carrying `id`) |
 | `update` | item (or singleton) | `"write"` or `"destructive"` | `id` (unless singleton), `parent` (if nested); the members to change; control/reserved arguments where offered | The updated item object (or preview/commit report when `destructive`) |
 | `delete` | item | `"write"` or `"destructive"` (`idempotency` never `"appends"`) | `id`, `parent` (if nested), and no other arguments except control arguments (`commit`, `planDigest`) and `idempotencyKey` (never `dryRun`, ATIP-0042 1) | The tool's deletion report (for a `destructive` delete, the preview report and then the commit report, ATIP-0041 1) |
+| `search` | collection (never a singleton) | `"read"` | `query` (a string); `parent` (if nested); `limit`, `cursor`; `fields` when the output declares it (ATIP-0030 1.1); `where` when the collection declares `query` | `{"items": [<item>, …]}`, with `meta.page` (ATIP-0028 1) |
 
-An **action** is used only when none of the five standard verbs fits (`members.tag`, `members.purge`,
+`list` enumerates every item that its exact filters keep. `search` finds items by the words of `query` and answers a
+ranked part of them, with no promise that the part is complete; without `query` it answers items in the order the tool
+chooses, such as the recent ones. `search` alone of the standard verbs declares `on: "collection"` and is served on each
+binding as an action on a collection is, so that declaring `2.1` changes nothing on the wire. At L1, a tool SHOULD give
+a `search` the scope, effect, arguments and `data` of its row. A tool reads one item with `get`, never `show`, and deletes one with `delete`, never `rm` or `remove`.
+
+An **action** is used only when none of the six standard verbs fits (`members.export`, `members.prune`,
 `deploys.cancel`). Every action on a collection declares `on: "collection"` or `on: "item"` in its tree entry (ATIP-0022 3.1) and
 in its operation document (ATIP-0022 5.1), together with its `effect`. An action with `on: "item"` takes the reserved argument
 `id` (`required: true`). On `create` and on an action with `on: "collection"`, `id` is not reserved by the verb (if the
 operation declares an `id` argument for a caller-chosen identifier, it travels in the request body on HTTP and as `--id`
-or in `--input` on the CLI, ATIP-0037 3). A collection need not offer all five standard verbs;
+or in `--input` on the CLI, ATIP-0037 3). A collection need not offer all the standard verbs;
 unimplemented verbs are omitted from the catalog.
 
 The **item object** of a collection is the value that the collection's `item` schema (ATIP-0022 4.1) describes when `item` is
 declared; otherwise it is the value that the collection's `get` operation's output schema describes. The reserved guide
 collection `skills` declares no `item`, because ATIP-0046 1 fixes its documents.
+
+1.6. **Common verbs.** A **common verb** is an action with one meaning in every tool. The two tables are closed: a minor
+of the contract adds to them, and a tool does not. The last column holds the words the verb replaces; no tool declares
+one of them (ATIP-0022 3.1).
+
+A **transition** changes the state of one item. At L1, a tool SHOULD give a transition `on: "item"` (`on: "collection"`
+on a singleton), the `effect` `"write"` or `"destructive"` and the item object as its answer (a `destructive` one answers
+its preview and commit reports, ATIP-0041 1). It may take further arguments.
+
+| Transition | Meaning | Replaces |
+|---|---|---|
+| `cancel` | withdraw a request, command or reservation that has not finished | `withdraw`, `drop`, `abandon`, `dismiss` |
+| `revoke` | end a permission, credential or publication that is in force | `yank`, `unpublish`, `overturn`, `retract` |
+| `restore` | bring back an item that was deleted, archived or retired, or an earlier version of it | `unarchive`, `undelete` |
+| `undo` | reverse one recorded change | `revert` |
+| `defer` | put a task off, with or without a time | `postpone`, `hold`, `snooze` |
+| `complete` | finish with success by giving the last evidence or part it needs | `done`, `finish` |
+| `approve` | accept a request, as the one who decides it | `ratify`, `confirm` |
+| `reject` | turn a request or proposal down, as the one who decides or receives it | `deny`, `refuse`, `decline`, `dismiss` |
+| `start` | begin to run an item that exists (a new item is `create`) | `wake`, `boot`, `launch` |
+| `stop` | halt or end what is running | `end`, `halt`, `kill`, `terminate`, `sleep`, `disconnect` |
+| `pause` | suspend for a while what runs by itself | `suspend` |
+| `resume` | carry on what was paused, deferred or set aside | `unpause`, `unhold`, `continue` |
+| `enable` | switch a feature or permission on | `activate` |
+| `disable` | switch a feature or permission off, keeping its settings and data | `deactivate`, `withhold` |
+| `retry` | run failed or stopped work again with the same input | `requeue`, `rerun` |
+| `answer` | answer the question the item waits on | `reply` |
+| `acknowledge` | record that it was seen or received, changing nothing else | `ack` |
+| `close` | close an open record with its outcome, successful or not | `resolve`, `settle` |
+| `release` | lift a constraint put on an item, such as a hold, a lock or a block | `lift`, `unlock` |
+| `move` | change where the item sits, such as its parent or folder | `transfer` |
+
+The meaning alone of the other common verbs is fixed: their effect, scope and `data` are the tool's.
+
+| Common verb | Meaning | Replaces |
+|---|---|---|
+| `accept` | take on what is offered to the caller | |
+| `apply` | put a previewed or drafted change into effect | `commit` |
+| `archive` | set aside, out of the default reads, to be restored later | |
+| `assign` | give work, control or a role to a named party | `hand`, `hand-over` |
+| `build` | make an output from its sources | `compile` |
+| `check` | test rules, integrity or feasibility and report what is wrong | `verify`, `validate`, `audit`, `doctor` |
+| `claim` | take what has no owner, or a right that is used once | `take`, `take-over`, `fetch` |
+| `clear` | remove all that a container holds and keep the container | `delete-all` |
+| `connect` | link an outside account, repository or device with a credential | `reconnect` |
+| `download` | receive the file or bytes an item holds | `listen`, `watch` |
+| `erase` | destroy content so that nothing recovers it | `forget`, `expunge`, `cut` |
+| `export` | put out in a form for use outside the tool | |
+| `import` | bring in what an outside file or system holds | `ingest` |
+| `install` | install on the machine or harness in use | |
+| `keep` | exempt from expiry and automatic removal | `pin`, `extend` |
+| `lock` | stop others from using it until it is released | |
+| `preview` | read what an action would change, and change nothing | `plan`, `inspect`, `dry` |
+| `promote` | raise to the next higher place or state | |
+| `prune` | remove in bulk only what a rule finds needless | `purge`, `compact`, `gc` |
+| `publish` | make available to others | |
+| `reopen` | open again what was closed or completed | |
+| `reset` | return settings or state to their default or to empty | `unpick`, `wipe` |
+| `restart` | stop and start again | `reboot` |
+| `retire` | take out of use for good and keep the record | `decommission`, `supersede` |
+| `rotate` | replace a secret with a new value and end the old one | `reissue`, `renew` |
+| `sync` | bring in line with the source now | `refresh`, `index` |
+
+1.7. **The verb of a collection's operation.** At L1, the verb of an operation of a collection, of a tool that declares
+contract `2.1` or later, MUST be one of these; a tool that declares `2.0` SHOULD keep to them:
+
+1. a standard verb (1.5);
+2. a common verb (1.6);
+3. `<common verb>-<noun>`, where the noun is a part of the item (`start-challenge`, `export-roster`); the shape of a
+   transition is not asked of it;
+4. a word the tool declares in `tree.verbs` (ATIP-0022 3.1).
+
+So it is never a standard verb followed by a noun (`list-changes`): the noun is a collection of its own, or an argument
+of the standard verb. The verb of a root operation is not judged.
 
 ## 2. Collections, collision rules, nesting and standard verbs in the catalog
 
@@ -147,8 +233,8 @@ collection `skills` declares no `item`, because ATIP-0046 1 fixes its documents.
      `delete` (ATIP-0042 1); a `list` output's schema is an object requiring `items` (an array of the collection's item
      schema, where a collection's item object is described by its declared `item` schema or otherwise by its `get`
      operation's output schema, and `skills` declares no `item`, 1.5, ATIP-0022 4.1, ATIP-0046 1); every action on a collection declares
-     `on` (`"collection"` or `"item"`) in both its tree entry and its operation document, and standard verbs and root
-     operations omit `on`.
+     `on` (`"collection"` or `"item"`) in both its tree entry and its operation document, `search` among them, and `list`,
+     `get`, `create`, `update`, `delete` and root operations omit `on`.
    - **R2:** No example or default `id` equals the verb of an action with `on: "collection"` on that collection, and no
      example or default `parent` equals the verb of an action with `on: "collection"` on the parent collection.
    - **R5:** `schema` is the sole root self-description operation (no collection is named `schema` and no other

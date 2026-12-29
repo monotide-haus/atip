@@ -121,11 +121,11 @@ const EFFECT_OUTPUT_SCHEMAS: ReadonlyArray<readonly [string, string, Json | unde
   ...member("members.get"),
   ...member("members.list"),
   [
-    "members.purge",
-    "/PurgeReport/properties/effects/items/properties/action",
+    "members.prune",
+    "/PruneReport/properties/effects/items/properties/action",
     strings("delete", "append"),
   ],
-  ["members.purge", "/PurgeReport/properties/deleted", count("Present after a commit")],
+  ["members.prune", "/PruneReport/properties/deleted", count("Present after a commit")],
   [
     "members.select",
     "/MemberSelectReport/properties/members/items/properties/role",

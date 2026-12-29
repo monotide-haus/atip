@@ -377,6 +377,18 @@ pub struct Group {
     pub collections: Vec<String>,
 }
 
+/// A word of `tree.verbs` (ATIP-0022 3.1): a verb of the tool's own, which no listed verb names.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct VerbDecl {
+    /// A kebab-case word, declared once.
+    pub verb: String,
+    /// The listed verb whose handling is nearest (ATIP-0018 1.5, 1.6).
+    pub like: String,
+    pub meaning: String,
+    /// What a listed verb would lose.
+    pub why: String,
+}
+
 /// A collection (ATIP-0018 1.2, ATIP-0022 3.1, 4.1): its summary in the tree and its own document, which adds the entries of its
 /// operations.
 #[derive(Debug, Clone, PartialEq)]
@@ -385,6 +397,8 @@ pub struct CollectionDoc {
     pub summary: String,
     pub parent: Option<String>,
     pub singleton: bool,
+    /// The singular of a plural name that does not end in `s` (ATIP-0018 1.2).
+    pub singular: Option<String>,
     /// `#/schemas/<Name>`: the item's schema in the `schemas` answers of the collection's operations.
     pub item: Option<String>,
     pub query: Option<Query>,
@@ -405,6 +419,9 @@ impl CollectionDoc {
         }
         if self.singleton {
             map.serialize_entry("singleton", &true)?;
+        }
+        if let Some(singular) = &self.singular {
+            map.serialize_entry("singular", singular)?;
         }
         if let Some(item) = &self.item {
             map.serialize_entry("item", item)?;
@@ -465,6 +482,8 @@ pub struct TreeDoc {
     pub collections: Vec<CollectionDoc>,
     /// The groups of the collections, in the order declared.
     pub groups: Vec<Group>,
+    /// The verbs of the tool's own, in the order declared.
+    pub verbs: Vec<VerbDecl>,
     /// The task of a `search` answer.
     pub query: Option<String>,
     pub operations: Vec<TreeEntry>,
@@ -491,6 +510,9 @@ impl Serialize for TreeDoc {
         }
         if !self.groups.is_empty() {
             map.serialize_entry("groups", &self.groups)?;
+        }
+        if !self.verbs.is_empty() {
+            map.serialize_entry("verbs", &self.verbs)?;
         }
         if let Some(query) = &self.query {
             map.serialize_entry("query", query)?;
@@ -1066,6 +1088,7 @@ mod tests {
             summary: "Members".into(),
             parent: None,
             singleton: false,
+            singular: None,
             item: Some(schema_ref("Member")),
             query: Some(Query {
                 default_sort: Vec::new(),
@@ -1102,6 +1125,7 @@ mod tests {
                 summary: "People".into(),
                 collections: vec!["members".into()],
             }],
+            verbs: Vec::new(),
             query: None,
             operations: vec![tag],
             extensions: BTreeMap::new(),
@@ -1220,6 +1244,7 @@ mod tests {
             summary: "Pages".to_string(),
             parent: Some("sites".to_string()),
             singleton: true,
+            singular: Some("page".to_string()),
             item: Some(schema_ref("Page")),
             query: Some(full_query()),
             guides: vec!["pages".to_string()],
@@ -1239,6 +1264,7 @@ mod tests {
             summary: String::new(),
             parent: None,
             singleton: false,
+            singular: None,
             item: None,
             query: None,
             guides: Vec::new(),
@@ -1458,6 +1484,12 @@ mod tests {
                     summary: "Content".to_string(),
                     collections: vec!["pages".to_string()],
                 }],
+                verbs: vec![VerbDecl {
+                    verb: "tag".to_string(),
+                    like: "update".to_string(),
+                    meaning: "Add a tag".to_string(),
+                    why: "update replaces the tags".to_string(),
+                }],
                 query: Some("read a page".to_string()),
                 operations: full_collection().operations,
                 extensions: extensions(),
@@ -1469,6 +1501,7 @@ mod tests {
                 arguments: Vec::new(),
                 collections: Vec::new(),
                 groups: Vec::new(),
+                verbs: Vec::new(),
                 query: None,
                 operations: Vec::new(),
                 extensions: BTreeMap::new(),

@@ -2759,9 +2759,9 @@
                 }
               }
             },
-            "/v1/members/purge": {
+            "/v1/members/prune": {
               "post": {
-                "operationId": "members.purge",
+                "operationId": "members.prune",
                 "summary": "Delete the member records of a team older than a date, after a preview",
                 "description": "appends one audit line for a commit; a preview writes nothing",
                 "x-atip-effect": "destructive",
@@ -2827,7 +2827,7 @@
                               "const": true
                             },
                             "data": {
-                              "$ref": "#/components/schemas/members.purge.PurgeReport"
+                              "$ref": "#/components/schemas/members.prune.PruneReport"
                             },
                             "meta": {
                               "type": "object",
@@ -6464,7 +6464,7 @@
                   }
                 }
               },
-              "members.purge.PurgeReport": {
+              "members.prune.PruneReport": {
                 "type": "object",
                 "required": [
                   "team",
@@ -7135,6 +7135,9 @@
                   },
                   "summary": {
                     "$ref": "#/components/schemas/atip.catalog.summary"
+                  },
+                  "singular": {
+                    "$ref": "#/components/schemas/atip.catalog.word"
                   }
                 },
                 "required": [
@@ -7169,6 +7172,10 @@
                   },
                   "summary": {
                     "$ref": "#/components/schemas/atip.catalog.summary"
+                  },
+                  "singular": {
+                    "description": "The singular of a plural name that does not end in `s` (`person` of `people`). Never on a singleton. Contract 2.1.",
+                    "$ref": "#/components/schemas/atip.catalog.word"
                   }
                 },
                 "required": [
@@ -7634,7 +7641,7 @@
                 ]
               },
               "atip.catalog.on": {
-                "description": "Where a custom action acts: on the collection, or on one item of it (`id`). The five standard verbs and root operations have no `on`.",
+                "description": "Where an action of a collection acts: on the collection, or on one item of it (`id`). `list`, `get`, `create`, `update`, `delete` and root operations have no `on`.",
                 "enum": [
                   "collection",
                   "item"
@@ -8182,6 +8189,14 @@
                   },
                   "surface": {
                     "$ref": "#/components/schemas/atip.catalog.surface"
+                  },
+                  "verbs": {
+                    "description": "The verbs of the tool's own, in a stable order, each once and the verb of an operation of a collection. Contract 2.1.",
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/atip.catalog.treeVerb"
+                    },
+                    "minItems": 1
                   }
                 },
                 "required": [
@@ -8195,7 +8210,7 @@
               },
               "atip.catalog.treeEntry": {
                 "additionalProperties": true,
-                "description": "One operation of the tree or of a collection document: its id, summary and effect, and `on` for a custom action of a collection.",
+                "description": "One operation of the tree or of a collection document: its id, summary and effect, and `on` for an action of a collection, `search` among them.",
                 "properties": {
                   "effect": {
                     "$ref": "#/components/schemas/atip.catalog.effect"
@@ -8507,6 +8522,33 @@
                 ],
                 "title": "atip/2 warning registry entry",
                 "type": "object"
+              },
+              "atip.catalog.treeVerb": {
+                "description": "A verb of the tool's own: `like` is the listed verb whose handling is nearest, `meaning` what the word does and `why` what a listed verb would lose. Contract 2.1.",
+                "type": "object",
+                "required": [
+                  "verb",
+                  "like",
+                  "meaning",
+                  "why"
+                ],
+                "properties": {
+                  "verb": {
+                    "$ref": "#/components/schemas/atip.catalog.word"
+                  },
+                  "like": {
+                    "$ref": "#/components/schemas/atip.catalog.word"
+                  },
+                  "meaning": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "why": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "additionalProperties": true
               }
             }
           }

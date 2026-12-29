@@ -258,18 +258,22 @@ impl Catalog {
     }
 
     /// Whether the tool of this catalog declares what only a tool of the minor `2.1` may, on this binding or on another:
-    /// a remembered plan, groups or guides.
+    /// a remembered plan, groups, guides, declared verbs or a declared singular.
     pub fn needs_2_1(&self) -> bool {
-        self.projected_from_2_1 || self.remembers_plans() || self.declares_groups_or_guides()
+        self.projected_from_2_1 || self.remembers_plans() || self.declares_members_of_2_1()
     }
 
-    /// Whether the tree declares `groups` or a collection document `guides`, which only a tool of the minor `2.1` may.
-    pub fn declares_groups_or_guides(&self) -> bool {
+    /// Whether the tree declares `groups` or `verbs`, or a collection `guides` or `singular`, in its summary of the tree
+    /// or in its document, which only a tool of the minor `2.1` may.
+    pub fn declares_members_of_2_1(&self) -> bool {
+        let summaries = self.tree["collections"].as_array().into_iter().flatten();
         self.tree.get("groups").is_some()
-            || self
-                .collections
-                .values()
-                .any(|collection| collection.get("guides").is_some())
+            || self.tree.get("verbs").is_some()
+            || summaries
+                .chain(self.collections.values())
+                .any(|collection| {
+                    collection.get("guides").is_some() || collection.get("singular").is_some()
+                })
     }
 
     /// Whether an operation remembers the plan it showed (`planMemory`, ATIP-0041 1.6), which only a tool of the minor

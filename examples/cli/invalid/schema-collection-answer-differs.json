@@ -20,7 +20,7 @@
             "data": {
               "kind": "collection",
               "collection": "members",
-              "summary": "Team members: create, delete, export, find, get, list, purge, roster, select, tag, update",
+              "summary": "Team members: create, delete, export, find, get, list, prune, roster, select, tag, update",
               "item": "#/schemas/Member",
               "query": {
                 "defaultSort": [
@@ -140,7 +140,7 @@
                   "effect": "read"
                 },
                 {
-                  "operation": "members.purge",
+                  "operation": "members.prune",
                   "summary": "Delete the member records of a team older than a date, after a preview",
                   "effect": "destructive",
                   "on": "collection"

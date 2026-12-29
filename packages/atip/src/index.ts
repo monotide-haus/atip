@@ -82,7 +82,7 @@ export {
   type McpTool,
   type ToolSpec,
 } from "./catalog.ts";
-export type { CollectionGroup } from "./catalog/documents.ts";
+export type { CollectionGroup, DeclaredVerb } from "./catalog/documents.ts";
 export {
   type Collection,
   type CollectionSpec,
@@ -137,4 +137,5 @@ export { matchShort, shortForm, shortForms, type ShortMatch } from "./short.ts";
 export { memoryPlanStore, type PlanStore } from "./plan-memory.ts";
 export { filePlanStore } from "./plan-files.ts";
 export type { Json, JsonObject, JsonSchema } from "./json.ts";
+export { CONDITION_STATUS } from "./openapi.ts";
 export { bundleContract } from "./bundle.ts";

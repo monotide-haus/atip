@@ -287,7 +287,7 @@ export const operations = (world: AcmeWorld) => {
     ),
     defineOperation(
       {
-        ...O["members.purge"].spec,
+        ...O["members.prune"].spec,
         input: z.object({
           team,
           before: z
@@ -300,9 +300,9 @@ export const operations = (world: AcmeWorld) => {
           commit: reserved.commit,
           planDigest: reserved.planDigest,
         }),
-        outputs: [report("PurgeReport", out("members.purge", "PurgeReport"))],
+        outputs: [report("PruneReport", out("members.prune", "PruneReport"))],
       },
-      O["members.purge"].handler,
+      O["members.prune"].handler,
     ),
     defineOperation(
       {

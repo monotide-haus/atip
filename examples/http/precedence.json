@@ -17,7 +17,7 @@
     {
       "request": {
         "method": "GET",
-        "path": "/api/v1/members/purge",
+        "path": "/api/v1/members/prune",
         "headers": {
           "authorization": "Bearer example-token",
           "content-type": "text/plain"
@@ -57,7 +57,7 @@
     {
       "request": {
         "method": "POST",
-        "path": "/api/v1/members/purge",
+        "path": "/api/v1/members/prune",
         "headers": {
           "authorization": "Bearer example-token",
           "content-type": "text/plain"
@@ -88,7 +88,7 @@
             "field": ""
           },
           "meta": {
-            "operation": "members.purge",
+            "operation": "members.prune",
             "contract": "atip/2",
             "contractVersion": "2.1",
             "schemaVersion": "1.0",
@@ -101,7 +101,7 @@
     {
       "request": {
         "method": "POST",
-        "path": "/api/v1/members/purge?team=core",
+        "path": "/api/v1/members/prune?team=core",
         "headers": {
           "authorization": "Bearer example-token",
           "content-type": "application/json"
@@ -129,7 +129,7 @@
             "field": ""
           },
           "meta": {
-            "operation": "members.purge",
+            "operation": "members.prune",
             "contract": "atip/2",
             "contractVersion": "2.1",
             "schemaVersion": "1.0",
@@ -142,7 +142,7 @@
     {
       "request": {
         "method": "POST",
-        "path": "/api/v1/members/purge",
+        "path": "/api/v1/members/prune",
         "headers": {
           "authorization": "Bearer expired-token",
           "content-type": "application/json"
@@ -267,7 +267,7 @@
     {
       "request": {
         "method": "POST",
-        "path": "/console/v1/members/purge",
+        "path": "/console/v1/members/prune",
         "headers": {
           "content-type": "application/json"
         },
@@ -343,7 +343,7 @@
               },
               {
                 "collection": "members",
-                "summary": "Team members: create, delete, export, find, get, list, purge, roster, select, tag, update",
+                "summary": "Team members: create, delete, export, find, get, list, prune, roster, select, tag, update",
                 "item": "#/schemas/Member",
                 "query": {
                   "defaultSort": [
@@ -514,6 +514,56 @@
                   "pages",
                   "comments"
                 ]
+              }
+            ],
+            "verbs": [
+              {
+                "verb": "find",
+                "like": "list",
+                "meaning": "Find the members of a team by display name",
+                "why": "list filters on declared fields, and find matches a display name"
+              },
+              {
+                "verb": "history",
+                "like": "list",
+                "meaning": "List the past deployments of a deployment group",
+                "why": "a deployment is read by id, and nothing lists the past of a group"
+              },
+              {
+                "verb": "label",
+                "like": "update",
+                "meaning": "Add labels to a wiki page and record the change",
+                "why": "update replaces what is stored and records no history"
+              },
+              {
+                "verb": "recent",
+                "like": "list",
+                "meaning": "List the wiki pages changed last",
+                "why": "list takes its order from the caller, and recent fixes it"
+              },
+              {
+                "verb": "roster",
+                "like": "get",
+                "meaning": "Print the roster of a team as the directory publishes it",
+                "why": "list answers the items of the tool, not the shape the directory publishes"
+              },
+              {
+                "verb": "select",
+                "like": "list",
+                "meaning": "List the members that carry every given tag and hold one of the given roles",
+                "why": "list compares one value in each condition, and select takes sets"
+              },
+              {
+                "verb": "tag",
+                "like": "update",
+                "meaning": "Add a tag to a member",
+                "why": "update replaces the tags and runs no check of a tag"
+              },
+              {
+                "verb": "test",
+                "like": "check",
+                "meaning": "Count the members a filter matches",
+                "why": "check reports what is wrong, and test counts matches"
               }
             ],
             "operations": [
@@ -1165,7 +1215,7 @@
               "members.find",
               "members.get",
               "members.list",
-              "members.purge",
+              "members.prune",
               "members.roster",
               "members.select",
               "members.tag",
@@ -1315,7 +1365,7 @@
               "members.find",
               "members.get",
               "members.list",
-              "members.purge",
+              "members.prune",
               "members.roster",
               "members.select",
               "members.tag",

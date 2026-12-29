@@ -18,6 +18,7 @@ revisions:
   - {rev: "2.0", date: "2026-12-26", class: major, author: atip-COL, reviewer: McpShortTreeReview, summary: "3.1: on MCP the answer to `schema` without arguments MAY leave out of `operations` the entries of the operations of collections, all of them, and SHOULD then name the step to a collection", migration: "A reader of an MCP tree takes a collection with no entry in `operations` as listed by its collection document (4.1), and takes the effect of a step from the `enum` of `tools/list` (ATIP-0040 2). A tool that answers the whole tree changes nothing."}
   - {rev: "2.1", date: "2026-12-29", class: minor, author: atip-COL, reviewer: GroupsReview, status: candidate, summary: "2.1: the OPTIONAL `tree.groups` (3.1) and `guides` of a collection document (4.1); 2.1: a deployment MAY omit the operations of a feature that is off for the caller"}
   - {rev: "2.2", date: "2026-12-29", class: minor, author: atip-COL, reviewer: ShortFirstReview, status: candidate, summary: "3.1: an answer to `schema` without arguments whose tree carries `groups` MAY leave out the entries of the operations of collections on every binding, as MCP already may"}
+  - {rev: "2.3", date: "2026-12-29", class: minor, author: atip-COL, reviewer: VerbsReview, status: candidate, decision: decisions/D77-closed-verbs.md, summary: "3.1 and 4.1: the OPTIONAL `tree.verbs`, the words of a tool that no listed verb names, and `singular` on a collection whose plural does not end in `s`; `search` declares `on`; contract 2.1"}
 ---
 
 # ATIP-0022: Catalog
@@ -85,7 +86,7 @@ such as a request identifier.
 - `arguments` (OPTIONAL): non-empty array of argument objects (ATIP-0019 5.1) shared across operations, defined once here and
   referenced by name in operation documents.
 - `collections` (OPTIONAL; required when any operation belongs to a collection): non-empty array of collection summaries
-  `{collection, summary, parent?, singleton?, item?, query?}` in the order the tool declares them, the same in every
+  `{collection, summary, parent?, singleton?, singular?, item?, query?}` in the order the tool declares them, the same in every
   answer, each parent collection before its child collections. The tool places the reserved collection `skills` in that
   order like any other.
 - `groups` (OPTIONAL, contract 2.1): non-empty array of `{group, summary, collections}` in the order the tool declares
@@ -95,11 +96,20 @@ such as a request identifier.
   none. Every `tree` answer of a tool that declares groups carries `groups` as it carries `collections`. A catalog
   that lacks a collection, for its binding or for its caller (2.1), leaves it out of its group, leaves out a group left
   without a collection, and leaves out `groups` when no group is left.
+- `verbs` (OPTIONAL, contract 2.1): non-empty array of `{verb, like, meaning, why}` in the order the tool declares them:
+  the verbs of this tool that no listed verb names (ATIP-0018 1.5 to 1.7). `verb` is a word of an operation id
+  (ATIP-0018 1.1), `like` the listed verb whose handling is nearest, `meaning` what the word does and `why` what a
+  listed verb would lose. `like` MUST be a standard or a common verb. A declared `verb` MUST NOT be a listed verb, a word
+  that a listed verb replaces, or a standard verb followed by a noun. A `verb` MUST NOT be declared twice. Each declared
+  `verb` MUST be the verb of at least one operation of a collection. Every `tree` answer of a tool that declares verbs
+  carries `verbs`. A catalog that lacks an operation, for its binding or for its caller (2.1), leaves out a word none of
+  its operations has, and leaves out `verbs` when no word is left.
 - `query` (OPTIONAL): the search query string, present only on a `search` answer (ATIP-0026 1.1).
 - `operations` (REQUIRED): array of operation entries `{operation, summary, effect, on?}` in the order the tool declares
   them, the same in every answer that is not a `search` answer; a `search` answer ranks them best first (ATIP-0026 1.1).
   `effect` (`"read"`, `"write"`, `"destructive"`) is required on every entry. `on` (`"collection"` or `"item"`) is
-  required on every custom action of a collection (ATIP-0018 1.5) and omitted on the five standard verbs and on root operations.
+  required on every action of a collection (ATIP-0018 1.5), `search` among them, and omitted on `list`, `get`, `create`,
+  `update`, `delete` and on root operations.
 
 The answer to `schema` without arguments MAY leave out of `operations` the entries of the operations that belong to a
 collection in two cases: on MCP, because `tools/list` names every operation already (ATIP-0040 4.1), and on every binding
@@ -122,6 +132,8 @@ and collection documents are as this section and section 4 give them. Where this
 - `summary` (REQUIRED): non-empty description of the collection.
 - `parent` (OPTIONAL): name of the parent collection (ATIP-0018 1.2).
 - `singleton` (OPTIONAL, boolean, default `false` omitted): `true` when the collection is a singleton (ATIP-0018 1.2).
+- `singular` (OPTIONAL, contract 2.1): the singular of a plural name that does not end in `s` (ATIP-0018 1.2), the same
+  as in `tree.collections`.
 - `item` (OPTIONAL): `"#/schemas/<Name>"`, naming the collection's item JSON Schema in the `schemas` answers of the
   collection's operations (6.1 and ATIP-0018 1.5; omitted on `skills`, ATIP-0046 1).
 - `query` (OPTIONAL): `{defaultSort?, fields, relations?, limits}` declaring the collection's queryable fields, allowed
@@ -141,8 +153,8 @@ and collection documents are as this section and section 4 give them. Where this
 - `operation` (REQUIRED): the operation id (ATIP-0018 1.1).
 - `summary` (REQUIRED): non-empty description of what the operation does.
 - `effect` (REQUIRED): `"read"`, `"write"` or `"destructive"` (ATIP-0008 1).
-- `on` (REQUIRED when `operation` is a custom action on a collection; omitted for the five standard verbs and root
-  operations): `"collection"` or `"item"` (ATIP-0018 1.5).
+- `on` (REQUIRED when `operation` is an action on a collection, `search` among them; omitted for `list`, `get`,
+  `create`, `update`, `delete` and root operations): `"collection"` or `"item"` (ATIP-0018 1.5).
 - `idempotency` (REQUIRED for `write` and `destructive`, omitted for `read`): `"replay-safe"`, `"content-keyed"`,
   `"appends"` or `"once"` (ATIP-0008 3).
 - `effectNote` (OPTIONAL): effects of a successful run that `effect` does not state (such as writing an audit line,

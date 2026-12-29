@@ -152,7 +152,7 @@ fn acme_command() -> Command {
     );
     let name = |help: &'static str| Arg::new("name").long("name").required(true).help(help);
     let members = Command::new("members")
-        .about("Team members: create, delete, export, find, get, list, purge, roster, select, tag, update")
+        .about("Team members: create, delete, export, find, get, list, prune, roster, select, tag, update")
         .subcommand(
             verb("create", "Add a member to a team")
                 .arg(team())
@@ -201,7 +201,7 @@ fn acme_command() -> Command {
                 .arg(reserved("fields")),
         )
         .subcommand(
-            verb("purge", "Delete the member records of a team older than a date, after a preview")
+            verb("prune", "Delete the member records of a team older than a date, after a preview")
                 .arg(team())
                 .arg(
                     Arg::new("before")
@@ -637,6 +637,54 @@ fn acme_table(answers: &BTreeMap<String, Value>) -> Table {
             "Wiki pages and their comments",
             ["pages", "comments"],
         )
+        .verb(
+            "find",
+            "list",
+            "Find the members of a team by display name",
+            "list filters on declared fields, and find matches a display name",
+        )
+        .verb(
+            "history",
+            "list",
+            "List the past deployments of a deployment group",
+            "a deployment is read by id, and nothing lists the past of a group",
+        )
+        .verb(
+            "label",
+            "update",
+            "Add labels to a wiki page and record the change",
+            "update replaces what is stored and records no history",
+        )
+        .verb(
+            "recent",
+            "list",
+            "List the wiki pages changed last",
+            "list takes its order from the caller, and recent fixes it",
+        )
+        .verb(
+            "roster",
+            "get",
+            "Print the roster of a team as the directory publishes it",
+            "list answers the items of the tool, not the shape the directory publishes",
+        )
+        .verb(
+            "select",
+            "list",
+            "List the members that carry every given tag and hold one of the given roles",
+            "list compares one value in each condition, and select takes sets",
+        )
+        .verb(
+            "tag",
+            "update",
+            "Add a tag to a member",
+            "update replaces the tags and runs no check of a tag",
+        )
+        .verb(
+            "test",
+            "check",
+            "Count the members a filter matches",
+            "check reports what is wrong, and test counts matches",
+        )
         .collection(
             "deploys",
             Collection::new().item("DeployStatus").guides(["deploy"]),
@@ -788,12 +836,12 @@ fn acme_table(answers: &BTreeMap<String, Value>) -> Table {
                 .max_bytes(65536),
         )
         .op(
-            "members.purge",
+            "members.prune",
             Op::destructive(Idempotency::ReplaySafe)
                 .on(On::Collection)
                 .note("appends one audit line for a commit; a preview writes nothing")
                 .errors(["TEAM_NOT_FOUND"])
-                .report("PurgeReport")
+                .report("PruneReport")
                 .argument("before", ArgRow::new().domain(json!({"pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"})))
                 .example(json!({"team": "core", "before": "2020-01-01"})),
         )

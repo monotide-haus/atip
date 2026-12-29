@@ -23,10 +23,11 @@ use super::input::{PARENT_VERB, collection_action_verbs, input_problems};
 use super::json::{has, list, same, text, texts};
 use super::validator::rejection;
 use crate::catalog::{
-    Catalog, cut_node, implied_codes, name_of_ref, reserved_argument, value_schema, value_type_of,
+    Catalog, implied_codes, name_of_ref, reserved_argument, value_schema, value_type_of,
 };
 use crate::condition::{Condition, condition_of, core_code};
 use crate::id;
+use crate::names::answers_items;
 
 pub(crate) use fields::resolve_path;
 
@@ -424,21 +425,12 @@ pub fn catalog_problems(catalog: &Catalog) -> Vec<String> {
                     .filter(|output| output.is_object() && output["batch"] != true)
                     .map(|output| name_of_ref(&text(&output["schemaRef"])).to_string())
                     .collect();
-                if verb == "list" {
-                    let root = refs
+                if verb == "list"
+                    && !refs
                         .first()
-                        .and_then(|name| cut_node(schemas, schemas.get(name)));
-                    let items = root.and_then(|root| root["properties"].get("items"));
-                    let fits = root.is_some_and(|root| {
-                        list(&root["required"]).iter().any(|name| name == "items")
-                    }) && items.is_some_and(|items| {
-                        items["type"] == "array"
-                            && items["items"].is_object()
-                            && items["items"]["$ref"] == item_ref
-                    });
-                    if !fits {
-                        out.push(bad(LIST_OUTPUT, format!("{at}: a list output is an object requiring items, an array of {item_ref}")));
-                    }
+                        .is_some_and(|root| answers_items(schemas, root, item_ref))
+                {
+                    out.push(bad(LIST_OUTPUT, format!("{at}: a list output is an object requiring items, an array of {item_ref}")));
                 }
                 if verb == "get"
                     && !refs

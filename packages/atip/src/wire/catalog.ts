@@ -39,7 +39,7 @@ const summary = Schema.toType(text());
 const on = Schema.toType(
   Schema.Literals(["collection", "item"]).annotate({
     description:
-      "Where a custom action acts: on the collection, or on one item of it (`id`). The five standard verbs and root operations have no `on`.",
+      "Where an action of a collection acts: on the collection, or on one item of it (`id`). `list`, `get`, `create`, `update`, `delete` and root operations have no `on`.",
   }),
 );
 const surface = Schema.toType(
@@ -486,7 +486,7 @@ const treeEntry = Schema.toType(
     on: Schema.optionalKey(on),
   }).annotate({
     description:
-      "One operation of the tree or of a collection document: its id, summary and effect, and `on` for a custom action of a collection.",
+      "One operation of the tree or of a collection document: its id, summary and effect, and `on` for an action of a collection, `search` among them.",
   }),
 );
 
@@ -500,6 +500,10 @@ const collectionSummary = Schema.toType(
     singleton: Schema.optionalKey(Schema.Boolean).annotateKey({
       description:
         "The one instance of its kind in the tool, or in each item of its parent. Default false, omitted.",
+    }),
+    singular: Schema.optionalKey(word).annotateKey({
+      description:
+        "The singular of a plural name that does not end in `s` (`person` of `people`). Never on a singleton. Contract 2.1.",
     }),
     item: Schema.optionalKey(schemaRef).annotateKey({
       description:
@@ -518,6 +522,18 @@ const treeGroup = Schema.toType(
     collections: Schema.Array(word).check(Schema.isMinLength(1), Schema.isUnique()),
   }).annotate({
     description: "A group of collections of the tree, by their names. Contract 2.1.",
+  }),
+);
+
+const treeVerb = Schema.toType(
+  extensible({
+    verb: word,
+    like: word,
+    meaning: text(),
+    why: text(),
+  }).annotate({
+    description:
+      "A verb of the tool's own: `like` is the listed verb whose handling is nearest, `meaning` what the word does and `why` what a listed verb would lose. Contract 2.1.",
   }),
 );
 
@@ -541,6 +557,10 @@ const tree = Schema.toType(
       description:
         "Groups of collections, in a stable order: a group name once, a collection of `collections` in at most one group. Contract 2.1.",
     }),
+    verbs: Schema.optionalKey(Schema.Array(treeVerb).check(Schema.isMinLength(1))).annotateKey({
+      description:
+        "The verbs of the tool's own, in a stable order, each once and the verb of an operation of a collection. Contract 2.1.",
+    }),
     query: Schema.optionalKey(text()).annotateKey({
       description:
         "Present only on a `schema` answer to `search`; `operations` is then ranked best first and may be empty.",
@@ -559,6 +579,7 @@ const collection = Schema.toType(
     summary,
     parent: Schema.optionalKey(word),
     singleton: Schema.optionalKey(Schema.Boolean),
+    singular: Schema.optionalKey(word),
     item: Schema.optionalKey(schemaRef),
     query: Schema.optionalKey(query),
     guides: Schema.optionalKey(
@@ -722,6 +743,7 @@ export const defs = {
   treeEntry,
   collectionSummary,
   treeGroup,
+  treeVerb,
   tree,
   collection,
   operator,

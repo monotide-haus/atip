@@ -411,14 +411,14 @@ mod tests {
     #[test]
     fn a_step_renders_to_argv_with_controls_as_flags_and_the_rest_as_input() {
         let commit = step(
-            json!({"operation": "members.purge", "arguments": {"team": "core", "before": "2020-01-01",
+            json!({"operation": "members.prune", "arguments": {"team": "core", "before": "2020-01-01",
             "commit": true, "planDigest": "sha256:9f2c"}}),
         );
         assert_eq!(
             commit.to_argv(),
             [
                 "members",
-                "purge",
+                "prune",
                 "--commit",
                 "--plan-digest=sha256:9f2c",
                 r#"--input={"before":"2020-01-01","team":"core"}"#,

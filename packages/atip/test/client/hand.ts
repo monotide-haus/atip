@@ -63,7 +63,7 @@ export type ListMembers = (
 
 /** The members the tests call, of the hand-written table and of the client of `acme`. */
 export interface TestClient {
-  readonly members: Readonly<Record<"get" | "create" | "update" | "delete" | "purge", Call>> & {
+  readonly members: Readonly<Record<"get" | "create" | "update" | "delete" | "prune", Call>> & {
     readonly list: ListMembers;
   };
   readonly comments: Readonly<Record<"get", Call>>;
@@ -93,12 +93,12 @@ export const ROWS: Readonly<Record<string, Row>> = {
   "members.create": ["POST", "/v1/members", 0, 0, [], [1]],
   "members.update": ["PATCH", "/v1/members/{id}", 1, 0, [0], [1]],
   "members.delete": ["DELETE", "/v1/members/{id}", 1, 0, [0], [1]],
-  "members.purge": ["POST", "/v1/members/purge", 1, 0, [], [1]],
+  "members.prune": ["POST", "/v1/members/prune", 1, 0, [], [1]],
   "work-items.get": ["GET", "/v1/work-items/{id}", 1, 0, [], [1]],
   "pages.recent": ["GET", "/v1/pages/recent", 1, 0, [], [1]],
   "comments.list": ["GET", "/v1/pages/{parent}/comments", 1, 0, [], [1]],
   "comments.get": ["GET", "/v1/pages/{parent}/comments/{id}", 1, 0, [], [1]],
-  "comments.purge": ["POST", "/v1/pages/{parent}/comments/purge", 0, 0, [], [1]],
+  "comments.prune": ["POST", "/v1/pages/{parent}/comments/prune", 0, 0, [], [1]],
   build: ["POST", "/v1/build", 0, 1, [1, 2], [1]],
 };
 

@@ -1048,7 +1048,7 @@ pub fn substitute(base: &Catalog, data: &Value) -> Catalog {
             let mut entry = Map::new();
             entry.insert("collection".into(), data["collection"].clone());
             entry.insert("summary".into(), data["summary"].clone());
-            for key in ["parent", "singleton", "item", "query"] {
+            for key in ["parent", "singleton", "singular", "item", "query"] {
                 if let Some(value) = data.get(key) {
                     entry.insert(key.into(), value.clone());
                 }

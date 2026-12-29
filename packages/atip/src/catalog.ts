@@ -11,6 +11,7 @@ import { catalogOperation, type Context, impliedCodes } from "./catalog/declared
 import type {
   CollectionDocument,
   CollectionGroup,
+  DeclaredVerb,
   OperationDocument,
   SchemasDocument,
   TreeDocument,
@@ -29,6 +30,7 @@ import {
 import { type Collection, type CollectionSpec, collectionSummary } from "./collection.ts";
 import type { AnyArgument } from "./input.ts";
 import { isJsonObject, type JsonObject } from "./json.ts";
+import { nameProblems } from "./names.ts";
 import { type AnyOperation, type ArgumentDocument, namedBy, splitId, WORD } from "./operation.ts";
 import type { QueryScope } from "./query.ts";
 import { argumentEntries } from "./schemas.ts";
@@ -81,6 +83,11 @@ export interface ToolSpec {
    * most one. The tool declares contract `2.1`.
    */
   readonly groups?: ReadonlyArray<CollectionGroup>;
+  /**
+   * The verbs of the tool's own, as every tree answer lists them (ATIP-0022 3.1): words no listed verb names, each the
+   * verb of an operation of a collection. The tool declares contract `2.1`.
+   */
+  readonly verbs?: ReadonlyArray<DeclaredVerb>;
   /** The operations in catalog order; `builtin.schema`, `builtin.skillsList` and `builtin.skillsGet` place the package's own. */
   readonly operations: ReadonlyArray<OperationEntry<unknown>>;
   /** Codes besides the operations' own: a core code here gives it the tool's own wording. */
@@ -236,6 +243,8 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
           `collection ${collection.collection}: relation ${relation.name} names the undeclared collection ${relation.collection} (ATIP-0032 2)`,
         );
   if (spec.groups !== undefined) checkGroups(spec.name, spec.groups, collectionSpecs);
+  if (spec.verbs?.length === 0)
+    throw new Error(`${spec.name}: verbs is absent or has a verb (ATIP-0022 3.1)`);
   // the guides `skills.list` lists, which an L2 tool alone serves
   const listed = new Set(l2 ? guides.map((guide) => guide.id) : []);
   for (const collection of collectionOrder)
@@ -263,11 +272,14 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
   const exampleId = spec.schemaExample ?? defined[0]?.spec.operation ?? "schema";
   const exampleCollection = splitId(exampleId).collection ?? collectionOrder[0]?.collection;
   // 2.1: a plan remembered, keys the MCP server gives, a TIMEOUT code, which is answered 503 (ATIP-0014 3), groups of
-  // collections or the guides of one
+  // collections or the guides of one, declared verbs or a declared singular
   const contractVersion =
     spec.mcpFillsKeys === true ||
     spec.groups !== undefined ||
-    collectionOrder.some((collection) => collection.guides !== undefined) ||
+    spec.verbs !== undefined ||
+    collectionOrder.some(
+      (collection) => collection.guides !== undefined || collection.singular !== undefined,
+    ) ||
     defined.some((entry) => entry.spec.planMemory !== undefined) ||
     [...defined.flatMap(raisedBy), ...(spec.errors ?? [])].some(
       (error) => conditionOf(error.code) === "TIMEOUT",
@@ -386,8 +398,14 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
     ...(shared.size > 0 ? { arguments: [...shared.values()] } : {}),
     ...(collectionOrder.length > 0 ? { collections: collectionOrder.map(collectionSummary) } : {}),
     ...(spec.groups === undefined ? {} : { groups: spec.groups }),
+    ...(spec.verbs === undefined ? {} : { verbs: spec.verbs }),
     operations: entries,
   };
+  // the names are a MUST from 2.1 (ATIP-0018 1.7); a tool of 2.0 is only advised, by `atip check`
+  if (contractVersion === "2.1") {
+    const [problem] = nameProblems(tree);
+    if (problem !== undefined) throw new Error(`${spec.name}: ${problem}`);
+  }
   return {
     contractVersion,
     mcpFillsKeys: spec.mcpFillsKeys ?? false,

@@ -2,6 +2,7 @@
   ".": [
     "Answer",
     "CONDITIONS",
+    "CONDITION_STATUS",
     "CONTRACT",
     "CONTRACT_VERSION",
     "CORE_CODES",

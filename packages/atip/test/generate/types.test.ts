@@ -135,16 +135,16 @@ ${cases(CODES)}
 };
 
 export const previewThenCommit = async () => {
-  const purge = { team: "core", before: "2026-01-01" };
-  const plan = await client.members.purge(purge);
+  const prune = { team: "core", before: "2026-01-01" };
+  const plan = await client.members.prune(prune);
   if (plan.ok && plan.data.planDigest !== undefined)
-    await client.members.purge({ ...purge, commit: true, planDigest: plan.data.planDigest });
-  await client.members.purge({ ...purge, commit: false });
-  await client.members.purge({ ...purge, commit: undefined, planDigest: undefined });
+    await client.members.prune({ ...prune, commit: true, planDigest: plan.data.planDigest });
+  await client.members.prune({ ...prune, commit: false });
+  await client.members.prune({ ...prune, commit: undefined, planDigest: undefined });
   // @ts-expect-error commit: true only together with a planDigest
-  await client.members.purge({ team: "core", before: "2026-01-01", commit: true });
+  await client.members.prune({ team: "core", before: "2026-01-01", commit: true });
   // @ts-expect-error a planDigest only together with commit: true
-  await client.members.purge({ team: "core", before: "2026-01-01", planDigest: "sha256:0" });
+  await client.members.prune({ team: "core", before: "2026-01-01", planDigest: "sha256:0" });
 };
 
 export const stream = async () => {
@@ -161,7 +161,7 @@ test("where the plan is remembered, a commit goes without its digest", async () 
   const remembering = {
     ...acme,
     operations: acme.operations.map((operation) =>
-      operation["operation"] === "members.purge" ? { ...operation, planMemory: {} } : operation,
+      operation["operation"] === "members.prune" ? { ...operation, planMemory: {} } : operation,
     ),
   };
   const caller = `
@@ -170,10 +170,10 @@ declare const client: Client;
 declare const digest: string | undefined;
 
 export const commits = async () => {
-  await client.members.purge({ team: "core", before: "2026-01-01", commit: true });
-  await client.members.purge({ team: "core", before: "2026-01-01", commit: true, planDigest: digest });
+  await client.members.prune({ team: "core", before: "2026-01-01", commit: true });
+  await client.members.prune({ team: "core", before: "2026-01-01", commit: true, planDigest: digest });
   // @ts-expect-error a planDigest only together with commit: true
-  await client.members.purge({ team: "core", before: "2026-01-01", planDigest: "sha256:0" });
+  await client.members.prune({ team: "core", before: "2026-01-01", planDigest: "sha256:0" });
 };
 `;
   const checked = typeCheck({ "client.ts": clientSource(remembering), "caller.ts": caller });

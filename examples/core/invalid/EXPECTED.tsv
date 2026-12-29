@@ -41,9 +41,9 @@ input-acme.members.list.where-operator-not-allowed.json	query.operator-not-allow
 input-acme.members.list.where-too-deep.json	query.limit-depth
 input-acme.members.list.where-too-many-conditions.json	query.limit-conditions
 input-acme.members.list.where-unknown-field.json	query.unknown-field
-input-acme.members.purge.commit-without-digest.json	input.commit-digest
-input-acme.members.purge.date-pattern.json	input.invalid-value
-input-acme.members.purge.digest-without-commit.json	input.commit-digest
+input-acme.members.prune.commit-without-digest.json	input.commit-digest
+input-acme.members.prune.date-pattern.json	input.invalid-value
+input-acme.members.prune.digest-without-commit.json	input.commit-digest
 input-acme.members.select.empty-tag.json	input.invalid-value
 input-acme.members.select.role-enum.json	input.invalid-value
 input-acme.members.show.unknown-operation.json	input.operation-unknown
@@ -106,12 +106,12 @@ report-acme-members.list-page-cursor-step-without-next-cursor.json	page.cursor-s
 report-acme-members.list-page-next-missing.json	page.next-cursor-without-step
 report-acme-members.list-page-next-wrong-cursor.json	page.next-cursor-without-step
 report-acme-members.list-page-returned-wrong.json	page.returned-differs
-report-acme-members.purge-commit-without-committed.json	preview.committed-missing	data.schema	the report schema and the preview rule both require committed; the output schema requires the member the case removes as well
-report-acme-members.purge-preview-next-digest-differs.json	preview.commit-step-differs
-report-acme-members.purge-preview-next-not-commit.json	preview.commit-step-differs
-report-acme-members.purge-preview-no-digest.json	preview.digest-missing	preview.commit-step-differs	a preview without a digest has none for the commit step to carry
-report-acme-members.purge-preview-no-effects.json	preview.effects-missing	data.schema	the report schema and the preview rule both require effects; the output schema requires the member the case removes as well
-report-acme-members.purge-preview-no-next.json	preview.commit-step-missing
+report-acme-members.prune-commit-without-committed.json	preview.committed-missing	data.schema	the report schema and the preview rule both require committed; the output schema requires the member the case removes as well
+report-acme-members.prune-preview-next-digest-differs.json	preview.commit-step-differs
+report-acme-members.prune-preview-next-not-commit.json	preview.commit-step-differs
+report-acme-members.prune-preview-no-digest.json	preview.digest-missing	preview.commit-step-differs	a preview without a digest has none for the commit step to carry
+report-acme-members.prune-preview-no-effects.json	preview.effects-missing	data.schema	the report schema and the preview rule both require effects; the output schema requires the member the case removes as well
+report-acme-members.prune-preview-no-next.json	preview.commit-step-missing
 report-acme-not-an-object.json	document.not-object
 report-failure-acme-deploys.get-failed-code-not-failed.json	work.ended-not-failed-or-incomplete
 report-failure-acme-deploys.get-failed-state-done.json	work.failed-answer-state-done
@@ -121,8 +121,8 @@ report-failure-acme-deploys.get-timeout-not-retryable.json	error.retryable-diffe
 report-failure-acme-deploys.get-timeout-state-failed.json	work.timeout-state
 report-failure-acme-deploys.get-timeout-updated-before-created.json	work.timestamps-order
 report-failure-acme-deploys.get-working-with-failed-code.json	work.working-not-timeout
-report-failure-acme-members.purge-stale-next-commits.json	preview.stale-next-not-preview
-report-failure-acme-members.purge-stale-no-next.json	preview.stale-next-missing
+report-failure-acme-members.prune-stale-next-commits.json	preview.stale-next-not-preview
+report-failure-acme-members.prune-stale-no-next.json	preview.stale-next-missing
 report-failure-acme-operation-not-found-expected-unknown.json	error.expected-unknown
 report-failure-acme-operation-not-found-expected-words.json	error.expected-unknown
 report-failure-acme-operation-not-found-with-operation.json	meta.operation-on-not-found
@@ -281,9 +281,9 @@ schema-operation-acme.members.list.reserved-limit-number.json	cat.reserved-shape
 schema-operation-acme.members.list.sort-pattern-comma.json	cat.example-invalid
 schema-operation-acme.members.list.where-argument-missing.json	cat.query-arguments	cat.example-invalid	an example of members.list still carries the argument the case removes
 schema-operation-acme.members.list.where-full-form.json	shape.catalog
-schema-operation-acme.members.purge.commit-without-plan-digest.json	cat.commit-digest-pair
-schema-operation-acme.members.purge.destructive-batch.json	cat.batch
-schema-operation-acme.members.purge.destructive-without-commit.json	cat.commit-digest-pair
+schema-operation-acme.members.prune.commit-without-plan-digest.json	cat.commit-digest-pair
+schema-operation-acme.members.prune.destructive-batch.json	cat.batch
+schema-operation-acme.members.prune.destructive-without-commit.json	cat.commit-digest-pair
 schema-operation-acme.members.select.comma-list-not-repeatable.json	cat.cli-comma-list
 schema-operation-acme.members.select.enum-default-not-in-values.json	cat.enum-default	cat.default-outside-domain	a default outside possibleValues is outside the enum domain
 schema-operation-acme.members.select.short-letters-twice.json	cat.cli-short-twice

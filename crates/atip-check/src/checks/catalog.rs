@@ -250,6 +250,8 @@ pub fn discover_static(ctx: &mut Ctx<'_>, from_tree: bool) -> Res<()> {
         ctx.set_catalog(&catalog);
         ctx.catalog = Some(catalog);
     }
+    // the answer that says which minor the tool declares
+    ctx.schema_answers = vec![(Map::new(), tree)];
     Ok(())
 }
 
@@ -318,6 +320,7 @@ pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
     if ctx.begins("L1.catalog") {
         catalog(ctx);
     }
+    names(ctx);
     if ctx.begins("L1.schema-answers") {
         schema_answers(ctx)?;
     }
@@ -551,9 +554,32 @@ fn catalog(ctx: &mut Ctx<'_>) {
             ID,
             Detail::new(
                 "catalog",
-                "the catalog declares planMemory, tree.groups or guides, of the minor 2.1, and the tool declares 2.0 (ATIP-0004 2.4)",
+                "the catalog declares planMemory, tree.groups, tree.verbs, guides or singular, of the minor 2.1, and the tool declares 2.0 (ATIP-0004 2.4)",
             ),
         );
+    }
+}
+
+/// `L1.names`: the verbs of the operations of collections, the words `tree.verbs` declares and the names of the
+/// collections (ATIP-0018 1.2 and 1.7, ATIP-0022 3.1). `L1.verb-shapes`: `search` and a transition have the shape of
+/// ATIP-0018 1.5 and 1.6, a SHOULD. Both read the tree, so the interface mode and the static modes run them; the
+/// arguments and the answers of a shape are judged where the operation documents are read.
+pub fn names(ctx: &mut Ctx<'_>) {
+    type Rule = fn(&Catalog) -> Vec<String>;
+    let rules: [(&'static str, Rule); 2] = [
+        ("L1.names", atip::names::problems),
+        ("L1.verb-shapes", atip::names::shape_advice),
+    ];
+    for (id, problems) in rules {
+        if !ctx.begins(id) {
+            continue;
+        }
+        let Some(found) = ctx.catalog.as_ref().map(problems) else {
+            continue;
+        };
+        for problem in found {
+            ctx.fail(id, Detail::new("catalog", problem));
+        }
     }
 }
 

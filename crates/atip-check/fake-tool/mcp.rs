@@ -26,12 +26,12 @@ pub static CATALOG: LazyLock<Catalog> = LazyLock::new(|| {
     catalog
 });
 
-/// `items.purge`, which remembers plans, as a connection that is a party is shown it (ATIP-0041 1.7).
+/// `items.prune`, which remembers plans, as a connection that is a party is shown it (ATIP-0041 1.7).
 fn hide_digest(catalog: &mut Catalog) {
     const DIGEST: &str = "planDigest";
     if let Some(operation) = catalog
         .operations
-        .get_mut("items.purge")
+        .get_mut("items.prune")
         .and_then(Value::as_object_mut)
     {
         if let Some(arguments) = operation.get_mut("arguments").and_then(Value::as_array_mut) {
@@ -52,7 +52,7 @@ fn hide_digest(catalog: &mut Catalog) {
     }
     let Some(schemas) = catalog
         .schemas
-        .get_mut("items.purge")
+        .get_mut("items.prune")
         .and_then(|answer| answer.get_mut("schemas"))
     else {
         return;

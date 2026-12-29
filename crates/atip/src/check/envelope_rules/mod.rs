@@ -745,11 +745,11 @@ mod tests {
     #[test]
     fn the_preview_step_of_a_stale_commit_drops_the_cursor_and_keeps_the_other_controls() {
         let mut catalog = Catalog::new("fake", "1.0.0");
-        catalog.insert(json!({"kind": "operation", "operation": "items.purge", "summary": "s", "effect": "destructive",
+        catalog.insert(json!({"kind": "operation", "operation": "items.prune", "summary": "s", "effect": "destructive",
             "on": "collection"}));
         let request = Request {
-            operation: Some("items.purge".to_string()),
-            attempted: Some("items.purge".to_string()),
+            operation: Some("items.prune".to_string()),
+            attempted: Some("items.prune".to_string()),
             arguments:
                 json!({"limit": 2, "cursor": "c2", "commit": true, "planDigest": "sha256:old"})
                     .as_object()
@@ -759,8 +759,8 @@ mod tests {
         };
         let stale = |step: serde_json::Value| {
             let mut answer = failure("PLAN_STALE", json!({"field": "/planDigest"}));
-            answer["meta"]["operation"] = json!("items.purge");
-            answer["meta"]["next"] = json!([{"operation": "items.purge", "arguments": step}]);
+            answer["meta"]["operation"] = json!("items.prune");
+            answer["meta"]["next"] = json!([{"operation": "items.prune", "arguments": step}]);
             super::envelope_problems(&catalog, &answer, Some(&request))
                 .iter()
                 .map(|line| rule_of(line).to_string())
@@ -770,7 +770,7 @@ mod tests {
         // ATIP-0041 1.5: the commit step of a preview repeats the controls it was given, its cursor included
         let mut preview = json!({"ok": true, "data": {"committed": false, "planDigest": "sha256:a", "effects": []},
             "meta": {"contract": "atip/2", "contractVersion": "2.0", "schemaVersion": "1.0", "tool": "fake", "toolVersion": "1.0.0",
-            "operation": "items.purge"}});
+            "operation": "items.prune"}});
         let paged = Request {
             arguments: json!({"limit": 2, "cursor": "c2"})
                 .as_object()
@@ -779,7 +779,7 @@ mod tests {
             ..request.clone()
         };
         let mut commit_step = |arguments: serde_json::Value| {
-            preview["meta"]["next"] = json!([{"operation": "items.purge", "arguments": arguments}]);
+            preview["meta"]["next"] = json!([{"operation": "items.prune", "arguments": arguments}]);
             super::envelope_problems(&catalog, &preview, Some(&paged))
                 .iter()
                 .filter(|line| rule_of(line) == "preview.commit-step-arguments")

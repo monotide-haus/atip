@@ -188,16 +188,16 @@ mod tests {
     #[test]
     fn a_destructive_operation_that_lacks_the_plan_digest_is_refused() {
         let mut catalog = acme();
-        let purge = catalog
+        let prune = catalog
             .operations
-            .get_mut("members.purge")
-            .expect("members.purge");
-        let arguments = purge["arguments"].as_array_mut().expect("arguments");
+            .get_mut("members.prune")
+            .expect("members.prune");
+        let arguments = prune["arguments"].as_array_mut().expect("arguments");
         arguments.retain(|argument| *argument != json!("planDigest"));
         let problems = catalog_problems(&catalog);
         assert!(
             problems.iter().any(|problem| problem
-                .contains("members.purge: a destructive operation takes commit and planDigest")),
+                .contains("members.prune: a destructive operation takes commit and planDigest")),
             "{problems:?}"
         );
     }
@@ -294,11 +294,11 @@ mod tests {
         let catalog = acme();
         let refusal = json!({"ok": false, "error": {"code": "INPUT_INVALID", "message": "half a commit",
             "retryable": false, "refused": true, "reason": "CONSTRAINT", "field": "/planDigest"},
-            "meta": {"operation": "members.purge", "contract": "atip/2", "contractVersion": "2.0",
+            "meta": {"operation": "members.prune", "contract": "atip/2", "contractVersion": "2.0",
                 "schemaVersion": "1.0", "tool": "acme", "toolVersion": "1.0.0"}});
         let request = |arguments: Value| super::Request {
-            operation: Some("members.purge".to_string()),
-            attempted: Some("members.purge".to_string()),
+            operation: Some("members.prune".to_string()),
+            attempted: Some("members.prune".to_string()),
             arguments: arguments.as_object().cloned().expect("an object"),
             batch: None,
         };

@@ -17,7 +17,7 @@
     {
       "request": {
         "method": "POST",
-        "path": "/api/v1/members/purge?commit=maybe",
+        "path": "/api/v1/members/prune?commit=maybe",
         "headers": {
           "authorization": "Bearer example-token",
           "content-type": "application/json"
@@ -45,7 +45,7 @@
             "field": ""
           },
           "meta": {
-            "operation": "members.purge",
+            "operation": "members.prune",
             "contract": "atip/2",
             "contractVersion": "2.1",
             "schemaVersion": "1.0",

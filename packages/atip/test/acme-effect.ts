@@ -191,7 +191,7 @@ const Outputs = {
     members: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String })),
   }),
   MemberList: Schema.Struct({ items: Schema.Array(Member) }),
-  PurgeReport: Schema.Struct({
+  PruneReport: Schema.Struct({
     team: Schema.String,
     before: Schema.String,
     committed: Schema.Boolean,
@@ -445,7 +445,7 @@ export const operations = (world: AcmeWorld) => {
     ),
     defineOperation(
       {
-        ...O["members.purge"].spec,
+        ...O["members.prune"].spec,
         input: Schema.Struct({
           team,
           before: Schema.String.check(Schema.isPattern(DAY)).annotate({
@@ -455,9 +455,9 @@ export const operations = (world: AcmeWorld) => {
           commit: reserved.commit,
           planDigest: reserved.planDigest,
         }),
-        outputs: [report("PurgeReport", Outputs.PurgeReport)],
+        outputs: [report("PruneReport", Outputs.PruneReport)],
       },
-      O["members.purge"].handler,
+      O["members.prune"].handler,
     ),
     defineOperation(
       {

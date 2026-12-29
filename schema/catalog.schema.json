@@ -98,7 +98,7 @@
       "minLength": 1
     },
     "on": {
-      "description": "Where a custom action acts: on the collection, or on one item of it (`id`). The five standard verbs and root operations have no `on`.",
+      "description": "Where an action of a collection acts: on the collection, or on one item of it (`id`). `list`, `get`, `create`, `update`, `delete` and root operations have no `on`.",
       "enum": [
         "collection",
         "item"
@@ -113,7 +113,7 @@
       "pattern": "^v[1-9][0-9]*$"
     },
     "treeEntry": {
-      "description": "One operation of the tree or of a collection document: its id, summary and effect, and `on` for a custom action of a collection.",
+      "description": "One operation of the tree or of a collection document: its id, summary and effect, and `on` for an action of a collection, `search` among them.",
       "type": "object",
       "required": [
         "operation",
@@ -161,6 +161,10 @@
           "description": "The one instance of its kind in the tool, or in each item of its parent. Default false, omitted.",
           "type": "boolean"
         },
+        "singular": {
+          "description": "The singular of a plural name that does not end in `s` (`person` of `people`). Never on a singleton. Contract 2.1.",
+          "$ref": "#/$defs/word"
+        },
         "item": {
           "description": "The item's JSON Schema in the `schemas` answers of the collection's operations.",
           "$ref": "#/$defs/schemaRef"
@@ -196,6 +200,36 @@
           },
           "minItems": 1,
           "uniqueItems": true
+        }
+      },
+      "patternProperties": {
+        "^x-[a-z][a-z0-9-]*$": {}
+      },
+      "additionalProperties": false
+    },
+    "treeVerb": {
+      "description": "A verb of the tool's own: `like` is the listed verb whose handling is nearest, `meaning` what the word does and `why` what a listed verb would lose. Contract 2.1.",
+      "type": "object",
+      "required": [
+        "verb",
+        "like",
+        "meaning",
+        "why"
+      ],
+      "properties": {
+        "verb": {
+          "$ref": "#/$defs/word"
+        },
+        "like": {
+          "$ref": "#/$defs/word"
+        },
+        "meaning": {
+          "type": "string",
+          "minLength": 1
+        },
+        "why": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "patternProperties": {
@@ -249,6 +283,14 @@
           },
           "minItems": 1
         },
+        "verbs": {
+          "description": "The verbs of the tool's own, in a stable order, each once and the verb of an operation of a collection. Contract 2.1.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/treeVerb"
+          },
+          "minItems": 1
+        },
         "query": {
           "description": "Present only on a `schema` answer to `search`; `operations` is then ranked best first and may be empty.",
           "type": "string",
@@ -291,6 +333,9 @@
         },
         "singleton": {
           "type": "boolean"
+        },
+        "singular": {
+          "$ref": "#/$defs/word"
         },
         "item": {
           "$ref": "#/$defs/schemaRef"

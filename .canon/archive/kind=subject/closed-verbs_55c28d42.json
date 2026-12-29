@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "atip-help-budget",
+    "role": "implementer"
+  },
+  "at": "2026-12-29T14:21:27.412408738Z",
+  "authority": "policy:sha256:60e6e1de0647e6bb15592b16198c1182bb0390657b214a7a6b66e99a76b664c5",
+  "digest": "sha256:5f8bd07d359cc5939cb8de180d3e818cd97a608e434985b08ba28759cdb93006",
+  "domain": "spec",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "closed-verbs",
+  "summary": "",
+  "title": "The verbs of a collection are closed"
+}

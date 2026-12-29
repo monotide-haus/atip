@@ -142,7 +142,7 @@
                     "type": "string",
                     "enum": [
                       "members.delete",
-                      "members.purge"
+                      "members.prune"
                     ],
                     "x-mcp-header": "Operation",
                     "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*(\\.[a-z][a-z0-9]*(-[a-z0-9]+)*)?$"
