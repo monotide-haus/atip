@@ -25,6 +25,7 @@ import { compact, isJsonObject, type Json, type JsonObject, sameJson, setMember 
 import { jsonText } from "./json-text.ts";
 import { CONTROL_ARGUMENTS, splitId, type ValueType } from "./operation.ts";
 import { filePlanStore } from "./plan-files.ts";
+import { renderCliStep } from "./steps.ts";
 import type { Tool } from "./tool.ts";
 
 /** What the CLI reads and writes, with the services `R` it needs for that; `processIo()` is the process's own. */
@@ -331,6 +332,10 @@ const controlInDocument = (document: Json, prefix: string): void => {
     });
 };
 
+/** A word of a command line as a shell reads it back. */
+const shellWord = (word: string): string =>
+  /^[A-Za-z0-9_.,:=/@-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`;
+
 /** The help text of the root, a collection or an operation (ATIP-0035 1); its first line points agents to `schema`. */
 const helpText = (
   tool: Tool<unknown>,
@@ -348,7 +353,10 @@ const helpText = (
     const args = operation.arguments;
     const operands = args
       .filter((argument) => argument.cli?.position !== undefined)
-      .map((argument) => `<${argument.cli?.valueName ?? argument.name.toUpperCase()}>`);
+      .map((argument) => {
+        const operand = `<${argument.cli?.valueName ?? argument.name.toUpperCase()}>`;
+        return argument.required === true ? operand : `[${operand}]`;
+      });
     lines.push(
       `Usage: ${tool.name} ${id.split(".").join(" ")} ${[...operands, "[OPTIONS]"].join(" ")}`,
       "",
@@ -364,7 +372,8 @@ const helpText = (
                 ? ""
                 : ` ${argument.cli?.valueName ?? kebab(argument.name).replaceAll("-", "_").toUpperCase()}`
             }`;
-      lines.push(`  ${flag}`, `      ${"help" in argument ? argument.help : ""}`);
+      const required = argument.required === true ? " (required)" : "";
+      lines.push(`  ${flag}${required}`, `      ${"help" in argument ? argument.help : ""}`);
     }
     if (operation.document.planMemory !== undefined && tool.sessionEnv !== undefined)
       lines.push(
@@ -378,6 +387,11 @@ const helpText = (
       "  --json",
       "      Print the envelope",
     );
+    const [example] = operation.document.examples;
+    if (example !== undefined) {
+      const argv = renderCliStep(catalog, { operation: id, arguments: example });
+      lines.push("", `Example: ${[tool.name, ...argv].map(shellWord).join(" ")}`);
+    }
   } else if (id === "") {
     lines.push(
       `Usage: ${tool.name} <COMMAND> [OPTIONS]`,
@@ -386,8 +400,17 @@ const helpText = (
     );
     for (const entry of catalog.tree.operations)
       if (!entry.operation.includes(".")) lines.push(`  ${entry.operation}  ${entry.summary}`);
-    for (const entry of catalog.tree.collections ?? [])
-      lines.push(`  ${entry.collection}  ${entry.summary}`);
+    // the collections of no group, then each group with its own (ATIP-0035 1.4)
+    const groups = catalog.tree.groups ?? [];
+    const summaries = catalog.tree.collections ?? [];
+    const grouped = new Set(groups.flatMap((group) => group.collections));
+    for (const entry of summaries)
+      if (!grouped.has(entry.collection)) lines.push(`  ${entry.collection}  ${entry.summary}`);
+    for (const { group, summary, collections } of groups) {
+      lines.push("", `${summary} (${group}):`);
+      for (const name of collections)
+        lines.push(`  ${name}  ${catalog.collections.get(name)?.summary ?? ""}`);
+    }
   } else {
     const collection = catalog.collections.get(id);
     lines.push(`Usage: ${tool.name} ${id} <COMMAND> [OPTIONS]`, "", collection?.summary ?? "", "");

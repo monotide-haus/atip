@@ -8,7 +8,7 @@ registries and the OpenAPI 3.2.1 document from those declarations, and serves th
 the CLI (`runCli`, `acme members list`), HTTP (`fetchHandler`, `GET /v1/members`) and MCP (`mcpHandler`, three tools
 named by effect: `read`, `write`, `destructive`) bindings.
 
-Version 0.23.0 is the current release. Version 0.3.0 cut over from `atip/1` to `atip/2`; no `atip/1` API remains in the
+Version 0.24.0 is the current release. Version 0.3.0 cut over from `atip/1` to `atip/2`; no `atip/1` API remains in the
 package. Tools on `atip/1` stay on `@monotide/atip` 0.1.
 
 ## Install
@@ -153,19 +153,28 @@ rule:
 - **`IDEMPOTENCY_KEY_CONFLICT` without `idempotencyKey`.** `defineOperation` refuses the code in `errors`, in a
   validator's `error` and in a constraint's `code` of an operation that does not take the key (`ATIP-0022 5.2`).
 
-`defineCollection({ collection, summary, parent?, singleton?, item?, query? })` declares a collection (`ATIP-0022 4.1`): a
+`defineCollection({ collection, summary, parent?, singleton?, item?, query?, guides? })` declares a collection (`ATIP-0022 4.1`): a
 plural noun, its summary, the parent of a nested collection (whose operations take `parent`, as in
 `/v1/pages/{parent}/comments`), `singleton: true` for one resource (`quota.get` is `GET /v1/quota`), the name of its
 item schema, and its query registry (ATIP-0031 and ATIP-0032): the fields `where` and `sort` may name with their operators, the
 relations `include` may name, and the `limits` of a query. An operation of a collection with a registry takes
 `reserved.where`, `reserved.sort` and `reserved.include`; the core checks them against the registry before the
-handler runs.
+handler runs. `guides` names the ids of the tool's guides that apply to the collection; its collection document carries
+them, the tree does not.
 
 `defineTool({ surface, collections, operations })` keeps the declared order everywhere: `tree.collections` and
 `tree.operations` list them as given, and a child collection is refused before its parent. The package's own entries
 are placed with `builtin.schema`, `builtin.skillsList` and `builtin.skillsGet` among the operations and `builtin.skills`
 among the collections; any you leave out is appended last. `surface` (`v1`) is the tool's surface version, the first
 path segment on HTTP.
+
+`defineTool({ groups })` groups collections for a caller that reads the tree: each `{ group, summary, collections }`, in
+the order every tree answer lists them, a collection in at most one group. A binding that does not serve a collection
+drops it from its group, and drops a group left empty. A tool with `groups` or with a collection's `guides` declares
+contract `2.1`. `schema` with `search` counts the words of the task in the summary of an operation's collection too.
+
+`--help` of an operation marks its required arguments and ends with its first example as one command line; the root help
+lists the collections under their groups.
 
 ## Declaring arguments
 
