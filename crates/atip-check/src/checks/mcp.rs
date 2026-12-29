@@ -250,7 +250,13 @@ fn tools_list(ctx: &mut Ctx<'_>) -> Res<()> {
         let described = atip::mcp::tool_effect(name).is_some_and(|effect| {
             ctx.catalog.as_ref().is_some_and(|catalog| {
                 tool["description"].as_str().is_some_and(|given| {
-                    atip::mcp::is_description(catalog, effect, given, ctx.completed_tree)
+                    let ids: Vec<&str> = tool["inputSchema"]["properties"]["operation"]["enum"]
+                        .as_array()
+                        .map_or(&[][..], Vec::as_slice)
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .collect();
+                    atip::mcp::is_description(catalog, effect, &ids, given)
                 })
             })
         });

@@ -71,8 +71,8 @@ The rendering of a `WRONG_TOOL` hint therefore goes through the right tool witho
 
 3.1. **Server `instructions` pointer.** At L1, the first line of the `instructions` the server answers to
 `server/discover` (ATIP-0012 3.1) MUST point at `read` with `{"operation":"schema"}` (and at L2 MUST also name `skills.list` and
-`skills.get`) so that an agent connected to the server knows to discover operations through `schema`, never through
-`tools/list`.
+`skills.get`) so that an agent connected to the server knows to read the documents of operations through `schema`: `tools/list`
+gives their ids, and at most a line about each (4.1).
 
 ## 4. `tools/list` and tool annotations (Table T11)
 

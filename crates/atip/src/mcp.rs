@@ -18,6 +18,8 @@
 //!   `meta.work.id` equals the id, and the id is unknown (`-32602`) only when every monitor said it is no work the caller
 //!   may see; [`task_result`] is a task object, the nested `result` without `resultType`. A task gets no progress.
 
+use std::collections::HashMap;
+
 use serde_json::{Map, Value, json};
 
 use crate::catalog::Catalog;
@@ -105,49 +107,36 @@ fn description(effect: Effect) -> String {
 /// The most characters the lines of one tool's operations hold (ATIP-0040 4.1 item 2).
 const OPERATION_LINES_MAX: usize = 4000;
 
-/// What each operation of `effect` does, one line each (ATIP-0040 4.1 item 2), or `None` when the lines hold more than
-/// 4000 characters: the tool then has its `description` alone.
-fn operation_lines(catalog: &Catalog, effect: Effect) -> Option<Vec<String>> {
-    let lines: Vec<String> = catalog
+/// What each of `operations` does, one line each in their order, after the text of the tool (ATIP-0040 4.1 item 2), or
+/// `None` when the lines hold more than 4000 characters: the tool then has its text alone.
+fn operation_lines(catalog: &Catalog, operations: &[&str]) -> Option<String> {
+    let summaries: HashMap<&str, &str> = catalog
         .entries()
         .iter()
-        .filter(|entry| entry["effect"] == tool_name(effect))
-        .map(|entry| {
-            let id = entry["operation"].as_str().unwrap_or_default();
-            let summary = entry["summary"].as_str().unwrap_or_default();
+        .filter_map(|entry| Some((entry["operation"].as_str()?, entry["summary"].as_str()?)))
+        .collect();
+    let lines: Vec<String> = operations
+        .iter()
+        .map(|id| {
+            let summary = summaries.get(id).copied().unwrap_or_default();
             let line = summary.split('\n').next().unwrap_or_default();
             let sentence = line.split(". ").next().unwrap_or_default();
             format!("{id}: {sentence}")
         })
         .collect();
-    let characters = lines.iter().map(|line| line.chars().count()).sum::<usize>()
-        + lines.len().saturating_sub(1);
-    (characters <= OPERATION_LINES_MAX).then_some(lines)
+    let lines = lines.join("\n");
+    (lines.chars().count() <= OPERATION_LINES_MAX).then(|| format!("\nOperations:\n{lines}"))
 }
 
 /// Whether `given` is a description ATIP-0040 4.1 item 2 gives the tool of `effect`: the text every server has, alone or
-/// with the line of each operation. `any_order` takes the lines in any order, for a catalog put together from several
-/// `schema` answers, whose order is not the server's.
-pub fn is_description(catalog: &Catalog, effect: Effect, given: &str, any_order: bool) -> bool {
-    let base = description(effect);
-    let Some(rest) = given.strip_prefix(base.as_str()) else {
-        return false;
-    };
-    if rest.is_empty() {
-        return true;
-    }
-    let (Some(given), Some(mut wanted)) = (
-        rest.strip_prefix("\nOperations:\n"),
-        operation_lines(catalog, effect),
-    ) else {
-        return false;
-    };
-    let mut given: Vec<&str> = given.split('\n').collect();
-    if any_order {
-        given.sort_unstable();
-        wanted.sort_unstable();
-    }
-    given == wanted
+/// with the lines of `operations`, the `enum` of the same tool, in its order.
+pub fn is_description(catalog: &Catalog, effect: Effect, operations: &[&str], given: &str) -> bool {
+    given
+        .strip_prefix(description(effect).as_str())
+        .is_some_and(|rest| {
+            rest.is_empty()
+                || operation_lines(catalog, operations).is_some_and(|lines| lines == rest)
+        })
 }
 
 /// `tools` of [`tools_list`], each tool whose operations fit saying what every one does (ATIP-0040 4.1 item 2).
@@ -156,12 +145,8 @@ pub fn describe_operations(catalog: &Catalog, tools: &mut [Value]) {
         let Some(effect) = tool["name"].as_str().and_then(tool_effect) else {
             continue;
         };
-        if let Some(lines) = operation_lines(catalog, effect) {
-            tool["description"] = json!(format!(
-                "{}\nOperations:\n{}",
-                description(effect),
-                lines.join("\n")
-            ));
+        if let Some(lines) = operation_lines(catalog, &operations_of(catalog, effect)) {
+            tool["description"] = json!(description(effect) + &lines);
         }
     }
 }
@@ -903,13 +888,12 @@ mod tests {
         assert_eq!(tools[0]["description"], base);
         let lines: Vec<&str> = lines.split('\n').collect();
         assert!(lines[0].starts_with("members.get: ") && lines[1].starts_with("schema: "));
-        assert!(is_description(&catalog(), Effect::Read, base, false));
-        assert!(is_description(&catalog(), Effect::Read, read, false));
-        let turned = format!("{base}\nOperations:\n{}\n{}", lines[1], lines[0]);
-        assert!(!is_description(&catalog(), Effect::Read, &turned, false));
-        assert!(is_description(&catalog(), Effect::Read, &turned, true));
-        let partial = format!("{base}\nOperations:\n{}", lines[0]);
-        assert!(!is_description(&catalog(), Effect::Read, &partial, true));
+        let ids = ["members.get", "schema"];
+        let judged =
+            |ids: &[&str], given: &str| is_description(&catalog(), Effect::Read, ids, given);
+        assert!(judged(&ids, base) && judged(&ids, read));
+        assert!(!judged(&["schema", "members.get"], read));
+        assert!(!judged(&ids, &format!("{base}\nOperations:\n{}", lines[0])));
         assert_eq!(
             tools_list_result(&catalog(), 1)["tools"],
             Value::Array(tools)

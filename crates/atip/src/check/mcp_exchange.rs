@@ -141,6 +141,11 @@ fn tool_names() -> [&'static str; 3] {
     TOOLS.map(tool_name)
 }
 
+/// `"private"` when the answer depends on the caller (ATIP-0012 3.1, ATIP-0040 4.1, ATIP-0053 1.1).
+fn is_cache_scope(value: &Value) -> bool {
+    value == "public" || value == "private"
+}
+
 fn is_integer(value: &Value) -> bool {
     value.as_f64().is_some_and(|number| number.fract() == 0.0)
 }
@@ -308,7 +313,7 @@ pub(crate) fn mcp_exchange(
                 format!("server/discover declares the capabilities {wanted} (ATIP-0012 3.1, ATIP-0053 2.1, ATIP-0055 3.1)"),
             ));
         }
-        if !["public", "private"].contains(&result["cacheScope"].as_str().unwrap_or_default())
+        if !is_cache_scope(&result["cacheScope"])
             || !is_integer(&result["ttlMs"])
             || result["ttlMs"].as_f64().is_some_and(|ttl| ttl < 0.0)
         {
@@ -363,17 +368,18 @@ pub(crate) fn mcp_exchange(
             else {
                 continue;
             };
+            let given = &actual["inputSchema"]["properties"]["operation"]["enum"];
+            let ids: Vec<&str> = list(given).iter().filter_map(Value::as_str).collect();
             if !tool_effect(text(name).as_ref()).is_some_and(|effect| {
                 actual["description"]
                     .as_str()
-                    .is_some_and(|given| is_description(catalog, effect, given, false))
+                    .is_some_and(|text| is_description(catalog, effect, &ids, text))
             }) {
                 out.push(bad(
                     TOOLS_LIST,
                     format!("the description of the tool {} is the text of ATIP-0040 4.1, alone or with the line of every operation of its enum", text(name)),
                 ));
             }
-            let given = &actual["inputSchema"]["properties"]["operation"]["enum"];
             if !same(
                 given,
                 &tool["inputSchema"]["properties"]["operation"]["enum"],
@@ -387,7 +393,7 @@ pub(crate) fn mcp_exchange(
         if result.get("nextCursor").is_some() {
             out.push(bad(TOOLS_LIST_NEXT, "tools/list has no nextCursor"));
         }
-        if !["public", "private"].contains(&result["cacheScope"].as_str().unwrap_or_default())
+        if !is_cache_scope(&result["cacheScope"])
             || !is_integer(&result["ttlMs"])
             || result["ttlMs"].as_f64().is_some_and(|ttl| ttl < 0.0)
         {
@@ -574,12 +580,12 @@ pub(crate) fn mcp_exchange(
         match method.as_str() {
             "skills/list" => {
                 if !same(&result["skills"], &Value::Array(entries))
-                    || result["cacheScope"] != "public"
+                    || !is_cache_scope(&result["cacheScope"])
                     || !is_integer(&result["ttlMs"])
                     || result.get("nextCursor").is_some()
                 {
                     out.push(fail(
-                        "the skills are the guides of skills.list, each with its static SKILL.md manifest (uri, sha256 digest, byte size), in one page with ttlMs and cacheScope public",
+                        "the skills are the guides of skills.list, each with its static SKILL.md manifest (uri, sha256 digest, byte size), in one page with ttlMs and cacheScope public or private",
                     ));
                 }
             }
@@ -602,7 +608,7 @@ pub(crate) fn mcp_exchange(
                     .map(|guide| json!({"uri": guide.uri(), "name": guide.id, "description": guide.description, "mimeType": "text/markdown"}))
                     .collect();
                 if !same(&result["resources"], &Value::Array(wanted))
-                    || result["cacheScope"] != "public"
+                    || !is_cache_scope(&result["cacheScope"])
                     || !is_integer(&result["ttlMs"])
                 {
                     out.push(fail("the resources are the files of the guides"));

@@ -1322,6 +1322,19 @@ const withoutEnum = (tool: unknown): unknown => {
   const { enum: _enum, ...operation } = tool.inputSchema.properties.operation
   return { ...tool, inputSchema: { ...tool.inputSchema, properties: { ...tool.inputSchema.properties, operation } } }
 }
+/** The lines a description may end with, one for each id of the tool's `enum`, when they hold at most 4000 characters (ATIP-0040 4.1 item 2). */
+const operationLines = (cat: Catalog, ids: unknown): string | undefined => {
+  if (!Array.isArray(ids)) return undefined
+  const lines = ids.map((id) => `${id}: ${String(cat.ops.get(String(id))?.summary ?? "").split("\n")[0]?.split(". ")[0]}`).join("\n")
+  return [...lines].length > 4000 ? undefined : `\nOperations:\n${lines}`
+}
+/** An entry of `tools/list` without the operation lines its description may end with, when they are the ones of its `enum`. */
+const withoutLines = (cat: Catalog, tool: unknown): unknown => {
+  if (!isObject(tool) || typeof tool.description !== "string" || !isObject(tool.inputSchema) || !isObject(tool.inputSchema.properties) || !isObject(tool.inputSchema.properties.operation)) return tool
+  const lines = operationLines(cat, tool.inputSchema.properties.operation.enum)
+  return lines !== undefined && tool.description.endsWith(lines) ? { ...tool, description: tool.description.slice(0, -lines.length) } : tool
+}
+const isCacheScope = (value: unknown): boolean => value === "public" || value === "private"
 const MCP_TOOL_NAMES = MCP_EFFECTS.map((t) => t.name)
 /** The one MCP revision the binding speaks (ATIP-0012 1.1). */
 const MCP_REVISION = "2026-07-28"
@@ -4354,7 +4367,7 @@ function mcpExchange(ex: Exchange, cat: Catalog, ref: Reference, state: McpState
       wanted.extensions = { [SKILLS]: {}, ...(hasAsync ? { [TASKS]: {} } : {}) }
     }
     if (!same(capabilities, wanted)) out.push(bad(MCP.discover, `server/discover declares the capabilities ${JSON.stringify(wanted)} (ATIP-0012 3.1, ATIP-0053 2.1, ATIP-0055 3.1)`))
-    if (found.cacheScope !== "public" || !Number.isInteger(found.ttlMs) || (found.ttlMs as number) < 0) out.push(bad(MCP.discover, "server/discover has cacheScope public and an integer ttlMs of at least 0"))
+    if (!isCacheScope(found.cacheScope) || !Number.isInteger(found.ttlMs) || (found.ttlMs as number) < 0) out.push(bad(MCP.discover, "server/discover has cacheScope public or private and an integer ttlMs of at least 0"))
     if (!isObject(found._meta) || !isObject(found._meta[SERVER_INFO])) out.push(bad(MCP.discover, "server/discover carries the server's name and version in _meta"))
     const first = String(found.instructions ?? "").split("\n")[0] ?? ""
     if (!first.includes("`read`") || !first.includes('{"operation":"schema"}') || (cat.level === "L2" && !(first.includes("skills.list") && first.includes("skills.get"))))
@@ -4365,7 +4378,7 @@ function mcpExchange(ex: Exchange, cat: Catalog, ref: Reference, state: McpState
     if (!isObject(res.result)) return [...out, bad(MCP.toolsList, "tools/list answers a result: the server takes no initialize first (ATIP-0012 2)")]
     const listed = Array.isArray(res.result.tools) ? res.result.tools : []
     const wanted = mcpTools(cat)
-    if (!same(listed.map(withoutEnum), wanted.map(withoutEnum))) out.push(bad(MCP.toolsList, `tools/list holds the tools of the effects the catalog has an operation of (${wanted.map((t) => t.name).join(", ") || "none"}), in that order, each as ATIP-0040 4.1 says, whose operation is an enum and no other member differs`))
+    if (!same(listed.map((tool) => withoutEnum(withoutLines(cat, tool))), wanted.map(withoutEnum))) out.push(bad(MCP.toolsList, `tools/list holds the tools of the effects the catalog has an operation of (${wanted.map((t) => t.name).join(", ") || "none"}), in that order, each as ATIP-0040 4.1 says, whose operation is an enum and no other member differs`))
     // `cat` is the catalog of the session, the one `schema` answers to its caller, so the enum is judged against what that caller sees
     for (const tool of wanted) {
       const actual = listed.find((t) => isObject(t) && t.name === tool.name)
@@ -4374,7 +4387,7 @@ function mcpExchange(ex: Exchange, cat: Catalog, ref: Reference, state: McpState
       if (actual !== undefined && !same(given, operationsOf(cat, String(tool.name)))) out.push(bad(MCP.toolsListEnum, `the operation of the tool ${String(tool.name)} is an enum of exactly the ${String(tool.name)} operations of the catalog, in the order of tree.operations (ATIP-0040 4.1)`))
     }
     if (Object.hasOwn(res.result, "nextCursor")) out.push(bad(MCP.toolsListNext, "tools/list has no nextCursor"))
-    if (!Number.isInteger(res.result.ttlMs) || (res.result.ttlMs as number) < 0 || (res.result.cacheScope !== "public" && res.result.cacheScope !== "private")) out.push(bad(MCP.toolsListCache, "tools/list has cacheScope public or private and an integer ttlMs of at least 0 (ATIP-0040 4.1)"))
+    if (!Number.isInteger(res.result.ttlMs) || (res.result.ttlMs as number) < 0 || !isCacheScope(res.result.cacheScope)) out.push(bad(MCP.toolsListCache, "tools/list has cacheScope public or private and an integer ttlMs of at least 0 (ATIP-0040 4.1)"))
     return out
   }
   if (["tasks/get", "tasks/update", "tasks/cancel", "subscriptions/listen"].includes(method)) {
@@ -4432,13 +4445,13 @@ function mcpExchange(ex: Exchange, cat: Catalog, ref: Reference, state: McpState
     if (!isObject(res.result)) return [...out, bad(MCP.skills, `${method} answers a result`)]
     const r = res.result
     if (method === "skills/list") {
-      if (!same(r.skills, entries) || r.cacheScope !== "public" || !Number.isInteger(r.ttlMs) || Object.hasOwn(r, "nextCursor")) fail("the skills are the guides of skills.list, each with its static SKILL.md manifest (uri, sha256 digest, byte size), in one page with ttlMs and cacheScope public")
+      if (!same(r.skills, entries) || !isCacheScope(r.cacheScope) || !Number.isInteger(r.ttlMs) || Object.hasOwn(r, "nextCursor")) fail("the skills are the guides of skills.list, each with its static SKILL.md manifest (uri, sha256 digest, byte size), in one page with ttlMs and cacheScope public or private")
     } else if (method === "skills/get") {
       const want = entries.find((e) => e.uri === String(params.uri))
       if (!same(omit(r, ["resultType", "ttlMs", "cacheScope"]), want)) fail("the skill entry is the guide's")
     } else if (method === "resources/list") {
       const want = files.map((f) => ({ uri: f.uri, name: f.name, description: f.description, mimeType: "text/markdown" }))
-      if (!same(r.resources, want) || r.cacheScope !== "public" || !Number.isInteger(r.ttlMs)) fail("the resources are the files of the guides")
+      if (!same(r.resources, want) || !isCacheScope(r.cacheScope) || !Number.isInteger(r.ttlMs)) fail("the resources are the files of the guides")
     } else if (method === "resources/templates/list") {
       if (!same(r.resourceTemplates, [])) fail("resourceTemplates is empty")
     } else {
