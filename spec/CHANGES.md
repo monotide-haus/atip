@@ -117,6 +117,7 @@
 
 ## Minor changes
 
+- 2026-12-30 · ATIP-0020@1.2 · 2.1: a `json` domain may bound how many entries a list takes, with `minItems` and `maxItems` (2) (author atip-COL; reviewer PendingReview)
 - 2026-12-30 · ATIP-0025@1.6 · 2.1: an MCP server that gives idempotency keys omits, with the argument, what `constraints` and `errors` say of the key (1.1, 2.1, ATIP-0043 1 step 9) (author atip-COL; reviewer PendingReview)
 - 2026-12-30 · ATIP-0043@5.4 · 2.1: an MCP server that gives the key shows no `idempotencyKey` in `constraints` and no `IDEMPOTENCY_` code about it, and judges the constraints it shows (1 step 9) (author atip-COL; reviewer PendingReview)
 - 2026-12-29 · ATIP-0002@4.2 · 1.1: an item of `details` for a missing or an unknown argument MAY leave out the `expected` that the error itself carries (author atip-COL; reviewer ExpectedOnceReview; status candidate)

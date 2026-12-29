@@ -28,6 +28,7 @@ import {
   type WarningEntry,
 } from "./codes.ts";
 import { type Collection, type CollectionSpec, collectionSummary } from "./collection.ts";
+import { boundsAList } from "./domain.ts";
 import type { AnyArgument } from "./input.ts";
 import { isJsonObject, type JsonObject } from "./json.ts";
 import { declarationProblems } from "./names.ts";
@@ -257,11 +258,15 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
   const defined = spec.operations.filter(
     (entry): entry is AnyOperation<unknown> => !isBuiltin(entry),
   );
-  // shared arguments, in the order of their first use
+  // shared arguments, in the order of their first use, and whether the domain of any argument bounds a list
   const shared = new Map<string, ArgumentDocument>();
-  for (const definition of defined)
-    for (const argument of argumentEntries(definition.spec.input, definition.spec.operation)
-      .shared) {
+  let boundedList = false;
+  for (const definition of defined) {
+    const derived = argumentEntries(definition.spec.input, definition.spec.operation);
+    boundedList ||= [...derived.entries, ...derived.shared].some(
+      (argument) => typeof argument !== "string" && boundsAList(argument.domain),
+    );
+    for (const argument of derived.shared) {
       const seen = shared.get(argument.name);
       if (seen !== undefined && JSON.stringify(seen) !== JSON.stringify(argument))
         throw new Error(
@@ -269,12 +274,14 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
         );
       shared.set(argument.name, argument);
     }
+  }
   const context: Context = { shared, collections: collectionSpecs, operations: defined };
   const exampleId = spec.schemaExample ?? defined[0]?.spec.operation ?? "schema";
   const exampleCollection = splitId(exampleId).collection ?? collectionOrder[0]?.collection;
   // 2.1: a plan remembered, keys the MCP server gives, a TIMEOUT code, which is answered 503 (ATIP-0014 3), groups of
-  // collections or the guides of one, declared verbs or a declared singular
+  // collections or the guides of one, declared verbs or a declared singular, a domain that bounds a list (ATIP-0020 2)
   const contractVersion =
+    boundedList ||
     spec.mcpFillsKeys === true ||
     spec.groups !== undefined ||
     spec.verbs !== undefined ||

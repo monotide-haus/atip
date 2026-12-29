@@ -13,6 +13,7 @@ x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: the keywords and patterns a tool may declare as the domain of an argument, moved from Annexes V and S without a change of rule"}
   - {rev: "1.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
+  - {rev: "1.2", date: "2026-12-30", class: minor, author: atip-COL, reviewer: PendingReview, summary: "2.1: a `json` domain may bound how many entries a list takes, with `minItems` and `maxItems` (2)"}
 ---
 
 # ATIP-0020: Argument domains
@@ -34,7 +35,7 @@ the cross-engine evidence: `scripts/regex-cases.json`.
 |---|---|
 | `integer`, `number` | `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf` (positive) |
 | `string`, `path` | `minLength`, `maxLength`, `pattern` |
-| `json` | the keywords of both rows above, and `type`, `enum`, `const`, `properties`, `required`, `additionalProperties`, `items`; inside `properties`, `items` and `additionalProperties` the same profile applies again; `enum` and `const` take scalar values only |
+| `json` | the keywords of both rows above, and `type`, `enum`, `const`, `properties`, `required`, `additionalProperties`, `items`, and in `2.1` `minItems`, `maxItems`; inside `properties`, `items` and `additionalProperties` the same profile applies again; `enum` and `const` take scalar values only |
 | `boolean`, `enum` | none |
 
 Besides these, a domain MAY carry the annotations `title`, `description`, `$comment` and `format` (including
@@ -44,6 +45,11 @@ tool, alongside standard JSON Schema formats such as `"date"` and `"date-time"`)
 allowed. `format` asserts nothing; an operation that refuses values not in a format (such as an invalid CEL expression)
 declares a validator (ATIP-0023 1.1). A stateless check outside this profile is a validator, never a
 precondition.
+
+`minItems` and `maxItems` are those of JSON Schema: non-negative integers, the fewest and the most entries a list takes.
+They are OPTIONAL members of the minor `2.1`: a tool that states one declares `2.1` (ATIP-0004 2.4). A list outside them
+is a value outside its domain (`INPUT_INVALID`, reason `INVALID_VALUE`). They bound a list inside a `json` value; no
+keyword bounds how many values a `repeatable` argument takes.
 
 ## 3. Patterns
 

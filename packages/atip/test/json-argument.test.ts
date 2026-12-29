@@ -380,13 +380,7 @@ describe("what a domain cannot say throws, naming the member (Effect Schema)", (
       keyword("anyOf"),
     ],
     ["a tuple", Schema.Tuple([Schema.String]), `${keyword("prefixItems")}.*make it a validator`],
-    ["NonEmptyArray", Schema.NonEmptyArray(Schema.String), keyword("prefixItems")],
     ["ReadonlyMap", Schema.ReadonlyMap(Schema.String, Schema.String), keyword("prefixItems")],
-    [
-      "a list length",
-      Schema.Array(Schema.String).check(Schema.isMinLength(1)),
-      keyword("minItems"),
-    ],
     ["a unique list", Schema.Array(Schema.String).check(Schema.isUnique()), keyword("uniqueItems")],
     [
       "a patterned key",
@@ -450,7 +444,6 @@ describe("what a domain cannot say throws, naming the member (zod)", () => {
       keyword("oneOf"),
     ],
     ["a tuple", z.tuple([z.string()]), keyword("prefixItems")],
-    ["a list length", z.array(z.string()).min(1), keyword("minItems")],
     ["an enum key", z.record(z.enum(["a"]), z.string()), keyword("propertyNames")],
     ["a patterned key", z.record(z.string().regex(/^a+$/), z.string()), keyword("propertyNames")],
     ["a bounded key", z.record(z.string().max(2), z.string()), keyword("propertyNames")],
@@ -648,5 +641,34 @@ describe("a member named after an inherited property is a member like any other"
         field: `/spec/${name}`,
       });
     }
+  });
+});
+
+describe("null and a literal false inside a JSON argument", () => {
+  test.each<[string, InputSchema, JsonObject]>([
+    [
+      "zod: a nullable string and a literal false",
+      z.object({
+        spec: zodJson(z.strictObject({ name: z.string().nullable(), off: z.literal(false) })).meta(
+          help,
+        ),
+      }),
+      { name: null, off: false },
+    ],
+    [
+      "Effect Schema: null and a literal false",
+      Schema.Struct({
+        spec: effectJson(Schema.Struct({ name: Schema.Null, off: Schema.Literal(false) })).annotate(
+          help,
+        ),
+      }),
+      { name: null, off: false },
+    ],
+  ])("are values the handler gets (%s)", async (_name, input, spec) => {
+    const seen: unknown[] = [];
+    const tool = probe(input, { spec }, seen);
+    expect((await send(tool, { spec })).ok).toBe(true);
+    expect(seen).toEqual([{ spec }]);
+    expect((await send(tool, { spec: { ...spec, off: true } })).error?.["field"]).toBe("/spec/off");
   });
 });

@@ -6,8 +6,8 @@ versions are at the top.
 ## The minor 2.1 of the contract (open)
 
 A tool that uses nothing below answers byte for byte as before and declares `contractVersion` `"2.0"`; one that
-declares `planMemory`, `tree.groups` or the `guides` of a collection, registers a `TIMEOUT` code or has its MCP server
-give idempotency keys declares `"2.1"` on every binding.
+declares `planMemory`, `tree.groups` or the `guides` of a collection, registers a `TIMEOUT` code, has its MCP server
+give idempotency keys or bounds the length of a list declares `"2.1"` on every binding.
 
 - **A wait that runs out is answered `503`, not `504` (D73).** A gateway or CDN can replace the body of a `504` with its
   own page, and the caller then reads no code and no next step. A tool that declares `2.0` keeps `504`.
@@ -23,6 +23,8 @@ give idempotency keys declares `"2.1"` on every binding.
 - **A caller never invents an `idempotencyKey`.** An MCP server may give the key itself and take no argument for it
   (ATIP-0043 1 step 9). Its operation documents say nothing of the key: not in `constraints`, which it judges as it
   shows them, nor in an `IDEMPOTENCY_` code of `errors`.
+- **A domain says how many entries a list takes (ATIP-0020 2).** A `json` domain may hold `minItems` and `maxItems`,
+  at any depth. A list outside them is refused like any value outside its domain.
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
 - **An item of `details` need not repeat the names of the arguments (ATIP-0002 1.1).** An item for a missing or an
@@ -49,7 +51,7 @@ give idempotency keys declares `"2.1"` on every binding.
   has a plural name, or declares its `singular`. A tool that declares `2.1` must keep to these words; one that declares
   `2.0` should, and changes nothing. The shapes of `search` and of a transition are a SHOULD for both.
 
-## TypeScript 0.27.0 and atip-check 0.27.0 (2026-12-30)
+## TypeScript 0.27.0, crate atip 0.20.0 and atip-check 0.27.0 (2026-12-30)
 
 - **`@monotide/atip` exports what a server asks before the core does.** `constraintFailure(operation, args, naming?)` is
   the refusal of the first declared constraint that `args` break, with `naming` only among the constraints that name that
@@ -59,6 +61,11 @@ give idempotency keys declares `"2.1"` on every binding.
   catalog now leaves the key out of them and out of `errors` as ATIP-0043 1 step 9 says; CLI and HTTP keep them. A
   validator that names the key is still refused.
 - **`L1.parity-catalog` accepts those removals** between an MCP server that gives keys and another binding.
+- **List bounds (issue #255).** `jsonArgument` of an Effect Schema or zod schema with a minimum or maximum length of a
+  list now derives `minItems` and `maxItems`, where `defineTool` refused the schema; a `Schema.NonEmptyArray` derives
+  `minItems: 1`. The core judges them before the handler with reason `INVALID_VALUE`. The crate judges and merges them
+  too, `Catalog::bounds_lists` says whether a catalog holds one, and `Catalog::needs_2_1` answers yes then.
+  The contract's catalog schema lists the two members, and so do the components of every derived `openapi.json`.
 
 ## TypeScript 0.26.1 and crate atip 0.19.1 (2026-12-30)
 

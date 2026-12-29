@@ -289,6 +289,16 @@ const inlined = (
       );
     else out[key] = value;
   }
+  // Effect writes a non-empty array with its first positions apart: a `prefixItems` that only says again what `items`
+  // says, of positions that `minItems` requires, is left out
+  const { prefixItems, items, minItems } = out;
+  if (
+    Array.isArray(prefixItems) &&
+    typeof minItems === "number" &&
+    minItems >= prefixItems.length &&
+    prefixItems.every((prefix) => sameJson(prefix, items))
+  )
+    delete out["prefixItems"];
   if (restrictsNoKey(out["propertyNames"])) delete out["propertyNames"];
   const ref = node["$ref"];
   if (typeof ref !== "string") return out;
