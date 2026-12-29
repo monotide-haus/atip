@@ -84,7 +84,15 @@ export type CollectionSummary = JsonObject & {
 /** A collection document (ATIP-0022 4.1). */
 export type CollectionDocument = CollectionSummary & {
   readonly kind: "collection";
+  readonly guides?: ReadonlyArray<string>;
   readonly operations: ReadonlyArray<TreeEntry>;
+};
+
+/** A group of collections as the tree lists it (ATIP-0022 3.1). */
+export type CollectionGroup = {
+  readonly group: string;
+  readonly summary: string;
+  readonly collections: ReadonlyArray<string>;
 };
 
 /** The tree (ATIP-0022 3.1). */
@@ -95,5 +103,6 @@ export type TreeDocument = JsonObject & {
   readonly surface: string;
   readonly arguments?: ReadonlyArray<ArgumentDocument>;
   readonly collections?: ReadonlyArray<CollectionSummary>;
+  readonly groups?: ReadonlyArray<CollectionGroup>;
   readonly operations: ReadonlyArray<TreeEntry>;
 };
