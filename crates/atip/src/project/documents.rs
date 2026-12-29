@@ -21,6 +21,11 @@ use crate::input::reserved_in;
 
 use super::{ArgRow, Collection, Op, Problem, Table};
 
+/// The deepest `query.limits.depth` the reader takes. Neither the specification nor the schema gives one, and the layers
+/// derived for a `where` are one for each level. A `where` nested deeper than this through `$not` alone is past the 128
+/// nested values `serde_json` reads, so no request reaches it.
+const MAX_QUERY_DEPTH: u64 = 127;
+
 /// A member that breaks the schema of its document: its JSON Pointer and the rule it breaks. The pointer is built from
 /// the member outwards, so a document that reads costs none.
 struct Broken {
@@ -74,10 +79,19 @@ fn boolean(value: &Value) -> Read<bool> {
         .ok_or_else(|| Broken::new("is not a boolean"))
 }
 
-fn count(value: &Value) -> Read<u64> {
+fn positive(value: &Value) -> Read<u64> {
     value
         .as_u64()
-        .ok_or_else(|| Broken::new("is not a non-negative integer"))
+        .filter(|&number| number > 0)
+        .ok_or_else(|| Broken::new("is not a positive integer"))
+}
+
+fn depth(value: &Value) -> Read<u64> {
+    let depth = positive(value)?;
+    if depth > MAX_QUERY_DEPTH {
+        return Err(Broken::new("is deeper than 127 levels"));
+    }
+    Ok(depth)
 }
 
 /// A JSON object the table holds as it is: a domain, an input document.
@@ -172,6 +186,33 @@ fn value_type(value: &Value) -> Read<ValueType> {
     ValueType::parse(string(value)?).ok_or_else(|| Broken::new("is no value type"))
 }
 
+/// A queryable field is no `path` and no `json` (`$defs/queryField`).
+fn query_value_type(value: &Value) -> Read<ValueType> {
+    match value_type(value)? {
+        ValueType::Path | ValueType::Json => {
+            Err(Broken::new("is no value type of a queryable field"))
+        }
+        queryable => Ok(queryable),
+    }
+}
+
+fn operator(value: &Value) -> Read<String> {
+    match string(value)? {
+        operator @ ("$eq" | "$ne" | "$lt" | "$lte" | "$gt" | "$gte" | "$in" | "$nin"
+        | "$exists" | "$contains" | "$startsWith") => Ok(operator.to_string()),
+        _ => Err(Broken::new("is no query operator")),
+    }
+}
+
+/// An element of `if.in`.
+fn listed(value: &Value) -> Read<Value> {
+    if value.is_string() || value.is_number() {
+        Ok(value.clone())
+    } else {
+        Err(Broken::new("is not a string or a number"))
+    }
+}
+
 /// The name of the schema `#/schemas/<Name>`.
 fn schema_name(value: &Value) -> Read<String> {
     string(value)?
@@ -238,11 +279,11 @@ fn query_field(value: &Value) -> Read<QueryField> {
     let field = object(value)?;
     Ok(QueryField {
         name: required(field, "name", owned)?,
-        value_type: optional(field, "valueType", value_type)?.unwrap_or(ValueType::String),
+        value_type: optional(field, "valueType", query_value_type)?.unwrap_or(ValueType::String),
         possible_values: items(field, "possibleValues", owned)?,
         domain: optional(field, "domain", kept)?,
         repeatable: flag(field, "repeatable")?,
-        operators: required(field, "operators", |value| each(value, owned))?,
+        operators: required(field, "operators", |value| each(value, operator))?,
         sortable: flag(field, "sortable")?,
         help: required(field, "help", owned)?,
     })
@@ -254,7 +295,7 @@ fn relation(value: &Value) -> Read<Relation> {
         name: required(relation, "name", owned)?,
         collection: required(relation, "collection", owned)?,
         many: flag(relation, "many")?,
-        max_limit: optional(relation, "maxLimit", count)?,
+        max_limit: optional(relation, "maxLimit", positive)?,
         fields: optional(relation, "fields", |value| each(value, owned))?,
     })
 }
@@ -262,10 +303,10 @@ fn relation(value: &Value) -> Read<Relation> {
 fn limits(value: &Value) -> Read<Limits> {
     let limits = object(value)?;
     Ok(Limits {
-        depth: required(limits, "depth", count)?,
-        conditions: required(limits, "conditions", count)?,
-        list_items: required(limits, "listItems", count)?,
-        max_limit: required(limits, "maxLimit", count)?,
+        depth: required(limits, "depth", depth)?,
+        conditions: required(limits, "conditions", positive)?,
+        list_items: required(limits, "listItems", positive)?,
+        max_limit: required(limits, "maxLimit", positive)?,
     })
 }
 
@@ -351,7 +392,7 @@ fn constraint(value: &Value) -> Read<Constraint> {
                 let when = object(value)?;
                 Ok(When {
                     name: required(when, "name", owned)?,
-                    values: items(when, "in", |value| Ok(value.clone()))?,
+                    values: items(when, "in", listed)?,
                 })
             })?;
             let key = if rule == Rule::Requires {
@@ -417,9 +458,9 @@ fn operation(
     row.examples = required(operation, "examples", |value| each(value, kept))?;
     (row.max_bytes, row.batch) = required(operation, "input", |value| {
         let input = object(value)?;
-        let max_bytes = required(input, "maxBytes", count)?;
+        let max_bytes = required(input, "maxBytes", positive)?;
         let batch = if flag(input, "batch")? {
-            Some(required(input, "maxItems", count)?)
+            Some(required(input, "maxItems", positive)?)
         } else {
             None
         };
@@ -451,6 +492,14 @@ fn answered(
 ) -> Read<()> {
     let answer = object(answer)?;
     let schemas = required(answer, "schemas", object)?;
+    if let Some((name, _)) = schemas
+        .iter()
+        .find(|(_, schema)| !(schema.is_object() || schema.is_boolean()))
+    {
+        return Err(Broken::new("is not an object or a boolean")
+            .under(name)
+            .under("schemas"));
+    }
     for name in reach(schemas, &output_refs(operation)) {
         let schema = &schemas[&name];
         match table.schemas.get(&name) {
@@ -579,7 +628,8 @@ impl Table {
     /// The table holds what clap does not say. [`Table::project`] reads it with the tool's own clap tree, which says the
     /// rest: the command words, the summaries, each argument's help, possible values, default and `cli` member. An
     /// argument the documents give and the tree does not have is a [`Problem`]. The documents state every constraint of
-    /// their operations, so a relation the tree declares as well is the documents', with its `code` and `help`.
+    /// their operations, so a relation the tree declares as well is the documents', with its `code` and `help`. They state
+    /// each argument of their operations in full too, so a tool-wide [`Table::argument`] row says nothing of one.
     ///
     /// The rows of `schema` and `skills` are the crate's: their documents give only the examples' operation and guides.
     /// A `schemas` document may be left out where an operation has no validator; [`Table::schema`] then gives the
@@ -608,7 +658,14 @@ impl Table {
             table = table.collection(name, row);
         }
         for (id, document) in &catalog.operations {
-            if super::build::BUILTIN.contains(&id.as_str()) {
+            if super::BUILTIN.contains(&id.as_str()) {
+                // The crate writes this row, and takes a shared argument it names as the tool's.
+                let arguments = document["arguments"].as_array().into_iter().flatten();
+                for name in arguments.filter_map(Value::as_str) {
+                    if let Some(row) = shared.get(name) {
+                        table = table.argument(name, row.clone());
+                    }
+                }
                 continue;
             }
             let singleton = id::split(id).0.and_then(|name| {

@@ -49,6 +49,9 @@ pub use documents::Documents;
 pub use lift::add_schema;
 pub use walk::subcommands;
 
+/// The operations the crate supplies: a table has no row for them.
+const BUILTIN: [&str; 3] = ["schema", "skills.get", "skills.list"];
+
 /// Why a tree and its table cannot be projected: a defect of the tool's tree, table or declarations, found when its
 /// catalog is built. `operation` is the id of the operation at fault, empty for the tree as a whole.
 #[derive(Debug, Clone, PartialEq, Eq)]

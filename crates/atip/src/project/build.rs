@@ -22,10 +22,7 @@ use crate::input::{full_arguments, reserved_in};
 use super::arg::{self, Rows};
 use super::builtin::{schema_row, skills_get_row, skills_list_row};
 use super::walk::nodes;
-use super::{Collection, Op, Problem, Projection, Table};
-
-/// The operations the crate supplies: a table has no row for them.
-pub(super) const BUILTIN: [&str; 3] = ["schema", "skills.get", "skills.list"];
+use super::{BUILTIN, Collection, Op, Problem, Projection, Table};
 
 fn table_problem(operation: &str, message: impl Into<String>) -> Problem {
     Problem::Table {
@@ -135,10 +132,13 @@ fn leaf(
                 rank + 1 == positionals.len(),
             )
         });
-        let rows = Rows {
-            tool: table.arguments.get(&name),
-            op: row.arguments.get(&name),
-        };
+        let op = row.arguments.get(&name);
+        // A row read from documents says all of its argument: a tool-wide row, another operation's shape, adds nothing.
+        let tool = table
+            .arguments
+            .get(&name)
+            .filter(|_| op.is_none() || !table.stated.contains(id));
+        let rows = Rows { tool, op };
         if !seen.insert(name.clone()) {
             return Err(unsupported(id, format!("two arguments are named `{name}`")));
         }

@@ -1,13 +1,13 @@
 //! `Table::from_documents` on what the `acme` reference (`project_acme.rs`) does not declare: a declared singular, a
-//! remembered plan, a relation only the table states, two schemas of one name, and the caller's own registry rows over
-//! the served ones.
+//! remembered plan, a relation only the table states, two schemas of one name, a global argument of the root, the
+//! caller's own registry rows over the served ones, and the members the reader refuses.
 
 use std::sync::LazyLock;
 
 use atip::condition::Condition;
-use atip::doc::{Constraint, Idempotency, Level};
+use atip::doc::{Constraint, Idempotency, Level, ValueType};
 use atip::project::schema_command;
-use atip::{ArgRow, Catalog, CodeInfo, Collection, Documents, Op, Table};
+use atip::{ArgRow, Catalog, CodeInfo, Collection, Documents, Op, Problem, Table};
 use clap::{Arg, ArgAction, Command, value_parser};
 use serde_json::{Value, json};
 
@@ -51,7 +51,13 @@ fn tree(conflict: bool) -> Command {
                 .arg(limit)
                 .arg(switch("all")),
         );
+    let workspace = Arg::new("workspace")
+        .long("workspace")
+        .global(true)
+        .help("The workspace")
+        .value_parser(|text: &str| Ok::<_, std::convert::Infallible>(text.to_string()));
     Command::new("zoo")
+        .arg(workspace)
         .subcommand(people)
         .subcommand(schema_command())
 }
@@ -61,6 +67,13 @@ fn table() -> Table {
         .errors([MOTTO_INVALID])
         .schema_example("people.list")
         .extension("x-zoo", json!({"open": true}))
+        .argument(
+            "workspace",
+            ArgRow::new()
+                .value_type(ValueType::String)
+                .domain(json!({"pattern": "^[a-z]+$"}))
+                .extension("x-zoo", json!(3)),
+        )
         .schema("Person", json!({"type": "object"}))
         .collection(
             "people",
@@ -130,4 +143,122 @@ fn a_row_the_caller_gives_replaces_the_served_one_of_its_code() {
     let errors = table.project(&tree(true)).expect("projects").catalog.errors;
     let fixes: Vec<&Value> = errors.iter().map(|row| &row["fix"]).collect();
     assert_eq!(fixes, [&json!("Give --motto")]);
+}
+
+#[test]
+fn an_argument_a_served_operation_states_in_full_takes_nothing_of_the_shared_one() {
+    static SERVED: LazyLock<Catalog> = LazyLock::new(|| {
+        let mut served = DECLARED.clone();
+        let list = served
+            .operations
+            .get_mut("people.list")
+            .expect("people.list");
+        for argument in list["arguments"].as_array_mut().expect("arguments") {
+            if *argument == "workspace" {
+                *argument = json!({"name": "workspace", "help": "The workspace"});
+            }
+        }
+        served
+    });
+    static OWN: LazyLock<Documents> = LazyLock::new(|| Documents::new(SERVED.clone()));
+    let read = Table::from_documents(&OWN)
+        .expect("the documents read")
+        .project(&tree(true))
+        .expect("projects");
+    assert_eq!(
+        read.catalog.operations["people.list"],
+        SERVED.operations["people.list"]
+    );
+}
+
+/// The documents with every member of [`REFUSED`] present and as its schema has it.
+static QUERIED: LazyLock<Catalog> = LazyLock::new(|| {
+    let mut queried = DECLARED.clone();
+    queried.collections.get_mut("people").expect("people")["query"] = json!({
+        "fields": [{"name": "name", "valueType": "string", "operators": ["$eq"], "help": "The name"}],
+        "relations": [{"name": "friends", "collection": "people", "many": true, "maxLimit": 5}],
+        "limits": {"depth": 127, "conditions": 1, "listItems": 1, "maxLimit": 1}
+    });
+    let create = queried
+        .operations
+        .get_mut("people.create")
+        .expect("people.create");
+    create["constraints"][0]["if"]["in"] = json!(["Ada", 1]);
+    let list = queried
+        .operations
+        .get_mut("people.list")
+        .expect("people.list");
+    list["input"] = json!({"maxBytes": 4096, "batch": true, "maxItems": 1});
+    queried
+});
+
+/// A value the schema of its member refuses: the document's kind and name, the member, the value.
+const REFUSED: [(&str, &str, &str, &str); 12] = [
+    (
+        "collection",
+        "people",
+        "/query/fields/0/operators/0",
+        r#""$regex""#,
+    ),
+    (
+        "collection",
+        "people",
+        "/query/fields/0/valueType",
+        r#""path""#,
+    ),
+    (
+        "collection",
+        "people",
+        "/query/fields/0/valueType",
+        r#""json""#,
+    ),
+    ("collection", "people", "/query/limits/depth", "0"),
+    ("collection", "people", "/query/limits/depth", "128"),
+    ("collection", "people", "/query/limits/conditions", "0"),
+    ("collection", "people", "/query/limits/listItems", "0"),
+    ("collection", "people", "/query/limits/maxLimit", "0"),
+    ("collection", "people", "/query/relations/0/maxLimit", "0"),
+    ("operation", "people.list", "/input/maxItems", "0"),
+    (
+        "operation",
+        "people.create",
+        "/constraints/0/if/in/1",
+        "true",
+    ),
+    ("schemas", "people.list", "/schemas/Person", r#""Person""#),
+];
+
+#[test]
+fn a_value_its_schema_refuses_is_named_by_document_and_member() {
+    static READ: LazyLock<Documents> = LazyLock::new(|| Documents::new(QUERIED.clone()));
+    static BROKEN: LazyLock<Vec<Documents>> = LazyLock::new(|| {
+        REFUSED
+            .iter()
+            .map(|(kind, name, member, value)| {
+                let mut broken = QUERIED.clone();
+                let documents = match *kind {
+                    "collection" => &mut broken.collections,
+                    "operation" => &mut broken.operations,
+                    _ => &mut broken.schemas,
+                };
+                *documents
+                    .get_mut(*name)
+                    .and_then(|document| document.pointer_mut(member))
+                    .expect("the member") = serde_json::from_str(value).expect("JSON");
+                Documents::new(broken)
+            })
+            .collect()
+    });
+    Table::from_documents(&READ).expect("the documents read before one member is broken");
+    for ((kind, name, member, value), broken) in REFUSED.iter().zip(BROKEN.iter()) {
+        let problem = Table::from_documents(broken).expect_err(value);
+        assert!(
+            matches!(
+                &problem,
+                Problem::Document { kind: of, operation, member: at, .. }
+                    if of == kind && operation == name && at == member
+            ),
+            "{member} = {value}: {problem}"
+        );
+    }
 }

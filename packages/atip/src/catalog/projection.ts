@@ -132,6 +132,9 @@ const withoutName = (constraint: Constraint, name: string): Constraint | undefin
         ? undefined
         : { ...constraint, forbid };
     }
+    default:
+      constraint satisfies never;
+      return constraint;
   }
 };
 
