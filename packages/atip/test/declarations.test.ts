@@ -453,7 +453,7 @@ const action = (id: string, path = false) =>
       summary: `Check ${id}`,
       effect: "read",
       on: "collection",
-      input: z.object(path ? { file: pathArgument() } : {}),
+      input: z.object(path ? { file: pathArgument().describe("The file to check") } : {}),
       outputs: [report("Done", z.object({}))],
       examples: [path ? { file: "a.txt" } : {}],
     },
