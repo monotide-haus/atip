@@ -439,3 +439,7 @@ schema-operation-acme.pages.label.quiet-valued.json	cat.argument-type-differs
 schema-operation-acme.deploys.history.group-same-value-name.json	cat.argument-type-differs
 schema-operation-acme.build.value-name-on-boolean.json	cat.cli-value-name
 schema-operation-acme.build.value-name-on-count.json	cat.cli-value-name
+schema-tree-acme.group-collection-twice.json	tree.group-collection-twice
+schema-tree-acme.group-collection-unknown.json	tree.group-collection-unknown
+schema-tree-acme.group-twice.json	tree.group-twice
+schema-collection-acme.deploys.guide-unknown.json	collection.guide-unknown
