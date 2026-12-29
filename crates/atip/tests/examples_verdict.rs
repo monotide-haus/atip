@@ -121,7 +121,24 @@ fn every_example_gets_the_verdict_its_directory_says() {
         .filter(|name| name.starts_with("schema-") && name.ends_with(".json") && !is_foreign(name))
         .map(|name| json(&core.join(name)))
         .collect();
-    let catalog = Catalog::from_answers(&answers);
+    let mut catalog = Catalog::from_answers(&answers);
+    // the guides acme lists, which the `guides` of a collection are held to
+    catalog.guides = files(&core)
+        .iter()
+        .filter(|name| name.starts_with("report-") && name.ends_with(".json"))
+        .map(|name| json(&core.join(name)))
+        .filter(|answer| {
+            answer["meta"]["operation"] == "skills.list"
+                && answer["meta"]["tool"] == catalog.tool.as_str()
+        })
+        .flat_map(|answer| {
+            answer["data"]["items"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+        })
+        .filter_map(|guide| guide["id"].as_str().map(str::to_owned))
+        .collect();
     let mut reference = Reference {
         catalog: catalog.clone(),
         ..Reference::default()

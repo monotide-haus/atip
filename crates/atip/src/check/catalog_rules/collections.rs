@@ -42,6 +42,11 @@ const QUERY_DEFAULT_SORT: &str = "cat.query-default-sort";
 const QUERY_RELATION: &str = "cat.query-relation";
 const QUERY_RELATION_MAX: &str = "cat.query-relation-max-limit";
 
+const GROUP_UNKNOWN: &str = "tree.group-collection-unknown";
+const GROUP_COLLECTION_TWICE: &str = "tree.group-collection-twice";
+const GROUP_TWICE: &str = "tree.group-twice";
+const GUIDE_UNKNOWN: &str = "collection.guide-unknown";
+
 /// The operators ATIP-0031 2 allows for a field of its type.
 fn allowed_operators(field: &Value) -> Vec<&'static str> {
     if field["repeatable"] == true {
@@ -286,6 +291,56 @@ pub(crate) fn collection_problems(catalog: &Catalog, out: &mut Vec<String>) {
             SKILLS_MISSING,
             "an L2 tree lists skills.list and skills.get",
         ));
+    }
+    group_problems(catalog, &names, out);
+    guide_problems(catalog, &names, &ids, out);
+}
+
+/// `tree.groups`: each group once, naming collections of the tree, each in one group at most (ATIP-0022 3.1).
+fn group_problems(catalog: &Catalog, names: &[String], out: &mut Vec<String>) {
+    let mut groups = BTreeSet::new();
+    let mut grouped = BTreeSet::new();
+    for entry in list(&catalog.tree["groups"]) {
+        let group = text(&entry["group"]);
+        if !groups.insert(group.clone()) {
+            out.push(bad(
+                GROUP_TWICE,
+                format!("group {group} appears twice in tree.groups"),
+            ));
+        }
+        for name in texts(&entry["collections"]) {
+            if !names.contains(&name) {
+                out.push(bad(
+                    GROUP_UNKNOWN,
+                    format!("group {group}: its collection {name} is not in tree.collections"),
+                ));
+            }
+            if !grouped.insert(name.clone()) {
+                out.push(bad(
+                    GROUP_COLLECTION_TWICE,
+                    format!("group {group}: collection {name} is in a group already"),
+                ));
+            }
+        }
+    }
+}
+
+/// Each guide of a collection document is one `skills.list` lists: none where the tree has no `skills.list`, and judged
+/// where the listed ids are known ([`Catalog::guides`]).
+fn guide_problems(catalog: &Catalog, names: &[String], ids: &[String], out: &mut Vec<String>) {
+    let listing = ids.iter().any(|id| id == "skills.list");
+    for name in names {
+        let Some(document) = catalog.collections.get(name) else {
+            continue;
+        };
+        for guide in texts(&document["guides"]) {
+            if !listing || !(catalog.guides.is_empty() || catalog.guides.contains(&guide)) {
+                out.push(bad(
+                    GUIDE_UNKNOWN,
+                    format!("collection {name}: its guide {guide} is none skills.list lists"),
+                ));
+            }
+        }
     }
 }
 
