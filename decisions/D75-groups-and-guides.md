@@ -1,0 +1,26 @@
+# D75. A tool groups its collections and a collection names its guides
+
+Date: 2026-12-29 · Version: 2.1 (open) · Where: `spec/ATIP-0022-catalog.md`, `spec/ATIP-0035-cli-help.md`, `schema/catalog.schema.json`
+
+A tool with many collections gives its caller one flat list. The caller reads every summary to find where to look, and
+nothing tells it which guide to read before it uses a collection.
+
+What it settles:
+
+- **`tree.groups` groups collections.** Each group has a name, a summary and the names of its collections, in the
+  declared order. A collection is in at most one group and may be in none. A binding that does not serve a collection
+  drops it from its group, and drops a group left empty.
+- **A collection document carries `guides`.** Each is an id that `skills.list` lists. The tree does not repeat them: a
+  caller reads them when it opens the collection.
+- **`search` counts the summary of the operation's collection.** A task that names what a collection is about finds its
+  operations, though none of their summaries says it.
+- **All of it is optional, and a tool that declares groups or guides declares `2.1`.**
+
+Set aside:
+
+- **A priority, or a short text for prompts, on an operation or a collection.** What a caller puts in its prompt is the
+  caller's choice, and a tool serves many callers.
+- **Rules that are always on.** A guide is read when it is needed.
+- **Preconditions between operations.** A server that knows a condition refuses and names the step in `error.hint`
+  (ATIP-0021 2.1). A precondition in the catalog would be a second place for the same rule, and it could not see the state
+  the server sees.
