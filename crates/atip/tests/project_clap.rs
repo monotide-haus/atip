@@ -458,3 +458,47 @@ fn a_root_operation_named_atip_is_refused_since_its_components_would_be_the_cont
         "{problem}"
     );
 }
+
+#[test]
+fn groups_name_collections_of_the_tool_and_a_guide_is_one_that_skills_list_lists() {
+    let projected = |table: Table, collection: Collection| {
+        let root = Command::new("tool")
+            .subcommand(
+                Command::new("prompts").about("Prompts").subcommand(
+                    Command::new("get")
+                        .about("Show a prompt")
+                        .arg(Arg::new("id").help("Which prompt")),
+                ),
+            )
+            .subcommand(schema_command());
+        table
+            .schema_example("prompts.get")
+            .collection("prompts", collection)
+            .op("prompts.get", bundle_row())
+            .project(&root)
+    };
+    let table = || Table::new("tool", "0.1.0", Level::L1);
+    let bundle = || Collection::new().item("Bundle");
+
+    let grouped = projected(table().group("text", "Text", ["prompts"]), bundle())
+        .expect("the projection");
+    assert_eq!(
+        grouped.catalog.tree["groups"],
+        json!([{"group": "text", "summary": "Text", "collections": ["prompts"]}])
+    );
+    for (refused, collection, word) in [
+        (table().group("text", "Text", ["nosuch"]), bundle(), "`nosuch`"),
+        (
+            table()
+                .group("text", "Text", ["prompts"])
+                .group("more", "More", ["prompts"]),
+            bundle(),
+            "`prompts`",
+        ),
+        // a tool without `skills.list` lists no guide
+        (table(), bundle().guides(["writing"]), "`writing`"),
+    ] {
+        let problem = projected(refused, collection).expect_err("a refusal");
+        assert!(problem.to_string().contains(word), "{problem}");
+    }
+}

@@ -33,8 +33,8 @@ use serde_json::{Map, Value};
 
 use crate::catalog::Catalog;
 use crate::doc::{
-    Constraint, Effect, Fields, Idempotency, Level, On, OperationDoc, Output, PlanMemory, Query,
-    SchemasDoc, TreeDoc, Validator, ValueType,
+    Constraint, Effect, Fields, Group, Idempotency, Level, On, OperationDoc, Output, PlanMemory,
+    Query, SchemasDoc, TreeDoc, Validator, ValueType,
 };
 use crate::error::{CodeInfo, WarningInfo};
 
@@ -406,6 +406,8 @@ pub struct Collection {
     /// The name of the item's schema in the table.
     pub item: Option<String>,
     pub query: Option<Query>,
+    /// The ids of the guides about the collection, each one of [`Table::guides`].
+    pub guides: Vec<String>,
     pub extensions: BTreeMap<String, Value>,
 }
 
@@ -443,6 +445,18 @@ impl Collection {
         self
     }
 
+    /// `guides`, in the collection document only: the ids of guides about this collection, each one of
+    /// [`Table::guides`], which `skills.list` lists.
+    #[must_use]
+    pub fn guides<I, S>(mut self, ids: I) -> Collection
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.guides.extend(ids.into_iter().map(Into::into));
+        self
+    }
+
     /// An extension member `x-<tool>` of the collection document.
     #[must_use]
     pub fn extension(mut self, name: impl Into<String>, value: Value) -> Collection {
@@ -466,6 +480,8 @@ pub struct Table {
     extensions: BTreeMap<String, Value>,
     /// In declared order: a parent before its children.
     collections: Vec<(String, Collection)>,
+    /// The groups of the collections, in declared order.
+    groups: Vec<Group>,
     schema_example: Option<String>,
     guides: Vec<String>,
     operations: BTreeMap<String, Op>,
@@ -488,6 +504,7 @@ impl Table {
             warnings: Vec::new(),
             extensions: BTreeMap::new(),
             collections: Vec::new(),
+            groups: Vec::new(),
             schema_example: None,
             guides: Vec::new(),
             operations: BTreeMap::new(),
@@ -513,6 +530,27 @@ impl Table {
             ));
         }
         self.collections.push((name, collection));
+        self
+    }
+
+    /// The group `name` of `tree.groups`, in declared order: the collections named, each in no other group. A collection
+    /// may be in none.
+    #[must_use]
+    pub fn group<I, S>(
+        mut self,
+        name: impl Into<String>,
+        summary: impl Into<String>,
+        collections: I,
+    ) -> Table
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.groups.push(Group {
+            group: name.into(),
+            summary: summary.into(),
+            collections: collections.into_iter().map(Into::into).collect(),
+        });
         self
     }
 

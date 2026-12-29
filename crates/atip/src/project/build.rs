@@ -575,6 +575,7 @@ fn declared_collections(table: &Table) -> Result<Vec<(&str, &Collection)>, Probl
         singleton: false,
         item: None,
         query: None,
+        guides: Vec::new(),
         extensions: BTreeMap::new(),
     };
     let mut order: Vec<(&str, &Collection)> = Vec::with_capacity(table.collections.len() + 1);
@@ -644,6 +645,60 @@ fn declared_collections(table: &Table) -> Result<Vec<(&str, &Collection)>, Probl
         }
     }
     Ok(order)
+}
+
+/// The groups name collections of the tool, each collection in one group at most, and each group once (ATIP-0022 3.1).
+fn declared_groups(table: &Table, order: &[(&str, &Collection)]) -> Result<(), Problem> {
+    let mut names = BTreeSet::new();
+    let mut grouped = BTreeSet::new();
+    for group in &table.groups {
+        let name = group.group.as_str();
+        if !id::is_word(name) || group.summary.is_empty() || group.collections.is_empty() {
+            return Err(table_problem(
+                name,
+                "a group is a kebab-case word with a summary and at least one collection (ATIP-0022 3.1)",
+            ));
+        }
+        if !names.insert(name) {
+            return Err(table_problem(name, "the table declares the group twice"));
+        }
+        for collection in &group.collections {
+            if !order.iter().any(|(held, _)| held == collection) {
+                return Err(table_problem(
+                    name,
+                    format!("the group names `{collection}`, which is no collection of the tool"),
+                ));
+            }
+            if !grouped.insert(collection) {
+                return Err(table_problem(
+                    name,
+                    format!("the collection `{collection}` is in a group already"),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Each guide of a collection is one `skills.list` lists (`Table::guides`, at L2), named once.
+fn declared_guides(table: &Table, order: &[(&str, &Collection)]) -> Result<(), Problem> {
+    for (name, collection) in order {
+        for (at, guide) in collection.guides.iter().enumerate() {
+            if table.level == Level::L1 || !table.guides.contains(guide) {
+                return Err(table_problem(
+                    name,
+                    format!("the guide `{guide}` is none `skills.list` lists (`Table::guides`)"),
+                ));
+            }
+            if collection.guides[..at].contains(guide) {
+                return Err(table_problem(
+                    name,
+                    format!("the collection names the guide `{guide}` twice"),
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The scope of the operation `id`, which must be a root operation, a standard verb, or an action with `on`.
@@ -768,6 +823,8 @@ fn project(table: &Table, root: &Command) -> Result<Projection, Problem> {
 
     // The collections, in declared order, against the tree.
     let order = declared_collections(table)?;
+    declared_groups(table, &order)?;
+    declared_guides(table, &order)?;
     let command_of: BTreeMap<&str, &Command> = tree
         .collections
         .iter()
@@ -967,6 +1024,7 @@ fn project(table: &Table, root: &Command) -> Result<Projection, Problem> {
             singleton: collection.singleton,
             item: collection.item.as_deref().map(schema_ref),
             query: collection.query.clone(),
+            guides: collection.guides.clone(),
             operations: entries
                 .iter()
                 .filter(|entry| id::split(&entry.operation).0 == Some(*name))
@@ -981,6 +1039,7 @@ fn project(table: &Table, root: &Command) -> Result<Projection, Problem> {
         surface: table.surface.clone(),
         arguments: tree_arguments,
         collections,
+        groups: table.groups.clone(),
         query: None,
         operations: entries,
         extensions: table.extensions.clone(),
