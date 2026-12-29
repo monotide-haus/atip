@@ -25,8 +25,10 @@ import {
   memoryIdempotencyStore,
   report,
   stream,
+  type ToolSpec,
 } from "../src/index.ts";
-import { reserved } from "../src/zod.ts";
+import { Wire, wireProblems } from "../src/wire/index.ts";
+import { pathArgument, reserved } from "../src/zod.ts";
 
 // ---------------------------------------------------------------------------------------------------- creates
 
@@ -440,4 +442,167 @@ describe("IDEMPOTENCY_KEY_CONFLICT is declared only with idempotencyKey (ATIP-00
     });
     expect(tool.catalog("cli").operations.get("purge")?.document["errors"]).toEqual([Busy.code]);
   });
+});
+
+// ---------------------------------------------------------------------------------------------------- groups and guides
+
+const action = (id: string, path = false) =>
+  defineOperation(
+    {
+      operation: id,
+      summary: `Check ${id}`,
+      effect: "read",
+      on: "collection",
+      input: z.object(path ? { file: pathArgument() } : {}),
+      outputs: [report("Done", z.object({}))],
+      examples: [path ? { file: "a.txt" } : {}],
+    },
+    () => Effect.succeed({}),
+  );
+
+const members = (guides?: ReadonlyArray<string>) =>
+  defineCollection({
+    collection: "members",
+    summary: "Members",
+    ...(guides === undefined ? {} : { guides }),
+  });
+
+/** `members` and `users` answer on every binding; `files` only where a path argument can be taken. */
+const desk = (spec: Partial<ToolSpec> = {}) =>
+  defineTool({
+    name: "desk",
+    version: "1.0.0",
+    level: "L2",
+    surface: "v1",
+    guides: [{ id: "joining", description: "How to add a member", text: "# joining\n" }],
+    collections: [
+      members(["joining"]),
+      defineCollection({ collection: "files", summary: "Files" }),
+      defineCollection({ collection: "users", summary: "Users" }),
+    ],
+    operations: [action("members.check"), action("files.check", true), action("users.check")],
+    ...spec,
+  });
+
+const GROUPS = [
+  { group: "people", summary: "Who is in the team", collections: ["users", "members"] },
+  { group: "disk", summary: "Files on disk", collections: ["files"] },
+];
+
+/** The `data` of a `schema` answer. */
+const described = async (tool: ReturnType<typeof desk>, args: JsonObject, binding = "cli") => {
+  const answered = await Effect.runPromise(
+    tool.handle(binding as "cli" | "http" | "mcp", { operation: "schema", arguments: args }),
+  );
+  if (answered.kind !== "envelope") throw new Error(answered.kind);
+  expect(wireProblems(Wire.schemaAnswer, answered.envelope)).toEqual([]);
+  return answered.envelope["data"] as JsonObject;
+};
+
+describe("the groups of a tool's collections (ATIP-0022 3.1)", () => {
+  test("every tree answer carries them in the declared order", async () => {
+    const tool = desk({ groups: GROUPS });
+    for (const [args, binding] of [
+      [{}, "cli"],
+      [{ search: "users" }, "cli"],
+    ] as const)
+      expect((await described(tool, args, binding))["groups"]).toEqual(GROUPS);
+  });
+
+  test("a binding without a collection drops it from its group, and a group left empty", async () => {
+    const tool = desk({ groups: GROUPS });
+    for (const binding of ["http", "mcp"])
+      expect((await described(tool, {}, binding))["groups"]).toEqual([GROUPS[0]]);
+    const onlyFiles = desk({ groups: [GROUPS[1] as (typeof GROUPS)[number]] });
+    expect(await described(onlyFiles, {}, "http")).not.toHaveProperty("groups");
+  });
+
+  test.each([
+    [
+      "a collection the tool does not declare",
+      [{ group: "people", summary: "People", collections: ["teams"] }],
+      "group people: the collection teams is not declared (ATIP-0022 3.1)",
+    ],
+    [
+      "a collection in two groups",
+      [
+        { group: "people", summary: "People", collections: ["members"] },
+        { group: "staff", summary: "Staff", collections: ["members"] },
+      ],
+      "group staff: the collection members is in the group people already (ATIP-0022 3.1)",
+    ],
+    [
+      "a group name twice",
+      [
+        { group: "people", summary: "People", collections: ["members"] },
+        { group: "people", summary: "Users", collections: ["users"] },
+      ],
+      "group people is declared twice (ATIP-0022 3.1)",
+    ],
+    [
+      "a group without a collection",
+      [{ group: "people", summary: "People", collections: [] }],
+      "group people: a group has a collection (ATIP-0022 3.1)",
+    ],
+    [
+      "a group without a summary",
+      [{ group: "people", summary: "", collections: ["members"] }],
+      "group people: a group is a kebab-case word with a summary (ATIP-0022 3.1)",
+    ],
+    ["no group at all", [], "desk: groups is absent or has a group (ATIP-0022 3.1)"],
+  ])("%s is refused", (_name, groups, message) => {
+    expect(() => desk({ groups })).toThrow(message);
+  });
+});
+
+describe("the guides of a collection (ATIP-0022 4.1)", () => {
+  test("its document names them and its summary in the tree does not", async () => {
+    const tool = desk();
+    expect((await described(tool, { collection: "members" }))["guides"]).toEqual(["joining"]);
+    expect((await described(tool, { collection: "members" }, "http"))["guides"]).toEqual([
+      "joining",
+    ]);
+    const [first] = (await described(tool, {}))["collections"] as ReadonlyArray<JsonObject>;
+    expect(first).toEqual({ collection: "members", summary: "Members" });
+  });
+
+  test("an id skills.list does not list is refused", () => {
+    expect(() => desk({ collections: [members(["leaving"])] })).toThrow(
+      "collection members: skills.list lists no guide leaving (ATIP-0022 4.1)",
+    );
+    // an L1 tool serves no skills.list
+    expect(() =>
+      defineTool({
+        name: "desk",
+        version: "1.0.0",
+        level: "L1",
+        surface: "v1",
+        guides: [{ id: "joining", description: "How to add a member", text: "# joining\n" }],
+        collections: [members(["joining"])],
+        operations: [action("members.check")],
+      }),
+    ).toThrow("collection members: skills.list lists no guide joining (ATIP-0022 4.1)");
+  });
+
+  test.each([
+    ["no guide", []],
+    ["a guide twice", ["joining", "joining"]],
+  ])("a collection declaring %s is refused", (_name, guides) => {
+    expect(() => members(guides)).toThrow(
+      "members: guides names each guide once and at least one (ATIP-0022 4.1)",
+    );
+  });
+});
+
+test("a tool that declares groups or guides declares contract 2.1", () => {
+  const plain = { collections: [members()], operations: [action("members.check")] };
+  expect(desk(plain).catalog("cli").contractVersion).toBe("2.0");
+  const grouped = desk({
+    ...plain,
+    groups: [{ group: "people", summary: "People", collections: ["members"] }],
+  });
+  expect(grouped.catalog("http").contractVersion).toBe("2.1");
+  expect(
+    desk({ ...plain, collections: [members(["joining"])] }).catalog("cli").contractVersion,
+  ).toBe("2.1");
 });

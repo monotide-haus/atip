@@ -823,6 +823,37 @@ describe("the package's own search ranking (ATIP-0026 1.1: the ranking is the to
     expect(await search("deploy")).toEqual([]);
   });
 
+  test("the words of the collection's summary count for each of its operations", async () => {
+    const list = (id: string) =>
+      defineOperation(
+        {
+          operation: id,
+          summary: "Show them",
+          effect: "read",
+          input: z.object({}),
+          outputs: [report("Done", z.object({}))],
+          examples: [{}],
+        },
+        () => Effect.succeed({}),
+      );
+    const tool = defineTool({
+      name: "desk",
+      version: "1.0.0",
+      level: "L1",
+      surface: "v1",
+      collections: [
+        defineCollection({ collection: "notes", summary: "Notes" }),
+        defineCollection({ collection: "tickets", summary: "Customer complaints" }),
+      ],
+      operations: [list("notes.list"), list("tickets.list")],
+    });
+    const answered = await Effect.runPromise(
+      tool.handle("cli", { operation: "schema", arguments: { search: "complaints" } }),
+    );
+    const data = (answered.kind === "envelope" ? answered.envelope["data"] : {}) as JsonObject;
+    expect(data["operations"]).toEqual([expect.objectContaining({ operation: "tickets.list" })]);
+  });
+
   test("a task and a summary in one language meet whatever its script (#288)", async () => {
     const mail = (id: string, summary: string) =>
       defineOperation(
