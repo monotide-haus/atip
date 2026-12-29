@@ -468,7 +468,11 @@ const members = (guides?: ReadonlyArray<string>) =>
   });
 
 /** `members` and `users` answer on every binding; `files` only where a path argument can be taken. */
-const desk = (spec: Partial<ToolSpec> = {}) =>
+const desk = (
+  spec: Partial<Pick<ToolSpec, "collections" | "groups">> & {
+    readonly operations?: ReadonlyArray<ReturnType<typeof action>>;
+  } = {},
+) =>
   defineTool({
     name: "desk",
     version: "1.0.0",
@@ -484,10 +488,13 @@ const desk = (spec: Partial<ToolSpec> = {}) =>
     ...spec,
   });
 
-const GROUPS = [
-  { group: "people", summary: "Who is in the team", collections: ["users", "members"] },
-  { group: "disk", summary: "Files on disk", collections: ["files"] },
-];
+const PEOPLE = {
+  group: "people",
+  summary: "Who is in the team",
+  collections: ["users", "members"],
+};
+const DISK = { group: "disk", summary: "Files on disk", collections: ["files"] };
+const GROUPS = [PEOPLE, DISK];
 
 /** The `data` of a `schema` answer. */
 const described = async (tool: ReturnType<typeof desk>, args: JsonObject, binding = "cli") => {
@@ -512,8 +519,8 @@ describe("the groups of a tool's collections (ATIP-0022 3.1)", () => {
   test("a binding without a collection drops it from its group, and a group left empty", async () => {
     const tool = desk({ groups: GROUPS });
     for (const binding of ["http", "mcp"])
-      expect((await described(tool, {}, binding))["groups"]).toEqual([GROUPS[0]]);
-    const onlyFiles = desk({ groups: [GROUPS[1] as (typeof GROUPS)[number]] });
+      expect((await described(tool, {}, binding))["groups"]).toEqual([PEOPLE]);
+    const onlyFiles = desk({ groups: [DISK] });
     expect(await described(onlyFiles, {}, "http")).not.toHaveProperty("groups");
   });
 
