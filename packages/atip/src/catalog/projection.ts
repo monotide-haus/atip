@@ -6,7 +6,7 @@ import type { Binding, Catalog, CatalogOperation } from "../catalog.ts";
 import { reachable, refName } from "../fields.ts";
 import type { AnyArgument } from "../input.ts";
 import { isJsonObject, isString, type Json, omitKeys } from "../json.ts";
-import { namedBy, splitId } from "../operation.ts";
+import { type Constraint, namedBy, splitId } from "../operation.ts";
 import type {
   CollectionDocument,
   OperationDocument,
@@ -90,6 +90,58 @@ const withoutDigest = (operation: CatalogOperation): CatalogOperation => {
     ...shown,
     document: { ...document, ...(kept.length === 0 ? {} : { constraints: kept }) },
     schemas: { ...shown.schemas, schemas },
+  };
+};
+
+/**
+ * `constraint` as it reads where the server gives the argument `name` (ATIP-0043 1 step 9): the caller never gives it and
+ * the call always has it. `undefined` when it then asks nothing of the caller.
+ */
+const withoutName = (constraint: Constraint, name: string): Constraint | undefined => {
+  if (!namedBy(constraint).includes(name)) return constraint;
+  switch (constraint.rule) {
+    // the server's meets it
+    case "atLeastOne":
+      return undefined;
+    case "exactlyOne":
+    case "atMostOne": {
+      const names = constraint.names.filter((other) => other !== name);
+      return names.length < 2 ? undefined : { ...constraint, rule: "atMostOne", names };
+    }
+    case "requires": {
+      const require = constraint.require.filter((other) => other !== name);
+      return constraint.if.name === name || require.length === 0
+        ? undefined
+        : { ...constraint, require };
+    }
+    case "forbids": {
+      const forbid = constraint.forbid.filter((other) => other !== name);
+      return constraint.if.name === name || forbid.length === 0
+        ? undefined
+        : { ...constraint, forbid };
+    }
+  }
+};
+
+/** An operation as an MCP server that gives idempotency keys shows it: nothing of the key (ATIP-0043 1 step 9). */
+const withoutKey = (operation: CatalogOperation): CatalogOperation => {
+  if (!operation.arguments.some((argument) => argument.name === "idempotencyKey")) return operation;
+  const shown = withoutArgument(operation, "idempotencyKey");
+  const { constraints, errors, ...document } = shown.document;
+  const kept = (constraints ?? []).flatMap(
+    (constraint) => withoutName(constraint, "idempotencyKey") ?? [],
+  );
+  const named = new Set([...kept, ...(document.validators ?? [])].map((rule) => rule.code));
+  const codes = (errors ?? []).filter(
+    (code) => named.has(code) || !code.startsWith("IDEMPOTENCY_"),
+  );
+  return {
+    ...shown,
+    document: {
+      ...document,
+      ...(kept.length === 0 ? {} : { constraints: kept }),
+      ...(codes.length === 0 ? {} : { errors: codes }),
+    },
   };
 };
 
@@ -177,7 +229,7 @@ export const projectCatalog = (cli: Catalog, binding: Binding, stdio = false): C
   for (const [id, operation] of cli.operations)
     if (keepPath || !takesPath(operation)) {
       const projected = projectOperation(operation);
-      operations.set(id, fills ? withoutArgument(projected, "idempotencyKey") : projected);
+      operations.set(id, fills ? withoutKey(projected) : projected);
     }
   const collections = new Map<string, CollectionDocument>();
   for (const [name, document] of cli.collections) {

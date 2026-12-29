@@ -9,13 +9,18 @@ import { join } from "node:path";
 import { Effect } from "effect";
 import { z } from "zod";
 import {
+  atLeastOne,
+  atMostOne,
   defineError,
   defineOperation,
   defineTool,
+  exactlyOne,
+  forbids,
   matchShort,
   mcpHandler,
   memoryIdempotencyStore,
   report,
+  requires,
   runCli,
 } from "../src/index.ts";
 import { reserved } from "../src/zod.ts";
@@ -444,4 +449,74 @@ test("`authorize` and `context` decide on the whole identifier that digits were 
   // another caller's digits name nothing of theirs, so they stay digits and are refused as any unknown order
   expect((await call("bob")).error?.code).toBe("ACCESS_DENIED");
   expect(asked).toEqual([id, "c6edb0b7"]);
+});
+
+test("an MCP server that gives the keys shows nothing of the key and judges what it shows", async () => {
+  const Spent = defineError({
+    code: "IDEMPOTENCY_WINDOW_EXPIRED",
+    meaning: "The key is past its window",
+    fix: "Send a new one",
+  });
+  const Gone = defineError({
+    code: "ROOM_NOT_FOUND",
+    meaning: "No such room",
+    fix: "List the rooms",
+  });
+  const tool = defineTool({
+    name: "sender",
+    version: "1.0.0",
+    level: "L1",
+    surface: "v1",
+    mcpFillsKeys: true,
+    idempotency: memoryIdempotencyStore(),
+    operations: [
+      defineOperation(
+        {
+          operation: "send",
+          summary: "Send a note",
+          effect: "write",
+          idempotency: "replay-safe",
+          input: z.object({
+            to: z.string().optional().describe("A person"),
+            room: z.string().optional().describe("A room"),
+            draft: z.string().optional().describe("A draft"),
+            idempotencyKey: reserved.idempotencyKey,
+          }),
+          constraints: [
+            // two names are left
+            exactlyOne("to", "room", "idempotencyKey"),
+            // one name is left, or the server's key meets the rule: these go
+            atMostOne("idempotencyKey", "draft"),
+            atLeastOne("idempotencyKey", "to", "room"),
+            requires("room", ["idempotencyKey"]),
+            forbids("idempotencyKey", ["draft"]),
+          ],
+          errors: [Spent, Gone],
+          outputs: [report("Sent", { type: "object" })],
+          examples: [{ to: "ann" }],
+        },
+        () => Effect.succeed({}),
+      ),
+    ],
+  });
+  const call = async (binding: "http" | "mcp", operation: string, args: object) => {
+    const answer = await Effect.runPromise(
+      tool.handle(binding, { operation, arguments: args }, {}),
+    );
+    if (answer.kind !== "envelope") throw new Error("a stream");
+    return answer.envelope as unknown as Answered;
+  };
+
+  const shown = (await call("mcp", "schema", { operation: "send" })).data;
+  expect(shown?.["constraints"]).toEqual([{ rule: "atMostOne", names: ["to", "room"] }]);
+  expect(shown?.["errors"]).toEqual(["ROOM_NOT_FOUND"]);
+  expect(JSON.stringify(shown)).not.toContain("idempotencyKey");
+  const http = (await call("http", "schema", { operation: "send" })).data;
+  expect(http?.["constraints"]).toHaveLength(5);
+  expect(http?.["errors"]).toEqual(["IDEMPOTENCY_WINDOW_EXPIRED", "ROOM_NOT_FOUND"]);
+
+  // neither a person nor a room: the server's key meets the declared rule
+  expect((await call("mcp", "send", {})).ok).toBeTrue();
+  const both = await call("mcp", "send", { to: "ann", room: "r1" });
+  expect([both.error?.code, both.error?.field]).toEqual(["INPUT_INVALID", "/room"]);
 });

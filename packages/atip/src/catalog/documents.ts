@@ -41,6 +41,11 @@ export type OperationDocument = JsonObject & {
   readonly planMemory?: { readonly directory?: string };
   readonly arguments?: ReadonlyArray<ArgumentEntry>;
   readonly constraints?: ReadonlyArray<Constraint>;
+  readonly validators?: ReadonlyArray<{
+    readonly arguments: ReadonlyArray<string>;
+    readonly code: string;
+    readonly description: string;
+  }>;
   readonly errors?: ReadonlyArray<string>;
   readonly outputs: ReadonlyArray<OutputDocument>;
   readonly input: InputLimits;

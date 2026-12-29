@@ -32,7 +32,7 @@ The working list of each wire contract's open minor, generated from the headers 
 | `ATIP-0022` | 2.3 | candidate | Catalog |
 | `ATIP-0023` | 1.2 | candidate | Argument constraints |
 | `ATIP-0024` | 2.1 | candidate | Request processing |
-| `ATIP-0025` | 1.5 | candidate | Binding projection |
+| `ATIP-0025` | 1.6 | candidate | Binding projection |
 | `ATIP-0026` | 1.2 | candidate | Catalog search |
 | `ATIP-0027` | 2.2 | candidate | Operation design |
 | `ATIP-0028` | 2.2 | candidate | Paging |
@@ -50,7 +50,7 @@ The working list of each wire contract's open minor, generated from the headers 
 | `ATIP-0040` | 4.0 | candidate | MCP tools |
 | `ATIP-0041` | 3.4 | candidate | Preview and commit |
 | `ATIP-0042` | 1.1 | candidate | Dry run |
-| `ATIP-0043` | 5.3 | candidate | Idempotency keys |
+| `ATIP-0043` | 5.4 | candidate | Idempotency keys |
 | `ATIP-0044` | 1.1 | candidate | Accepted work |
 | `ATIP-0045` | 1.3 | candidate | Streams |
 | `ATIP-0046` | 1.1 | candidate | Guides |

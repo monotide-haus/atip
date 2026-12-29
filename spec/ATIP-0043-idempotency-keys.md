@@ -19,6 +19,7 @@ revisions:
   - {rev: "5.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
   - {rev: "5.2", date: "2026-12-24", class: minor, author: atip-COL, reviewer: SpecTextReview, summary: "2.1: an MCP server MAY give the key itself: a fresh one for each request, or one made from the payload and a call identity its embedder knows (1 step 9); a commit of a later remembered plan needs a new key (1 step 1, issue #262)"}
   - {rev: "5.3", date: "2026-12-25", class: minor, author: atip-COL, reviewer: ReplayTextReview, summary: "1 step 3: a repeat may leave out a secret that the tool shows once and does not keep: an OPTIONAL member of `data` whose schema has a string of `format: \"password\"`"}
+  - {rev: "5.4", date: "2026-12-30", class: minor, author: atip-COL, reviewer: PendingReview, summary: "2.1: an MCP server that gives the key shows no `idempotencyKey` in `constraints` and no `IDEMPOTENCY_` code about it, and judges the constraints it shows (1 step 9)"}
 ---
 
 # ATIP-0043: Idempotency keys
@@ -65,13 +66,17 @@ reserved argument `idempotencyKey` (ATIP-0019 4.1); when `idempotencyKey` is giv
    a key it reserved is free again and bound to no payload, and a key whose outcome is unknown stays reserved (step 5).
 9. **A key the MCP server gives.** An MCP server MAY give the key itself. It then leaves `idempotencyKey` out of what
    it shows on MCP (`schema` answers, listings and input schemas, ATIP-0025 2.1), so that a given one is an unknown
-   argument, and it keeps steps 1 to 8 with a key of its own. It gives every request it receives a fresh key. Only its
-   embedder (ATIP-0041 1.6) may know an identity of the call that is never used again; the identity comes from the
-   embedder, not from the request's `params._meta`. The server may then make the key from that identity, the operation id and the payload,
-   so that the same call delivered twice runs once. A changed payload is then another key, and a caller that sent no key
-   is never answered `IDEMPOTENCY_KEY_CONFLICT`. The server MUST NOT give two calls one key unless it knows they are one
-   call delivered again; the JSON-RPC `id`, which MCP asks to differ only from those of the requests still unanswered,
-   is no such identity. Without one a redelivery is not recognised, as it is not when a caller makes up a new key: a
-   caller of such a server cannot repeat a call under its key, has neither the replay of step 3 nor the reconciliation
-   of step 5, and reads what happened before it calls again. HTTP and the CLI are unchanged. A tool with such a server
-   declares contract version `2.1` (ATIP-0004 2.4).
+   argument, and it keeps steps 1 to 8 with a key of its own. Its operation documents say nothing of the key either, and
+   it judges the constraints they state. The name leaves `constraints`: an `atLeastOne` that names it goes, since the
+   server's key meets it; an `atMostOne` or `exactlyOne` that names it keeps its other names as an `atMostOne`, and goes
+   with fewer than two; a `requires` or `forbids` goes when its `if` names it or nothing else is in its list. A code of
+   `errors` that begins `IDEMPOTENCY_` and that no constraint or validator of the document names goes too. It gives every
+   request it receives a fresh key. Only its embedder (ATIP-0041 1.6) may know an identity of the call that is never used
+   again; the identity comes from the embedder, not from the request's `params._meta`. The server may then make the key
+   from that identity, the operation id and the payload, so that the same call delivered twice runs once. A changed
+   payload is then another key, and a caller that sent no key is never answered `IDEMPOTENCY_KEY_CONFLICT`. The server
+   MUST NOT give two calls one key unless it knows they are one call delivered again; the JSON-RPC `id`, which MCP asks
+   to differ only from those of the requests still unanswered, is no such identity. Without one a redelivery is not
+   recognised, as it is not when a caller makes up a new key: a caller of such a server cannot repeat a call under its
+   key, has neither the replay of step 3 nor the reconciliation of step 5, and reads what happened before it calls again.
+   HTTP and the CLI are unchanged. A tool with such a server declares contract version `2.1` (ATIP-0004 2.4).

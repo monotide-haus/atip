@@ -21,7 +21,8 @@ give idempotency keys declares `"2.1"` on every binding.
   connection may leave `planDigest` out of what that connection is shown of the operations that declare `planMemory`: its
   `schema` answers, a preview's `data` and a refusal (ATIP-0041 1.7). A digest sent all the same still counts.
 - **A caller never invents an `idempotencyKey`.** An MCP server may give the key itself and take no argument for it
-  (ATIP-0043 1 step 9).
+  (ATIP-0043 1 step 9). Its operation documents say nothing of the key: not in `constraints`, which it judges as it
+  shows them, nor in an `IDEMPOTENCY_` code of `errors`.
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
   argument may accept.
 - **An item of `details` need not repeat the names of the arguments (ATIP-0002 1.1).** An item for a missing or an
@@ -48,12 +49,16 @@ give idempotency keys declares `"2.1"` on every binding.
   has a plural name, or declares its `singular`. A tool that declares `2.1` must keep to these words; one that declares
   `2.0` should, and changes nothing. The shapes of `search` and of a transition are a SHOULD for both.
 
-## TypeScript 0.27.0 (2026-12-30)
+## TypeScript 0.27.0 and atip-check 0.27.0 (2026-12-30)
 
 - **`@monotide/atip` exports what a server asks before the core does.** `constraintFailure(operation, args, naming?)` is
   the refusal of the first declared constraint that `args` break, with `naming` only among the constraints that name that
   argument. `routeResolver(catalog, base)` resolves a request path to its route (ATIP-0037 1.3), with the types
   `ResolvedPath`, `Route`, `RouteSegment` and `CatalogOperation`.
+- **`mcpFillsKeys` takes constraints that name `idempotencyKey` (TypeScript).** `defineTool` refused them. The MCP
+  catalog now leaves the key out of them and out of `errors` as ATIP-0043 1 step 9 says; CLI and HTTP keep them. A
+  validator that names the key is still refused.
+- **`L1.parity-catalog` accepts those removals** between an MCP server that gives keys and another binding.
 
 ## TypeScript 0.26.1 and crate atip 0.19.1 (2026-12-30)
 
