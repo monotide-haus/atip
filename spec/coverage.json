@@ -89,7 +89,7 @@
     {"spec":"ATIP-0022","section":"4.1","text":"`summary` (REQUIRED): non-empty description of the collection.","checks":["L1.catalog"]},
     {"spec":"ATIP-0022","section":"4.1","text":"where each relation in `relations` is `{name, collection, many?, maxLimit?, fields?}`, with `maxLimit` REQUIRED when `many: true` and forbidden when `many` is `false` or omitted","checks":["L1.catalog"]},
     {"spec":"ATIP-0022","section":"4.1","text":"`operations` (REQUIRED): non-empty array of the collection's operation entries `{operation, summary, effect, on?}` as in `tree.operations` (3.1).","checks":["L1.catalog"]},
-    {"spec":"ATIP-0022","section":"4.1","text":"Each id MUST be one that `skills.list` lists (ATIP-0046 1).","checks":["L1.catalog"],"tests":["packages/atip/test/declarations.test.ts"]},
+    {"spec":"ATIP-0022","section":"4.1","text":"Each id MUST be one that `skills.list` lists (ATIP-0046 1).","checks":["L1.catalog","L2.skills"],"tests":["packages/atip/test/declarations.test.ts"]},
     {"spec":"ATIP-0022","section":"5.1","text":"`operation` (REQUIRED): the operation id (ATIP-0018 1.1).","checks":["L1.catalog"]},
     {"spec":"ATIP-0022","section":"5.1","text":"`summary` (REQUIRED): non-empty description of what the operation does.","checks":["L1.catalog"]},
     {"spec":"ATIP-0022","section":"5.1","text":"`effect` (REQUIRED): `\"read\"`, `\"write\"` or `\"destructive\"` (ATIP-0008 1).","checks":["L1.catalog"]},

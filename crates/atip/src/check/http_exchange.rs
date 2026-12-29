@@ -625,7 +625,8 @@ pub(crate) fn http_exchange(
         } else if target == Target::OpenApi {
             // a tool may declare 2.0 where nothing it shows needs 2.1: a TIMEOUT is then `504`
             let declared_2_0 = body["info"]["x-atip"]["contractVersion"] == CONTRACT_VERSION;
-            let minor = if declared_2_0 && !catalog.remembers_plans() {
+            let needs_2_1 = catalog.remembers_plans() || catalog.declares_groups_or_guides();
+            let minor = if declared_2_0 && !needs_2_1 {
                 CONTRACT_VERSION
             } else {
                 catalog.contract_version()

@@ -353,6 +353,7 @@ const helpText = (
     const args = operation.arguments;
     const operands = args
       .filter((argument) => argument.cli?.position !== undefined)
+      .toSorted((a, b) => (a.cli?.position ?? 0) - (b.cli?.position ?? 0))
       .map((argument) => {
         const operand = `<${argument.cli?.valueName ?? argument.name.toUpperCase()}>`;
         return argument.required === true ? operand : `[${operand}]`;

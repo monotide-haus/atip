@@ -12,6 +12,7 @@ use super::arguments::list;
 use super::schemas::{output_refs, project_operation, reach, schema_refs, without};
 use crate::doc::Binding;
 use crate::id;
+use crate::schema::CONTRACT_VERSION;
 
 /// What is between two words: everything but a letter, a mark or a number of any script.
 static BETWEEN_WORDS: LazyLock<Regex> =
@@ -155,6 +156,7 @@ impl Catalog {
             guides: self.guides.clone(),
             stdio,
             mcp_fills_keys: self.mcp_fills_keys,
+            projected_from_2_1: self.contract_version() != CONTRACT_VERSION,
         }
     }
 
@@ -302,5 +304,16 @@ mod tests {
         assert_eq!(catalog.contract_version(), "2.0");
         catalog.collections.get_mut("mail").expect("mail")["guides"] = json!(["writing"]);
         assert_eq!(catalog.contract_version(), "2.1");
+        // one minor on every binding (ATIP-0004 2.4): HTTP serves none of what needs 2.1 here
+        let collections = &mut catalog.collections;
+        collections
+            .get_mut("mail")
+            .and_then(Value::as_object_mut)
+            .expect("mail")
+            .remove("guides");
+        collections.get_mut("files").expect("files")["guides"] = json!(["writing"]);
+        let http = catalog.project(Binding::Http, false);
+        assert!(!http.declares_groups_or_guides());
+        assert_eq!(http.contract_version(), "2.1");
     }
 }

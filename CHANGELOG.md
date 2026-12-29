@@ -6,8 +6,8 @@ versions are at the top.
 ## The minor 2.1 of the contract (open)
 
 A tool that uses nothing below answers byte for byte as before and declares `contractVersion` `"2.0"`; one that
-declares `planMemory`, registers a `TIMEOUT` code or has its MCP server give idempotency keys declares `"2.1"` on every
-binding.
+declares `planMemory`, `tree.groups` or the `guides` of a collection, registers a `TIMEOUT` code or has its MCP server
+give idempotency keys declares `"2.1"` on every binding.
 
 - **A wait that runs out is answered `503`, not `504` (D73).** A gateway or CDN can replace the body of a `504` with its
   own page, and the caller then reads no code and no next step. A tool that declares `2.0` keeps `504`.

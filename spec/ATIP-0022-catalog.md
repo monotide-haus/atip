@@ -91,8 +91,9 @@ such as a request identifier.
   them, the same in every answer. `group` is a word of an operation id (ATIP-0018 1.1), `summary` a non-empty string and
   `collections` a non-empty array of collection names. Each name in the `collections` of a group MUST be a collection of
   the same tree. A group name MUST NOT appear twice. A collection MUST NOT be in more than one group, and it MAY be in
-  none. Every `tree` answer of a tool that declares groups carries `groups` as it carries `collections`. A binding whose
-  catalog lacks a collection leaves it out of its group, and leaves out a group left without a collection.
+  none. Every `tree` answer of a tool that declares groups carries `groups` as it carries `collections`. A catalog
+  that lacks a collection, for its binding or for its caller (2.1), leaves it out of its group, leaves out a group left
+  without a collection, and leaves out `groups` when no group is left.
 - `query` (OPTIONAL): the search query string, present only on a `search` answer (ATIP-0026 1.1).
 - `operations` (REQUIRED): array of operation entries `{operation, summary, effect, on?}` in the order the tool declares
   them, the same in every answer that is not a `search` answer; a `search` answer ranks them best first (ATIP-0026 1.1).
