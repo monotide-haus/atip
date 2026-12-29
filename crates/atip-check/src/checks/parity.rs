@@ -46,8 +46,9 @@ fn shared(first: &mut Ctx<'_>, second: &Ctx<'_>) -> Vec<String> {
 
 /// The operation document normalised for parity comparison (ATIP-0025 1.1, 2.1): the removals of ATIP-0025 2.1 are made,
 /// for the built-in `schema` operation `examples` is omitted because each binding's `schema` examples name operations
-/// and collections reachable on that binding, `idempotencyKey` is omitted where one binding is an MCP server that
-/// gives the keys (`filled`), and `planDigest` where one is an MCP server that does not show it (`unshown`).
+/// and collections reachable on that binding, `idempotencyKey` and what is about it are omitted where one binding is an
+/// MCP server that gives the keys (`filled`), and `planDigest` where one is an MCP server that does not show it
+/// (`unshown`).
 fn normalize_for_parity(id: &str, operation: &Value, filled: bool, unshown: bool) -> Value {
     let mut projected = atip::catalog::project_operation(operation);
     if let Some(object) = projected.as_object_mut() {
@@ -56,6 +57,7 @@ fn normalize_for_parity(id: &str, operation: &Value, filled: bool, unshown: bool
         }
         if filled {
             without_argument(object, KEY);
+            without_key_rules(object);
         }
         if unshown {
             without_argument(object, DIGEST);
@@ -102,6 +104,75 @@ fn without_constraints_on(operation: &mut Map<String, Value>, name: &str) {
     if constraints.is_empty() {
         operation.remove("constraints");
     }
+}
+
+/// An operation document without what its constraints and `errors` say of the idempotency key, as an MCP server that
+/// gives the keys shows it (ATIP-0043 1 step 9). A document does not say which code answers a repeat that cannot be
+/// reconciled; step 5 gives that one the condition `REQUIRED`, so every code of that condition stays.
+fn without_key_rules(operation: &mut Map<String, Value>) {
+    if let Some(constraints) = operation
+        .get_mut("constraints")
+        .and_then(Value::as_array_mut)
+    {
+        constraints.retain_mut(holds_without_key);
+        // two rules may read alike once the key is out: the first stays
+        let mut seen: Vec<Value> = Vec::new();
+        constraints.retain(|constraint| {
+            let first = !seen.contains(constraint);
+            if first {
+                seen.push(constraint.clone());
+            }
+            first
+        });
+        if constraints.is_empty() {
+            operation.remove("constraints");
+        }
+    }
+    let named: BTreeSet<String> = ["constraints", "validators"]
+        .iter()
+        .filter_map(|member| operation.get(*member).and_then(Value::as_array))
+        .flatten()
+        .filter_map(|rule| rule["code"].as_str().map(str::to_string))
+        .collect();
+    if let Some(errors) = operation.get_mut("errors").and_then(Value::as_array_mut) {
+        errors.retain(|code| {
+            code.as_str().is_none_or(|code| {
+                !code.starts_with("IDEMPOTENCY_")
+                    || named.contains(code)
+                    || atip::condition_of(code) == Some(atip::Condition::Required)
+            })
+        });
+        if errors.is_empty() {
+            operation.remove("errors");
+        }
+    }
+}
+
+/// Takes the key's name out of a constraint, and says whether the constraint still asks something of the caller.
+fn holds_without_key(constraint: &mut Value) -> bool {
+    if constraint["if"]["name"] == KEY {
+        return false;
+    }
+    for member in ["names", "require", "forbid"] {
+        let Some(names) = constraint.get_mut(member).and_then(Value::as_array_mut) else {
+            continue;
+        };
+        let before = names.len();
+        names.retain(|name| name != KEY);
+        let left = names.len();
+        if left == before {
+            continue;
+        }
+        if member != "names" {
+            return left > 0;
+        }
+        // the server's key meets an `atLeastOne`
+        if left < 2 || constraint["rule"] == "atLeastOne" {
+            return false;
+        }
+        constraint["rule"] = Value::from("atMostOne");
+    }
+    true
 }
 
 /// The argument an MCP server that gives idempotency keys leaves out of its catalog (ATIP-0025 2.1, ATIP-0043 1 step 9).
@@ -362,4 +433,38 @@ fn answers(first: &mut Ctx<'_>, second: &mut Ctx<'_>) -> Res<()> {
         first.judged(ID);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::normalize_for_parity;
+
+    #[test]
+    fn a_filled_key_leaves_no_rule_about_it_and_the_reconciliation_code() {
+        let declared = json!({
+            "operation": "send",
+            "arguments": [{ "name": "to" }, { "name": "room" }, "idempotencyKey"],
+            "constraints": [
+                { "rule": "exactlyOne", "names": ["to", "room", "idempotencyKey"] },
+                { "rule": "atMostOne", "names": ["to", "room"] },
+                { "rule": "atLeastOne", "names": ["idempotencyKey", "to", "room"] },
+                { "rule": "atMostOne", "names": ["idempotencyKey", "to"] },
+                { "rule": "requires", "if": { "name": "to" }, "require": ["idempotencyKey"] },
+                { "rule": "forbids", "if": { "name": "idempotencyKey" }, "forbid": ["to"] },
+            ],
+            "errors": ["IDEMPOTENCY_OUTCOME_REQUIRED", "IDEMPOTENCY_WINDOW_EXPIRED", "ROOM_NOT_FOUND"],
+        });
+        let shown = json!({
+            "operation": "send",
+            "arguments": [{ "name": "to" }, { "name": "room" }],
+            "constraints": [{ "rule": "atMostOne", "names": ["to", "room"] }],
+            "errors": ["IDEMPOTENCY_OUTCOME_REQUIRED", "ROOM_NOT_FOUND"],
+        });
+        let filled = |document| normalize_for_parity("send", document, true, false);
+        assert_eq!(filled(&declared), filled(&shown));
+        assert_eq!(filled(&declared)["constraints"], shown["constraints"]);
+        assert_eq!(filled(&declared)["errors"], shown["errors"]);
+    }
 }

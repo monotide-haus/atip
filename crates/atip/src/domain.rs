@@ -121,6 +121,8 @@ const STRUCTURAL: [&str; 7] = [
     "additionalProperties",
     "items",
 ];
+/// How many entries a list takes, JSON Schema's own, in a `json` domain alone (ATIP-0020 2, of the minor `2.1`).
+const LIST_BOUNDS: [&str; 2] = ["minItems", "maxItems"];
 const ANNOTATIONS: [&str; 4] = ["title", "description", "$comment", "format"];
 
 /// The keywords a domain of `value_type` may use (ATIP-0020 2), or `None` when the type has no domain.
@@ -133,6 +135,7 @@ fn keywords(value_type: ValueType) -> Option<Vec<&'static str>> {
                 .iter()
                 .chain(STRING.iter())
                 .chain(STRUCTURAL.iter())
+                .chain(LIST_BOUNDS.iter())
                 .copied()
                 .collect(),
         ),
@@ -193,6 +196,13 @@ fn check_node(value_type: ValueType, node: &Value, at: &str, problems: &mut Vec<
                 Some(_) => {}
             }
         }
+        if LIST_BOUNDS.contains(&keyword.as_str())
+            && !(is_safe_integer(value) && value.as_f64().is_some_and(|number| number >= 0.0))
+        {
+            problems.push(format!(
+                "{at}: {keyword} {value} is not a non-negative integer (ATIP-0020 2)"
+            ));
+        }
         if keyword == "pattern" {
             match value.as_str() {
                 Some(pattern) => {
@@ -234,6 +244,20 @@ fn check_node(value_type: ValueType, node: &Value, at: &str, problems: &mut Vec<
             check_node(value_type, value, &format!("{at}/{keyword}"), problems);
         }
     }
+}
+
+/// Whether `domain` states how many entries a list takes (`minItems`, `maxItems`), at any depth: what only a tool of
+/// the minor `2.1` declares.
+pub(crate) fn bounds_a_list(domain: &Value) -> bool {
+    LIST_BOUNDS
+        .iter()
+        .any(|keyword| domain.get(keyword).is_some())
+        || domain["properties"]
+            .as_object()
+            .is_some_and(|members| members.values().any(bounds_a_list))
+        || ["items", "additionalProperties"]
+            .iter()
+            .any(|member| domain.get(member).is_some_and(bounds_a_list))
 }
 
 fn is_safe_integer(value: &Value) -> bool {
@@ -556,7 +580,7 @@ impl Scan {
 ///
 /// The domain is judged by the crate itself (the module `judge`): every keyword of the profile (ATIP-0020 2) is read
 /// there, a `pattern` with the `regex` crate, and the answer is the one `compile` gives. A keyword of JSON Schema outside
-/// the profile (`anyOf`, `$ref`, `minItems`, ...) is judged only with the feature `validate`; without it the domain is
+/// the profile (`anyOf`, `$ref`, `uniqueItems`, ...) is judged only with the feature `validate`; without it the domain is
 /// an error that names the keyword.
 pub fn admits(domain: &Value, value: &Value) -> Result<bool, String> {
     match Node::compile(domain) {
@@ -646,8 +670,8 @@ pub fn merge(a: Option<Value>, b: Option<Value>) -> Result<Option<Value>, String
                     ));
                 };
                 let take_new = match keyword.as_str() {
-                    "minimum" | "exclusiveMinimum" | "minLength" => new > old,
-                    "maximum" | "exclusiveMaximum" | "maxLength" => new < old,
+                    "minimum" | "exclusiveMinimum" | "minLength" | "minItems" => new > old,
+                    "maximum" | "exclusiveMaximum" | "maxLength" | "maxItems" => new < old,
                     _ => {
                         return Err(format!(
                             "the domains give `{keyword}` two values: {existing} and {value}"

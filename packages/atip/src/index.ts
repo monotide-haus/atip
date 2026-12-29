@@ -76,6 +76,7 @@ export {
   type Builtin,
   builtin,
   type Catalog,
+  type CatalogOperation,
   type GuideSpec,
   type Level,
   MCP_TOOLS,
@@ -115,6 +116,8 @@ export {
   StoreFailure,
 } from "./core.ts";
 export { memoryIdempotencyStore } from "./core/memory-keys.ts";
+export { constraintFailure } from "./core/check.ts";
+export { type ResolvedPath, type Route, type RouteSegment, routeResolver } from "./routes.ts";
 export { defineTool, type ServicesOf, type Tool, type ToolOptions } from "./tool.ts";
 export { type CliIo, processIo, runCli } from "./cli.ts";
 export {

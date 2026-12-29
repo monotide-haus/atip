@@ -51,6 +51,8 @@ const STRUCTURAL_KEYWORDS: [&str; 7] = [
     "items",
 ];
 
+const LIST_BOUNDS: [&str; 2] = ["minItems", "maxItems"];
+
 const DOMAIN_ANNOTATIONS: [&str; 4] = ["title", "description", "$comment", "format"];
 const FORBIDDEN_NAMES: [&str; 4] = ["json", "input", "help", "version"];
 
@@ -64,6 +66,7 @@ fn domain_keywords(value_type: &str) -> Option<Vec<&'static str>> {
                 .iter()
                 .chain(&STRING_KEYWORDS)
                 .chain(&STRUCTURAL_KEYWORDS)
+                .chain(&LIST_BOUNDS)
                 .copied()
                 .collect(),
         ),

@@ -140,7 +140,8 @@ export const routes = (catalog: Catalog): ReadonlyArray<Route> => {
   });
 };
 
-export type Resolved =
+/** What a request path names: one route with its `id` and `parent`, a discovery document, or nothing. */
+export type ResolvedPath =
   | { readonly kind: "route"; readonly route: Route; readonly params: JsonObject }
   | { readonly kind: "required" }
   | { readonly kind: "not-found" }
@@ -149,19 +150,20 @@ export type Resolved =
   | { readonly kind: "error-entry"; readonly code: string };
 
 /**
- * Resolves a request path to one route (ATIP-0037 1.3): a literal segment wins over an `id` or `parent`. The base and the
+ * Resolves a request path to one route (ATIP-0037 1.3): a literal segment wins over an `id` or `parent`. `catalog` is the
+ * one served on HTTP (`tool.catalog("http")`) and `base` the path it is served under, `""` at the root. The base and the
  * surface are taken as they are written, and each segment after them is decoded once. A path is resolved before its
  * method is looked at, which has answers of its own, so the router holds every route under one method.
  */
-export const routeResolver = (catalog: Catalog, base: string): ((path: string) => Resolved) => {
+export const routeResolver = (catalog: Catalog, base: string): ((path: string) => ResolvedPath) => {
   type Params = Readonly<Record<string, string | undefined>>;
-  const router = FindMyWay.make<(params: Params) => Resolved>({
+  const router = FindMyWay.make<(params: Params) => ResolvedPath>({
     ...FindMyWay.strictConfig,
     decodeStaticPath: true,
     // the grammar of an id bounds it, with an answer of its own
     maxParamLength: Number.POSITIVE_INFINITY,
   });
-  const on = (path: string, resolved: (params: Params) => Resolved) =>
+  const on = (path: string, resolved: (params: Params) => ResolvedPath) =>
     router.on("GET", `/${path}`, resolved);
   on("openapi.json", () => ({ kind: "openapi" }));
   on("schema/errors/:code", (params) => ({

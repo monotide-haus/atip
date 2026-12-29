@@ -3,7 +3,8 @@
 //! A domain is written in the contract's fixed profile of JSON Schema (ATIP-0020 2), so [`Node`] reads exactly that
 //! profile and nothing else: `type`, `enum`, `const`, the numeric keywords (`minimum`, `maximum`, `exclusiveMinimum`,
 //! `exclusiveMaximum`, `multipleOf`), the string keywords (`minLength`, `maxLength`, `pattern`) and the structural
-//! ones of a `json` argument (`properties`, `required`, `additionalProperties`, `items`), with the annotations
+//! ones of a `json` argument (`properties`, `required`, `additionalProperties`, `items`, `minItems`, `maxItems`), with
+//! the annotations
 //! (`title`, `description`, `$comment`, `format`, `default`, ...) ignored. It answers as the JSON Schema 2020-12
 //! validator the `validate` feature links does: a keyword applies to the kind of value it is about and to no other, a
 //! number is compared exactly, `1` and `1.0` are one value, a length counts characters, and a `pattern` is a search
@@ -38,7 +39,7 @@ const ANNOTATIONS: [&str; 7] = [
 /// `readOnly` and `writeOnly` annotate too; a separate list keeps each line short.
 const MORE_ANNOTATIONS: [&str; 2] = ["readOnly", "writeOnly"];
 /// Keywords of JSON Schema that this module does not judge (the profile has none of them).
-const BEYOND_THE_PROFILE: [&str; 36] = [
+const BEYOND_THE_PROFILE: [&str; 34] = [
     "$ref",
     "$dynamicRef",
     "$defs",
@@ -65,8 +66,6 @@ const BEYOND_THE_PROFILE: [&str; 36] = [
     "contains",
     "minContains",
     "maxContains",
-    "minItems",
-    "maxItems",
     "uniqueItems",
     "minProperties",
     "maxProperties",
@@ -134,6 +133,8 @@ pub(crate) enum Rule {
     /// The schema of the members `properties` does not declare, with the names it does declare.
     AdditionalProperties(Box<Node>, Vec<String>),
     Items(Box<Node>),
+    MinItems(u64),
+    MaxItems(u64),
 }
 
 /// A domain read once, to be asked of many values.
@@ -238,6 +239,16 @@ fn rule(
                 Rule::MaxLength(length)
             }
         }
+        "minItems" | "maxItems" => {
+            let Some(length) = length_of(value) else {
+                return invalid(keyword, "is a non-negative integer");
+            };
+            if keyword == "minItems" {
+                Rule::MinItems(length)
+            } else {
+                Rule::MaxItems(length)
+            }
+        }
         "pattern" => match value {
             Value::String(pattern) => match crate::domain::compiled(pattern) {
                 Ok(compiled) => Rule::Pattern(compiled),
@@ -337,6 +348,12 @@ impl Rule {
                 .all(|(name, member)| declared.contains(name) || node.is_valid(member)),
             (Rule::Items(node), Value::Array(items)) => {
                 items.iter().all(|item| node.is_valid(item))
+            }
+            (Rule::MinItems(least), Value::Array(items)) => {
+                u64::try_from(items.len()).unwrap_or(u64::MAX) >= *least
+            }
+            (Rule::MaxItems(most), Value::Array(items)) => {
+                u64::try_from(items.len()).unwrap_or(u64::MAX) <= *most
             }
             // A keyword is about one kind of value and says nothing of the others.
             _ => true,
@@ -529,6 +546,10 @@ mod tests {
             json!({ "required": ["a", "b"] }),
             json!({ "type": "array", "items": { "type": "string", "minLength": 1 } }),
             json!({ "items": false }),
+            json!({ "minItems": 0 }),
+            json!({ "minItems": 1 }),
+            json!({ "maxItems": 1.0 }),
+            json!({ "type": "array", "minItems": 1, "maxItems": 2, "items": { "type": "string" } }),
             json!({ "enum": [1, "a", null, { "x": [1, 2] }] }),
             json!({ "enum": [] }),
             json!({ "const": 1 }),
@@ -747,8 +768,6 @@ mod tests {
             "$ref",
             "patternProperties",
             "propertyNames",
-            "minItems",
-            "maxItems",
             "uniqueItems",
             "minProperties",
             "contains",

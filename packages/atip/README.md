@@ -270,7 +270,7 @@ const input = Schema.Struct({
 - **Value types and domains.** The package reads the argument's JSON Schema (`z.toJSONSchema`,
   `Schema.toJsonSchemaDocument`) to derive `valueType`, `possibleValues` (for `z.enum([...])` and `Schema.Literals`),
   and `domain` (`minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, `minLength`, `maxLength`,
-  `pattern`, `format`). Use `pathArgument()` for `valueType: "path"` and `jsonArgument` for `valueType: "json"` (a
+  `pattern`, `format`, and inside a `json` argument `minItems` and `maxItems`, which make the tool declare `2.1`). Use `pathArgument()` for `valueType: "path"` and `jsonArgument` for `valueType: "json"` (a
   nested object, or any non-null JSON value). In Effect Schema, a number is `Schema.Finite` (`Schema.Number` also admits
   `NaN` and the infinities) and an integer `Schema.Int`.
 - **Nested objects.** `jsonArgument(schema)` takes a schema of its library:
@@ -292,8 +292,8 @@ const input = Schema.Struct({
   Effect's `Schema.Date` arrives as a `Date`.
 
   `defineTool` throws, naming the operation, the argument, the member and the reason, for what a domain cannot say: a
-  union (`Schema.NullOr`, `Schema.optional`, `Schema.Number`, a tagged union, a nullable zod object), a tuple or a
-  length of a list, checked map keys, a pattern outside the profile, bytes, a recursive schema, a check the JSON Schema
+  union (`Schema.NullOr`, `Schema.optional`, `Schema.Number`, a tagged union, a nullable zod object), a tuple, unique
+  entries of a list, checked map keys, a pattern outside the profile, bytes, a recursive schema, a check the JSON Schema
   leaves out, and a value with no JSON form (`z.date()`, `z.bigint()`, `z.map()`, `z.set()`, `z.custom()`,
   `Schema.instanceOf`). A wrong nested value is refused with `INPUT_INVALID` whose `field` points at the member, such as
   `/spec/members/0/name`.
@@ -879,6 +879,13 @@ You can also call the transport-free core directly with `tool.handle(binding, { 
 `renderMcpStep(catalog, step)`. `renderHttpStep` throws for an `id` or `parent` that cannot travel in a path: one
 outside `^[A-Za-z0-9._~:@-]+$`, `.` or `..`, or the verb of a collection action, which the path would name instead
 (`ATIP-0037 4` step 1).
+
+A server that must judge a request before the core does has the two checks the core uses.
+`constraintFailure(operation, args, naming?)`, with `operation` from `tool.catalog(binding).operations`, answers the
+refusal of the first declared constraint that `args` break (`ATIP-0023 1.1`); with `naming`, only of the constraints that
+name that argument, which is what a server asks before it adds one to a call. `routeResolver(tool.catalog("http"), base)`
+answers a function from a request's path to the route it names (`ATIP-0037 1.3`), with its operations and `id` and
+`parent`.
 
 A Fetch `Request` holds the path its runtime reduced: Bun, Deno and Workers remove dot-segments before the handler sees
 them, so `/v1/members/..` is answered as `/v1/` (`ATIP-0037 1.3`). The handler reduces nothing of its own.

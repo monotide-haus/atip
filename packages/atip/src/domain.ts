@@ -21,6 +21,8 @@ const STRUCTURAL = [
   "additionalProperties",
   "items",
 ];
+/** How many entries a list takes, JSON Schema's own, in a `json` domain alone (ATIP-0020 2, of the minor `2.1`). */
+const LIST_BOUNDS = ["minItems", "maxItems"];
 const ANNOTATIONS = ["title", "description", "$comment", "format"];
 
 const PROFILE: Readonly<Record<ValueType, ReadonlyArray<string>>> = {
@@ -28,7 +30,7 @@ const PROFILE: Readonly<Record<ValueType, ReadonlyArray<string>>> = {
   number: NUMERIC,
   string: STRING,
   path: STRING,
-  json: [...NUMERIC, ...STRING, ...STRUCTURAL],
+  json: [...NUMERIC, ...STRING, ...STRUCTURAL, ...LIST_BOUNDS],
   boolean: [],
   enum: [],
 };
@@ -213,14 +215,30 @@ const ADVICE: Readonly<Record<string, string>> = {
   anyOf: UNION,
   oneOf: UNION,
   prefixItems: LIST,
-  minItems: LIST,
-  maxItems: LIST,
   uniqueItems: LIST,
   propertyNames: KEYS,
   patternProperties: KEYS,
   allOf: "write one pattern",
   contentEncoding: "take a string",
 };
+
+/** The domains directly inside the member `key` of a `json` domain, each with the words of where it stands. */
+const domainsIn = (key: string, value: unknown): ReadonlyArray<readonly [string, unknown]> =>
+  key === "properties" && isJsonObject(value)
+    ? Object.entries(value).map(([name, child]) => [`.${name}`, child] as const)
+    : key === "items"
+      ? [["[]", value]]
+      : key === "additionalProperties"
+        ? [["[member]", value]]
+        : [];
+
+/** Whether a domain states how many entries a list takes, at any depth: what only a tool of the minor `2.1` declares. */
+export const boundsAList = (domain: unknown): boolean =>
+  isJsonObject(domain) &&
+  Object.entries(domain).some(
+    ([key, value]) =>
+      LIST_BOUNDS.includes(key) || domainsIn(key, value).some(([, child]) => boundsAList(child)),
+  );
 
 /**
  * Why a domain leaves the profile of its value type (ATIP-0020 2 and 3, ATIP-0019 2), at the first member that does, or
@@ -257,6 +275,11 @@ export const domainProblem = (
     if (key === "multipleOf" && !(typeof value === "number" && value > 0))
       return at("multipleOf is positive (ATIP-0020 2)");
     if (
+      LIST_BOUNDS.includes(key) &&
+      !(typeof value === "number" && Number.isSafeInteger(value) && value >= 0)
+    )
+      return at(`${key} is no non-negative integer (ATIP-0020 2)`);
+    if (
       valueType === "integer" &&
       NUMERIC.includes(key) &&
       key !== "multipleOf" &&
@@ -270,15 +293,7 @@ export const domainProblem = (
     )
       return at(`${key} takes scalar values only (ATIP-0020 2)`);
     if (valueType !== "json") continue;
-    const inside: ReadonlyArray<readonly [string, unknown]> =
-      key === "properties" && isJsonObject(value)
-        ? Object.entries(value).map(([name, child]) => [`.${name}`, child] as const)
-        : key === "items"
-          ? [["[]", value]]
-          : key === "additionalProperties"
-            ? [["[member]", value]]
-            : [];
-    for (const [segment, child] of inside) {
+    for (const [segment, child] of domainsIn(key, value)) {
       const problem = isJsonObject(child)
         ? domainProblem("json", child, member + segment)
         : undefined;

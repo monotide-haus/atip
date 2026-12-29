@@ -16,10 +16,10 @@ import {
   sortedJson,
   stringsIn,
 } from "../json.ts";
-import { type Constraint, ID_PATTERN, splitId } from "../operation.ts";
+import { type Constraint, ID_PATTERN, namedBy, splitId } from "../operation.ts";
 import { limitFailure, maxLimitProblems, queryProblems, relationSelectable } from "../query.ts";
 import { violation, type Violation } from "../schema-check.ts";
-import { decodeInput } from "../schemas.ts";
+import { argumentDecoding, decodeInput } from "../schemas.ts";
 
 /** An argument is given when the document holds it with a value other than its default: `false` for a boolean (ATIP-0019 1.1). */
 const given = (document: JsonObject, name: string, defaults: ReadonlyMap<string, Json>): boolean =>
@@ -80,10 +80,16 @@ const constraintBroken = (
   }
 };
 
-/** The first constraint of an operation the explicit arguments break (ATIP-0023 1.1), with the pointer to fix it. */
-const constraintFailure = (
+/**
+ * The first declared constraint of `operation` (ATIP-0023 1.1, the pairing of `commit` and `planDigest` included) that
+ * `args` break, as the refusal the core answers, or `undefined` when they break none. `args` are the arguments the
+ * caller gives, not the ones a server fills. With `naming`, only the constraints that name that argument are judged:
+ * what a server asks, with `args` holding it, before it adds an argument to a call.
+ */
+export const constraintFailure = (
   operation: CatalogOperation,
-  explicit: JsonObject,
+  args: JsonObject,
+  naming?: string,
 ): ToolFailure | undefined => {
   const constraints = operation.document.constraints ?? [];
   const names = new Set(operation.arguments.map((argument) => argument.name));
@@ -107,7 +113,8 @@ const constraintFailure = (
         ]
       : [];
   for (const constraint of [...constraints, ...implied]) {
-    const broken = constraintBroken(constraint, explicit, defaults);
+    if (naming !== undefined && !namedBy(constraint).includes(naming)) continue;
+    const broken = constraintBroken(constraint, args, defaults);
     if (broken === undefined) continue;
     return failureOf(constraint.code ?? "INPUT_INVALID", {
       message:
@@ -334,7 +341,16 @@ export const validate = (
   const definition = operation.definition;
   let values: Validated["values"] = document;
   if (definition !== undefined) {
-    const decoded = decodeInput(definition.spec.input, document);
+    // the server gives the key after this (ATIP-0043 1 step 9) and a schema may require one: it is decoded with a
+    // stand-in, which nothing after the decoding sees
+    const standIn =
+      catalog.binding === "mcp" &&
+      catalog.mcpFillsKeys &&
+      argumentDecoding(definition.spec.input, "idempotencyKey") !== undefined;
+    const decoded = decodeInput(
+      definition.spec.input,
+      standIn ? { ...document, idempotencyKey: "mcp:" } : document,
+    );
     if ("issues" in decoded) {
       const issue = decoded.issues[0];
       const path = issue?.path ?? [];
@@ -347,7 +363,10 @@ export const validate = (
     }
     // an object schema decodes to an object
     if (!isRecord(decoded.value)) throw new Error(`${id}: its input decoded to no object`);
-    values = decoded.value;
+    if (standIn) {
+      const { idempotencyKey: _standIn, ...given } = decoded.value;
+      values = given;
+    } else values = decoded.value;
     for (const validator of definition.spec.validators ?? []) {
       const refusal = validator.check(values);
       if (refusal === undefined) continue;

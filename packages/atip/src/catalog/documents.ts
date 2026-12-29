@@ -41,6 +41,11 @@ export type OperationDocument = JsonObject & {
   readonly planMemory?: { readonly directory?: string };
   readonly arguments?: ReadonlyArray<ArgumentEntry>;
   readonly constraints?: ReadonlyArray<Constraint>;
+  readonly validators?: ReadonlyArray<{
+    readonly arguments: ReadonlyArray<string>;
+    readonly code: string;
+    readonly description: string;
+  }>;
   readonly errors?: ReadonlyArray<string>;
   readonly outputs: ReadonlyArray<OutputDocument>;
   readonly input: InputLimits;
@@ -60,6 +65,8 @@ export type SchemasDocument = JsonObject & {
   readonly kind: "schemas";
   readonly operation: string;
   readonly schemas: Readonly<Record<string, JsonSchema>> & { readonly Input: InputDocument };
+  /** One list per validator: input documents it refuses. */
+  readonly rejects?: ReadonlyArray<ReadonlyArray<JsonObject>>;
 };
 
 /** One operation as the tree and a collection document list it (ATIP-0022 3.1). */

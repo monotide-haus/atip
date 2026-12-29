@@ -16,6 +16,9 @@
 //! and the `skills` collection ([`schema_command`], [`skills_command`]) and their documents (ATIP-0022 1, ATIP-0046 1), so a tool
 //! writes neither.
 //!
+//! A tool that serves what another program declared reads the table from that program's `schema` documents
+//! ([`Table::from_documents`]) and writes only the clap tree.
+//!
 //! Shared data is held once: an argument several operations share is defined in `tree.arguments` and named by them
 //! (ATIP-0022 3.1), and a schema several operations share is in the table once ([`Table::schema`]); an operation's `schemas`
 //! answer carries a copy only of the schemas its outputs reach.
@@ -23,10 +26,11 @@
 mod arg;
 mod build;
 mod builtin;
+mod documents;
 mod lift;
 mod walk;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use serde_json::{Map, Value};
@@ -41,8 +45,12 @@ use crate::error::{CodeInfo, WarningInfo};
 pub use builtin::{
     SKILL_NOT_FOUND, help_line, point_help_at_schema, schema_command, skills_command,
 };
+pub use documents::Documents;
 pub use lift::add_schema;
 pub use walk::subcommands;
+
+/// The operations the crate supplies: a table has no row for them.
+const BUILTIN: [&str; 3] = ["schema", "skills.get", "skills.list"];
 
 /// Why a tree and its table cannot be projected: a defect of the tool's tree, table or declarations, found when its
 /// catalog is built. `operation` is the id of the operation at fault, empty for the tree as a whole.
@@ -72,6 +80,15 @@ pub enum Problem {
     },
     /// The table is wrong, or does not fit the tree.
     Table { operation: String, message: String },
+    /// A document [`Table::from_documents`] read breaks its schema. `kind` is its `data.kind`; `operation` the operation id,
+    /// the collection's name for a collection, empty for the tree and the registries; `member` the JSON Pointer at fault,
+    /// empty for the document itself.
+    Document {
+        kind: &'static str,
+        operation: String,
+        member: String,
+        rule: &'static str,
+    },
 }
 
 impl fmt::Display for Problem {
@@ -109,6 +126,21 @@ impl fmt::Display for Problem {
             } => write!(f, "`{operation}`: {shape}"),
             Problem::Table { operation, message } if operation.is_empty() => write!(f, "{message}"),
             Problem::Table { operation, message } => write!(f, "`{operation}`: {message}"),
+            Problem::Document {
+                kind,
+                operation,
+                member,
+                rule,
+            } => {
+                write!(f, "the `{kind}` document")?;
+                if !operation.is_empty() {
+                    write!(f, " of `{operation}`")?;
+                }
+                if !member.is_empty() {
+                    write!(f, ": `{member}`")?;
+                }
+                write!(f, " {rule}")
+            }
         }
     }
 }
@@ -496,6 +528,8 @@ pub struct Table {
     schema_example: Option<String>,
     guides: Vec<String>,
     operations: BTreeMap<String, Op>,
+    /// The operations read from documents, whose rows state every constraint ([`Table::from_documents`]).
+    stated: BTreeSet<String>,
     /// What the builders were given wrongly (a name twice); the projection reports the first.
     defects: Vec<String>,
 }
@@ -520,6 +554,7 @@ impl Table {
             schema_example: None,
             guides: Vec::new(),
             operations: BTreeMap::new(),
+            stated: BTreeSet::new(),
             defects: Vec::new(),
         }
     }
@@ -623,19 +658,37 @@ impl Table {
         self
     }
 
-    /// The error registry's rows (ATIP-0002 5): every code the tool has, its core codes included. Rows are kept in code order.
+    /// The error registry's rows (ATIP-0002 5): every code the tool has, its core codes included. Rows are kept in code order,
+    /// one for each code: a row replaces the one of its code the table holds.
     #[must_use]
     pub fn errors<I: IntoIterator<Item = CodeInfo>>(mut self, rows: I) -> Table {
-        self.errors.extend(rows);
-        self.errors.sort_by(|a, b| a.code.cmp(b.code));
+        for row in rows {
+            match self.errors.binary_search_by(|held| held.code.cmp(row.code)) {
+                Ok(at) => self.errors[at] = row,
+                Err(at) => self.errors.insert(at, row),
+            }
+        }
         self
     }
 
-    /// The warning registry's rows (ATIP-0003 1).
+    /// The error registry's rows the table holds, in code order: what [`crate::Spec::errors`] takes. With
+    /// [`Table::from_documents`] they are the served rows and the ones given since.
+    pub fn error_registry(&self) -> &[CodeInfo] {
+        &self.errors
+    }
+
+    /// The warning registry's rows (ATIP-0003 1), kept as [`Table::errors`] keeps its own.
     #[must_use]
     pub fn warnings<I: IntoIterator<Item = WarningInfo>>(mut self, rows: I) -> Table {
-        self.warnings.extend(rows);
-        self.warnings.sort_by(|a, b| a.code.cmp(b.code));
+        for row in rows {
+            match self
+                .warnings
+                .binary_search_by(|held| held.code.cmp(row.code))
+            {
+                Ok(at) => self.warnings[at] = row,
+                Err(at) => self.warnings.insert(at, row),
+            }
+        }
         self
     }
 

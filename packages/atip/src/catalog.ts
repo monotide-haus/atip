@@ -28,10 +28,11 @@ import {
   type WarningEntry,
 } from "./codes.ts";
 import { type Collection, type CollectionSpec, collectionSummary } from "./collection.ts";
+import { boundsAList } from "./domain.ts";
 import type { AnyArgument } from "./input.ts";
 import { isJsonObject, type JsonObject } from "./json.ts";
 import { declarationProblems } from "./names.ts";
-import { type AnyOperation, type ArgumentDocument, namedBy, splitId, WORD } from "./operation.ts";
+import { type AnyOperation, type ArgumentDocument, splitId, WORD } from "./operation.ts";
 import type { QueryScope } from "./query.ts";
 import { argumentEntries } from "./schemas.ts";
 
@@ -99,7 +100,9 @@ export interface ToolSpec {
   readonly schemaExample?: string;
   /**
    * The tool's MCP server gives idempotency keys itself (ATIP-0043 1 step 9): on MCP no operation shows
-   * `idempotencyKey`, and each request gets a fresh key. The tool declares contract `2.1`.
+   * `idempotencyKey`, its name in `constraints` or an `IDEMPOTENCY_` code but the reconciliation's. Each request gets
+   * a fresh key, but one that a constraint would then refuse: it runs without a key. A validator cannot name it. The
+   * tool declares contract `2.1`.
    */
   readonly mcpFillsKeys?: boolean;
 }
@@ -256,11 +259,15 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
   const defined = spec.operations.filter(
     (entry): entry is AnyOperation<unknown> => !isBuiltin(entry),
   );
-  // shared arguments, in the order of their first use
+  // shared arguments, in the order of their first use, and whether the domain of any argument bounds a list
   const shared = new Map<string, ArgumentDocument>();
-  for (const definition of defined)
-    for (const argument of argumentEntries(definition.spec.input, definition.spec.operation)
-      .shared) {
+  let boundedList = false;
+  for (const definition of defined) {
+    const derived = argumentEntries(definition.spec.input, definition.spec.operation);
+    boundedList ||= [...derived.entries, ...derived.shared].some(
+      (argument) => typeof argument !== "string" && boundsAList(argument.domain),
+    );
+    for (const argument of derived.shared) {
       const seen = shared.get(argument.name);
       if (seen !== undefined && JSON.stringify(seen) !== JSON.stringify(argument))
         throw new Error(
@@ -268,12 +275,14 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
         );
       shared.set(argument.name, argument);
     }
+  }
   const context: Context = { shared, collections: collectionSpecs, operations: defined };
   const exampleId = spec.schemaExample ?? defined[0]?.spec.operation ?? "schema";
   const exampleCollection = splitId(exampleId).collection ?? collectionOrder[0]?.collection;
   // 2.1: a plan remembered, keys the MCP server gives, a TIMEOUT code, which is answered 503 (ATIP-0014 3), groups of
-  // collections or the guides of one, declared verbs or a declared singular
+  // collections or the guides of one, declared verbs or a declared singular, a domain that bounds a list (ATIP-0020 2)
   const contractVersion =
+    boundedList ||
     spec.mcpFillsKeys === true ||
     spec.groups !== undefined ||
     spec.verbs !== undefined ||
@@ -286,16 +295,16 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
     )
       ? "2.1"
       : "2.0";
+  // a constraint is data, which the MCP catalog rewrites without the key; a validator is code over the caller's values
   if (spec.mcpFillsKeys === true)
     for (const { spec: operation } of defined)
       if (
-        (operation.constraints ?? []).flatMap(namedBy).includes("idempotencyKey") ||
         (operation.validators ?? []).some((validator) =>
           validator.arguments.includes("idempotencyKey"),
         )
       )
         throw new Error(
-          `${operation.operation}: a constraint or validator names idempotencyKey, which the MCP server gives (ATIP-0043 1 step 9)`,
+          `${operation.operation}: a validator names idempotencyKey, which the MCP server gives (ATIP-0043 1 step 9): state the rule in constraints`,
         );
   const operations = new Map<string, CatalogOperation>();
   const add = (id: string, operation: CatalogOperation) => {

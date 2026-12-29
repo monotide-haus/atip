@@ -80,6 +80,8 @@ export type DomainNode = {
   readonly required?: ReadonlyArray<string>;
   readonly additionalProperties?: boolean | DomainNode;
   readonly items?: DomainNode;
+  readonly minItems?: number;
+  readonly maxItems?: number;
   readonly title?: string;
   readonly description?: string;
   readonly $comment?: string;
@@ -114,6 +116,8 @@ const domainNode: Schema.Codec<DomainNode> = Schema.toType(
     required: Schema.optionalKey(Schema.Array(Schema.String).check(Schema.isUnique())),
     additionalProperties: Schema.optionalKey(Schema.Union([Schema.Boolean, nested])),
     items: Schema.optionalKey(nested),
+    minItems: size,
+    maxItems: size,
     title: Schema.optionalKey(Schema.String),
     description: Schema.optionalKey(Schema.String),
     $comment: Schema.optionalKey(Schema.String),

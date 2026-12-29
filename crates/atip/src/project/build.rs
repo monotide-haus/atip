@@ -22,10 +22,7 @@ use crate::input::{full_arguments, reserved_in};
 use super::arg::{self, Rows};
 use super::builtin::{schema_row, skills_get_row, skills_list_row};
 use super::walk::nodes;
-use super::{Collection, Op, Problem, Projection, Table};
-
-/// The operations the crate supplies: a table has no row for them.
-const BUILTIN: [&str; 3] = ["schema", "skills.get", "skills.list"];
+use super::{BUILTIN, Collection, Op, Problem, Projection, Table};
 
 fn table_problem(operation: &str, message: impl Into<String>) -> Problem {
     Problem::Table {
@@ -135,10 +132,13 @@ fn leaf(
                 rank + 1 == positionals.len(),
             )
         });
-        let rows = Rows {
-            tool: table.arguments.get(&name),
-            op: row.arguments.get(&name),
-        };
+        let op = row.arguments.get(&name);
+        // A row read from documents says all of its argument: a tool-wide row, another operation's shape, adds nothing.
+        let tool = table
+            .arguments
+            .get(&name)
+            .filter(|_| op.is_none() || !table.stated.contains(id));
+        let rows = Rows { tool, op };
         if !seen.insert(name.clone()) {
             return Err(unsupported(id, format!("two arguments are named `{name}`")));
         }
@@ -361,18 +361,26 @@ fn operation(
             "the table has a row for the argument `{name}`, which the command does not have"
         )));
     }
-    let mut constraints = clap_rules;
-    for constraint in &row.constraints {
-        if constraints
+    // A row read from documents states every relation of its operation: one clap reports too is the row's, with its
+    // `code` and `help`. Any other row states only what clap cannot report.
+    let stated = table.stated.contains(id);
+    let (mut constraints, added) = if stated {
+        (row.constraints.clone(), clap_rules)
+    } else {
+        (clap_rules, row.constraints.clone())
+    };
+    for constraint in added {
+        if !constraints
             .iter()
-            .any(|held| same_relation(held, constraint))
+            .any(|held| same_relation(held, &constraint))
         {
+            constraints.push(constraint);
+        } else if !stated {
             return Err(problem(format!(
                 "the relation {} is stated twice: clap reports it already, or the table repeats it (ATIP-0023 2 rule 5)",
-                serde_json::to_string(constraint).unwrap_or_default()
+                serde_json::to_string(&constraint).unwrap_or_default()
             )));
         }
-        constraints.push(constraint.clone());
     }
     for constraint in &constraints {
         let members = constraint.members();

@@ -29,6 +29,7 @@ use std::collections::BTreeMap;
 use serde_json::{Value, json};
 
 use crate::condition::{Condition, condition_of};
+use crate::domain::bounds_a_list;
 use crate::id;
 use crate::schema::{CONTRACT_VERSION, MINORS};
 
@@ -258,9 +259,22 @@ impl Catalog {
     }
 
     /// Whether the tool of this catalog declares what only a tool of the minor `2.1` may, on this binding or on another:
-    /// a remembered plan, groups, guides, declared verbs or a declared singular.
+    /// a remembered plan, groups, guides, declared verbs, a declared singular or a domain that bounds a list.
     pub fn needs_2_1(&self) -> bool {
-        self.projected_from_2_1 || self.remembers_plans() || self.declares_members_of_2_1()
+        self.projected_from_2_1
+            || self.remembers_plans()
+            || self.declares_members_of_2_1()
+            || self.bounds_lists()
+    }
+
+    /// Whether the domain of an argument, shared or an operation's own, states how many entries a list takes (`minItems`,
+    /// `maxItems`, ATIP-0020 2), which only a tool of the minor `2.1` may.
+    pub fn bounds_lists(&self) -> bool {
+        self.operations
+            .values()
+            .chain([&self.tree])
+            .flat_map(|document| list(&document["arguments"]))
+            .any(|argument| bounds_a_list(&argument["domain"]))
     }
 
     /// Whether the tree declares `groups` or `verbs`, or a collection `guides` or `singular`, in its summary of the tree

@@ -514,8 +514,17 @@ function projectOperation(op: JO): JO {
   return out
 }
 const remembersPlans = (cat: Catalog): boolean => [...cat.ops.values()].some((op) => isObject(op.planMemory))
-/** What only a tool of the minor `2.1` may declare: a remembered plan, `tree.groups` or the `guides` of a collection. */
-const declares21 = (cat: Catalog): boolean => remembersPlans(cat) || cat.tree.groups !== undefined || [...cat.collections.values()].some((c) => c.guides !== undefined)
+const LIST_BOUNDS = ["minItems", "maxItems"]
+/** Whether a domain states how many entries a list takes (`minItems`, `maxItems`, ATIP-0020 2), at any depth. */
+const boundsAList = (domain: J | undefined): boolean =>
+  isObject(domain) &&
+  (LIST_BOUNDS.some((keyword) => domain[keyword] !== undefined) || (isObject(domain.properties) && Object.values(domain.properties).some(boundsAList)) || boundsAList(domain.items) || boundsAList(domain.additionalProperties))
+/** What only a tool of the minor `2.1` may declare: a remembered plan, `tree.groups`, the `guides` of a collection or a domain that bounds a list. */
+const declares21 = (cat: Catalog): boolean =>
+  remembersPlans(cat) ||
+  cat.tree.groups !== undefined ||
+  [...cat.collections.values()].some((c) => c.guides !== undefined) ||
+  [cat.tree, ...cat.ops.values()].some((document) => objects(document.arguments).some((argument) => boundsAList(argument.domain)))
 /** The contract minor a catalog's tool declares (ATIP-0004 2.4): `2.1` where it declares what only that minor may (`declares21`) or the registry holds a `TIMEOUT` code (ATIP-0014 3). */
 const minorOf = (cat: Catalog): string => (declares21(cat) || cat.errors.some((e) => conditionOf(String(e.code)) === "TIMEOUT") ? "2.1" : "2.0")
 /** The HTTP status of a `TIMEOUT` failure of a tool that declares `minor` (ATIP-0014 Table T3). */
@@ -1403,7 +1412,7 @@ const DOMAIN_KEYWORDS: Record<string, string[]> = {
   number: NUMERIC_KEYWORDS,
   string: STRING_KEYWORDS,
   path: STRING_KEYWORDS,
-  json: [...NUMERIC_KEYWORDS, ...STRING_KEYWORDS, ...STRUCTURAL_KEYWORDS],
+  json: [...NUMERIC_KEYWORDS, ...STRING_KEYWORDS, ...STRUCTURAL_KEYWORDS, ...LIST_BOUNDS],
 }
 
 /**

@@ -21,8 +21,8 @@ use atip::doc::{
     ValueType,
 };
 use atip::error::{ReasonInfo, WarningInfo};
-use atip::project::{point_help_at_schema, schema_command, skills_command};
-use atip::{ArgRow, Catalog, CodeInfo, Collection, Op, Table};
+use atip::project::{Problem, point_help_at_schema, schema_command, skills_command};
+use atip::{ArgRow, Catalog, CodeInfo, Collection, Documents, Op, Table};
 
 // ---------------------------------------------------------------- the clap tree
 
@@ -1013,6 +1013,72 @@ fn the_catalog_serves_the_schema_answers_and_derives_openapi_as_one_loaded_from_
             "the `schema` answer of {file}"
         );
     }
+}
+
+/// The documents acme's `schema` answers.
+fn documents() -> Catalog {
+    Catalog::from_answers(answers().values())
+}
+
+#[test]
+fn a_table_read_from_the_documents_of_acme_projects_the_same_documents() {
+    static DECLARED: LazyLock<Catalog> = LazyLock::new(|| {
+        acme_table(&answers())
+            .project(&acme_command())
+            .expect("acme's tree and table project")
+            .catalog
+    });
+    static READ: LazyLock<Documents> = LazyLock::new(|| Documents::new(DECLARED.clone()));
+    let read = Table::from_documents(&READ)
+        .expect("acme's documents read")
+        .project(&acme_command())
+        .expect("acme's tree and the read table project");
+    assert_eq!(read.catalog, *DECLARED);
+}
+
+#[test]
+fn a_member_that_breaks_its_schema_is_named_and_an_unknown_one_is_ignored() {
+    static LATER: LazyLock<Documents> = LazyLock::new(|| {
+        let mut later = documents();
+        let update = later
+            .operations
+            .get_mut("members.update")
+            .expect("members.update");
+        update["addedLater"] = json!(true);
+        update["arguments"][1]["addedLater"] = json!("x");
+        Documents::new(later)
+    });
+    static BROKEN: LazyLock<Documents> = LazyLock::new(|| {
+        let mut broken = documents();
+        broken
+            .operations
+            .get_mut("members.update")
+            .expect("members.update")["arguments"][1]["required"] = json!("yes");
+        Documents::new(broken)
+    });
+    let read = Table::from_documents(&LATER)
+        .expect("an unknown member is ignored")
+        .project(&acme_command())
+        .expect("projects");
+    assert_eq!(
+        read.catalog.operations["members.update"],
+        documents().operations["members.update"]
+    );
+
+    let problem = Table::from_documents(&BROKEN).expect_err("`required` is a boolean");
+    assert_eq!(
+        problem,
+        Problem::Document {
+            kind: "operation",
+            operation: "members.update".to_string(),
+            member: "/arguments/1/required".to_string(),
+            rule: "is not a boolean",
+        }
+    );
+    assert_eq!(
+        problem.to_string(),
+        "the `operation` document of `members.update`: `/arguments/1/required` is not a boolean"
+    );
 }
 
 #[test]
