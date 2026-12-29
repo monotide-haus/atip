@@ -38,6 +38,15 @@ give idempotency keys declares `"2.1"` on every binding.
   is off for the caller, as well as those the caller is not authorised for.
 - **`--help` says more (ATIP-0035 1.4).** The help of an operation should tell required arguments from optional ones and
   show its first example as one command line; the root help of a tool that declares `groups` should list them.
+- **The root `--help` is at most 10,000 characters (ATIP-0035 1.5, D76).** An agent reads it first and pays for it on
+  every use. A tool that declares `2.1` must keep to the limit, counted in Unicode code points over the whole of stdout; a
+  tool that declares `2.0` should. A tool with many collections declares `groups`, shows them and leaves the operations to
+  the `--help` of a collection and to `schema`.
+
+## atip-check 0.26.0 (2026-12-29)
+
+- **New check `L1.help-length` (ATIP-0035 1.5).** The root `--help` of a tool is at most 10,000 characters. A longer one
+  fails the level of a tool that declares `2.1`, and is an advisory for a tool that declares `2.0`.
 
 ## TypeScript 0.25.1 and crate atip 0.18.1 (2026-12-29)
 

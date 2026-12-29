@@ -8,9 +8,13 @@ use crate::driver::cli::render;
 use crate::driver::{Answer, Request};
 use crate::exec::{Call, Exit};
 
+/// The most characters the text of the root `--help` holds (ATIP-0035 1.5).
+const ROOT_HELP_LIMIT: usize = 10_000;
+
 /// `L1.help-line`, `L2.help-guide`: the first line of the root `--help` names `<tool> schema --json` and, at L2,
 /// `<tool> skills list` and `<tool> skills get <ID>`. `L0.help-schema`: a first line that names `<tool> schema --json`
-/// is followed once, and the call answers a success (ATIP-0035 1.3).
+/// is followed once, and the call answers a success (ATIP-0035 1.3). `L1.help-length`: the same text is at most
+/// [`ROOT_HELP_LIMIT`] code points (ATIP-0035 1.5).
 pub(crate) fn help_line(ctx: &mut Ctx<'_>) -> Res<()> {
     let answer = send_call(ctx, &Call::new(["--help"]))?;
     let text = stdout(&answer);
@@ -40,6 +44,18 @@ pub(crate) fn help_line(ctx: &mut Ctx<'_>) -> Res<()> {
                 format!(
                     "the first line of --help names `{tool} schema --json`, which answered {}",
                     described.outcome_words()
+                ),
+            );
+        }
+    }
+    if ctx.runs("L1.help-length") {
+        let length = text.chars().count();
+        if length > ROOT_HELP_LIMIT {
+            ctx.fail_at(
+                "L1.help-length",
+                &answer,
+                format!(
+                    "the root --help prints {length} characters, more than {ROOT_HELP_LIMIT}: declare `groups` in the tree and show them in --help; `{tool} <collection> --help` lists the operations of a collection"
                 ),
             );
         }

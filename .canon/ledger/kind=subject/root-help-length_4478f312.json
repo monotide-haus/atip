@@ -1,0 +1,21 @@
+{
+  "actor": {
+    "agent_id": "atip-help-budget",
+    "role": "implementer",
+    "session_id": "ses_4cd69cc7a9d20a6ce57b231c"
+  },
+  "at": "2026-12-29T12:58:58.989787477Z",
+  "authority": "policy:sha256:60e6e1de0647e6bb15592b16198c1182bb0390657b214a7a6b66e99a76b664c5",
+  "change_ids": [
+    "root-help-length"
+  ],
+  "digest": "sha256:8929414943bd218ce00dc3dbc961f1ae3b7a6686b96a52e35bb918f83a21164a",
+  "domain": "checker",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "root-help-length",
+  "summary": "",
+  "title": "The root help of a tool is short"
+}

@@ -182,8 +182,8 @@ The exit is judged by ATIP-0011 Table T3: 0 for `ok: true`, 2 for a refusal, 1 f
   `L0.help-schema`,
   `L0.bare`, `L1.bare`, `L1.unknown-argument`,
   `L1.version`, `L1.version-format`, `L0.text-refusal`, `L0.json-mode`, `L0.one-document`, `L0.stderr`,
-  `L0.stderr-quiet`, `L0.no-prompt` (the control run only), `L1.tree`, `L1.help-line`, `L1.help-json` and
-  `L2.help-guide`. The table is the `interface` column of `checks::CHECKS`; a check not marked there is deep.
+  `L0.stderr-quiet`, `L0.no-prompt` (the control run only), `L1.tree`, `L1.help-line`, `L1.help-length`,
+  `L1.help-json` and `L2.help-guide`. The table is the `interface` column of `checks::CHECKS`; a check not marked there is deep.
 - **`--deep`.** Every check of the level: a fresh copy per sequence (over HTTP and MCP, see §3.4 for the requests that
   share one), every operation, argument, constraint, validator and code probed, the runs on a terminal. The report says
   `mode: deep`.
@@ -531,6 +531,7 @@ only".
 | L1.paging | M | D | Paging, fields | `limit: 1` gives one item and a next-page step to the next; the cursor with other arguments is `CURSOR_INVALID` at `/cursor` | ATIP-0028 1 |
 | L1.fields | M | D | Paging, fields | a selection keeps its paths and the `keep` paths, `meta.fields` says so, an unknown path is refused at `/fields` | ATIP-0030; ATIP-0029 1 |
 | L1.help-line | M | I | CLI only | the first line of the root `--help` names `<tool> schema --json` | ATIP-0035 1.3 |
+| L1.help-length | M (S for a tool that declares 2.0) | I | CLI only | the root `--help` prints at most 10,000 code points | ATIP-0035 1.5 |
 | L1.help-json | M | I | CLI only | `--help --json` and `--version --json` are `INPUT_INVALID` at `""`; `--help` hints at `schema` for the node | ATIP-0035 1.2 |
 | L1.flag-form | M | D | CLI only | every request answers the same in its T9 form and its flag and operand form | ATIP-0034 1.1, 4 |
 | L1.input-conflict | M | D | CLI only | an argument on argv and in `--input` with different values is `INPUT_CONFLICT` at its pointer; the same value merges. Every compared request with a string or number argument is sent the two values. The one value is sent for one argument of each value type: of a `read` request where one has the type, else of another that changes nothing (a preview, or with `dryRun`), the smallest operation id first; where no request changes nothing, of the write with the smallest id | ATIP-0034 3.2 |

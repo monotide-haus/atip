@@ -674,7 +674,14 @@ fn table() -> Table {
         .warnings(WARNINGS)
         .schema_example("items.list")
         .guides(["fake"])
-        .collection("items", Collection::new().item("Item").guides(["fake"]))
+        .collection("items", {
+            let items = Collection::new().item("Item");
+            if seeded("declares20") {
+                items
+            } else {
+                items.guides(["fake"])
+            }
+        })
         .collection("backups", Collection::new().item("JobStatus"))
         .collection("jobs", Collection::new().item("JobStatus"))
         .schema("Item", item)
@@ -861,7 +868,7 @@ static DESCRIBED: LazyLock<Described> = LazyLock::new(|| {
     let mut table = table();
     // with groups the tool answers `schema` without arguments short on every binding, without them on MCP alone
     // (ATIP-0022 3.1)
-    if !seeded("treeUngrouped") {
+    if !seeded("treeUngrouped") && !seeded("declares20") {
         table = table
             .group("store", "What is kept", ["items", "backups"])
             .group("work", "Accepted work", ["jobs"]);
@@ -938,12 +945,17 @@ enum Reply {
 
 fn meta(operation: Option<&str>) -> Meta {
     let mut version = operation.map_or("1.0", |id| DESCRIBED.catalog.schema_version(id));
-    // `schemaEarlierMinor`: `schema` answers follow the minor before the one the tool declares
-    if operation == Some("schema") && seeded("schemaEarlierMinor") {
+    // `schemaEarlierMinor`: `schema` answers follow the minor before the one the tool declares.
+    // `declares20`, which breaks no rule of the CLI: a tool that declares 2.0, so without groups and guides
+    if operation == Some("schema") && (seeded("schemaEarlierMinor") || seeded("declares20")) {
         version = atip::CONTRACT_VERSION;
     }
     let mut meta = Meta::new(TOOL, VERSION, version);
-    meta.contract_version = DESCRIBED.catalog.contract_version();
+    meta.contract_version = if seeded("declares20") {
+        atip::CONTRACT_VERSION
+    } else {
+        DESCRIBED.catalog.contract_version()
+    };
     match operation {
         Some(id) => meta.operation(id),
         None => meta,
@@ -1224,6 +1236,17 @@ fn answer(mut args: Vec<String>) -> Reply {
             }
             if error.kind() == ErrorKind::DisplayVersion && seeded("versionStderr") {
                 eprintln!("{TOOL}: printing the version");
+            }
+            // `helpAtLimit`, `helpTooLong`: the root `--help` prints 10,000 and 10,001 characters, most of two bytes each
+            let length = [("helpAtLimit", 10_000), ("helpTooLong", 10_001)]
+                .into_iter()
+                .find(|(seed, _)| seeded(seed));
+            if let Some((_, length)) = length
+                && args == ["--help"]
+            {
+                // the newline `print` adds is the last of them
+                let padding = "é".repeat(length - 1 - text.chars().count());
+                return Reply::Text(text + &padding);
             }
             return Reply::Text(text);
         }

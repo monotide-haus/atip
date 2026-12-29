@@ -42,7 +42,7 @@ The working list of each wire contract's open minor, generated from the headers 
 | `ATIP-0032` | 1.1 | candidate | Included relations |
 | `ATIP-0033` | 3.1 | candidate | CLI command line |
 | `ATIP-0034` | 3.1 | candidate | CLI input document |
-| `ATIP-0035` | 3.2 | candidate | CLI help and discovery |
+| `ATIP-0035` | 3.3 | candidate | CLI help and discovery |
 | `ATIP-0036` | 1.1 | candidate | CLI artifacts |
 | `ATIP-0037` | 4.2 | candidate | HTTP request |
 | `ATIP-0038` | 3.4 | candidate | HTTP request order |

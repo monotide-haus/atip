@@ -45,7 +45,7 @@ pub enum Scope {
 }
 
 /// One check: its id, the lowest level it belongs to, its strength, whether the interface mode runs it, the sections of
-/// the contract it enforces, and the bindings it runs on.
+/// the contract it enforces, the bindings it runs on, and whether it only advises a tool of `2.0`.
 #[derive(Debug, Clone, Copy)]
 pub struct Def {
     pub id: &'static str,
@@ -54,9 +54,28 @@ pub struct Def {
     pub interface: bool,
     pub rules: &'static [&'static str],
     pub scope: Scope,
+    /// Whether `strength` holds from the minor `2.1` alone: for a tool that declares `2.0` the check is a SHOULD.
+    pub advises_2_0: bool,
 }
 
 impl Def {
+    /// The same check, a SHOULD for a tool that declares `2.0`.
+    const fn advising_2_0(self) -> Def {
+        Def {
+            advises_2_0: true,
+            ..self
+        }
+    }
+
+    /// The strength for a tool that declares the contract `minor`.
+    pub fn strength_of(&self, minor: &str) -> Strength {
+        if self.advises_2_0 && minor == atip::CONTRACT_VERSION {
+            Strength::Should
+        } else {
+            self.strength
+        }
+    }
+
     /// The same check, run on `binding` alone.
     const fn on(self, binding: atip::Binding) -> Def {
         Def {
@@ -125,6 +144,7 @@ const fn def(
         interface,
         rules,
         scope: Scope::All,
+        advises_2_0: false,
     }
 }
 
@@ -132,7 +152,7 @@ const M: Strength = Strength::Must;
 const S: Strength = Strength::Should;
 
 /// Every check, in the order the report lists them.
-pub const CHECKS: [Def; 105] = [
+pub const CHECKS: [Def; 106] = [
     def("L0.envelope", 0, M, true, &["ATIP-0001 1"]),
     def("L0.no-null", 0, M, true, &["ATIP-0001 1.4"]),
     def("L0.compact", 0, M, true, &["ATIP-0001 1"]),
@@ -310,6 +330,9 @@ pub const CHECKS: [Def; 105] = [
     def("L1.fields", 1, M, false, &["ATIP-0030", "ATIP-0029 1"]),
     def("L0.help-schema", 0, M, true, &["ATIP-0035 1.3"]).on(CLI),
     def("L1.help-line", 1, M, true, &["ATIP-0035 1.3"]).on(CLI),
+    def("L1.help-length", 1, M, true, &["ATIP-0035 1.5"])
+        .on(CLI)
+        .advising_2_0(),
     def("L1.help-json", 1, M, true, &["ATIP-0035 1.2"]).on(CLI),
     def(
         "L1.flag-form",

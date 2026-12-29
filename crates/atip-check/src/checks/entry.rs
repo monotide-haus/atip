@@ -441,7 +441,7 @@ fn report(mut ctx: Ctx<'_>, mode: Mode, binding: &'static str) -> Report {
         };
         checks.push(Check {
             id: def.id,
-            strength: def.strength,
+            strength: def.strength_of(ctx.minor()),
             result,
             rules: def.rules.to_vec(),
             reason,
