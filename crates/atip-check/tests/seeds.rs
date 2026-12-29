@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use support::{check_deep_on, check_deep_with, fixture, scratch, seeded_fake};
 
 /// Each seed of the fake tool and the one check it fails.
-const SEEDS: [(&str, &str); 91] = [
+const SEEDS: [(&str, &str); 92] = [
     ("extraMember", "L0.envelope"),
     ("nullHint", "L0.no-null"),
     ("indented", "L0.compact"),
@@ -40,6 +40,7 @@ const SEEDS: [(&str, &str); 91] = [
     ("treeLevelL1", "L1.tree"),
     ("defaultMember", "L1.catalog"),
     ("unknownCodeNotFound", "L1.schema-answers"),
+    ("verbUnused", "L1.names"),
     ("schemaWrites", "L1.no-state"),
     ("schemaUnstable", "L1.deterministic"),
     ("collectionExpectedShort", "L1.collections"),
@@ -448,7 +449,7 @@ fn the_document_schema_answers_with_may_differ_as_the_catalogs_may() {
             .map(|(id, _, _)| id)
             .collect()
     };
-    let asked = ["items.list", "items.create", "items.purge"];
+    let asked = ["items.list", "items.create", "items.prune"];
     let conforming: [&[&str]; 3] = [&[], &["fillsKeys"], &["remembers", "digestHidden"]];
     for seeds in conforming {
         assert_eq!(failed(seeds, &asked), Vec::<String>::new(), "{seeds:?}");
@@ -465,7 +466,7 @@ fn the_document_schema_answers_with_may_differ_as_the_catalogs_may() {
 fn a_commit_that_names_what_it_made_may_answer_the_same_plan() {
     for binding in ["cli", "http", "mcp"] {
         let dir = scratch();
-        let bin = seeded_fake(dir.path(), &["purgeReceipt", "commitNoop"]);
+        let bin = seeded_fake(dir.path(), &["pruneReceipt", "commitNoop"]);
         let output = check_deep_on(dir.path(), &bin, "L2", binding);
         let commit = output.check("L2.destructive-commit");
         assert_eq!(commit["result"], "pass", "{binding}: {commit}");
@@ -742,7 +743,7 @@ fn a_domain_probe_keeps_a_constraint_on_commit() {
     assert_eq!(
         skipped(&check),
         [
-            "a value outside the domain: items.purge reason: every request with it breaks a constraint, the first items.purge constraint 2"
+            "a value outside the domain: items.prune reason: every request with it breaks a constraint, the first items.prune constraint 2"
         ]
     );
 }
@@ -807,9 +808,9 @@ fn a_list_that_needs_an_argument_is_paged_through_its_ok_requests() {
 /// nothing to page.
 #[test]
 fn a_destructive_operation_that_pages_is_asked_with_its_listed_preview() {
-    let (check, _) = check_with(&["purgePages"], |_| {}, "L1.paging");
+    let (check, _) = check_with(&["prunePages"], |_| {}, "L1.paging");
     assert_eq!(check["result"], "pass", "{check}");
-    let nothing = "items.purge: lists 1 item(s) in the fixture state, nothing to page";
+    let nothing = "items.prune: lists 1 item(s) in the fixture state, nothing to page";
     assert!(
         skipped(&check).iter().any(|line| line == nothing),
         "{check}"

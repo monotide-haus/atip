@@ -55,6 +55,8 @@ export type CollectionSpec = {
   readonly summary: string;
   readonly parent?: string;
   readonly singleton?: true;
+  /** The singular of a plural name that does not end in `s` (`person` of `people`). The tool declares contract `2.1`. */
+  readonly singular?: string;
   /** The name of the item's JSON Schema in the `schemas` answers of the collection's operations (`Member`). */
   readonly item?: string;
   readonly query?: QueryRegistry;
@@ -190,6 +192,7 @@ export const collectionSummary = (spec: CollectionSpec): CollectionSummary => ({
   summary: spec.summary,
   ...(spec.parent === undefined ? {} : { parent: spec.parent }),
   ...(spec.singleton === true ? { singleton: true } : {}),
+  ...(spec.singular === undefined ? {} : { singular: spec.singular }),
   ...(spec.item === undefined ? {} : { item: `#/schemas/${spec.item}` }),
   ...(spec.query === undefined ? {} : { query: spec.query }),
 });

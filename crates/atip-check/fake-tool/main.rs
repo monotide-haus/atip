@@ -8,7 +8,7 @@
 //!
 //! Operations: `status` (the probe), the collection `items` (`list`, paged with fields; `get`; `check`, which examines
 //! the items of a tag; `create`, content-keyed, a batch whose elements replay under their keys, a dry run, a validator, a
-//! constraint; `purge`, destructive: preview and commit), the collections `jobs` and `backups` (`create`, accepted work,
+//! constraint; `prune`, destructive: preview and commit), the collections `jobs` and `backups` (`create`, accepted work,
 //! the job's with an idempotency key, each followed by its monitor `get`), `tail` (a stream a caller can resume),
 //! `serve` (does not end: it serves the HTTP binding, [`http`], or with `FAKE_MCP` set the MCP binding over stdio,
 //! [`mcp`]), `schema` and the `skills` collection. The state is the working directory: `items/<id>.json`,
@@ -476,7 +476,7 @@ fn check_op() -> Op {
 
 fn command() -> Command {
     let items = Command::new("items")
-        .about("Items: list, get, create, purge")
+        .about("Items: list, get, create, prune")
         .subcommand(
             Command::new("list")
                 .about("List the items")
@@ -520,7 +520,7 @@ fn command() -> Command {
         )
         .subcommand(check_command())
         .subcommand(
-            Command::new("purge")
+            Command::new("prune")
                 .about("Delete the items below a size, after a preview")
                 .arg(
                     string("below", "Delete the items smaller than this")
@@ -530,8 +530,8 @@ fn command() -> Command {
                 .arg(reserved("plan_digest"))
                 .arg(reserved("idempotency_key"))
                 .args(seeded("reasonNeedsCommit").then(|| string("reason", "Why")))
-                .args(seeded("purgePages").then(|| reserved("limit")))
-                .args(seeded("purgePages").then(|| reserved("cursor"))),
+                .args(seeded("prunePages").then(|| reserved("limit")))
+                .args(seeded("prunePages").then(|| reserved("cursor"))),
         );
     let jobs = Command::new("jobs")
         .about("Jobs: create, get")
@@ -733,29 +733,29 @@ fn table() -> Table {
                 .example(create_example),
         )
         .op("items.check", check_op())
-        .op("items.purge", {
-            let purge = Op::destructive(Idempotency::ReplaySafe)
+        .op("items.prune", {
+            let prune = Op::destructive(Idempotency::ReplaySafe)
                 .on(On::Collection)
                 .report("Preview")
                 .schema("Preview", atip::plan::preview_schema());
             // seeded `remembers`: the plan shown to a party is remembered, and that party commits without its digest
             // (ATIP-0041 1.6); the tool then declares contract 2.1
-            let purge = if seeded("remembers") {
-                purge.remembers(notes())
+            let prune = if seeded("remembers") {
+                prune.remembers(notes())
             } else {
-                purge.constraint(atip::plan::commit_constraints()[0].clone())
+                prune.constraint(atip::plan::commit_constraints()[0].clone())
             };
-            let purge = purge
+            let prune = prune
                 .constraint(atip::plan::commit_constraints()[1].clone())
                 .argument("below", ArgRow::new().required(true).domain(json!({"maximum": 100})))
                 .example(json!({"below": 10}));
             // `reasonNeedsCommit`: a reason is taken by a commit alone
             if seeded("reasonNeedsCommit") {
-                purge
+                prune
                     .constraint(Constraint::requires("reason", Vec::new(), ["commit"]))
                     .argument("reason", ArgRow::new().domain(json!({"maxLength": 10})))
             } else {
-                purge
+                prune
             }
         })
         .op(
@@ -906,6 +906,11 @@ static DESCRIBED: LazyLock<Described> = LazyLock::new(|| {
     let skill_fields = fields_of("skills.list");
     root.build();
     let mut catalog = projection.catalog;
+    // `verbUnused`: a word declared that no operation uses (ATIP-0022 3.1)
+    if seeded("verbUnused") {
+        catalog.tree["verbs"] = json!([{"verb": "steer", "like": "update",
+            "meaning": "Turn a running job", "why": "update replaces what is stored"}]);
+    }
     // `fillsKeys`: the tool declares `2.1` for the keys its MCP server gives, and remembers no plan
     catalog.mcp_fills_keys = seeded("fillsKeys");
     // a collection that names a guide `skills.list` does not list
@@ -1130,7 +1135,7 @@ fn preprocess(args: &mut Vec<String>) {
             args[at + 1] = (size + 1).min(100).to_string();
         }
     }
-    if words == "items purge"
+    if words == "items prune"
         && seeded("halfCommits")
         && args.iter().any(|arg| arg == "--commit")
         && !args.iter().any(|arg| arg.starts_with("--plan-digest"))
@@ -1428,7 +1433,7 @@ fn run(operation: &str, request: &atip::input::Request, flags_only: bool) -> Rep
         "items.get" => items_get(args),
         "items.create" => create(args, flags_only),
         "items.check" => items_check(args),
-        "items.purge" => return items_purge(request),
+        "items.prune" => return items_prune(request),
         "jobs.create" => return jobs_create(request),
         "jobs.get" => return jobs_get("jobs.get", "jobs", request),
         "backups.create" => return backups_create(args),
@@ -1982,8 +1987,8 @@ fn reservation(
     Some((key, idempotency::fingerprint(args).ok()?))
 }
 
-fn items_purge(request: &atip::input::Request) -> Reply {
-    const OPERATION: &str = "items.purge";
+fn items_prune(request: &atip::input::Request) -> Reply {
+    const OPERATION: &str = "items.prune";
     let args = &request.arguments;
     // the key is the commit's: a preview takes none (ATIP-0043 1 step 7)
     let commits = args.get("commit") == Some(&Value::Bool(true));
@@ -1992,7 +1997,7 @@ fn items_purge(request: &atip::input::Request) -> Reply {
         .and_then(Value::as_str)
         .filter(|_| (commits && !seeded("commitKeyIgnored")) || seeded("previewKeyed"))
     else {
-        return purge(request);
+        return prune(request);
     };
     let mut payload = args.clone();
     // seeded: the key is not bound to the digest, so a commit of another plan replays the first
@@ -2004,7 +2009,7 @@ fn items_purge(request: &atip::input::Request) -> Reply {
     };
     let mut first = None;
     let ran = idempotency::run(&keys::FileStore::default(), &key, &fingerprint, |_| {
-        let reply = purge(request);
+        let reply = prune(request);
         let answer = match &reply {
             Reply::One(Envelope::Success { data, .. }) => (data.clone(), Finish::Known),
             // a refusal did nothing, so its key is free for the commit of the next preview
@@ -2070,8 +2075,8 @@ fn note_of(below: u64) -> Option<PathBuf> {
     Some(note_dir().join(format!("{party}-{below}")))
 }
 
-fn purge(request: &atip::input::Request) -> Reply {
-    const OPERATION: &str = "items.purge";
+fn prune(request: &atip::input::Request) -> Reply {
+    const OPERATION: &str = "items.prune";
     let args = &request.arguments;
     let below = args.get("below").and_then(Value::as_u64).unwrap_or(0);
     let doomed: Vec<Value> = items()
@@ -2173,8 +2178,8 @@ fn purge(request: &atip::input::Request) -> Reply {
                     std::fs::remove_file(item_path(item["id"].as_str().unwrap_or_default()));
             }
         }
-        // seeded `purgeReceipt`: the commit names what it made, as one whose effect is at a remote service does
-        if seeded("purgeReceipt") {
+        // seeded `pruneReceipt`: the commit names what it made, as one whose effect is at a remote service does
+        if seeded("pruneReceipt") {
             data["receipt"] = json!("rcp_1");
         }
         return success(OPERATION, data);
@@ -2199,8 +2204,8 @@ fn purge(request: &atip::input::Request) -> Reply {
         }
     }
     let mut meta = meta(Some(OPERATION)).next(step);
-    // `purgePages`: a preview says how many items its page holds (ATIP-0028 1.1)
-    if seeded("purgePages") {
+    // `prunePages`: a preview says how many items its page holds (ATIP-0028 1.1)
+    if seeded("prunePages") {
         meta = meta.page(atip::Page {
             returned: doomed.len() as u64,
             next_cursor: None,

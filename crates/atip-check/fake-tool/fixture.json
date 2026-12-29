@@ -42,8 +42,8 @@
       "batchFailsAt": [{"input": [{"name": "delta", "size": 1}, {"name": "alpha", "size": 9}, {"name": "epsilon"}], "index": 1}],
       "keyedBatches": [[{"name": "zeta", "size": 1, "idempotencyKey": "atip-check-batch-1"}, {"name": "eta", "size": 2, "idempotencyKey": "atip-check-batch-2"}]]
     },
-    "items.purge": {
-      "preview": [{"operation": "items.purge", "arguments": {"below": 10}}]
+    "items.prune": {
+      "preview": [{"operation": "items.prune", "arguments": {"below": 10}}]
     },
     "jobs.create": {
       "async": {"start": {"operation": "jobs.create", "arguments": {"name": "build"}}, "worker": "FAKE_WORKER", "outcomes": ["done", "failed", "timeout"]}

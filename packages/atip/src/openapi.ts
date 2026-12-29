@@ -41,7 +41,7 @@ export const STATUS_TEXT: Readonly<Record<number, string>> = {
 };
 
 /** The status of each condition (ATIP-0014 Table T3); `codeStatuses` has the two that depend on more. */
-const CONDITION_STATUS = {
+export const CONDITION_STATUS = {
   INVALID: 422,
   REQUIRED: 400,
   NOT_FOUND: 404,

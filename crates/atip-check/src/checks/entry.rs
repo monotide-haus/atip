@@ -102,6 +102,7 @@ pub fn run_static_spec(
     let checked = (|| -> Res<()> {
         catalog::load_spec(&mut ctx, spec_path, level.is_none()).map_err(RunError::Fixture)?;
         validate_fixture(&ctx).map_err(RunError::Fixture)?;
+        catalog::names(&mut ctx);
         exchange::check_static(&mut ctx);
         if ctx.binding == atip::Binding::Cli {
             cli::check_static(&mut ctx);
@@ -182,6 +183,7 @@ pub fn run(
         if mode == Mode::Static {
             catalog::discover_static(&mut ctx, level.is_none())?;
             validate_fixture(&ctx).map_err(RunError::Fixture)?;
+            catalog::names(&mut ctx);
             exchange::check_static(&mut ctx);
             if ctx.binding == atip::Binding::Cli {
                 cli::check_static(&mut ctx);
@@ -391,6 +393,7 @@ fn report(mut ctx: Ctx<'_>, mode: Mode, binding: &'static str) -> Report {
             continue;
         }
         const STATIC_IDS: &[&str] = &[
+            "L1.names",
             "L2.destructive-preview",
             "L2.destructive-stale",
             "L2.destructive-half",

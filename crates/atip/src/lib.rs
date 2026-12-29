@@ -75,6 +75,7 @@ pub mod input;
 pub mod jcs;
 mod judge;
 pub mod mcp;
+pub mod names;
 pub mod outcome;
 pub mod plan;
 pub mod project;

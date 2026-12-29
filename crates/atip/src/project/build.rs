@@ -573,6 +573,7 @@ fn declared_collections(table: &Table) -> Result<Vec<(&str, &Collection)>, Probl
     static SKILLS: Collection = Collection {
         parent: None,
         singleton: false,
+        singular: None,
         item: None,
         query: None,
         guides: Vec::new(),
@@ -1022,6 +1023,7 @@ fn project(table: &Table, root: &Command) -> Result<Projection, Problem> {
             summary: summary(name, command_of[name])?,
             parent: collection.parent.clone(),
             singleton: collection.singleton,
+            singular: collection.singular.clone(),
             item: collection.item.as_deref().map(schema_ref),
             query: collection.query.clone(),
             guides: collection.guides.clone(),
@@ -1040,6 +1042,7 @@ fn project(table: &Table, root: &Command) -> Result<Projection, Problem> {
         arguments: tree_arguments,
         collections,
         groups: table.groups.clone(),
+        verbs: table.verbs.clone(),
         query: None,
         operations: entries,
         extensions: table.extensions.clone(),
@@ -1090,6 +1093,12 @@ fn project(table: &Table, root: &Command) -> Result<Projection, Problem> {
     }
     catalog.insert(errors_doc(&table.errors));
     catalog.insert(warnings_doc(&table.warnings));
+    // the names are a MUST from 2.1 (ATIP-0018 1.7); a tool of 2.0 is only advised, by `atip check`
+    if catalog.contract_version() != crate::schema::CONTRACT_VERSION
+        && let Some(problem) = crate::names::problems(&catalog).first()
+    {
+        return Err(table_problem("", problem.clone()));
+    }
     Ok(Projection {
         tree: tree_doc,
         operations,

@@ -123,7 +123,7 @@ fn a_run_of_named_checks_and_operations_judges_those_alone() {
     let two = run(&[
         "--check=L2.destructive-stale,L1.input-unknown",
         "--tool-operation",
-        "items.purge",
+        "items.prune",
     ]);
     assert_eq!(two.code, Some(0), "{}", two.stdout);
     assert_eq!(
@@ -138,7 +138,7 @@ fn a_run_of_named_checks_and_operations_judges_those_alone() {
     let data = &two.envelope()["data"];
     assert_eq!(
         data["only"],
-        json!({"checks": ["L2.destructive-stale", "L1.input-unknown"], "operations": ["items.purge"]})
+        json!({"checks": ["L2.destructive-stale", "L1.input-unknown"], "operations": ["items.prune"]})
     );
     // the seed's own check, beyond the level the run claims
     let seeded = run(&["--check", "L2.destructive-key"]);
@@ -176,8 +176,8 @@ fn a_run_of_named_checks_and_operations_judges_those_alone() {
     lacking["operations"]
         .as_object_mut()
         .expect("operations")
-        .remove("items.purge");
-    let without = dir.path().join("without-purge.json");
+        .remove("items.prune");
+    let without = dir.path().join("without-prune.json");
     std::fs::write(&without, lacking.to_string()).expect("write the fixture");
     let unanswered = check(
         dir.path(),
@@ -192,7 +192,7 @@ fn a_run_of_named_checks_and_operations_judges_those_alone() {
             "--deep",
             "--json",
             "--check=L1.output-data",
-            "--tool-operation=items.get,items.purge",
+            "--tool-operation=items.get,items.prune",
         ],
     );
     assert_eq!(
@@ -619,4 +619,78 @@ fn static_spec_mode_checks_real_spec_without_spawning_binary() {
     assert_eq!(bad_input.code, Some(2), "{}", bad_input.stdout);
     assert_eq!(bad_input.envelope()["error"]["code"], "INPUT_INVALID");
     assert_eq!(bad_input.envelope()["error"]["reason"], "CONSTRAINT");
+}
+
+/// `L1.names` reads the schema answers alone (ATIP-0018 1.7), so the interface run, `--static` and `--static --spec`
+/// judge it, and a tool that declares 2.0 is advised. Scenarios checker.names.01 to .03.
+#[test]
+fn names_are_judged_without_a_deep_run_and_a_tool_of_2_0_is_advised() {
+    let dir = scratch();
+    let bin = seeded_fake(dir.path(), &["verbUnused"]);
+    let bin = bin.to_str().expect("a UTF-8 path");
+    let fixture = fixture();
+    let fixture = fixture.to_str().expect("a UTF-8 path");
+    for mode in [&[][..], &["--static"][..]] {
+        let mut args = vec![
+            "check",
+            "--bin",
+            bin,
+            "--fixture",
+            fixture,
+            "--level",
+            "L1",
+            "--json",
+        ];
+        args.extend(mode);
+        let output = check(dir.path(), &args);
+        let names = output.check("L1.names");
+        assert_eq!(names["strength"], "MUST", "{mode:?}: {names}");
+        assert_eq!(names["result"], "fail", "{mode:?}: {names}");
+        assert_eq!(output.code, Some(1), "{mode:?}: {}", output.stdout);
+    }
+
+    // a spec file that names a verb no list has, of a tool of 2.0 and then of 2.1, which its groups need
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/atip.cli.json");
+    let mut spec: Value = serde_json::from_str(&std::fs::read_to_string(path).expect("the spec"))
+        .expect("a JSON spec");
+    spec["answers"][0]["data"]["operations"]
+        .as_array_mut()
+        .expect("the operations")
+        .push(json!({"operation": "skills.verify", "summary": "Verify", "effect": "read", "on": "collection"}));
+    let empty = dir.path().join("empty.fixture.json");
+    std::fs::write(&empty, r#"{"operations":{}}"#).expect("write the fixture");
+    let judged = |spec: &Value| {
+        let file = dir.path().join("names.cli.json");
+        std::fs::write(&file, spec.to_string()).expect("write the spec");
+        check(
+            dir.path(),
+            &[
+                "check",
+                "--spec",
+                file.to_str().expect("a UTF-8 path"),
+                "--fixture",
+                empty.to_str().expect("a UTF-8 path"),
+                "--level",
+                "L1",
+                "--static",
+                "--json",
+            ],
+        )
+    };
+    let advised = judged(&spec);
+    let names = advised.check("L1.names");
+    assert_eq!(names["strength"], "SHOULD", "{names}");
+    assert_eq!(names["result"], "fail", "{names}");
+    assert!(
+        names["reason"]
+            .as_str()
+            .is_some_and(|reason| reason.contains("use `check`")),
+        "{names}"
+    );
+    assert_eq!(advised.code, Some(0), "{}", advised.stdout);
+    spec["answers"][0]["data"]["groups"] =
+        json!([{"group": "help", "summary": "Help", "collections": ["skills"]}]);
+    let held = judged(&spec);
+    assert_eq!(held.check("L1.names")["strength"], "MUST");
+    assert_eq!(held.code, Some(1), "{}", held.stdout);
 }
