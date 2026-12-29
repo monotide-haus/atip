@@ -458,11 +458,19 @@ fn a_short_tree_on_mcp_or_with_groups_passes_and_every_other_leaving_out_is_foun
             "mcp",
             &["L1.mcp-tools-list", "L1.unknown-operation"],
         ),
-        (&["treeShort"], "cli", &["L1.schema-answers"]),
-        (&["treeShort"], "http", &["L1.schema-answers"]),
-        (&["treeGroups"], "cli", &[]),
-        (&["treeGroups"], "http", &[]),
-        (&["treeGroups"], "mcp", &[]),
+        (&[], "cli", &[]),
+        (&[], "http", &[]),
+        (&["treeUngrouped"], "cli", &[]),
+        (
+            &["treeUngrouped", "treeShort"],
+            "cli",
+            &["L1.schema-answers"],
+        ),
+        (
+            &["treeUngrouped", "treeShort"],
+            "http",
+            &["L1.schema-answers"],
+        ),
     ];
     for (seeds, binding, wanted) in cases {
         let dir = scratch();

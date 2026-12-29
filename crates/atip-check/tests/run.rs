@@ -4,7 +4,7 @@
 #[expect(dead_code, reason = "this test uses a part of the shared helpers")]
 mod support;
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use support::{atip_in, fixture, scratch, seeded_fake};
 

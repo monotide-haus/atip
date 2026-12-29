@@ -677,8 +677,6 @@ fn table() -> Table {
         .collection("items", Collection::new().item("Item").guides(["fake"]))
         .collection("backups", Collection::new().item("JobStatus"))
         .collection("jobs", Collection::new().item("JobStatus"))
-        .group("store", "What is kept", ["items", "backups"])
-        .group("work", "Accepted work", ["jobs"])
         .schema("Item", item)
         // shared by the jobs and the backups
         .schema("JobAccepted", object(&["id", "name"], json!({"id": {"type": "string"}, "name": {"type": "string"}, "dryRun": {"type": "boolean"}})))
@@ -861,9 +859,12 @@ fn full_set(doc: &OperationDoc, shared: &[Argument], catalog: &atip::Catalog) ->
 static DESCRIBED: LazyLock<Described> = LazyLock::new(|| {
     let mut root = command();
     let mut table = table();
-    // a tool with groups answers `schema` without arguments short on every binding (ATIP-0022 3.1)
-    if seeded("treeGroups") {
-        table = table.group("things", "Things", ["items"]);
+    // with groups the tool answers `schema` without arguments short on every binding, without them on MCP alone
+    // (ATIP-0022 3.1)
+    if !seeded("treeUngrouped") {
+        table = table
+            .group("store", "What is kept", ["items", "backups"])
+            .group("work", "Accepted work", ["jobs"]);
     }
     let projection = table
         .project(&root)

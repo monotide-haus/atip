@@ -945,7 +945,11 @@ fn the_catalog_serves_the_schema_answers_and_derives_openapi_as_one_loaded_from_
     for (file, answer) in &answers {
         let data = &answer["data"];
         let arguments = match data["kind"].as_str() {
-            Some("tree") => json!({}),
+            // acme has groups, so its bare answer is short (ATIP-0022 3.1); the example is the tree with nothing left out
+            Some("tree") => {
+                assert_eq!(&projected.tree, data, "the tree of {file}");
+                continue;
+            }
             Some("collection") => json!({ "collection": data["collection"] }),
             Some("operation") => json!({ "operation": data["operation"] }),
             Some("schemas") => json!({ "operation": data["operation"], "schemas": true }),

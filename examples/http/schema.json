@@ -236,133 +236,8 @@
                 "effect": "write"
               },
               {
-                "operation": "comments.create",
-                "summary": "Add a comment to a wiki page",
-                "effect": "write"
-              },
-              {
-                "operation": "comments.list",
-                "summary": "List the comments of a wiki page, a page at a time",
-                "effect": "read"
-              },
-              {
-                "operation": "deploys.create",
-                "summary": "Start deploying the project to an environment; the deployment runs on a worker and is followed with deploys.get",
-                "effect": "write"
-              },
-              {
-                "operation": "deploys.get",
-                "summary": "Show a deployment's state, or wait until it ends",
-                "effect": "read"
-              },
-              {
-                "operation": "deploys.history",
-                "summary": "List the past deployments to the environments of a deployment group",
-                "effect": "read",
-                "on": "collection"
-              },
-              {
-                "operation": "filters.test",
-                "summary": "Count the members a JSON filter matches (true matches everyone, false no one)",
-                "effect": "read",
-                "on": "collection"
-              },
-              {
-                "operation": "members.create",
-                "summary": "Add a member to a team",
-                "effect": "write"
-              },
-              {
-                "operation": "members.delete",
-                "summary": "Delete a member, after a preview",
-                "effect": "destructive"
-              },
-              {
-                "operation": "members.export",
-                "summary": "Export a team's members in the directory's paged envelope (records at /items/items)",
-                "effect": "read",
-                "on": "collection"
-              },
-              {
-                "operation": "members.find",
-                "summary": "Find the members of a team by display name",
-                "effect": "read",
-                "on": "collection"
-              },
-              {
-                "operation": "members.get",
-                "summary": "Show one member by id",
-                "effect": "read"
-              },
-              {
-                "operation": "members.list",
-                "summary": "List the members of a team, a page at a time",
-                "effect": "read"
-              },
-              {
-                "operation": "members.purge",
-                "summary": "Delete the member records of a team older than a date, after a preview",
-                "effect": "destructive",
-                "on": "collection"
-              },
-              {
-                "operation": "members.roster",
-                "summary": "Print a team's roster as published to the directory (records under the key member/list)",
-                "effect": "read",
-                "on": "collection"
-              },
-              {
-                "operation": "members.select",
-                "summary": "List the members of a team that carry every given tag and hold one of the given roles",
-                "effect": "read",
-                "on": "collection"
-              },
-              {
-                "operation": "members.tag",
-                "summary": "Add a tag to a member",
-                "effect": "write",
-                "on": "item"
-              },
-              {
-                "operation": "members.update",
-                "summary": "Rename a member",
-                "effect": "write"
-              },
-              {
-                "operation": "pages.label",
-                "summary": "Add labels to a wiki page, recording each change in the page's label history",
-                "effect": "write",
-                "on": "item"
-              },
-              {
-                "operation": "pages.recent",
-                "summary": "List the most recently changed wiki pages",
-                "effect": "read",
-                "on": "collection"
-              },
-              {
-                "operation": "quota.get",
-                "summary": "Show the team's request quota",
-                "effect": "read"
-              },
-              {
                 "operation": "schema",
                 "summary": "Describe the tool: its collections, operations, arguments, schemas and errors",
-                "effect": "read"
-              },
-              {
-                "operation": "skills.get",
-                "summary": "Show one guide for agents",
-                "effect": "read"
-              },
-              {
-                "operation": "skills.list",
-                "summary": "List the guides for agents",
-                "effect": "read"
-              },
-              {
-                "operation": "users.list",
-                "summary": "List the users, a page at a time",
                 "effect": "read"
               }
             ]
@@ -373,7 +248,16 @@
             "contractVersion": "2.1",
             "schemaVersion": "2.1",
             "tool": "acme",
-            "toolVersion": "1.0.0"
+            "toolVersion": "1.0.0",
+            "next": [
+              {
+                "operation": "schema",
+                "arguments": {
+                  "collection": "deploys"
+                },
+                "reason": "a collection's operations are listed by its name"
+              }
+            ]
           }
         }
       }
