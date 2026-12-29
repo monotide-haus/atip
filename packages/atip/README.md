@@ -880,6 +880,13 @@ You can also call the transport-free core directly with `tool.handle(binding, { 
 outside `^[A-Za-z0-9._~:@-]+$`, `.` or `..`, or the verb of a collection action, which the path would name instead
 (`ATIP-0037 4` step 1).
 
+A server that must judge a request before the core does has the two checks the core uses.
+`constraintFailure(operation, args, naming?)`, with `operation` from `tool.catalog(binding).operations`, answers the
+refusal of the first declared constraint that `args` break (`ATIP-0023 1.1`); with `naming`, only of the constraints that
+name that argument, which is what a server asks before it adds one to a call. `routeResolver(tool.catalog("http"), base)`
+answers a function from a request's path to the route it names (`ATIP-0037 1.3`), with its operations and `id` and
+`parent`.
+
 A Fetch `Request` holds the path its runtime reduced: Bun, Deno and Workers remove dot-segments before the handler sees
 them, so `/v1/members/..` is answered as `/v1/` (`ATIP-0037 1.3`). The handler reduces nothing of its own.
 

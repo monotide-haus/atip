@@ -48,6 +48,13 @@ give idempotency keys declares `"2.1"` on every binding.
   has a plural name, or declares its `singular`. A tool that declares `2.1` must keep to these words; one that declares
   `2.0` should, and changes nothing. The shapes of `search` and of a transition are a SHOULD for both.
 
+## TypeScript 0.27.0 (2026-12-30)
+
+- **`@monotide/atip` exports what a server asks before the core does.** `constraintFailure(operation, args, naming?)` is
+  the refusal of the first declared constraint that `args` break, with `naming` only among the constraints that name that
+  argument. `routeResolver(catalog, base)` resolves a request path to its route (ATIP-0037 1.3), with the types
+  `ResolvedPath`, `Route`, `RouteSegment` and `CatalogOperation`.
+
 ## TypeScript 0.26.1 and crate atip 0.19.1 (2026-12-30)
 
 - **A tool starts with a name that is not listed.** 0.26.0 and 0.19.0 refused to build a tool of contract `2.1` whose

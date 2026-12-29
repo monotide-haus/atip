@@ -23,6 +23,7 @@ import type {
   Builtin,
   Catalog,
   CatalogData,
+  CatalogOperation,
   CliFacts,
   CliInput,
   CliIo,
@@ -94,6 +95,9 @@ import type {
   Request,
   RequestContext,
   Reservation,
+  ResolvedPath,
+  Route,
+  RouteSegment,
   SchemasDocument,
   ServicesOf,
   StartLine,
@@ -140,6 +144,7 @@ type PublicTypeSurface = {
   Builtin: Builtin;
   Catalog: Catalog;
   CatalogData: CatalogData;
+  CatalogOperation: CatalogOperation;
   CliFacts: CliFacts;
   CliInput: CliInput;
   CliIo: CliIo;
@@ -211,6 +216,9 @@ type PublicTypeSurface = {
   Request: Request;
   RequestContext: RequestContext;
   Reservation: Reservation;
+  ResolvedPath: ResolvedPath;
+  Route: Route;
+  RouteSegment: RouteSegment;
   SchemasDocument: SchemasDocument;
   ServicesOf: ServicesOf<[]>;
   StartLine: StartLine;
