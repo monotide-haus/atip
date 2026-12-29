@@ -552,13 +552,17 @@ fn static_spec_mode_checks_real_spec_without_spawning_binary() {
     tree["operations"]
         .as_array_mut()
         .expect("the operations")
-        .retain(|entry| !entry["operation"].as_str().is_some_and(|id| id.contains('.')));
+        .retain(|entry| {
+            !entry["operation"]
+                .as_str()
+                .is_some_and(|id| id.contains('.'))
+        });
     let short_spec = dir.path().join("short.cli.json");
     std::fs::write(&short_spec, short.to_string()).expect("write the short spec");
     let guides = dir.path().join("guides.fixture.json");
     std::fs::write(
         &guides,
-        r#"{"operations":{"skills.list":{"ok":[{"arguments":{}}]}}}"#,
+        r#"{"operations":{"skills.list":{"ok":[{"operation":"skills.list","arguments":{}}]}}}"#,
     )
     .expect("write the fixture");
     let completed = check(
