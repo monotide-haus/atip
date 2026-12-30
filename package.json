@@ -16,6 +16,9 @@
   "scripts": {
     "prepare": "bun run --cwd packages/atip generate"
   },
+  "overrides": {
+    "ws": "^8.23.2"
+  },
   "devDependencies": {
     "@effect/tsgo": "catalog:",
     "@types/bun": "catalog:",
