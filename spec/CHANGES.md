@@ -117,6 +117,7 @@
 
 ## Minor changes
 
+- 2026-12-30 · ATIP-0012@2.4 · 2.1: a deployment that translates an older revision in front of the server (1.1) MAY answer an `initialize` of that older revision; an `initialize` naming `2026-07-28` is still refused with `-32602` (author atip-COL; reviewer McpLegacyReview; status candidate)
 - 2026-12-30 · ATIP-0012@2.3 · 3.1: `cacheScope` is `"private"` when the result of `server/discover` depends on the caller; 1.1: a deployment MAY translate an older revision in front of the server (author atip-COL; reviewer ToolLinesReview; status candidate)
 - 2026-12-30 · ATIP-0020@1.2 · 2.1: a `json` domain may bound how many entries a list takes, with `minItems` and `maxItems` (2) (author atip-COL; reviewer NeonReview)
 - 2026-12-30 · ATIP-0025@1.6 · 2.1: an MCP server that gives idempotency keys omits, with the argument, what `constraints` and `errors` say of the key (1.1, 2.1, ATIP-0043 1 step 9) (author atip-COL; reviewer NeonReview)

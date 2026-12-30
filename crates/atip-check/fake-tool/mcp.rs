@@ -110,6 +110,22 @@ fn handle(line: &str) {
     };
     served("request");
     let params = &message["params"];
+    if method == "initialize"
+        && let Some(requested) = params["protocolVersion"].as_str()
+        && ((seeded("mcpLegacyInitialize") && requested == "2025-11-25")
+            || (seeded("mcpCurrentInitialize") && requested == atip::mcp::REVISION))
+    {
+        send(&json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "result": {
+                "protocolVersion": requested,
+                "capabilities": {"tools": {}},
+                "serverInfo": {"name": TOOL, "version": VERSION},
+            },
+        }));
+        return;
+    }
     if !seeded("mcpAnyVersion")
         && let Some(refusal) = atip::mcp::protocol_error(params)
     {
