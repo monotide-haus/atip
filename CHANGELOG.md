@@ -53,6 +53,13 @@ give idempotency keys or bounds the length of a list declares `"2.1"` on every b
   has a plural name, or declares its `singular`. A tool that declares `2.1` must keep to these words; one that declares
   `2.0` should, and changes nothing. The shapes of `search` and of a transition are a SHOULD for both.
 
+## atip-check 0.29.1 (2026-12-30)
+
+- **`L0.mcp-revision` aligns with ATIP-0012 1.1 and 2.1.** Probes `initialize` with `protocolVersion: "2026-07-28"`
+  instead of `"2025-11-25"`, so a deployment that translates older MCP revisions in front of a `2026-07-28` server
+  passes `L0.mcp-revision` while still refusing any `2026-07-28` `initialize` handshake with `-32602`, any non-current
+  `_meta` version with `-32022`, and any missing `clientCapabilities` with `-32602`.
+
 ## atip-check 0.29.0 (2026-12-30)
 
 - **New check `L1.numbers` (ATIP-0019 2).** Probes every integer argument with `2^53`, `-2^53`, and `2^53 + 1` on every

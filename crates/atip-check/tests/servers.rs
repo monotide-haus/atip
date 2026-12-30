@@ -216,3 +216,28 @@ fn no_finding_shows_a_value_of_the_fixture_env() {
         assert!(!output.stdout.contains(secret), "{}", output.stdout);
     }
 }
+
+#[test]
+fn mcp_revision_allows_older_initialize_translation_and_refuses_current_initialize() {
+    let dir = scratch();
+    let legacy = seeded_fake(dir.path(), &["mcpLegacyInitialize"]);
+    let ok = check_given(dir.path(), &legacy, "L0", "mcp", |_| {});
+    assert_eq!(
+        ok.check("L0.mcp-revision")["result"],
+        "pass",
+        "{}",
+        ok.stdout
+    );
+
+    let current = seeded_fake(dir.path(), &["mcpCurrentInitialize"]);
+    let bad = check_given(dir.path(), &current, "L0", "mcp", |_| {});
+    let revision = bad.check("L0.mcp-revision");
+    assert_eq!(revision["result"], "fail", "{}", bad.stdout);
+    assert!(
+        revision["findings"][0]["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("initialize"),
+        "{revision}"
+    );
+}

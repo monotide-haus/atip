@@ -389,8 +389,9 @@ fn unknown_tool_problems(answer: &Answer) -> Vec<String> {
 
 /// `L0.mcp-revision`: the server speaks MCP `2026-07-28` alone (ATIP-0012 2): a request of another revision is the
 /// JSON-RPC error `-32022` with `data` `{supported: ["2026-07-28"], requested}`, and a request without the protocol
-/// fields, an `initialize` handshake or one that names no client capabilities, is the JSON-RPC error `-32602`; none of
-/// them answers a result.
+/// fields, an `initialize` handshake naming `2026-07-28` or one that names no client capabilities, is the JSON-RPC
+/// error `-32602`; none of them answers a result. An `initialize` naming an older revision is not probed because a
+/// deployment may translate older revisions in front of the server (ATIP-0012 1.1, 2.1).
 fn revision(ctx: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L0.mcp-revision";
     let state = state(ctx);
@@ -419,7 +420,7 @@ fn revision(ctx: &mut Ctx<'_>) -> Res<()> {
     let bare = [
         (
             "initialize",
-            json!({"protocolVersion": other, "capabilities": {}, "clientInfo": {"name": "atip-check", "version": env!("CARGO_PKG_VERSION")}}),
+            json!({"protocolVersion": atip::mcp::REVISION, "capabilities": {}, "clientInfo": {"name": "atip-check", "version": env!("CARGO_PKG_VERSION")}}),
         ),
         (
             "tools/list",

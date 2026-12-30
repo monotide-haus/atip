@@ -15,6 +15,7 @@ revisions:
   - {rev: "2.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
   - {rev: "2.2", date: "2026-12-24", class: minor, author: atip-COL, reviewer: SpecTextReview, summary: "2.1: what a tool stores, such as the note of a shown plan or an idempotency key, is its state and no session of the protocol (1.1, issue #262)"}
   - {rev: "2.3", date: "2026-12-30", class: minor, author: atip-COL, reviewer: ToolLinesReview, status: candidate, summary: "3.1: `cacheScope` is `\"private\"` when the result of `server/discover` depends on the caller; 1.1: a deployment MAY translate an older revision in front of the server"}
+  - {rev: "2.4", date: "2026-12-30", class: minor, author: atip-COL, reviewer: McpLegacyReview, status: candidate, summary: "2.1: a deployment that translates an older revision in front of the server (1.1) MAY answer an `initialize` of that older revision; an `initialize` naming `2026-07-28` is still refused with `-32602`"}
 ---
 
 # ATIP-0012: MCP revision
@@ -47,7 +48,9 @@ requests), the MCP Events extension, prompts, and requests from the server to th
 `io.modelcontextprotocol/clientInfo`, which it recommends. A request that lacks a required field is malformed and is
 answered with the JSON-RPC error `-32602` (`Invalid params`). An `initialize` request, which carries none of them, is
 such a request; its error names the supported revision in `error.data` (`{"supported": ["2026-07-28"]}`), as MCP asks
-of a server that supports only per-request metadata. The server keeps nothing from one request for the next as state of
+of a server that supports only per-request metadata. A deployment that translates an older revision in front of the
+server (1.1) MAY answer an `initialize` request naming that older revision; an `initialize` naming `2026-07-28` still
+has no handshake and is refused with `-32602`. The server keeps nothing from one request for the next as state of
 the protocol (1.1).
 
 2.2. **Another revision.** A request whose `io.modelcontextprotocol/protocolVersion` is not `2026-07-28` is answered
