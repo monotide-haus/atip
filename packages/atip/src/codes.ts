@@ -159,7 +159,11 @@ export class ToolFailure<
 > extends Data.TaggedError("ToolFailure")<{
   readonly code: Code;
   readonly details: FailureDetails<Reason>;
-}> {}
+}> {
+  override get message(): string {
+    return this.details.message;
+  }
+}
 
 /**
  * What the defect hooks (`RequestContext.defect`, `observe` of `fetchHandler`) receive when an operation's code fails with

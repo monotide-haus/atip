@@ -53,6 +53,13 @@ give idempotency keys or bounds the length of a list declares `"2.1"` on every b
   has a plural name, or declares its `singular`. A tool that declares `2.1` must keep to these words; one that declares
   `2.0` should, and changes nothing. The shapes of `search` and of a transition are a SHOULD for both.
 
+## TypeScript 0.28.1 (2026-12-31)
+
+- **`ToolFailure.message` returns `this.details.message`.** `ToolFailure` extends `Data.TaggedError("ToolFailure")` with
+  `{ code, details }` and previously left `Error.prototype.message` empty (`""`), so `catchTag("ToolFailure",
+  ({ message }) => ...)`, `String(failure)`, and `Cause.pretty` read an empty string. Adding `override get message()`
+  returns `this.details.message` without changing `toJSON()` or `UndeclaredFailure.message`.
+
 ## atip-check 0.29.1 (2026-12-30)
 
 - **`L0.mcp-revision` aligns with ATIP-0012 1.1 and 2.1.** Probes `initialize` with `protocolVersion: "2026-07-28"`
