@@ -18,7 +18,7 @@ bun add @monotide/atip effect      # with Effect Schema
 bun add @monotide/atip effect zod  # with zod
 ```
 
-`effect` (^4.2.2) is a peer dependency: your tool and this package share one copy of Effect, and handlers return an
+`effect` (^4.2.3) is a peer dependency: your tool and this package share one copy of Effect, and handlers return an
 `Effect` whose error channel is typed to the operation's declared errors and the twelve core codes (`CoreErrors`). `zod`
 (^4.6.7) is a dependency of the package, because operations may be declared in it; add it to your tool when you declare
 operations in zod. Both libraries take the same path through the package: Standard Schema to decode an input and JSON
