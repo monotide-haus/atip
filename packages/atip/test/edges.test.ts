@@ -231,13 +231,11 @@ describe("a client-chosen id on create and on a collection action is a body argu
 
   test("OpenAPI puts it in the request body, and a read that requires it takes QUERY alone", () => {
     const paths = notesTool().openApi()["paths"] as Record<string, Record<string, JsonObject>>;
-    const bodyOf = (path: string, method: string) =>
-      (
-        (paths[path]?.[method]?.["requestBody"] as JsonObject)["content"] as Record<
-          string,
-          JsonObject
-        >
-      )["application/json"]?.["schema"] as JsonObject;
+    const bodyOf = (path: string, method: string) => {
+      const requestBody = paths[path]?.[method]?.["requestBody"] as JsonObject | undefined;
+      const content = requestBody?.["content"] as Record<string, JsonObject> | undefined;
+      return content?.["application/json"]?.["schema"] as JsonObject;
+    };
     expect(Object.keys(bodyOf("/v1/notes", "post")["properties"] as JsonObject)).toContain("id");
     expect(bodyOf("/v1/notes/find", "query")["required"]).toEqual(["id"]);
     expect(Object.keys(paths["/v1/notes/find"] ?? {})).toEqual(["query"]);

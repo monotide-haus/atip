@@ -564,7 +564,6 @@ export const destructiveHandlerOf = (definition: AnyOperation<unknown>) => {
 };
 
 /** An operation of any input, outputs and errors, whose code needs the services `R`. */
-// biome-ignore lint/suspicious/noExplicitAny: the list of a tool's operations holds every shape
 export type AnyOperation<R = never> = Operation<any, any, any, R>;
 
 // `NoInfer`: the services are those of the code given, not what the place the operation stands in would allow

@@ -296,7 +296,7 @@ export const catalogOperation = (
     outputs: documents,
     input,
     examples: spec.examples,
-    ...(spec.extensions ?? {}),
+    ...spec.extensions,
   };
   const scope = scopeOf(context, collection);
   const layers =

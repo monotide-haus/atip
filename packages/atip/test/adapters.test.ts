@@ -310,7 +310,7 @@ describe("MCP", () => {
         jsonrpc: "2.0",
         id,
         method,
-        params: { ...params, _meta: { ...META, ...((params["_meta"] as object) ?? {}) } },
+        params: { ...params, _meta: { ...META, ...(params["_meta"] as object | undefined) } },
       }),
     );
   const call = (id: number, toolArguments: unknown, name = "read") =>
@@ -327,7 +327,9 @@ describe("MCP", () => {
           params: { _meta: META },
         }),
       );
-      return (reply?.["result"] as { instructions: string }).instructions;
+      const result = reply?.["result"] as { instructions: string } | undefined;
+      if (result === undefined) throw new Error("missing server/discover result");
+      return result.instructions;
     };
     const pointer = await instructionsOf();
     expect(pointer).not.toContain("\n");
@@ -360,9 +362,8 @@ describe("MCP", () => {
         _meta: { "io.modelcontextprotocol/serverInfo": { name: "acme", version: "1.0.0" } },
       },
     });
-    expect(
-      (discovered?.["result"] as { instructions: string }).instructions.split("\n")[0],
-    ).toContain('{"operation":"schema"}');
+    const discoveredResult = discovered?.["result"] as { instructions: string } | undefined;
+    expect(discoveredResult?.instructions.split("\n")[0]).toContain('{"operation":"schema"}');
     expect(await request(2, "tools/list")).toMatchObject({
       result: { resultType: "complete", ttlMs: 60_000, cacheScope: "public" },
     });

@@ -1,8 +1,7 @@
 //! `atip` claims ATIP 2.0 CLI L2: every check of L2 against `atip` itself, with the fixture CI uses
 //! (`tests/self/atip.fixture.json`), `atip` first on `PATH` because that fixture's `ok` request of `check` checks `atip`.
 
-#[expect(dead_code, reason = "this test uses a part of the shared helpers")]
-mod support;
+use crate::support;
 
 use std::path::Path;
 

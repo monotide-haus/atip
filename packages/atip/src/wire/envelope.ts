@@ -29,9 +29,14 @@ const outputName = Schema.toType(
   }),
 );
 
+const NUL_ESCAPE = "\\u0000";
+
 const fieldPath = Schema.toType(
   matching(
-    /^([A-Za-z_][A-Za-z0-9_]*|\["(?:[^"\\\u0000]|\\["\\])*"\])(\[\])?((\.[A-Za-z_][A-Za-z0-9_]*|\["(?:[^"\\\u0000]|\\["\\])*"\])(\[\])?)*$/u,
+    new RegExp(
+      `^([A-Za-z_][A-Za-z0-9_]*|\\["(?:[^"\\\\${NUL_ESCAPE}]|\\\\["\\\\])*"\\])(\\[\\])?((\\.[A-Za-z_][A-Za-z0-9_]*|\\["(?:[^"\\\\${NUL_ESCAPE}]|\\\\["\\\\])*"\\])(\\[\\])?)*$`,
+      "u",
+    ),
   ).annotate({
     description:
       'A path into a record (ATIP-0029 1): `name`, `.name` and `[]` after a name; a member whose name is not an identifier is a bracketed key `["…"]`, the empty name included and U+0000 excluded; inside the quotes only `\\"` and `\\\\` are escapes. Brackets are valid only for such names, which a script checks.',

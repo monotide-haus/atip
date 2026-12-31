@@ -324,7 +324,9 @@ describe("F3: the same catalog, the same bytes", () => {
   });
 
   test("a root operation `then` is refused; a collection's verb is not", async () => {
-    const error = await refusal(() => clientSource(catalogOf({ then: {} })));
+    const error = await refusal(() =>
+      clientSource(catalogOf(Object.fromEntries(new Map<string, JsonObject>([["then", {}]])))),
+    );
     expect(error).toMatchObject({ code: "CATALOG_INVALID", operation: "then" });
     expect(clientSource(catalogOf({ "steps.then": {} }))).toContain("    then(input?: ");
   });

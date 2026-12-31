@@ -402,6 +402,14 @@ fn compare(a: &Number, b: &Number) -> Ordering {
     }
 }
 
+/// Whether `count` exceeds a floating-point limit without lossy `usize as f64` conversion.
+#[cfg(feature = "validate")]
+pub(crate) fn exceeds_limit(count: usize, limit: f64) -> bool {
+    !limit.is_nan()
+        && compare_integer_to_float(i128::try_from(count).unwrap_or(i128::MAX), limit)
+            == Ordering::Greater
+}
+
 /// `integer` against `float`, as the integer's order to the float.
 #[expect(
     clippy::cast_possible_truncation,

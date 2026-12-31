@@ -4,8 +4,7 @@
 //! arguments, and every row is used. `ATIP_CHECK_BLESS_CLI_SPEC=1 cargo test -p atip-check --test cli_spec` rewrites the
 //! spec.
 
-#[expect(dead_code, reason = "this test uses a part of the shared helpers")]
-mod support;
+use crate::support;
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};

@@ -1,8 +1,7 @@
 //! Malformed command lines of `atip` as a caller sees them (ATIP-0033 2.4 and 2.5): code, reason, `field` and exit
 //! status.
 
-#[expect(dead_code, reason = "this test uses a part of the shared helpers")]
-mod support;
+use crate::support;
 
 use serde_json::{Value, json};
 

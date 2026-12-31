@@ -938,14 +938,16 @@ static DESCRIBED: LazyLock<Described> = LazyLock::new(|| {
 // ------------------------------------------------------------------------------------------------- answers
 
 /// What one run prints.
-#[expect(
-    clippy::large_enum_variant,
-    reason = "a process builds one reply and prints it"
-)]
 enum Reply {
     Text(String),
-    One(Envelope),
+    One(Box<Envelope>),
     Stream(Vec<Value>, u8),
+}
+
+impl Reply {
+    fn one(envelope: Envelope) -> Self {
+        Self::One(Box::new(envelope))
+    }
 }
 
 fn meta(operation: Option<&str>) -> Meta {
@@ -968,11 +970,11 @@ fn meta(operation: Option<&str>) -> Meta {
 }
 
 fn failure(operation: Option<&str>, error: Error) -> Reply {
-    Reply::One(Envelope::failure(error, meta(operation)))
+    Reply::one(Envelope::failure(error, meta(operation)))
 }
 
 fn success(operation: &str, data: Value) -> Reply {
-    Reply::One(Envelope::success(data, meta(Some(operation))))
+    Reply::one(Envelope::success(data, meta(Some(operation))))
 }
 
 // ------------------------------------------------------------------------------------------------- argv
@@ -1594,7 +1596,7 @@ fn schema(args: &Map<String, Value>) -> Reply {
             if let Some(step) = catalog.schema_step(&data) {
                 meta = meta.next(step);
             }
-            Reply::One(Envelope::success(data, meta))
+            Reply::one(Envelope::success(data, meta))
         }
         Err(refusal) => {
             let mut error = refusal.error(catalog);
@@ -1720,7 +1722,7 @@ fn skills_list(request: &atip::input::Request) -> Reply {
     if let Some(fields) = plan.meta_fields() {
         meta = meta.fields(fields);
     }
-    Reply::One(Envelope::success(data, meta))
+    Reply::one(Envelope::success(data, meta))
 }
 
 fn status() -> Reply {
@@ -1757,7 +1759,7 @@ fn status() -> Reply {
     if seeded("stderrProgress") {
         eprintln!("counting...");
     }
-    Reply::One(Envelope::success(data, meta))
+    Reply::one(Envelope::success(data, meta))
 }
 
 fn small(item: &Value) -> bool {
@@ -1868,7 +1870,7 @@ fn items_list(request: &atip::input::Request) -> Reply {
             meta = meta.fields(fields);
         }
     }
-    Reply::One(Envelope::success(data, meta))
+    Reply::one(Envelope::success(data, meta))
 }
 
 fn page_len(data: &Value) -> usize {
@@ -2017,14 +2019,14 @@ fn batch(operation: &str, requests: &[atip::input::Request]) -> Reply {
     }
     let data = json!({"items": report});
     match failed {
-        None => Reply::One(Envelope::success(data, meta(Some(operation)))),
+        None => Reply::one(Envelope::success(data, meta(Some(operation)))),
         Some(index) => {
             let error = Error::core("BATCH_INCOMPLETE", format!("item {index} failed"))
                 .field(format!("/{index}"));
             if seeded("batchNoItems") {
                 return failure(Some(operation), error);
             }
-            Reply::One(Envelope::failure_with_data(
+            Reply::one(Envelope::failure_with_data(
                 error,
                 data,
                 meta(Some(operation)),
@@ -2068,13 +2070,14 @@ fn items_prune(request: &atip::input::Request) -> Reply {
     let ran = idempotency::run(&keys::FileStore::default(), &key, &fingerprint, |_| {
         let reply = prune(request);
         let answer = match &reply {
-            Reply::One(Envelope::Success { data, .. }) => (data.clone(), Finish::Known),
-            // a refusal did nothing, so its key is free for the commit of the next preview
-            Reply::One(Envelope::Failure { error, .. })
-                if error.refused() && !seeded("refusedKeyKept") =>
-            {
-                (Value::Null, Finish::Refused)
-            }
+            Reply::One(envelope) => match envelope.as_ref() {
+                Envelope::Success { data, .. } => (data.clone(), Finish::Known),
+                // a refusal did nothing, so its key is free for the commit of the next preview
+                Envelope::Failure { error, .. } if error.refused() && !seeded("refusedKeyKept") => {
+                    (Value::Null, Finish::Refused)
+                }
+                _ => (Value::Null, Finish::Unknown),
+            },
             _ => (Value::Null, Finish::Unknown),
         };
         first = Some(reply);
@@ -2181,7 +2184,7 @@ fn prune(request: &atip::input::Request) -> Reply {
                     "/planDigest",
                 )
             };
-            return Reply::One(Envelope::failure(
+            return Reply::one(Envelope::failure(
                 Error::core("INPUT_INVALID", message)
                     .reason("CONSTRAINT")
                     .field(field)
@@ -2219,7 +2222,7 @@ fn prune(request: &atip::input::Request) -> Reply {
             } else {
                 stale.error
             };
-            return Reply::One(Envelope::failure(error, meta));
+            return Reply::one(Envelope::failure(error, meta));
         }
     };
     let mut data = serde_json::to_value(if commit { preview.committed() } else { preview })
@@ -2269,7 +2272,7 @@ fn prune(request: &atip::input::Request) -> Reply {
             total: None,
         });
     }
-    Reply::One(Envelope::success(data, meta))
+    Reply::one(Envelope::success(data, meta))
 }
 
 /// The record of the work `job` in `store`: `jobs` or `backups`.
@@ -2366,7 +2369,7 @@ fn jobs_create(request: &atip::input::Request) -> Reply {
         Ok(_) => {
             let lookup = Step::new("jobs.get", Map::from_iter([("id".to_string(), json!(job))]))
                 .reason("look the job up");
-            Reply::One(Envelope::failure(
+            Reply::one(Envelope::failure(
                 own(
                     "RECONCILIATION_REQUIRED",
                     "the job of this key may or may not be recorded",
@@ -2420,7 +2423,7 @@ fn accepted(create: &str, monitor: &str, job: &str, name: &str, stored: &Value) 
             .unwrap_or_default(),
     )
     .reason("wait for the job");
-    Reply::One(Envelope::success(
+    Reply::one(Envelope::success(
         json!({"id": job, "name": name}),
         meta(Some(create))
             .work(work_of(job, stored, WorkState::Working))
@@ -2472,19 +2475,19 @@ fn jobs_get(operation: &str, store: &str, request: &atip::input::Request) -> Rep
         } else {
             meta
         };
-        return Reply::One(Envelope::success(data, meta));
+        return Reply::one(Envelope::success(data, meta));
     }
     match word {
         "done" if seeded("waitDoneFails") => {
-            Reply::One(Envelope::failure(own("JOB_FAILED", "the job failed"), meta))
+            Reply::one(Envelope::failure(own("JOB_FAILED", "the job failed"), meta))
         }
-        "done" => Reply::One(Envelope::success(data, meta)),
-        "failed" | "cancelled" => Reply::One(Envelope::failure_with_data(
+        "done" => Reply::one(Envelope::success(data, meta)),
+        "failed" | "cancelled" => Reply::one(Envelope::failure_with_data(
             own("JOB_FAILED", "the job failed"),
             data,
             meta,
         )),
-        _ => Reply::One(Envelope::failure(
+        _ => Reply::one(Envelope::failure(
             own("JOB_TIMEOUT", "the job had not ended"),
             meta.next(again("wait again")),
         )),

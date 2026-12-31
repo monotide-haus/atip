@@ -21,7 +21,7 @@ use crate::input::{full_arguments, reserved_in};
 
 use super::arg::{self, Rows};
 use super::builtin::{schema_row, skills_get_row, skills_list_row};
-use super::walk::nodes;
+use super::walk::{Tree, nodes};
 use super::{BUILTIN, Collection, Op, Problem, Projection, Table};
 
 fn table_problem(operation: &str, message: impl Into<String>) -> Problem {
@@ -247,24 +247,18 @@ struct Projected {
     schemas: SchemasDoc,
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one pass over the rules of ATIP-0022 5 and 7 for one operation, in the order the documents state them"
-)]
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the tool's table and catalog, then what the walk found of this one operation: each is read once"
-)]
-fn operation(
-    table: &Table,
-    catalog: &Catalog,
-    id: &str,
+struct OperationContext<'a> {
+    table: &'a Table,
+    catalog: &'a Catalog,
+    id: &'a str,
     summary: String,
-    row: &Op,
+    row: &'a Op,
     leaf: Leaf,
-    shared: &[Argument],
+    shared: &'a [Argument],
     scope: Scope,
-) -> Result<Projected, Problem> {
+}
+
+fn validate_operation_basics(id: &str, row: &Op) -> Result<InputDoc, Problem> {
     let problem = |message: String| table_problem(id, message);
     if row.idempotency.is_some() != (row.effect != Effect::Read) {
         return Err(problem(
@@ -305,29 +299,22 @@ fn operation(
     if row.max_bytes == 0 {
         return Err(problem("`input.maxBytes` is positive".to_string()));
     }
-    let input = InputDoc {
+    Ok(InputDoc {
         max_bytes: row.max_bytes,
         batch: row.batch.is_some(),
         max_items: row.batch,
-    };
-    let Leaf {
-        items,
-        constraints: clap_rules,
-    } = leaf;
-    // The full argument set and the codes it implies, as the catalog derives them (ATIP-0022 7, 5.2).
-    let mut probe = json!({
-        "operation": id,
-        "arguments": serde_json::to_value(&items).expect("arguments serialize"),
-        "outputs": serde_json::to_value(&row.outputs).expect("outputs serialize"),
-        "input": { "batch": input.batch },
-    });
-    if let Some(on) = row.on {
-        probe["on"] = json!(on.as_str());
-    }
-    let full = catalog.full_arguments(&probe);
-    let declared = full_arguments(&items, &row.outputs, shared, scope.item, true);
-    let implied = implied_codes(&probe, &full);
-    let names: BTreeSet<&str> = full.iter().map(name_of).collect();
+    })
+}
+
+fn validate_scope_and_constraints(
+    table: &Table,
+    id: &str,
+    row: &Op,
+    scope: Scope,
+    names: &BTreeSet<&str>,
+    clap_rules: Vec<Constraint>,
+) -> Result<Vec<Constraint>, Problem> {
+    let problem = |message: String| table_problem(id, message);
     if scope.item && !names.contains("id") {
         return Err(problem(
             "an operation on an item takes the reserved argument `id` (ATIP-0018 1.5)".to_string(),
@@ -347,11 +334,6 @@ fn operation(
                 .to_string(),
         ));
     }
-    let required: Vec<&str> = full
-        .iter()
-        .filter(|argument| is_required(argument))
-        .map(name_of)
-        .collect();
     if let Some(name) = row
         .arguments
         .keys()
@@ -401,35 +383,24 @@ fn operation(
             )));
         }
     }
-    let errors: Vec<String> = row
-        .errors
-        .iter()
-        .filter(|code| !implied.contains(&code.as_str()))
-        .cloned()
-        .collect();
-    for code in &errors {
-        if find_code(&table.errors, code).is_none() {
-            return Err(problem(format!(
-                "the error `{code}` is in no row of the tool's error registry"
-            )));
-        }
-    }
-    let resolves = |code: &str| implied.contains(&code) || errors.iter().any(|held| held == code);
-    for code in constraints
-        .iter()
-        .filter_map(|constraint| constraint.code.as_deref())
-        .chain(
-            row.validators
-                .iter()
-                .map(|(validator, _)| validator.code.as_str()),
-        )
-    {
-        if !resolves(code) {
-            return Err(problem(format!(
-                "the code `{code}` of a constraint or validator is in the operation's `errors` and is not implied"
-            )));
-        }
-    }
+    Ok(constraints)
+}
+
+struct ValidatedExamples {
+    validators: Vec<Validator>,
+    rejects: Vec<Vec<Map<String, Value>>>,
+    examples: Vec<Map<String, Value>>,
+}
+
+fn validate_validators_and_examples(
+    id: &str,
+    row: &Op,
+    names: &BTreeSet<&str>,
+    required: &[&str],
+    declared: &[Argument],
+    constraints: &[Constraint],
+) -> Result<ValidatedExamples, Problem> {
+    let problem = |message: String| table_problem(id, message);
     let mut validators: Vec<Validator> = Vec::with_capacity(row.validators.len());
     let mut rejects: Vec<Vec<Map<String, Value>>> = Vec::with_capacity(row.validators.len());
     for (validator, documents) in &row.validators {
@@ -450,9 +421,7 @@ fn operation(
         }
         let mut list = Vec::with_capacity(documents.len());
         for document in documents {
-            if let Some(why) =
-                document_problem(document, &names, &required, &declared, &constraints)
-            {
+            if let Some(why) = document_problem(document, names, required, declared, constraints) {
                 return Err(problem(format!(
                     "a `rejects` document of the validator {:?} {why}",
                     validator.arguments
@@ -478,16 +447,31 @@ fn operation(
     }
     let mut examples = Vec::with_capacity(row.examples.len());
     for example in &row.examples {
-        if let Some(why) = document_problem(example, &names, &required, &declared, &constraints) {
+        if let Some(why) = document_problem(example, names, required, declared, constraints) {
             return Err(problem(format!("the example {example} {why}")));
         }
         if let Value::Object(map) = example {
             examples.push(map.clone());
         }
     }
+    Ok(ValidatedExamples {
+        validators,
+        rejects,
+        examples,
+    })
+}
+
+fn collect_operation_schemas(
+    table: &Table,
+    catalog: &Catalog,
+    id: &str,
+    row: &Op,
+    probe: &Value,
+) -> Result<Map<String, Value>, Problem> {
+    let problem = |message: String| table_problem(id, message);
     // The schemas the catalog derives (the query schemas and `Input`), then the ones the outputs reach: the operation's
     // own win over the tool's.
-    let derived = catalog.operation_schemas(&probe);
+    let derived = catalog.operation_schemas(probe);
     let mut roots: Vec<String> = Vec::new();
     for output in &row.outputs {
         let (schema_ref, event_ref) = match output {
@@ -543,6 +527,81 @@ fn operation(
             schemas.insert(name.clone(), schema.clone());
         }
     }
+    Ok(schemas)
+}
+
+fn operation(ctx: OperationContext<'_>) -> Result<Projected, Problem> {
+    let OperationContext {
+        table,
+        catalog,
+        id,
+        summary,
+        row,
+        leaf,
+        shared,
+        scope,
+    } = ctx;
+    let problem = |message: String| table_problem(id, message);
+    let input = validate_operation_basics(id, row)?;
+    let Leaf {
+        items,
+        constraints: clap_rules,
+    } = leaf;
+    // The full argument set and the codes it implies, as the catalog derives them (ATIP-0022 7, 5.2).
+    let mut probe = json!({
+        "operation": id,
+        "arguments": serde_json::to_value(&items).expect("arguments serialize"),
+        "outputs": serde_json::to_value(&row.outputs).expect("outputs serialize"),
+        "input": { "batch": input.batch },
+    });
+    if let Some(on) = row.on {
+        probe["on"] = json!(on.as_str());
+    }
+    let full = catalog.full_arguments(&probe);
+    let declared = full_arguments(&items, &row.outputs, shared, scope.item, true);
+    let implied = implied_codes(&probe, &full);
+    let names: BTreeSet<&str> = full.iter().map(name_of).collect();
+    let required: Vec<&str> = full
+        .iter()
+        .filter(|argument| is_required(argument))
+        .map(name_of)
+        .collect();
+    let constraints = validate_scope_and_constraints(table, id, row, scope, &names, clap_rules)?;
+    let errors: Vec<String> = row
+        .errors
+        .iter()
+        .filter(|code| !implied.contains(&code.as_str()))
+        .cloned()
+        .collect();
+    for code in &errors {
+        if find_code(&table.errors, code).is_none() {
+            return Err(problem(format!(
+                "the error `{code}` is in no row of the tool's error registry"
+            )));
+        }
+    }
+    let resolves = |code: &str| implied.contains(&code) || errors.iter().any(|held| held == code);
+    for code in constraints
+        .iter()
+        .filter_map(|constraint| constraint.code.as_deref())
+        .chain(
+            row.validators
+                .iter()
+                .map(|(validator, _)| validator.code.as_str()),
+        )
+    {
+        if !resolves(code) {
+            return Err(problem(format!(
+                "the code `{code}` of a constraint or validator is in the operation's `errors` and is not implied"
+            )));
+        }
+    }
+    let ValidatedExamples {
+        validators,
+        rejects,
+        examples,
+    } = validate_validators_and_examples(id, row, &names, &required, &declared, &constraints)?;
+    let schemas = collect_operation_schemas(table, catalog, id, row, &probe)?;
     let doc = OperationDoc {
         operation: id.to_string(),
         summary,
@@ -759,23 +818,11 @@ fn scope_of(
     })
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "the projection's passes over the tree, in order: names, rows, collections, shared arguments, documents"
-)]
-fn project(table: &Table, root: &Command) -> Result<Projection, Problem> {
-    if let Some(defect) = table.defects.first() {
-        return Err(table_problem("", defect.clone()));
-    }
-    let mut root = root.clone();
-    root.build();
-    let tree = nodes(&root)?;
-    let ids: BTreeSet<&str> = tree
-        .operations
-        .iter()
-        .map(|node| node.id.as_str())
-        .collect();
-
+fn validate_reserved_names(
+    table: &Table,
+    tree: &Tree<'_>,
+    ids: &BTreeSet<&str>,
+) -> Result<(), Problem> {
     // The reserved names (ATIP-0018 1.3 R5) and the crate's operations.
     if let Some((name, _)) = tree.collections.iter().find(|(name, _)| name == "schema") {
         return Err(unsupported(
@@ -829,8 +876,18 @@ fn project(table: &Table, root: &Command) -> Result<Projection, Problem> {
             "the tree has no `schema` command: add `project::schema_command()` (ATIP-0022 1)",
         ));
     }
+    Ok(())
+}
 
-    // The collections, in declared order, against the tree.
+struct ValidatedCollections<'a> {
+    order: Vec<(&'a str, &'a Collection)>,
+    command_of: BTreeMap<&'a str, &'a Command>,
+}
+
+fn validate_collections<'a>(
+    table: &'a Table,
+    tree: &'a Tree<'a>,
+) -> Result<ValidatedCollections<'a>, Problem> {
     let order = declared_collections(table)?;
     declared_groups(table, &order)?;
     declared_guides(table, &order)?;
@@ -872,15 +929,14 @@ fn project(table: &Table, root: &Command) -> Result<Projection, Problem> {
             ));
         }
     }
-    let collection_of = |id: &str| -> Option<&Collection> {
-        let name = id::split(id).0?;
-        order
-            .iter()
-            .find(|(held, _)| *held == name)
-            .map(|(_, collection)| *collection)
-    };
+    Ok(ValidatedCollections { order, command_of })
+}
 
-    // The rows: the tool's, and the crate's.
+fn build_builtin_rows(
+    table: &Table,
+    ids: &BTreeSet<&str>,
+    order: &[(&str, &Collection)],
+) -> Result<(Op, Option<(Op, Op)>), Problem> {
     let Some(example) = table
         .schema_example
         .as_deref()
@@ -919,46 +975,15 @@ fn project(table: &Table, root: &Command) -> Result<Projection, Problem> {
     } else {
         None
     };
-    let mut rows: BTreeMap<&str, &Op> = table
-        .operations
-        .iter()
-        .map(|(id, row)| (id.as_str(), row))
-        .collect();
-    rows.insert("schema", &schema_op);
-    if let Some((get, list)) = &skills_ops {
-        rows.insert("skills.get", get);
-        rows.insert("skills.list", list);
-    }
-    if let Some(id) = ids.iter().find(|id| !rows.contains_key(**id)) {
-        return Err(table_problem(id, "the command has no row in the table"));
-    }
-    if let Some(id) = rows.keys().find(|id| !ids.contains(**id)) {
-        return Err(table_problem(
-            id,
-            "the table has a row for an operation the command tree does not have",
-        ));
-    }
-    let mut scopes: BTreeMap<&str, Scope> = BTreeMap::new();
-    for node in &tree.operations {
-        let collection = collection_of(&node.id);
-        let named = id::split(&node.id).0;
-        let children: Vec<&str> = order
-            .iter()
-            .filter(|(_, child)| {
-                child
-                    .parent
-                    .as_deref()
-                    .is_some_and(|parent| Some(parent) == named)
-            })
-            .map(|(name, _)| *name)
-            .collect();
-        scopes.insert(
-            &node.id,
-            scope_of(&node.id, rows[node.id.as_str()], collection, &children)?,
-        );
-    }
+    Ok((schema_op, skills_ops))
+}
 
-    // The shared arguments: the root's global ones, then the table's.
+struct SharedArguments {
+    order: Vec<String>,
+    map: BTreeMap<String, Option<Argument>>,
+}
+
+fn collect_shared_arguments(table: &Table, root: &Command) -> Result<SharedArguments, Problem> {
     let mut shared: BTreeMap<String, Option<Argument>> = BTreeMap::new();
     let mut shared_order: Vec<String> = Vec::new();
     for arg in root.get_arguments().filter(|arg| !arg::is_transport(arg)) {
@@ -987,7 +1012,185 @@ fn project(table: &Table, root: &Command) -> Result<Projection, Problem> {
         }
         shared.insert(name.clone(), None);
     }
+    Ok(SharedArguments {
+        order: shared_order,
+        map: shared,
+    })
+}
 
+fn build_tree_doc(
+    table: &Table,
+    tree: &Tree<'_>,
+    rows: &BTreeMap<&str, &Op>,
+    order: &[(&str, &Collection)],
+    command_of: &BTreeMap<&str, &Command>,
+    tree_arguments: Vec<Argument>,
+) -> Result<TreeDoc, Problem> {
+    let mut entries: Vec<TreeEntry> = Vec::with_capacity(tree.operations.len());
+    for node in &tree.operations {
+        let row = rows[node.id.as_str()];
+        entries.push(TreeEntry {
+            operation: node.id.clone(),
+            summary: summary(&node.id, node.cmd)?,
+            effect: row.effect,
+            on: row.on,
+        });
+    }
+    let mut collections: Vec<CollectionDoc> = Vec::with_capacity(order.len());
+    for (name, collection) in order {
+        collections.push(CollectionDoc {
+            collection: (*name).to_string(),
+            summary: summary(name, command_of[name])?,
+            parent: collection.parent.clone(),
+            singleton: collection.singleton,
+            singular: collection.singular.clone(),
+            item: collection.item.as_deref().map(schema_ref),
+            query: collection.query.clone(),
+            guides: collection.guides.clone(),
+            operations: entries
+                .iter()
+                .filter(|entry| id::split(&entry.operation).0 == Some(*name))
+                .cloned()
+                .collect(),
+            extensions: collection.extensions.clone(),
+        });
+    }
+    Ok(TreeDoc {
+        binding: Binding::Cli,
+        level: table.level,
+        surface: table.surface.clone(),
+        arguments: tree_arguments,
+        collections,
+        groups: table.groups.clone(),
+        verbs: table.verbs.clone(),
+        query: None,
+        operations: entries,
+        extensions: table.extensions.clone(),
+    })
+}
+
+fn collect_scopes<'a>(
+    tree: &'a Tree<'a>,
+    rows: &BTreeMap<&str, &Op>,
+    order: &[(&str, &Collection)],
+) -> Result<BTreeMap<&'a str, Scope>, Problem> {
+    let collection_of = |id: &str| -> Option<&Collection> {
+        let name = id::split(id).0?;
+        order
+            .iter()
+            .find(|(held, _)| *held == name)
+            .map(|(_, collection)| *collection)
+    };
+    let mut scopes: BTreeMap<&str, Scope> = BTreeMap::new();
+    for node in &tree.operations {
+        let collection = collection_of(&node.id);
+        let named = id::split(&node.id).0;
+        let children: Vec<&str> = order
+            .iter()
+            .filter(|(_, child)| {
+                child
+                    .parent
+                    .as_deref()
+                    .is_some_and(|parent| Some(parent) == named)
+            })
+            .map(|(name, _)| *name)
+            .collect();
+        scopes.insert(
+            &node.id,
+            scope_of(&node.id, rows[node.id.as_str()], collection, &children)?,
+        );
+    }
+    Ok(scopes)
+}
+
+fn project_operations(
+    table: &Table,
+    tree: &Tree<'_>,
+    tree_doc: &TreeDoc,
+    rows: &BTreeMap<&str, &Op>,
+    scopes: &BTreeMap<&str, Scope>,
+    leaf_of: &mut BTreeMap<&str, Leaf>,
+    catalog: &mut Catalog,
+) -> Result<(Vec<OperationDoc>, Vec<SchemasDoc>), Problem> {
+    let mut operations = Vec::with_capacity(tree.operations.len());
+    let mut schemas = Vec::with_capacity(tree.operations.len());
+    for (node, entry) in tree.operations.iter().zip(&tree_doc.operations) {
+        let Some(leaf) = leaf_of.remove(node.id.as_str()) else {
+            continue;
+        };
+        let Projected {
+            doc,
+            value,
+            schemas: answer,
+        } = operation(OperationContext {
+            table,
+            catalog,
+            id: &node.id,
+            summary: entry.summary.clone(),
+            row: rows[node.id.as_str()],
+            leaf,
+            shared: &tree_doc.arguments,
+            scope: scopes[node.id.as_str()],
+        })?;
+        catalog.insert(value);
+        catalog.insert(serde_json::to_value(&answer).expect("schemas serialize"));
+        operations.push(doc);
+        schemas.push(answer);
+    }
+    for doc in &operations {
+        if let Some(monitor) = &doc.monitor
+            && rows.get(monitor.as_str()).map(|row| row.effect) != Some(Effect::Read)
+        {
+            return Err(table_problem(
+                &doc.operation,
+                format!(
+                    "`async.monitor` names `{monitor}`, which is no `read` operation of the tool (ATIP-0008 4 rule 6)"
+                ),
+            ));
+        }
+    }
+    Ok((operations, schemas))
+}
+
+fn project(table: &Table, root: &Command) -> Result<Projection, Problem> {
+    if let Some(defect) = table.defects.first() {
+        return Err(table_problem("", defect.clone()));
+    }
+    let mut root = root.clone();
+    root.build();
+    let tree = nodes(&root)?;
+    let ids: BTreeSet<&str> = tree
+        .operations
+        .iter()
+        .map(|node| node.id.as_str())
+        .collect();
+    validate_reserved_names(table, &tree, &ids)?;
+    let ValidatedCollections { order, command_of } = validate_collections(table, &tree)?;
+    let (schema_op, skills_ops) = build_builtin_rows(table, &ids, &order)?;
+    let mut rows: BTreeMap<&str, &Op> = table
+        .operations
+        .iter()
+        .map(|(id, row)| (id.as_str(), row))
+        .collect();
+    rows.insert("schema", &schema_op);
+    if let Some((get, list)) = &skills_ops {
+        rows.insert("skills.get", get);
+        rows.insert("skills.list", list);
+    }
+    if let Some(id) = ids.iter().find(|id| !rows.contains_key(**id)) {
+        return Err(table_problem(id, "the command has no row in the table"));
+    }
+    if let Some(id) = rows.keys().find(|id| !ids.contains(**id)) {
+        return Err(table_problem(
+            id,
+            "the table has a row for an operation the command tree does not have",
+        ));
+    }
+    let scopes = collect_scopes(&tree, &rows, &order)?;
+    let SharedArguments {
+        order: shared_order,
+        map: mut shared,
+    } = collect_shared_arguments(table, &root)?;
     // Pass 1: each operation's arguments and relations.
     let mut leaf_of: BTreeMap<&str, Leaf> = BTreeMap::new();
     for node in &tree.operations {
@@ -1012,93 +1215,22 @@ fn project(table: &Table, root: &Command) -> Result<Projection, Problem> {
             }
         }
     }
-
-    // The tree and the collections.
-    let mut entries: Vec<TreeEntry> = Vec::with_capacity(tree.operations.len());
-    for node in &tree.operations {
-        let row = rows[node.id.as_str()];
-        entries.push(TreeEntry {
-            operation: node.id.clone(),
-            summary: summary(&node.id, node.cmd)?,
-            effect: row.effect,
-            on: row.on,
-        });
-    }
-    let mut collections: Vec<CollectionDoc> = Vec::with_capacity(order.len());
-    for (name, collection) in &order {
-        collections.push(CollectionDoc {
-            collection: (*name).to_string(),
-            summary: summary(name, command_of[name])?,
-            parent: collection.parent.clone(),
-            singleton: collection.singleton,
-            singular: collection.singular.clone(),
-            item: collection.item.as_deref().map(schema_ref),
-            query: collection.query.clone(),
-            guides: collection.guides.clone(),
-            operations: entries
-                .iter()
-                .filter(|entry| id::split(&entry.operation).0 == Some(*name))
-                .cloned()
-                .collect(),
-            extensions: collection.extensions.clone(),
-        });
-    }
-    let tree_doc = TreeDoc {
-        binding: Binding::Cli,
-        level: table.level,
-        surface: table.surface.clone(),
-        arguments: tree_arguments,
-        collections,
-        groups: table.groups.clone(),
-        verbs: table.verbs.clone(),
-        query: None,
-        operations: entries,
-        extensions: table.extensions.clone(),
-    };
+    let tree_doc = build_tree_doc(table, &tree, &rows, &order, &command_of, tree_arguments)?;
     let mut catalog = Catalog::new(table.tool.clone(), table.tool_version.clone());
     catalog.insert(serde_json::to_value(&tree_doc).expect("the tree serializes"));
     for collection in &tree_doc.collections {
         catalog.insert(serde_json::to_value(collection).expect("a collection serializes"));
     }
-
     // Pass 2: each operation's documents.
-    let mut operations = Vec::with_capacity(tree.operations.len());
-    let mut schemas = Vec::with_capacity(tree.operations.len());
-    for (node, entry) in tree.operations.iter().zip(&tree_doc.operations) {
-        let Some(leaf) = leaf_of.remove(node.id.as_str()) else {
-            continue;
-        };
-        let Projected {
-            doc,
-            value,
-            schemas: answer,
-        } = operation(
-            table,
-            &catalog,
-            &node.id,
-            entry.summary.clone(),
-            rows[node.id.as_str()],
-            leaf,
-            &tree_doc.arguments,
-            scopes[node.id.as_str()],
-        )?;
-        catalog.insert(value);
-        catalog.insert(serde_json::to_value(&answer).expect("schemas serialize"));
-        operations.push(doc);
-        schemas.push(answer);
-    }
-    for doc in &operations {
-        if let Some(monitor) = &doc.monitor
-            && rows.get(monitor.as_str()).map(|row| row.effect) != Some(Effect::Read)
-        {
-            return Err(table_problem(
-                &doc.operation,
-                format!(
-                    "`async.monitor` names `{monitor}`, which is no `read` operation of the tool (ATIP-0008 4 rule 6)"
-                ),
-            ));
-        }
-    }
+    let (operations, schemas) = project_operations(
+        table,
+        &tree,
+        &tree_doc,
+        &rows,
+        &scopes,
+        &mut leaf_of,
+        &mut catalog,
+    )?;
     catalog.insert(errors_doc(&table.errors));
     catalog.insert(warnings_doc(&table.warnings));
     if let Some(problem) = crate::names::declaration_problems(&catalog).first() {

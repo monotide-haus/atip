@@ -981,9 +981,10 @@ describe("a body is bounded whether or not the operation declares a bound", () =
 
   test("an operation without maxBytes is bound to 65536: a longer chunked body is cut and refused 413 INPUT_TOO_LARGE", async () => {
     const { tool, calls, seen } = build(allow);
-    expect(
-      (tool.catalog("http").operations.get("record")?.document["input"] as JsonObject)["maxBytes"],
-    ).toBe(65536);
+    const recordInput = tool.catalog("http").operations.get("record")?.document["input"] as
+      | JsonObject
+      | undefined;
+    expect(recordInput?.["maxBytes"]).toBe(65536);
     const source = counted(10_000_000);
     const answer = await toWebHandler(fetchHandler(tool, { base: "/api" }))(
       new Request("https://gate.example/api/v1/record", {

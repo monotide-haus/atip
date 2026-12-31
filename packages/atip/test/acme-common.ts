@@ -474,9 +474,7 @@ type Declared<F extends Effect_> = Omit<
 
 const declared = <const F extends Effect_>(spec: Declared<F>): Declared<F> => spec;
 
-// biome-ignore lint/suspicious/noExplicitAny: each acme checks its data against its own library's schemas
 type Data = any;
-// biome-ignore lint/suspicious/noExplicitAny: the handlers fail with the declared errors and the core's
 type Failure = any;
 type Run<Input> = (asked: Asked<Input, Data>) => Effect.Effect<Data, Failure>;
 const run = <Input>(handler: Run<Input>): Run<Input> => handler;

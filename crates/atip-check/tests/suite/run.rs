@@ -1,8 +1,7 @@
 //! A run of `atip check` as a caller sees it: the interface mode and its report, the level taken from the tool's tree,
 //! and the refusals of a binary or a fixture that cannot be used.
 
-#[expect(dead_code, reason = "this test uses a part of the shared helpers")]
-mod support;
+use crate::support;
 
 use serde_json::{Value, json};
 
