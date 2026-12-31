@@ -167,6 +167,7 @@ pub(crate) fn paging(ctx: &mut Ctx<'_>) -> Res<()> {
                 .find(|step| {
                     step.operation == id
                         && step.arguments.get("cursor") == Some(&Value::String(cursor.clone()))
+                        && step.arguments.get("commit") != Some(&Value::Bool(true))
                 });
             let next_request = match next_step {
                 Some(step) => Request::step(&step),

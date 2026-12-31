@@ -835,9 +835,19 @@ fn omitting_next_page_step_passes_on_2_1_and_fails_on_2_0() {
         "L1.paging",
     );
     assert_eq!(binding_2_1["result"], "fail", "{binding_2_1}");
+    assert!(
+        binding_2_1.to_string().contains("CURSOR_INVALID"),
+        "{binding_2_1}"
+    );
 
     let (fail_2_0, _) = check_with(&["declares20", "omitPageNextStep"], |_| {}, "L1.paging");
     assert_eq!(fail_2_0["result"], "fail", "{fail_2_0}");
+    assert!(
+        fail_2_0
+            .to_string()
+            .contains("page.next-cursor-without-step"),
+        "{fail_2_0}"
+    );
 }
 
 /// Notes under `.git/` lie in a repository (ATIP-0041 1.6). Where the fixture makes none, nothing can be remembered and

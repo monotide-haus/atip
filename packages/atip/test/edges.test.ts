@@ -100,6 +100,11 @@ const notesTool = (
   seen: { sort?: unknown } = {},
   environment: { account: string } = { account: "main" },
   minor: "2.0" | "2.1" = "2.0",
+  extraNext?: ReadonlyArray<{
+    readonly operation: string;
+    readonly arguments: JsonObject;
+    readonly reason?: string;
+  }>,
 ) => {
   const Note = z.object({ id: z.string(), title: z.string() });
   return defineTool({
@@ -202,7 +207,12 @@ const notesTool = (
             input.cursor === undefined
               ? { returned: 1, nextCursor: Buffer.from(binding).toString("base64url") }
               : { returned: 1 };
-          return Effect.succeed(answer({ items: [{ id: "n1", title: "Plans" }] }, { page }));
+          return Effect.succeed(
+            answer(
+              { items: [{ id: "n1", title: "Plans" }] },
+              { page, ...(extraNext === undefined ? {} : { next: extraNext }) },
+            ),
+          );
         },
       ),
     ],
@@ -552,9 +562,16 @@ describe("a cursor is bound to the caller and the context it was issued for (ATI
 });
 
 describe("meta.page.nextCursor carries the next page alone on 2.1, and keeps meta.next on 2.0 (ATIP-0028 1.1)", () => {
-  const pageOne = async (minor: "2.0" | "2.1") => {
+  const pageOne = async (
+    minor: "2.0" | "2.1",
+    extraNext?: ReadonlyArray<{
+      readonly operation: string;
+      readonly arguments: JsonObject;
+      readonly reason?: string;
+    }>,
+  ) => {
     const http = toWebHandler(
-      fetchHandler(notesTool({}, { account: "main" }, minor), {
+      fetchHandler(notesTool({}, { account: "main" }, minor, extraNext), {
         base: "/api",
         authenticate: plain(() => ({ caller: "a" })),
       }),
@@ -569,7 +586,7 @@ describe("meta.page.nextCursor carries the next page alone on 2.1, and keeps met
     };
   };
 
-  test("2.0 appends the next-page step to meta.next; 2.1 omits it", async () => {
+  test("2.0 appends the next-page step to meta.next; 2.1 omits it and keeps handler steps", async () => {
     const v20 = await pageOne("2.0");
     expect(v20.meta.contractVersion).toBe("2.0");
     expect(v20.meta.page?.nextCursor).toBeDefined();
@@ -585,6 +602,11 @@ describe("meta.page.nextCursor carries the next page alone on 2.1, and keeps met
     expect(v21.meta.contractVersion).toBe("2.1");
     expect(v21.meta.page?.nextCursor).toBeDefined();
     expect(v21.meta.next).toBeUndefined();
+
+    const inspect = { operation: "notes.get", arguments: { id: "n1" }, reason: "read first note" };
+    const v21WithStep = await pageOne("2.1", [inspect]);
+    expect(v21WithStep.meta.page?.nextCursor).toBeDefined();
+    expect(v21WithStep.meta.next).toEqual([inspect]);
   });
 });
 

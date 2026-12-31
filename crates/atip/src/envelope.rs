@@ -42,7 +42,8 @@ pub struct Work {
 pub struct Page {
     /// The number of items in this page.
     pub returned: u64,
-    /// Present exactly when more items follow; `meta.next` then holds the next-page step.
+    /// Present exactly when more items follow; on `2.0`, `meta.next` also holds the next-page step, while on `2.1`,
+    /// `nextCursor` carries it alone.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub next_cursor: Option<String>,
     /// The number of items across all pages, when known exactly.

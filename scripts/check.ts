@@ -3149,11 +3149,10 @@ function pageProblems(cat: Catalog, op: JO, env: JO, request: Request | undefine
   const cursorSteps = next.filter((s) => isObject(s.arguments) && Object.hasOwn(s.arguments, "cursor") && s.arguments.commit !== true)
   const nextCursor = meta.page.nextCursor
   if (typeof nextCursor === "string") {
-    const ownCursorSteps = cursorSteps.filter((s) => s.operation === meta.operation)
-    const step = ownCursorSteps.find((s) => prop(s.arguments, "cursor") === nextCursor)
-    if (!step && meta.contractVersion === "2.0") out.push(bad(PAG.nextMissing, "meta.page.nextCursor is present, but meta.next holds no step of this operation with that cursor"))
-    else if (ownCursorSteps.some((s) => prop(s.arguments, "cursor") !== nextCursor)) out.push(bad(PAG.nextArguments, "the next-page step is the request's arguments plus cursor"))
-    else if (step && request && !same(step.arguments, { ...request.arguments, cursor: nextCursor })) out.push(bad(PAG.nextArguments, "the next-page step is the request's arguments plus cursor"))
+    const matching = cursorSteps.some((s) => s.operation === meta.operation && prop(s.arguments, "cursor") === nextCursor)
+    const wanted = request ? { ...request.arguments, cursor: nextCursor } : undefined
+    if (!matching && meta.contractVersion === "2.0") out.push(bad(PAG.nextMissing, "meta.page.nextCursor is present, but meta.next holds no step of this operation with that cursor"))
+    else if (cursorSteps.some((s) => s.operation !== meta.operation || prop(s.arguments, "cursor") !== nextCursor || (wanted !== undefined && !same(s.arguments, wanted)))) out.push(bad(PAG.nextArguments, "the next-page step is the request's arguments plus cursor"))
   } else if (cursorSteps.length) out.push(bad(PAG.cursorStep, "meta.next holds a step with cursor, but meta.page has no nextCursor"))
   const records = isObject(env.data) && Array.isArray(env.data.items) ? env.data.items : undefined
   if (records && records.length !== meta.page.returned) out.push(bad(PAG.returned, `meta.page.returned ${String(meta.page.returned)} is not the number of records, ${records.length}`))
