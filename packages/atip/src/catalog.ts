@@ -70,7 +70,7 @@ const isBuiltin = (entry: unknown): entry is Builtin =>
 export type OperationEntry<R = never> = AnyOperation<R> | Exclude<Builtin, typeof builtin.skills>;
 
 /** What `defineTool` takes. */
-export interface ToolSpec {
+export interface ToolSpec<R = unknown> {
   /** The tool name (ATIP-0001 1.5, `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`). */
   readonly name: string;
   readonly version: string;
@@ -90,7 +90,7 @@ export interface ToolSpec {
    */
   readonly verbs?: ReadonlyArray<DeclaredVerb>;
   /** The operations in catalog order; `builtin.schema`, `builtin.skillsList` and `builtin.skillsGet` place the package's own. */
-  readonly operations: ReadonlyArray<OperationEntry<unknown>>;
+  readonly operations: ReadonlyArray<OperationEntry<R>>;
   /** Codes besides the operations' own: a core code here gives it the tool's own wording. */
   readonly errors?: ReadonlyArray<AnyDefinedError>;
   readonly warnings?: ReadonlyArray<DefinedWarning>;
@@ -108,20 +108,20 @@ export interface ToolSpec {
 }
 
 /** One operation of a catalog: its document, its `schemas` answer and its full argument set. */
-export interface CatalogOperation {
+export interface CatalogOperation<R = unknown> {
   readonly document: OperationDocument;
   readonly schemas: SchemasDocument;
   /** The full argument set (ATIP-0022 7): own, shared and reserved ones, `fields` when implied. */
   readonly arguments: ReadonlyArray<AnyArgument>;
   /** The defined operation; absent for `schema`, `skills.list` and `skills.get`. */
-  readonly definition?: AnyOperation<unknown>;
+  readonly definition?: AnyOperation<R>;
   /** The query registry of its collection and how its relations resolve. */
   readonly scope?: QueryScope;
   /** The `schemaVersion` of its answers where no output says it: the declared minor, for `schema` (ATIP-0022 1.1). */
   readonly version?: string;
 }
 
-export interface Catalog {
+export interface Catalog<R = unknown> {
   readonly tool: string;
   /** The minor the tool declares on every binding (ATIP-0004 2.4): `2.1` when it uses something of it. */
   readonly contractVersion: "2.0" | "2.1";
@@ -135,7 +135,7 @@ export interface Catalog {
   /** The collection documents (ATIP-0022 4.1), in tree order. */
   readonly collections: ReadonlyMap<string, CollectionDocument>;
   /** The operations, in tree order. */
-  readonly operations: ReadonlyMap<string, CatalogOperation>;
+  readonly operations: ReadonlyMap<string, CatalogOperation<R>>;
   readonly errors: ReadonlyArray<RegistryEntry>;
   readonly warnings: ReadonlyArray<WarningEntry>;
   readonly guides: ReadonlyArray<GuideSpec>;
@@ -183,7 +183,7 @@ const checkGroups = (
 };
 
 /** The CLI catalog of a tool: every operation and collection in declared order, `cli` members included. */
-export const buildCatalog = (spec: ToolSpec): Catalog => {
+export const buildCatalog = <R = unknown>(spec: ToolSpec<R>): Catalog<R> => {
   if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(spec.name))
     throw new Error(`${spec.name}: a tool name is kebab-case (ATIP-0001 1.5)`);
   if (!/^v[1-9][0-9]*$/.test(spec.surface))
@@ -256,9 +256,7 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
         throw new Error(
           `collection ${collection.collection}: skills.list lists no guide ${id} (ATIP-0022 4.1)`,
         );
-  const defined = spec.operations.filter(
-    (entry): entry is AnyOperation<unknown> => !isBuiltin(entry),
-  );
+  const defined = spec.operations.filter((entry): entry is AnyOperation<R> => !isBuiltin(entry));
   // shared arguments, in the order of their first use, and whether the domain of any argument bounds a list
   const shared = new Map<string, ArgumentDocument>();
   let boundedList = false;
@@ -276,7 +274,7 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
       shared.set(argument.name, argument);
     }
   }
-  const context: Context = { shared, collections: collectionSpecs, operations: defined };
+  const context: Context<R> = { shared, collections: collectionSpecs, operations: defined };
   const exampleId = spec.schemaExample ?? defined[0]?.spec.operation ?? "schema";
   const exampleCollection = splitId(exampleId).collection ?? collectionOrder[0]?.collection;
   // 2.1: a plan remembered, keys the MCP server gives, a TIMEOUT code, which is answered 503 (ATIP-0014 3), groups of
@@ -306,8 +304,8 @@ export const buildCatalog = (spec: ToolSpec): Catalog => {
         throw new Error(
           `${operation.operation}: a validator names idempotencyKey, which the MCP server gives (ATIP-0043 1 step 9): state the rule in constraints`,
         );
-  const operations = new Map<string, CatalogOperation>();
-  const add = (id: string, operation: CatalogOperation) => {
+  const operations = new Map<string, CatalogOperation<R>>();
+  const add = (id: string, operation: CatalogOperation<R>) => {
     if (operations.has(id)) throw new Error(`${id} is defined twice`);
     operations.set(id, operation);
   };
@@ -446,7 +444,7 @@ export const expectedAt = (catalog: Catalog, named?: string): ReadonlyArray<stri
 };
 
 /** The operation `id` of a catalog; throws by its name when the catalog has none. */
-export const operationOf = (catalog: Catalog, id: string): CatalogOperation => {
+export const operationOf = <R>(catalog: Catalog<R>, id: string): CatalogOperation<R> => {
   const operation = catalog.operations.get(id);
   if (operation === undefined)
     throw new Error(`${id} is no operation of the ${catalog.binding} catalog`);
@@ -454,7 +452,7 @@ export const operationOf = (catalog: Catalog, id: string): CatalogOperation => {
 };
 
 /** The definition of a tool's own operation; throws for one of the package's builtins, which has none. */
-export const definitionOf = (operation: CatalogOperation): AnyOperation<unknown> => {
+export const definitionOf = <R>(operation: CatalogOperation<R>): AnyOperation<R> => {
   const definition = operation.definition;
   if (definition === undefined)
     throw new Error(`${operation.document.operation} is the package's own and has no definition`);

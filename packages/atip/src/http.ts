@@ -689,8 +689,9 @@ export function toWebHandler<R>(
     Effect.interruptible(
       Effect.gen(function* () {
         const { source } = yield* HttpServerRequest.HttpServerRequest;
-        // unchecked-cast: the web handler puts the request it was given here, of which `source: object` says nothing
-        return HttpServerResponse.raw(yield* handler(source as Request));
+        if (!(source instanceof Request))
+          return yield* Effect.die(new Error("toWebHandler expected a Web Request source"));
+        return HttpServerResponse.raw(yield* handler(source));
       }),
     ),
   );

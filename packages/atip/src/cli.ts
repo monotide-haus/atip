@@ -21,7 +21,15 @@ import {
   unresolved,
 } from "./core.ts";
 import { splitFieldList } from "./fields.ts";
-import { compact, isJsonObject, type Json, type JsonObject, sameJson, setMember } from "./json.ts";
+import {
+  compact,
+  isJson,
+  isJsonObject,
+  type Json,
+  type JsonObject,
+  sameJson,
+  setMember,
+} from "./json.ts";
 import { jsonText } from "./json-text.ts";
 import { CONTROL_ARGUMENTS, splitId, type ValueType } from "./operation.ts";
 import { filePlanStore } from "./plan-files.ts";
@@ -290,8 +298,17 @@ const ndjsonValues = (text: string): Effect.Effect<ReadonlyArray<Json>, Refusal>
         field: "",
       }),
     ),
-    // unchecked-cast: each line is a JSON text, so its value is a JSON value, of which the decoder says `unknown`
-    Effect.map((values) => values as ReadonlyArray<Json>),
+    Effect.flatMap((values) =>
+      values.every(isJson)
+        ? Effect.succeed<ReadonlyArray<Json>>(values)
+        : Effect.fail(
+            refusal("INPUT_INVALID", {
+              message: "the --input value is not JSON",
+              reason: "NOT_JSON",
+              field: "",
+            }),
+          ),
+    ),
   );
 
 /** The values of a `--input` source (ATIP-0034 1 and 2, ATIP-0047 1.1). */

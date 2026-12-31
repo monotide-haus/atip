@@ -100,9 +100,10 @@ ${sorted.join("\n\n")}
 
 /** The client's one reader of JSON text: it loads no `effect`, so it cannot decode with a `Schema` itself. */
 const JSON_SOURCE = `// Written by scripts/client-types.ts; ignored by git. The client loads no \`effect\`, so what reads its JSON text is written here.
+import type { Json } from "../json.ts";
 
 /** The value of a JSON text; throws on a text that is none. */
-export const fromJsonText = (text: string): unknown => JSON.parse(text);
+export const fromJsonText = (text: string): Json => JSON.parse(text);
 `
 
 writeFileSync(join(import.meta.dir, "..", TARGET), source())

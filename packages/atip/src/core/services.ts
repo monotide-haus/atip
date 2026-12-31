@@ -2,18 +2,13 @@
  * What the core asks while it runs a request: what the binding told of the request, the hooks and the stores of the
  * tool, and what is made of one that breaks.
  */
-import { Cause, Context, Data, Effect } from "effect";
+import { Cause, Data, Effect } from "effect";
 import type { HostContext, Interruptible, StoreFailure } from "../core.ts";
 
-/**
- * What the binding told of the request that runs. The code of the operation runs under it too, but the key is no
- * export, so it never sees it.
- */
-export const CurrentHost = Context.Reference<
-  HostContext & { readonly interruptible: Interruptible }
->("@monotide/atip/core/services/CurrentHost", {
-  defaultValue: () => ({ interruptible: Effect.interruptible }),
-});
+/** What the binding told of the request that runs, with its interruption gate. */
+export interface ActiveHost<R = never> extends HostContext<R> {
+  readonly interruptible: Interruptible;
+}
 
 /**
  * What an `INTERNAL` answer says of a defect: no thrown text, no stack and nothing of an undeclared failure, which may

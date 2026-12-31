@@ -16,8 +16,14 @@ const keyword = <T>(
   Schema.makeFilter<T>(predicate, { expected, toJsonSchema: () => ({ ...fragment }) });
 
 /** Any JSON value, the schema `{}`. */
-// unchecked-cast: the check is `isJson`, a type guard: only a JSON value passes
-export const json = Schema.Unknown.check(keyword({}, isJson, "a JSON value")) as Schema.Codec<Json>;
+export const json: Schema.Codec<Json> = Schema.toType(
+  Schema.Unknown.pipe(
+    Schema.refine(isJson, {
+      expected: "a JSON value",
+      toJsonSchema: () => ({}),
+    }),
+  ),
+);
 
 /** A JSON number is finite. */
 export const number = Schema.Finite;
@@ -64,26 +70,20 @@ export const extensible = <const F extends Schema.Struct.Fields>(fields: F) =>
   Schema.StructWithRest(Schema.Struct(fields), [Schema.Record(extensionName, json)]);
 
 /**
- * An object that leaves its other members open: the shape an `if`, a `then`, a `not` or a branch constrains. Its type
- * holds the named members only, so that intersecting it with a closed shape opens nothing.
+ * An object that leaves its other members open: the shape an `if`, a `then`, a `not` or a branch constrains.
  */
-export const open = <const F extends Schema.Struct.Fields>(fields: F) => {
-  const schema: Schema.Schema<unknown> = Schema.StructWithRest(Schema.Struct(fields), [
-    Schema.Record(Schema.String, Schema.Unknown),
-  ]);
-  // unchecked-cast: the fields given are declarations of types alone, so the encoded form is the type
-  return schema as Schema.Codec<Schema.Struct.Type<F>>;
-};
+export const open = <const F extends Schema.Struct.Fields>(fields: F) =>
+  Schema.StructWithRest(Schema.Struct(fields), [Schema.Record(Schema.String, Schema.Unknown)]);
 
 /** The decoder of a schema a check holds, with unknown members as errors. */
-const strict = (schema: Schema.Codec<unknown>) => {
+const strict = (schema: Schema.Decoder<unknown>) => {
   const decode = Schema.decodeUnknownResult(schema);
   return (value: unknown, options: SchemaAST.ParseOptions) =>
     decode(value, { ...options, onExcessProperty: "error" });
 };
 
 /** `not`: the value must not have the shape. */
-export const not = <T>(schema: Schema.Codec<unknown>, expected: string): SchemaAST.Filter<T> => {
+export const not = <T>(schema: Schema.Decoder<unknown>, expected: string): SchemaAST.Filter<T> => {
   const decode = strict(schema);
   return Schema.makeFilter<T>(
     (value, _ast, options) => (Result.isSuccess(decode(value, options)) ? expected : undefined),
@@ -95,7 +95,9 @@ export const not = <T>(schema: Schema.Codec<unknown>, expected: string): SchemaA
 };
 
 /** `allOf`: the value has every shape; the problem is the one of the first shape it lacks. */
-export const allOf = <T>(...schemas: ReadonlyArray<Schema.Codec<unknown>>): SchemaAST.Filter<T> => {
+export const allOf = <T>(
+  ...schemas: ReadonlyArray<Schema.Decoder<unknown>>
+): SchemaAST.Filter<T> => {
   const decoders = schemas.map(strict);
   return Schema.makeFilter<T>(
     (value, _ast, options) => {
@@ -114,8 +116,8 @@ export const allOf = <T>(...schemas: ReadonlyArray<Schema.Codec<unknown>>): Sche
 
 /** `if` and `then`: a value of the shape `condition` also has the shape `consequence`. */
 export const ifThen = <T>(
-  condition: Schema.Codec<unknown>,
-  consequence: Schema.Codec<unknown>,
+  condition: Schema.Decoder<unknown>,
+  consequence: Schema.Decoder<unknown>,
 ): SchemaAST.Filter<T> => {
   const applies = strict(condition);
   const decode = strict(consequence);

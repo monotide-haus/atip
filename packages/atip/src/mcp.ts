@@ -24,7 +24,7 @@ import {
   tooLarge,
   unresolved,
 } from "./core.ts";
-import { asSent, compact, isJsonObject, type Json, type JsonObject, objectIn } from "./json.ts";
+import { compact, isJsonObject, type Json, type JsonObject, objectIn } from "./json.ts";
 import { jsonText } from "./json-text.ts";
 import { sha256Hex } from "./plan.ts";
 import type { Tool } from "./tool.ts";
@@ -256,10 +256,10 @@ export const mcpHandler = <R = never>(
   const settings = { ttlMs, ...(pollIntervalMs === undefined ? {} : { pollIntervalMs }) };
   /** The task members `meta.work` gives (ATIP-0055 2.2). */
   const taskOf = (work: JsonObject, status: string): JsonObject => ({
-    taskId: asSent(work["id"]),
+    ...(work["id"] === undefined ? {} : { taskId: work["id"] }),
     status,
-    createdAt: asSent(work["createdAt"]),
-    lastUpdatedAt: asSent(work["updatedAt"]),
+    ...(work["createdAt"] === undefined ? {} : { createdAt: work["createdAt"] }),
+    ...(work["updatedAt"] === undefined ? {} : { lastUpdatedAt: work["updatedAt"] }),
     ...settings,
   });
   /**

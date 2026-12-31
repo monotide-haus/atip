@@ -44,7 +44,7 @@ const GUIDE = "https://atip.chorok.dev/2/guide.schema.json";
 export const schemaOperation = (
   example: string,
   collection: string | undefined,
-): CatalogOperation => ({
+): CatalogOperation<never> => ({
   arguments: SCHEMA_ARGUMENTS,
   document: {
     kind: "operation",
@@ -96,7 +96,7 @@ const GUIDE_LIST: JsonObject = {
   additionalProperties: false,
 };
 
-export const skillsList = (): CatalogOperation => {
+export const skillsList = (): CatalogOperation<never> => {
   const args: ReadonlyArray<AnyArgument> = [
     reservedDocument("limit"),
     reservedDocument("cursor"),
@@ -123,7 +123,7 @@ export const skillsList = (): CatalogOperation => {
   };
 };
 
-export const skillsGet = (guides: ReadonlyArray<GuideSpec>): CatalogOperation => {
+export const skillsGet = (guides: ReadonlyArray<GuideSpec>): CatalogOperation<never> => {
   const id: AnyArgument = { ...reservedDocument("id"), required: true, cli: { position: 0 } };
   const full: ArgumentDocument = {
     name: "full",

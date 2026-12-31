@@ -548,7 +548,7 @@ export interface Operation<
 }
 
 /** The one handler of an operation that is not destructive; throws for a `{ plan, commit }`. */
-export const singleHandlerOf = (definition: AnyOperation<unknown>) => {
+export const singleHandlerOf = <R>(definition: AnyOperation<R>) => {
   const { handler, spec } = definition;
   if (typeof handler !== "function")
     throw new Error(`${spec.operation}: a destructive operation has no single handler`);
@@ -556,7 +556,7 @@ export const singleHandlerOf = (definition: AnyOperation<unknown>) => {
 };
 
 /** The two halves of a destructive operation; throws for a single handler. */
-export const destructiveHandlerOf = (definition: AnyOperation<unknown>) => {
+export const destructiveHandlerOf = <R>(definition: AnyOperation<R>) => {
   const { handler, spec } = definition;
   if (typeof handler === "function")
     throw new Error(`${spec.operation}: only a destructive operation has { plan, commit }`);

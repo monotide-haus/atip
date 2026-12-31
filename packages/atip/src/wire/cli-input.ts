@@ -6,23 +6,31 @@ import * as step from "./step.ts";
 /** The six control arguments are flags on the CLI and never keys of `--input`. */
 const CONTROL_ARGUMENTS = ["commit", "planDigest", "limit", "cursor", "all", "fields"] as const;
 
-// unchecked-cast: `argumentName`, one of the checks, is a string's, so what passes is a string
+const isString = (value: unknown): value is string => typeof value === "string";
+
 const documentKey = Schema.toType(
   Schema.Unknown.annotate({
     description:
       "camelCase argument names. The six control arguments (`commit`, `planDigest`, `limit`, `cursor`, `all`, `fields`) are flags on the CLI and never keys of `--input`.",
-  }).check(
-    allOf(
-      step.defs.argumentName,
-      Schema.Unknown.check(
-        not(
-          Schema.Literals(CONTROL_ARGUMENTS),
-          "a control argument is a flag, never a key of --input",
+  })
+    .check(
+      allOf(
+        step.defs.argumentName,
+        Schema.Unknown.check(
+          not(
+            Schema.Literals(CONTROL_ARGUMENTS),
+            "a control argument is a flag, never a key of --input",
+          ),
         ),
       ),
+    )
+    .pipe(
+      Schema.refine(isString, {
+        expected: "a string",
+        toJsonSchema: () => ({}),
+      }),
     ),
-  ),
-) as Schema.Codec<string>;
+);
 
 const document = Schema.toType(
   Schema.Record(Schema.String, step.defs.argumentValue).check(Schema.isPropertyNames(documentKey)),

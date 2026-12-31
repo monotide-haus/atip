@@ -18,7 +18,7 @@ import { sortedJson } from "../json.ts";
 import type { OperationContext } from "../operation.ts";
 import { answerOf, changesNothing, refusal } from "./answer.ts";
 import { committedReport, execute, type Finish, type Ran, storeFailure } from "./execute.ts";
-import { asked, awaited, CurrentHost, DEFECT_MESSAGE } from "./services.ts";
+import { type ActiveHost, asked, awaited, DEFECT_MESSAGE } from "./services.ts";
 import { reportDefect, run } from "./user-code.ts";
 
 /**
@@ -46,22 +46,27 @@ const KEY_NOT_WRITTEN =
   "the outcome could not be recorded under the idempotency key; whether the work was applied is unknown";
 
 /** A request that holds its key `in-flight`: what it runs, and the key it finishes. */
-interface Held {
-  readonly core: Core;
-  readonly catalog: Catalog;
-  readonly operation: CatalogOperation;
+interface Held<R, RHost> {
+  readonly core: Core<R>;
+  readonly catalog: Catalog<R>;
+  readonly host: ActiveHost<RHost>;
+  readonly operation: CatalogOperation<R>;
   readonly validated: Validated;
   readonly context: OperationContext<unknown>;
-  readonly keys: IdempotencyStore<unknown>;
+  readonly keys: IdempotencyStore<R>;
   readonly scope: string;
 }
 
 /** Marks the key unknown. A store that cannot changes no answer: one that says so is true either way. */
-const markUnknown = ({ keys, scope }: Held): Effect.Effect<void, never, unknown> =>
+const markUnknown = <R, RHost>({
+  host,
+  keys,
+  scope,
+}: Held<R, RHost>): Effect.Effect<void, never, R | RHost> =>
   Effect.catchTag(
     asked(KEY_NOT_WRITTEN, () => keys.markUnknown(scope)),
     "StoreBroke",
-    ({ cause }) => reportDefect(cause),
+    ({ cause }) => reportDefect(host, cause),
   );
 
 /**
@@ -69,19 +74,19 @@ const markUnknown = ({ keys, scope }: Held): Effect.Effect<void, never, unknown>
  * store may keep the row in the transaction of the work, so nobody knows whether that was applied. A refusal stays true
  * and is given. The key is then marked unknown, so that no request waits on it forever.
  */
-const finishKey = (
-  held: Held,
+const finishKey = <R, RHost>(
+  held: Held<R, RHost>,
   finish: Finish,
   envelope: AnswerEnvelope,
-): Effect.Effect<AnswerEnvelope, never, unknown> => {
-  const { core, keys, operation, scope } = held;
+): Effect.Effect<AnswerEnvelope, never, R | RHost> => {
+  const { core, host, keys, operation, scope } = held;
   if (finish === "unknown") return Effect.as(markUnknown(held), envelope);
   return asked(KEY_NOT_WRITTEN, () =>
     finish === "settle" ? keys.settle(scope, envelope) : keys.release(scope),
   ).pipe(
     Effect.as(envelope),
     Effect.catchTag("StoreBroke", (error) =>
-      storeFailure(core, operation, error).pipe(
+      storeFailure(core, host, operation, error).pipe(
         Effect.tap(markUnknown(held)),
         Effect.map((failure) => (finish === "settle" ? failure : envelope)),
       ),
@@ -97,16 +102,16 @@ const finishKey = (
  * that did nothing leaves the key: `release`, or `unknown` for that second run, which says nothing of the first one
  * (step 8). A caller that leaves interrupts only what comes before the work, so then nothing was done either.
  */
-const executeHeld = (
-  held: Held,
+const executeHeld = <R, RHost>(
+  held: Held<R, RHost>,
   nothingDone: "release" | "unknown" = "release",
-): Effect.Effect<AnswerEnvelope, never, unknown> => {
-  const { catalog, context, core, keys, operation, scope, validated } = held;
-  return execute(core, catalog, operation, validated, context).pipe(
+): Effect.Effect<AnswerEnvelope, never, R | RHost> => {
+  const { catalog, context, core, host, keys, operation, scope, validated } = held;
+  return execute(core, catalog, host, operation, validated, context).pipe(
     // the operation's own code has answered for its defects already: this is one of what stands around it
     // failure-policy: a defect around the operation's code goes to the `defect` hook and is answered as `INTERNAL`
     Effect.catchDefect((defect) =>
-      Effect.as(reportDefect(defect), {
+      Effect.as(reportDefect(host, defect), {
         envelope: failureEnvelope(
           core,
           operation.document.operation,
@@ -122,7 +127,7 @@ const executeHeld = (
         : Effect.catchTag(
             asked(KEY_NOT_WRITTEN, () => keys.release(scope)),
             "StoreBroke",
-            ({ cause }) => Effect.andThen(reportDefect(cause), markUnknown(held)),
+            ({ cause }) => Effect.andThen(reportDefect(host, cause), markUnknown(held)),
           ),
     ),
     Effect.flatMap(({ envelope, finish }) =>
@@ -136,17 +141,18 @@ const executeHeld = (
  * and a repeat of a key whose first outcome is unknown reconciles or is refused. A request that changes nothing uses no
  * key (step 7).
  */
-export const executeOnce = Effect.fnUntraced(function* (
-  core: Core,
-  catalog: Catalog,
-  operation: CatalogOperation,
+export const executeOnce = Effect.fnUntraced(function* <R, RHost>(
+  core: Core<R>,
+  catalog: Catalog<R>,
+  host: ActiveHost<RHost>,
+  operation: CatalogOperation<R>,
   validated: Validated,
   context: OperationContext<unknown>,
-): Effect.fn.Return<AnswerEnvelope, never, unknown> {
+): Effect.fn.Return<AnswerEnvelope, never, R | RHost> {
   const key = keyOf(core, operation, validated);
   const keys = core.idempotency;
   if (key === undefined || keys === undefined)
-    return (yield* execute(core, catalog, operation, validated, context)).envelope;
+    return (yield* execute(core, catalog, host, operation, validated, context)).envelope;
   const id = operation.document.operation;
   // the context joins the scope in its canonical form: one key in two contexts is two keys (ATIP-0043 1 step 1)
   const scope = JSON.stringify([
@@ -156,10 +162,10 @@ export const executeOnce = Effect.fnUntraced(function* (
     context.context === undefined ? null : sortedJson(context.context),
     key,
   ]);
-  const held: Held = { core, catalog, operation, validated, context, keys, scope };
+  const held: Held<R, RHost> = { core, catalog, host, operation, validated, context, keys, scope };
   const declaration = operationOf(core.catalog, id);
   const fingerprint = fingerprintOf(declaration, validated);
-  const { interruptible } = yield* CurrentHost;
+  const { interruptible } = host;
   const attempt = Effect.gen(function* () {
     const hold = yield* asked(KEY_NOT_READ, () => keys.reserve(scope, fingerprint));
     if (hold.kind === "reserved") return yield* executeHeld(held);
@@ -186,7 +192,7 @@ export const executeOnce = Effect.fnUntraced(function* (
       ? executeHeld(held, "unknown")
       : // a caller that leaves while the reconciler asks, or a defect around it, leaves the key as it was found
         Effect.onError(reconcile(held), () => markUnknown(held));
-  }).pipe(Effect.catchTag("StoreBroke", (error) => storeFailure(core, operation, error)));
+  }).pipe(Effect.catchTag("StoreBroke", (error) => storeFailure(core, host, operation, error)));
   let answer: AnswerEnvelope | undefined;
   while (answer === undefined) answer = yield* attempt;
   return answer;
@@ -198,10 +204,10 @@ export const executeOnce = Effect.fnUntraced(function* (
  * under the claim; otherwise the key goes back to unknown and the repeat is refused with the operation's `REQUIRED`
  * code, naming the inspection step.
  */
-const reconcile = Effect.fnUntraced(function* (
-  held: Held,
-): Effect.fn.Return<AnswerEnvelope, never, unknown> {
-  const { catalog, context, core, operation, validated } = held;
+const reconcile = Effect.fnUntraced(function* <R, RHost>(
+  held: Held<R, RHost>,
+): Effect.fn.Return<AnswerEnvelope, never, R | RHost> {
+  const { catalog, context, core, host, operation, validated } = held;
   const definition = definitionOf(operation);
   const { reconciliation } = definition.spec;
   if (reconciliation === undefined)
@@ -211,7 +217,7 @@ const reconcile = Effect.fnUntraced(function* (
   const found =
     reconciler === undefined
       ? undefined
-      : yield* run(core, context, () => reconciler({ call: context, input: values }));
+      : yield* run(core, host, context, () => reconciler({ call: context, input: values }));
   if (found?.kind === "data" && found.value.outcome === "done") {
     const data =
       definition.spec.effect === "destructive"

@@ -8,7 +8,7 @@
 import { Data, type Effect, type Stream } from "effect";
 import { type Catalog, type CatalogOperation, expectedAt } from "./catalog.ts";
 import { type FailureDetails, type RegistryEntry, type Step, ToolFailure } from "./codes.ts";
-import { asSent, type Json, type JsonObject, pointer } from "./json.ts";
+import { asSent, isJsonObject, type Json, type JsonObject, pointer } from "./json.ts";
 import { type ContextRequest, splitId } from "./operation.ts";
 import type { PlanStore } from "./plan-memory.ts";
 import { suggest } from "./suggest.ts";
@@ -92,7 +92,7 @@ export type ErrorObject = JsonObject & {
 
 /** The `meta` member of an envelope (ATIP-0001 1.5). */
 export type EnvelopeMeta = JsonObject & {
-  readonly schemaVersion: string;
+  readonly schemaVersion?: string;
   readonly context?: JsonObject;
   readonly next?: ReadonlyArray<Step>;
 };
@@ -116,13 +116,47 @@ export type FailureEnvelope = JsonObject & {
 /** An envelope the core answers with: an `Envelope` whose members are typed. */
 export type AnswerEnvelope = SuccessEnvelope | FailureEnvelope;
 
+const isStep = (value: Json): value is Step =>
+  isJsonObject(value) &&
+  typeof value["operation"] === "string" &&
+  isJsonObject(value["arguments"]) &&
+  (value["reason"] === undefined || typeof value["reason"] === "string");
+
+const isEnvelopeMeta = (value: Json | undefined): value is EnvelopeMeta =>
+  isJsonObject(value) &&
+  (value["schemaVersion"] === undefined || typeof value["schemaVersion"] === "string") &&
+  (value["context"] === undefined || isJsonObject(value["context"])) &&
+  (value["next"] === undefined || (Array.isArray(value["next"]) && value["next"].every(isStep)));
+
+const isErrorObject = (value: Json | undefined): value is ErrorObject =>
+  isJsonObject(value) &&
+  typeof value["code"] === "string" &&
+  typeof value["message"] === "string" &&
+  typeof value["retryable"] === "boolean" &&
+  typeof value["refused"] === "boolean" &&
+  (value["retryAfter"] === undefined || typeof value["retryAfter"] === "number") &&
+  (value["field"] === undefined || typeof value["field"] === "string");
+
+const isAnswerEnvelope = (envelope: Envelope): envelope is AnswerEnvelope => {
+  if (!isEnvelopeMeta(envelope["meta"])) return false;
+  if (envelope["ok"] === true) {
+    return (
+      Object.hasOwn(envelope, "data") &&
+      (envelope["unchanged"] === undefined || envelope["unchanged"] === true)
+    );
+  }
+  if (envelope["ok"] === false) return isErrorObject(envelope["error"]);
+  return false;
+};
+
 /**
  * An envelope that a `Tool` or a store hands back, with its members typed: the public signatures say a JSON object, and
  * only the core makes these envelopes (a store gives back what `settle` got).
  */
-export const built = (envelope: Envelope): AnswerEnvelope =>
-  // unchecked-cast: the public type is a JSON object, and what it holds is an envelope the core built
-  envelope as AnswerEnvelope;
+export const built = (envelope: Envelope): AnswerEnvelope => {
+  if (!isAnswerEnvelope(envelope)) throw new Error("not an atip/2 envelope");
+  return envelope;
+};
 
 /** The answer of `handle`: one envelope, or a stream of lines (ATIP-0045 1) whose last line holds the envelope. */
 export type Answer_ =
@@ -232,8 +266,8 @@ export type Authorize<R = never> = (
 ) => Effect.Effect<void, ToolFailure, R>;
 
 /** The `authorize` hook with its timeout (ms; none when omitted) and whether the discovery builtins are passed to it. */
-export interface Authorization {
-  readonly check: Authorize<unknown>;
+export interface Authorization<R = unknown> {
+  readonly check: Authorize<R>;
   readonly timeout?: number;
   readonly discovery: boolean;
 }
@@ -242,13 +276,13 @@ export interface Authorization {
  * The core of one tool: its CLI catalog, the registries and the stores it needs. Which services the stores and the hook
  * need is in the type of the `Tool`.
  */
-export interface Core {
-  readonly catalog: Catalog;
+export interface Core<R = unknown> {
+  readonly catalog: Catalog<R>;
   readonly registry: ReadonlyMap<string, RegistryEntry>;
-  readonly idempotency?: IdempotencyStore<unknown>;
-  readonly authorization?: Authorization;
+  readonly idempotency?: IdempotencyStore<R>;
+  readonly authorization?: Authorization<R>;
   /** Where plans are noted (ATIP-0041 1.6), of a tool with an operation that declares `planMemory`. */
-  readonly plans?: PlanStore<unknown>;
+  readonly plans?: PlanStore<R>;
 }
 
 export const baseMeta = (

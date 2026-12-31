@@ -26,7 +26,7 @@ import {
 } from "../operation.ts";
 import { validate } from "./check.ts";
 import { executeOnce, keyOf } from "./once.ts";
-import { CurrentHost } from "./services.ts";
+import type { ActiveHost } from "./services.ts";
 import { authorizeFailure, resolveArguments, resolveContext, run } from "./user-code.ts";
 
 /** A failure's pointer and message moved under batch item `index` (ATIP-0047 2.2). */
@@ -57,15 +57,16 @@ type ItemResult =
  * steps, a failure's `data`) has no place in a report, as for an item without a key, whose handler's value is reported
  * as it answered it.
  */
-const runItem = Effect.fnUntraced(function* (
-  core: Core,
-  catalog: Catalog,
-  operation: CatalogOperation,
+const runItem = Effect.fnUntraced(function* <R, RHost>(
+  core: Core<R>,
+  catalog: Catalog<R>,
+  host: ActiveHost<RHost>,
+  operation: CatalogOperation<R>,
   validated: Validated,
   context: OperationContext<unknown>,
-): Effect.fn.Return<ItemResult, never, unknown> {
+): Effect.fn.Return<ItemResult, never, R | RHost> {
   if (keyOf(core, operation, validated) !== undefined) {
-    const envelope = yield* executeOnce(core, catalog, operation, validated, context);
+    const envelope = yield* executeOnce(core, catalog, host, operation, validated, context);
     return envelope.ok
       ? { status: envelope.unchanged === true ? "unchanged" : "written", data: envelope.data }
       : { status: "failed", error: envelope.error };
@@ -73,6 +74,7 @@ const runItem = Effect.fnUntraced(function* (
   const handler = singleHandlerOf(definitionOf(operation));
   const outcome = yield* run(
     core,
+    host,
     context,
     () => handler({ call: context, input: validated.values }),
     operation.document.effect === "write",
@@ -91,13 +93,14 @@ const runItem = Effect.fnUntraced(function* (
  * an `idempotencyKey` as the single request with that key (2.5). The answer is the batch report: every item written or
  * unchanged, or a stop with `BATCH_INCOMPLETE`.
  */
-export const handleBatch = Effect.fnUntraced(function* (
-  core: Core,
-  catalog: Catalog,
+export const handleBatch = Effect.fnUntraced(function* <R, RHost>(
+  core: Core<R>,
+  catalog: Catalog<R>,
+  host: ActiveHost<RHost>,
   id: string,
   items: ReadonlyArray<unknown>,
-): Effect.fn.Return<AnswerEnvelope, never, unknown> {
-  const { caller, filled } = yield* CurrentHost;
+): Effect.fn.Return<AnswerEnvelope, never, R | RHost> {
+  const { caller, filled } = host;
   const operation = operationOf(catalog, id);
   const { batch, maxItems } = operation.document.input;
   const batchOutput = operation.document.outputs.find((output) => output.batch === true);
@@ -147,7 +150,7 @@ export const handleBatch = Effect.fnUntraced(function* (
       ...(caller === undefined ? {} : { caller }),
       request: item.echo,
     };
-    const whole = yield* resolveArguments(core, operation, item, asking);
+    const whole = yield* resolveArguments(core, host, operation, item, asking);
     if (whole instanceof ToolFailure)
       return failureEnvelope(core, id, version, underItem(whole, index));
     asked.push({
@@ -157,14 +160,14 @@ export const handleBatch = Effect.fnUntraced(function* (
   }
   // every item is authorized before any item runs, as every item is validated: a refused item leaves nothing written
   for (const [index, { item, request }] of asked.entries()) {
-    const refused = yield* authorizeFailure(core, { ...request, arguments: item.values });
+    const refused = yield* authorizeFailure(core, host, { ...request, arguments: item.values });
     if (refused !== undefined) return failureEnvelope(core, id, version, underItem(refused, index));
   }
   const name = refName(batchOutput.schemaRef);
   const report: Array<JsonObject> = [];
   const contexts: Array<JsonObject | undefined> = [];
   for (const [index, { item, request }] of asked.entries()) {
-    const resolved = yield* resolveContext(core, definition, item, request);
+    const resolved = yield* resolveContext(core, host, definition, item, request);
     let result: ItemResult;
     if (resolved instanceof ToolFailure)
       result = { status: "failed", error: errorObject(core, resolved) };
@@ -176,7 +179,7 @@ export const handleBatch = Effect.fnUntraced(function* (
         progress: () => Effect.void,
         emit: () => Effect.die(new Error(`${id} has no stream output to emit an event on`)),
       };
-      result = yield* runItem(core, catalog, operation, item, handlerContext);
+      result = yield* runItem(core, catalog, host, operation, item, handlerContext);
     }
     report.push({ index, ...result });
     if (result.status !== "failed") continue;

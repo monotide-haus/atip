@@ -100,15 +100,15 @@ const itemFields = (
   return collection === "skills" ? GUIDE_FIELDS : undefined;
 };
 
-export interface Context {
+export interface Context<R = unknown> {
   readonly shared: ReadonlyMap<string, ArgumentDocument>;
   readonly collections: ReadonlyMap<string, CollectionSpec>;
-  readonly operations: ReadonlyArray<AnyOperation<unknown>>;
+  readonly operations: ReadonlyArray<AnyOperation<R>>;
 }
 
 /** The registry scope of a collection's operations (ATIP-0031 and ATIP-0032), when the collection declares `query`. */
-const scopeOf = (
-  context: Context,
+const scopeOf = <R>(
+  context: Context<R>,
   collection: CollectionSpec | undefined,
 ): QueryScope | undefined => {
   const query = collection?.query;
@@ -130,10 +130,10 @@ const scopeOf = (
 };
 
 /** One defined operation in the CLI catalog. */
-export const catalogOperation = (
-  definition: AnyOperation<unknown>,
-  context: Context,
-): CatalogOperation => {
+export const catalogOperation = <R>(
+  definition: AnyOperation<R>,
+  context: Context<R>,
+): CatalogOperation<R> => {
   const spec = definition.spec;
   const id: string = spec.operation;
   const { collection: name, verb } = splitId(id);

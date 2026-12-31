@@ -7,7 +7,9 @@
 import { Effect, identity, Option, Order, Result } from "effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { COMPONENTS } from "../bundle.ts";
 import { impliedCodes } from "../catalog/declared.ts";
 import { camel } from "../client/camel.ts";
@@ -245,6 +247,28 @@ const catalogAt = Effect.fn("atip.catalog.read")(function* (url: string, headers
   return { openapi: objectIn(served.answer), operations };
 });
 
+/** An `HttpClient` backed by a caller-supplied `(request: Request) => Promise<Response>` transport. */
+const customClient = (send: (request: Request) => Promise<Response>): HttpClient.HttpClient =>
+  HttpClient.make((request, url, signal) =>
+    Effect.tryPromise({
+      try: () =>
+        send(
+          new Request(url.href, {
+            method: request.method,
+            headers: request.headers,
+            ...(request.body._tag === "Uint8Array"
+              ? { body: new Uint8Array(request.body.body) }
+              : {}),
+            signal,
+          }),
+        ),
+      catch: (cause) =>
+        new HttpClientError.HttpClientError({
+          reason: new HttpClientError.TransportError({ request, cause }),
+        }),
+    }).pipe(Effect.map((response) => HttpClientResponse.fromWeb(request, response))),
+  );
+
 /**
  * Reads the catalog a server serves at `url`, `https://host/base/v1`: `openapi.json`, then the document of each operation
  * it lists from `schema`. A `fetchHandler` passed as `fetch` reads a tool in memory by the same requests.
@@ -256,11 +280,9 @@ export const readCatalog = (options: {
   readonly headers?: RequestHeaders;
 }): Promise<SavedCatalog> =>
   catalogAt(options.url, options.headers ?? {}).pipe(
-    Effect.provide(FetchHttpClient.layer),
-    // the client fetches a URL and its options; `fetch` takes the one `Request` they make
-    // unchecked-cast: the client calls it with a URL and its options alone; a runtime's `fetch` type has members it never reads
-    Effect.provideService(FetchHttpClient.Fetch, ((input, init) =>
-      (options.fetch ?? fetch)(new Request(String(input), init))) as typeof fetch),
+    options.fetch === undefined
+      ? Effect.provide(FetchHttpClient.layer)
+      : Effect.provideService(HttpClient.HttpClient, customClient(options.fetch)),
     // a request holds the headers it was given and no trace context
     Effect.provideService(HttpClient.TracerPropagationEnabled, false),
     Effect.runPromise,

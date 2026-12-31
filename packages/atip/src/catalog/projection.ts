@@ -22,7 +22,7 @@ const takesPath = (operation: CatalogOperation): boolean =>
  * `operation` as shown without its argument `name`: not in the document's arguments and examples, nor in `Input` or a
  * `rejects` document (ATIP-0025 2.1). Validation is the catalog's it was taken from.
  */
-const withoutArgument = (operation: CatalogOperation, name: string): CatalogOperation => {
+const withoutArgument = <R>(operation: CatalogOperation<R>, name: string): CatalogOperation<R> => {
   const { arguments: listed, examples, ...rest } = operation.document;
   const args = (listed ?? []).filter(
     (entry) => (typeof entry === "string" ? entry : entry.name) !== name,
@@ -88,7 +88,7 @@ const unrequired = (schemas: Record<string, Json>, node: Json, seen: Set<string>
 };
 
 /** An operation with `planMemory` as a connection whose party is known is shown it (ATIP-0041 1.7). */
-const withoutDigest = (operation: CatalogOperation): CatalogOperation => {
+const withoutDigest = <R>(operation: CatalogOperation<R>): CatalogOperation<R> => {
   const shown = withoutArgument(operation, "planDigest");
   const { constraints, ...document } = shown.document;
   const kept = (constraints ?? []).filter(
@@ -139,7 +139,7 @@ const withoutName = (constraint: Constraint, name: string): Constraint | undefin
 };
 
 /** An operation as an MCP server that gives idempotency keys shows it: nothing of the key (ATIP-0043 1 step 9). */
-const withoutKey = (operation: CatalogOperation): CatalogOperation => {
+const withoutKey = <R>(operation: CatalogOperation<R>): CatalogOperation<R> => {
   if (!operation.arguments.some((argument) => argument.name === "idempotencyKey")) return operation;
   const shown = withoutArgument(operation, "idempotencyKey");
   const { constraints, errors, ...document } = shown.document;
@@ -191,7 +191,7 @@ const withoutCli = <A extends AnyArgument>(argument: A): Omit<A, "cli"> => {
 };
 
 /** The operation document a binding other than the CLI serves: no `cli`, no batch, no artifact (ATIP-0025 2.1). */
-const projectOperation = (operation: CatalogOperation): CatalogOperation => {
+const projectOperation = <R>(operation: CatalogOperation<R>): CatalogOperation<R> => {
   const document = operation.document;
   const outputs = document.outputs.filter(
     (output) => output.batch !== true && output.kind !== "artifact",
@@ -241,11 +241,11 @@ const projectOperation = (operation: CatalogOperation): CatalogOperation => {
  * and artifacts, and without the operations that take a `path` argument unless an MCP server runs over stdio; a
  * collection none of whose operations remain is left out, of the groups too, and a group left without one.
  */
-export const projectCatalog = (cli: Catalog, binding: Binding, stdio = false): Catalog => {
+export const projectCatalog = <R>(cli: Catalog<R>, binding: Binding, stdio = false): Catalog<R> => {
   if (binding === "cli") return cli;
   const keepPath = binding === "mcp" && stdio;
   const fills = binding === "mcp" && cli.mcpFillsKeys;
-  const operations = new Map<string, CatalogOperation>();
+  const operations = new Map<string, CatalogOperation<R>>();
   for (const [id, operation] of cli.operations)
     if (keepPath || !takesPath(operation)) {
       const projected = projectOperation(operation);

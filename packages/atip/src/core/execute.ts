@@ -24,7 +24,7 @@ import {
 import { planDigest, sha256Hex } from "../plan.ts";
 import type { PlanStore } from "../plan-memory.ts";
 import { answerOf, type Outcome, refusal } from "./answer.ts";
-import { asked, CurrentHost, type StoreBroke } from "./services.ts";
+import { type ActiveHost, asked, type StoreBroke } from "./services.ts";
 import { reportDefect, run } from "./user-code.ts";
 
 /**
@@ -47,8 +47,8 @@ const withoutCommit = (echo: JsonObject): JsonObject =>
   );
 
 /** The note of the plan shown to the party of a request: where it is kept and under which key. */
-interface Note {
-  readonly notes: PlanStore<unknown>;
+interface Note<R> {
+  readonly notes: PlanStore<R>;
   readonly key: string;
 }
 
@@ -56,18 +56,19 @@ interface Note {
  * The note of a request (ATIP-0041 1.6): none for an operation that remembers no plan, and none without a party the
  * embedder names. It is scoped to the tool, the operation, the context, the caller, the party and what determines the plan.
  */
-const noteOf = Effect.fnUntraced(function* (
-  core: Core,
-  catalog: Catalog,
+const noteOf = <R, RHost>(
+  core: Core<R>,
+  catalog: Catalog<R>,
+  host: ActiveHost<RHost>,
   id: string,
   validated: Validated,
   context: OperationContext<unknown>,
-): Effect.fn.Return<Note | undefined, never, unknown> {
+): Note<R | RHost> | undefined => {
   const declaration = operationOf(core.catalog, id);
   if (declaration.document.planMemory === undefined) return undefined;
-  const { plans, session } = yield* CurrentHost;
+  const { plans, session } = host;
   if (session === undefined || session === "") return undefined;
-  const notes = plans ?? core.plans;
+  const notes: PlanStore<R | RHost> | undefined = plans ?? core.plans;
   if (notes === undefined) return undefined;
   const scope = JSON.stringify([
     catalog.tool,
@@ -78,25 +79,28 @@ const noteOf = Effect.fnUntraced(function* (
     planPayload(declaration, validated),
   ]);
   return { notes, key: sha256Hex(new TextEncoder().encode(scope)) };
-});
+};
 
 /**
  * The answer of a successful preview once its plan is the party's note: its commit step leaves `planDigest` out, and
  * where the party is not shown it (`hidden`) so does its data. A request with `cursor` changes no note, so it does that
  * only when the note holds this plan already. A store that cannot leaves the answer whole.
  */
-const remembered = Effect.fnUntraced(function* (
-  note: Note,
+const remembered = Effect.fnUntraced(function* <R, RHost>(
+  host: ActiveHost<RHost>,
+  note: Note<R>,
   digest: string,
   cursor: unknown,
   envelope: SuccessEnvelope,
   hidden: boolean,
-): Effect.fn.Return<SuccessEnvelope, never, unknown> {
+): Effect.fn.Return<SuccessEnvelope, never, R | RHost> {
   const held = yield* asked(NOTE_NOT_READ, () =>
     cursor === undefined
       ? Effect.as(note.notes.write(note.key, digest), digest)
       : note.notes.read(note.key),
-  ).pipe(Effect.catchTag("StoreBroke", ({ cause }) => Effect.as(reportDefect(cause), undefined)));
+  ).pipe(
+    Effect.catchTag("StoreBroke", ({ cause }) => Effect.as(reportDefect(host, cause), undefined)),
+  );
   if (held !== digest) return envelope;
   const { data, meta } = envelope;
   // a preview's first step is its commit step (ATIP-0041 1.1)
@@ -117,14 +121,15 @@ const NOTE_NOT_READ = "the shown plan could not be looked up; this request start
  * Runs a validated request: preview and commit, the handler (ATIP-0024 1.1 step 4). A caller that leaves interrupts it
  * until the code that makes the effect is entered, which then runs to its end.
  */
-export const execute = Effect.fnUntraced(function* (
-  core: Core,
-  catalog: Catalog,
-  operation: CatalogOperation,
+export const execute = Effect.fnUntraced(function* <R, RHost>(
+  core: Core<R>,
+  catalog: Catalog<R>,
+  host: ActiveHost<RHost>,
+  operation: CatalogOperation<R>,
   validated: Validated,
   context: OperationContext<unknown>,
-): Effect.fn.Return<Ran, never, unknown> {
-  const { interruptible, planDigestHidden } = yield* CurrentHost;
+): Effect.fn.Return<Ran, never, R | RHost> {
+  const { interruptible, planDigestHidden } = host;
   // for a caller that left already, nothing starts
   yield* interruptible(Effect.void);
   const definition = definitionOf(operation);
@@ -141,6 +146,7 @@ export const execute = Effect.fnUntraced(function* (
     return ran(
       yield* run(
         core,
+        host,
         context,
         () => handler({ call: context, input: values }),
         definition.spec.effect === "write",
@@ -186,11 +192,11 @@ export const execute = Effect.fnUntraced(function* (
     );
   /** The answer when the store of notes failed: nothing was started. */
   const unread = (broke: StoreBroke) =>
-    Effect.map(storeFailure(core, operation, broke), (envelope): Ran => ({
+    Effect.map(storeFailure(core, host, operation, broke), (envelope): Ran => ({
       envelope,
       finish: "release",
     }));
-  const note = yield* noteOf(core, catalog, id, validated, context);
+  const note = noteOf(core, catalog, host, id, validated, context);
   let shown = given;
   // only an operation that remembers plans passes its constraints with a commit and no digest
   if (commit && given === undefined) {
@@ -202,7 +208,9 @@ export const execute = Effect.fnUntraced(function* (
     if (shown === undefined) return nothingShown();
   }
   // the plan makes no effect (ATIP-0008 2): a defect in it changed nothing
-  const planned = yield* run(core, context, () => halves.plan({ call: context, input: values }));
+  const planned = yield* run(core, host, context, () =>
+    halves.plan({ call: context, input: values }),
+  );
   if (planned.kind === "failure") return ran(planned, "release");
   const plan = planned.value;
   // the key determines no effect, so a preview without it covers the commit that carries it (ATIP-0041 1.2)
@@ -232,7 +240,7 @@ export const execute = Effect.fnUntraced(function* (
     if (note === undefined || !previewed.envelope.ok) return previewed;
     return {
       ...previewed,
-      envelope: yield* remembered(note, digest, values["cursor"], previewed.envelope, hidden),
+      envelope: yield* remembered(host, note, digest, values["cursor"], previewed.envelope, hidden),
     };
   }
   if (shown !== digest)
@@ -253,6 +261,7 @@ export const execute = Effect.fnUntraced(function* (
   }
   const committed = yield* run(
     core,
+    host,
     context,
     () => halves.commit({ call: context, input: values, plan }),
     true,
@@ -276,12 +285,13 @@ export const committedReport = (planned: unknown, value: unknown): Answer<unknow
 };
 
 /** The answer when a store gave none: its cause may quote a query and goes to the `defect` hook alone. */
-export const storeFailure = Effect.fnUntraced(function* (
-  core: Core,
-  operation: CatalogOperation,
+export const storeFailure = Effect.fnUntraced(function* <R, RHost>(
+  core: Core<R>,
+  host: ActiveHost<RHost>,
+  operation: CatalogOperation<R>,
   { cause, message }: StoreBroke,
-): Effect.fn.Return<FailureEnvelope, never, unknown> {
-  yield* reportDefect(cause);
+): Effect.fn.Return<FailureEnvelope, never, RHost> {
+  yield* reportDefect(host, cause);
   const id = operation.document.operation;
   const failure = failureOf("INTERNAL", { message });
   return failureEnvelope(core, id, schemaVersionOf(operation), failure);
