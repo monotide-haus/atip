@@ -1,5 +1,6 @@
 /** envelope.schema.json: the document every operation answers on every binding. */
 import { Schema } from "effect";
+import type { Json } from "../json.ts";
 import { count, extensible, json, matching, not, text } from "./checks.ts";
 import * as error from "./error.ts";
 import * as step from "./step.ts";
@@ -97,11 +98,17 @@ const truncated = Schema.toType(
   }).annotate({ description: "An answer cut by size." }),
 );
 
+const isNotNull = (value: Json): value is Exclude<Json, null> => value !== null;
+
 /** A value of `meta.context`: any JSON value but null. */
-// unchecked-cast: a JSON value that the check keeps from being null is one of the types of `argumentValue`
-const contextValue = json.check(
-  not(Schema.Null, "a value that is not null"),
-) as typeof step.defs.argumentValue;
+const contextValue = Schema.toType(
+  json.check(not(Schema.Null, "a value that is not null")).pipe(
+    Schema.refine(isNotNull, {
+      expected: "a value that is not null",
+      toJsonSchema: () => ({}),
+    }),
+  ),
+);
 
 const meta = Schema.toType(
   extensible({

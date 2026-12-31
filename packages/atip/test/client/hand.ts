@@ -102,7 +102,13 @@ export const ROWS: Readonly<Record<string, Row>> = {
   build: ["POST", "/v1/build", 0, 1, [1, 2], [1]],
 };
 
-export const META = { contract: "atip/2", schemaVersion: "1.0" } as const;
+export const META = {
+  contract: "atip/2",
+  contractVersion: "2.0",
+  schemaVersion: "1.0",
+  tool: "members",
+  toolVersion: "1.0.0",
+} as const;
 
 export const success = (data: unknown) => ({ ok: true, data, meta: META });
 

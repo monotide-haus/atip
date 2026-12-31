@@ -17,7 +17,6 @@ import {
   type Answer_,
   type Authorize,
   type Core,
-  type HostContext,
   type IdempotencyStore,
   type Request,
   type RequestContext,
@@ -25,7 +24,6 @@ import {
 import { handleBatch } from "./core/batch.ts";
 import { validate } from "./core/check.ts";
 import { handle } from "./core/handle.ts";
-import { CurrentHost } from "./core/services.ts";
 import type { JsonObject } from "./json.ts";
 import type { AnyOperation } from "./operation.ts";
 import { openApi } from "./openapi.ts";
@@ -91,13 +89,13 @@ export type ServicesOf<Operations extends ReadonlyArray<unknown>> =
 export interface Tool<R = never> {
   readonly name: string;
   readonly version: string;
-  readonly core: Core;
+  readonly core: Core<R>;
   /** The environment variable that names the CLI's party, when the tool has one. */
   readonly sessionEnv?: string;
   /** Whether the tool has an `authorize` hook, so that a host can refuse to serve one without it. */
   readonly authorizes: boolean;
   /** The catalog a binding serves (ATIP-0025 2.1); an MCP server over stdio shares the caller's files. */
-  catalog(binding: Binding, stdio?: boolean): Catalog;
+  catalog(binding: Binding, stdio?: boolean): Catalog<R>;
   /**
    * One request on a binding (ATIP-0024 1.1): one envelope, or a stream of lines. Interrupted, it stops, unless a write or
    * a commit has begun its effect: that one runs to its end and finishes its key first. The run behind a stream goes on
@@ -125,16 +123,19 @@ export interface Tool<R = never> {
  * monitor a read operation with `wait` and `timeout`, an idempotency store when a key is offered). Throws on what the
  * catalog cannot say.
  */
-export const defineTool = <
+export function defineTool<
   const Operations extends ReadonlyArray<OperationEntry<unknown>>,
   RIdempotency = never,
   RPlans = never,
   RAuthorize = never,
 >(
   options: ToolOptions<Operations, RIdempotency, RPlans, RAuthorize>,
-): Tool<ServicesOf<Operations> | RIdempotency | RPlans | RAuthorize> => {
-  type R = ServicesOf<Operations> | RIdempotency | RPlans | RAuthorize;
-  const catalog = buildCatalog(options);
+): Tool<ServicesOf<Operations> | RIdempotency | RPlans | RAuthorize>;
+export function defineTool<ROps = never, RIdempotency = never, RPlans = never, RAuthorize = never>(
+  options: ToolOptions<ReadonlyArray<OperationEntry<ROps>>, RIdempotency, RPlans, RAuthorize>,
+): Tool<ROps | RIdempotency | RPlans | RAuthorize> {
+  type R = ROps | RIdempotency | RPlans | RAuthorize;
+  const catalog: Catalog<R> = buildCatalog<R>(options);
   const registry = new Map(catalog.errors.map((entry) => [entry.code, entry]));
   if (
     options.authorize === undefined &&
@@ -150,7 +151,7 @@ export const defineTool = <
     throw new Error(
       `authorizeTimeout is a positive number of milliseconds, not ${String(options.authorizeTimeout)}`,
     );
-  const core: Core = {
+  const core: Core<R> = {
     catalog,
     registry,
     ...(options.idempotency === undefined ? {} : { idempotency: options.idempotency }),
@@ -223,8 +224,8 @@ export const defineTool = <
           );
       }
   }
-  const catalogs = new Map<string, Catalog>();
-  const catalogOf = (binding: Binding, stdio = false): Catalog => {
+  const catalogs = new Map<string, Catalog<R>>();
+  const catalogOf = (binding: Binding, stdio = false): Catalog<R> => {
     const key = `${binding}:${stdio}`;
     let found = catalogs.get(key);
     if (found === undefined) {
@@ -233,19 +234,6 @@ export const defineTool = <
     }
     return found;
   };
-  /** `request` for the binding that tells `context` of it, interrupted only where the core lets it be. */
-  const told = <A, RContext>(
-    request: Effect.Effect<A, never, unknown>,
-    context: HostContext<RContext>,
-  ): Effect.Effect<A, never, R | RContext> =>
-    Effect.uninterruptibleMask((interruptible) =>
-      Effect.provideService(
-        // unchecked-cast: the core runs the code of the tool and of the binding, whose services these are
-        request as Effect.Effect<A, never, R | RContext>,
-        CurrentHost,
-        { interruptible, ...context },
-      ),
-    );
   return {
     name: options.name,
     version: options.version,
@@ -254,11 +242,20 @@ export const defineTool = <
     authorizes: options.authorize !== undefined,
     catalog: catalogOf,
     handle: (binding, request, context = {}) =>
-      told(handle(core, catalogOf(binding, context.stdio ?? false), request), context),
+      Effect.uninterruptibleMask((interruptible) =>
+        handle(
+          core,
+          catalogOf(binding, context.stdio ?? false),
+          { interruptible, ...context },
+          request,
+        ),
+      ),
     handleBatch: (operation, items, context = {}) =>
-      told(handleBatch(core, catalog, operation, items), context),
+      Effect.uninterruptibleMask((interruptible) =>
+        handleBatch(core, catalog, { interruptible, ...context }, operation, items),
+      ),
     openApi: () => openApi(catalogOf("http")),
     toolsList: (stdio = false, describeOperations = false) =>
       toolsList(catalogOf("mcp", stdio), describeOperations),
   };
-};
+}

@@ -59,7 +59,9 @@ const help = { description: "What to deploy" };
 
 describe("jsonArgument of a schema (Effect Schema)", () => {
   const Member = Schema.Struct({ name: Schema.String }).annotate({ identifier: "Member" });
-  class Owner extends Schema.Class<Owner>("Owner")({ name: Schema.String }) {}
+  class Owner extends Schema.Class<Owner, { readonly brand: unique symbol }>("Owner")({
+    name: Schema.String,
+  }) {}
   const Spec = Schema.Struct({
     lead: Member,
     members: Schema.Array(Member),

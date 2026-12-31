@@ -220,17 +220,31 @@ const booleanArgument = open({
 /** An argument's shape, narrowed by its value type. */
 type Argument = (typeof argumentShape)["Type"] &
   (
-    | (typeof plainArgument)["Type"]
-    | (typeof enumArgument)["Type"]
-    | (typeof booleanArgument)["Type"]
+    | { readonly valueType?: "integer" | "number" | "string" | "path" | "json" }
+    | { readonly valueType: "enum"; readonly possibleValues: unknown }
+    | { readonly valueType: "boolean"; readonly required?: false; readonly repeatable?: false }
   );
 
-// unchecked-cast: `oneOf` of the three branches: what decodes is the shape narrowed by one of them
+const isArgument = (value: (typeof argumentShape)["Type"]): value is Argument => {
+  if (value.valueType === "enum") return value.possibleValues !== undefined;
+  if (value.valueType === "boolean")
+    return (
+      (value.required === undefined || value.required === false) &&
+      (value.repeatable === undefined || value.repeatable === false)
+    );
+  return true;
+};
+
 const argument = Schema.toType(
-  argumentShape.check(
-    allOf(Schema.Union([plainArgument, enumArgument, booleanArgument], { mode: "oneOf" })),
-  ),
-) as Schema.Codec<Argument>;
+  argumentShape
+    .check(allOf(Schema.Union([plainArgument, enumArgument, booleanArgument], { mode: "oneOf" })))
+    .pipe(
+      Schema.refine(isArgument, {
+        expected: "an argument matching one of its valueType branches",
+        toJsonSchema: () => ({}),
+      }),
+    ),
+);
 
 // ---- outputs and input ----
 
@@ -423,12 +437,22 @@ const enumField = open({
 
 /** A queryable field's shape, narrowed by its value type. */
 type QueryField = (typeof queryFieldShape)["Type"] &
-  ((typeof plainField)["Type"] | (typeof enumField)["Type"]);
+  (
+    | { readonly valueType?: "boolean" | "integer" | "number" | "string" }
+    | { readonly valueType: "enum"; readonly possibleValues: unknown }
+  );
 
-// unchecked-cast: `oneOf` of the two branches: what decodes is the shape narrowed by one of them
+const isQueryField = (value: (typeof queryFieldShape)["Type"]): value is QueryField =>
+  value.valueType === "enum" ? value.possibleValues !== undefined : true;
+
 const queryField = Schema.toType(
-  queryFieldShape.check(allOf(Schema.Union([plainField, enumField], { mode: "oneOf" }))),
-) as Schema.Codec<QueryField>;
+  queryFieldShape.check(allOf(Schema.Union([plainField, enumField], { mode: "oneOf" }))).pipe(
+    Schema.refine(isQueryField, {
+      expected: "a queryable field matching one of its valueType branches",
+      toJsonSchema: () => ({}),
+    }),
+  ),
+);
 
 const queryRelation = Schema.toType(
   extensible({
@@ -714,22 +738,34 @@ type Answer = Omit<(typeof envelope.defs.success)["Type"], "data" | "meta"> & {
   readonly meta: (typeof envelope.defs.meta)["Type"] & { readonly operation: "schema" };
 };
 
-// unchecked-cast: `allOf` checks the value against the success envelope and, for `data` and `meta.operation`, the shapes `Answer` names
+const isSuccessEnvelope = Schema.is(envelope.defs.success);
+const isCatalogData = Schema.is(data);
+
+const isAnswer = (value: unknown): value is Answer =>
+  isSuccessEnvelope(value) && value.meta.operation === "schema" && isCatalogData(value.data);
+
 export const root = Schema.toType(
   Schema.Unknown.annotate({
     title: "atip/2 catalog (the `schema` operation's answers)",
     description:
       "A successful answer of the `schema` operation (core: self-description). `data.kind` selects one of eight documents: `tree`, `collection`, `operation`, `schemas`, `errors`, `error`, `warnings` and `warning`. The catalog a binding serves describes exactly the operations reachable through that binding; the `cli` members of arguments and the `input.batch`, `input.maxItems`, `artifact` and `batch` members appear only in a CLI catalog. A member at its default is absent. The conditional rules are closed branches here (an output's kind, a constraint's rule, an argument's value type); the rest of the self-description rules (ATIP-0022 7) are checked by scripts/check.ts. Level-neutral: rules that apply only at L2 are checked by the L2 checker. Closed for tools of the current minor; callers read it open.",
-  }).check(
-    allOf(
-      envelope.defs.success,
-      open({
-        meta: Schema.optionalKey(open({ operation: Schema.Literal("schema") })),
-        data: Schema.optionalKey(data),
+  })
+    .check(
+      allOf(
+        envelope.defs.success,
+        open({
+          meta: Schema.optionalKey(open({ operation: Schema.Literal("schema") })),
+          data: Schema.optionalKey(data),
+        }),
+      ),
+    )
+    .pipe(
+      Schema.refine(isAnswer, {
+        expected: "a catalog schema answer",
+        toJsonSchema: () => ({}),
       }),
     ),
-  ),
-) as Schema.Codec<Answer>;
+);
 
 export const defs = {
   data,

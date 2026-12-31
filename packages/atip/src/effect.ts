@@ -11,6 +11,7 @@
  */
 import { Schema, SchemaAST, SchemaTransformation, type StandardSchema } from "effect";
 import {
+  isJson,
   isJsonObject,
   isRecord,
   isString,
@@ -51,9 +52,10 @@ const schemaOf = (value: unknown): Schema.Top => {
 };
 
 /** A JSON Schema Effect made, as the package types one. */
-const jsonOf = (schema: object): Json =>
-  // unchecked-cast: a JSON Schema document is JSON, of whose members Effect's `JsonSchema` says `unknown`
-  schema as Json;
+const jsonOf = (schema: object): Json => {
+  if (!isJson(schema)) throw new Error("Effect JSON Schema is not a JSON value");
+  return schema;
+};
 
 /** The filters of a check, a group's members included. */
 const filtersOf = (check: SchemaAST.Check<unknown>): ReadonlyArray<SchemaAST.Filter<unknown>> =>
@@ -278,15 +280,14 @@ declare module "effect/Schema" {
   }
 }
 
-const tagged = <S extends Schema.Top>(schema: S, tag: Tag): S =>
-  // unchecked-cast: `annotate` answers the schema's `Rebuild`, the same schema with annotations, which no type names `S`
-  schema.annotate({ [TAG_KEY]: tag }) as S;
+const tagged = <S extends Schema.Top>(schema: S, tag: Tag): S["Rebuild"] =>
+  schema.annotate({ [TAG_KEY]: tag });
 
 /**
  * An argument shared by several operations (ATIP-0022 3.1 `tree.arguments`): every operation that uses it refers to it by
  * name. An operation that changes it declares a schema of its own instead.
  */
-export const sharedArgument = <S extends Schema.Top>(name: string, schema: S): S =>
+export const sharedArgument = <S extends Schema.Top>(name: string, schema: S): S["Rebuild"] =>
   tagged(schema, { kind: "shared", name });
 
 /** A `path` argument (ATIP-0019 1.1): a string naming a file-system path, only in catalogs whose caller shares the files. */
@@ -297,7 +298,7 @@ export const pathArgument = (): Schema.String => tagged(Schema.String, { kind: "
  * decoded value; with a hand-written `domain`, any JSON value but a top-level `null` that the domain admits
  * (ATIP-0020 2).
  */
-export function jsonArgument<S extends Schema.Top>(schema: S): S;
+export function jsonArgument<S extends Schema.Top>(schema: S): S["Rebuild"];
 export function jsonArgument(domain?: JsonObject): (typeof Schema.Json)["Rebuild"];
 export function jsonArgument(source: Schema.Top | JsonObject = {}): Schema.Top {
   if (Schema.isSchema(source)) return tagged(source, { kind: "json" });
@@ -313,7 +314,7 @@ export function jsonArgument(source: Schema.Top | JsonObject = {}): Schema.Top {
   );
 }
 
-const reservedArgument = <S extends Schema.Top>(name: string, schema: S): S =>
+const reservedArgument = <S extends Schema.Top>(name: string, schema: S): S["Rebuild"] =>
   tagged(schema, { kind: "reserved", name });
 
 /** A `where` or `include` value: a JSON object, checked in full against the collection's query registry (ATIP-0031 and ATIP-0032). */

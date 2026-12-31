@@ -29,7 +29,6 @@ import { type ArgumentDocument, type CliFacts, RESERVED, type ValueType } from "
 import {
   type DecodeIssue,
   type InputSchema,
-  type JsonSchemaForm,
   merge,
   META_KEYS,
   type OutputSchema,
@@ -86,12 +85,12 @@ const unresolvable = (where: string, ref: string, why: string): Error =>
  * an operation's schemas. `#/$defs/<Name>` names one of its `$defs`, or of `declared`, the operation's `spec.schemas`.
  */
 const assertResolves = (
-  form: JsonSchemaForm,
+  form: { readonly root: JsonObject; readonly defs: Readonly<Record<string, Json>> },
   declared: Readonly<Record<string, unknown>>,
   where: string,
 ): void => {
   const lifted = Object.keys(form.defs).length > 0;
-  const check = (schema: JsonObject, definition: boolean) =>
+  const check = (schema: Json, definition: boolean) =>
     walkRefs(schema, (node) => {
       const ref = node["$ref"];
       if (typeof ref !== "string" || !ref.startsWith("#") || ref.startsWith("#/schemas/")) return;
@@ -123,20 +122,20 @@ export const outputJson = (
   where: string,
   declared: Readonly<Record<string, unknown>>,
 ): {
-  readonly root: JsonObject;
-  readonly named: Record<string, JsonObject>;
+  readonly root: Json;
+  readonly named: Record<string, Json>;
   readonly written: boolean;
 } => {
   const adapter = adapterOf(schema);
-  let form: JsonSchemaForm;
+  let form: { readonly root: JsonObject; readonly defs: Readonly<Record<string, Json>> };
   if (adapter === undefined) {
     const { $defs, ...root } = objectIn(schema);
-    // unchecked-cast: the members of a hand-written `$defs` are taken as written, so a boolean schema among them is published as it stands
-    const defs = (isJsonObject($defs) ? $defs : {}) as Record<string, JsonObject>;
+    const defs: Readonly<Record<string, Json>> = isJsonObject($defs) ? $defs : {};
     form = { root, defs };
     assertResolves(form, declared, where);
   } else form = adapter.jsonSchema(schema, "output");
-  const rewrite = (node: JsonObject): JsonObject => {
+  const rewrite = (node: Json): Json => {
+    if (!isJsonObject(node)) return node;
     const copy: Record<string, Json> = structuredClone(node);
     walkRefs(copy, (at) => {
       const ref = at["$ref"];
@@ -184,14 +183,29 @@ const notDomain = (key: string): boolean => NOT_DOMAIN.has(key) || key.startsWit
 /** `cli` with its default members left out (ATIP-0033 5.2 rule 4). */
 const cliWithoutDefaults = (name: string, cli: CliFacts): CliFacts => {
   const upper = name.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase();
-  const kept = Object.entries(cli).filter(
-    ([key, value]) =>
-      value !== undefined &&
-      !(["variadic", "commaList", "count"].includes(key) && value === false) &&
-      !(key === "valueName" && value === upper),
-  );
-  // unchecked-cast: the members kept are members of `cli`, which `Object.fromEntries` does not say
-  return Object.fromEntries(kept) as CliFacts;
+  return {
+    ...(cli.position === undefined ? {} : { position: cli.position }),
+    ...(cli.variadic === true ? { variadic: true } : {}),
+    ...(cli.short === undefined ? {} : { short: cli.short }),
+    ...(cli.valueName === undefined || cli.valueName === upper ? {} : { valueName: cli.valueName }),
+    ...(cli.env === undefined ? {} : { env: cli.env }),
+    ...(cli.commaList === true ? { commaList: true } : {}),
+    ...(cli.count === true ? { count: true } : {}),
+  };
+};
+
+/** Reads the declared members of `CliFacts` from argument metadata. */
+const readCliFacts = (value: unknown): CliFacts | undefined => {
+  if (!isJsonObject(value)) return undefined;
+  return {
+    ...(typeof value["position"] === "number" ? { position: value["position"] } : {}),
+    ...(typeof value["variadic"] === "boolean" ? { variadic: value["variadic"] } : {}),
+    ...(typeof value["short"] === "string" ? { short: value["short"] } : {}),
+    ...(typeof value["valueName"] === "string" ? { valueName: value["valueName"] } : {}),
+    ...(typeof value["env"] === "string" ? { env: value["env"] } : {}),
+    ...(typeof value["commaList"] === "boolean" ? { commaList: value["commaList"] } : {}),
+    ...(typeof value["count"] === "boolean" ? { count: value["count"] } : {}),
+  };
 };
 
 /** The member `name` of a decoded document: `undefined` when it has none or the document did not decode. */
@@ -438,8 +452,7 @@ const deriveArgument = (
         `${where}: its default ${isJson(defaultValue) ? JSON.stringify(defaultValue) : String(defaultValue)} ${why}; a default is a value a caller could send, so declare it on the wire type (before any transformation), or make the argument optional and say what the handler uses in defaultNote`,
       );
   }
-  // unchecked-cast: the author wrote `cli` under the type that the helpers declare for it, which metadata does not keep
-  const cli = isJsonObject(meta["cli"]) ? (meta["cli"] as CliFacts) : undefined;
+  const cli = readCliFacts(meta["cli"]);
   const help = meta["description"];
   if (typeof help !== "string" || help === "")
     throw new Error(`${where}: give it a description (help, ATIP-0019 5.1)`);

@@ -30,7 +30,7 @@ import { operationFailure, published, refusal } from "./answer.ts";
 import { schemaAnswer, skillsGetAnswer, skillsListAnswer, unlisted } from "./builtins.ts";
 import { constraintFailure, validate } from "./check.ts";
 import { executeOnce } from "./once.ts";
-import { CurrentHost } from "./services.ts";
+import type { ActiveHost } from "./services.ts";
 import { authorizeFailure, reportDefect, resolveArguments, resolveContext } from "./user-code.ts";
 
 /**
@@ -38,12 +38,13 @@ import { authorizeFailure, reportDefect, resolveArguments, resolveContext } from
  * and an identity of the call the embedder knows, so that the same call delivered twice runs once and another operation
  * or payload is another key. A call that a declared constraint would refuse with a key has none.
  */
-const withServerKey = Effect.fnUntraced(function* (
-  core: Core,
-  catalog: Catalog,
+const withServerKey = <R, RHost>(
+  core: Core<R>,
+  catalog: Catalog<R>,
+  host: ActiveHost<RHost>,
   id: string,
   validated: Validated,
-): Effect.fn.Return<Validated> {
+): Validated => {
   if (catalog.binding !== "mcp" || !catalog.mcpFillsKeys) return validated;
   const declaration = operationOf(core.catalog, id);
   if (
@@ -56,7 +57,7 @@ const withServerKey = Effect.fnUntraced(function* (
     ) !== undefined
   )
     return validated;
-  const { callIdentity } = yield* CurrentHost;
+  const { callIdentity } = host;
   const key = `mcp:${
     callIdentity === undefined
       ? SecureRandom.uuidV4Unsafe()
@@ -67,15 +68,15 @@ const withServerKey = Effect.fnUntraced(function* (
         )
   }`;
   return { ...validated, key, values: { ...validated.values, idempotencyKey: key } };
-});
+};
 
-/** One request on a binding's catalog (ATIP-0024 1.1), to one envelope or a stream; the binding tells of it in `CurrentHost`. */
-export const handle = Effect.fnUntraced(function* (
-  core: Core,
-  catalog: Catalog,
+/** One request on a binding's catalog (ATIP-0024 1.1), to one envelope or a stream. */
+export const handle = Effect.fnUntraced(function* <R, RHost>(
+  core: Core<R>,
+  catalog: Catalog<R>,
+  host: ActiveHost<RHost>,
   request: Request,
-): Effect.fn.Return<CoreReply, never, unknown> {
-  const context = yield* CurrentHost;
+): Effect.fn.Return<CoreReply, never, R | RHost> {
   const operation = catalog.operations.get(request.operation);
   if (operation === undefined) return single(unresolved(core, catalog, request.operation));
   const id = request.operation;
@@ -83,14 +84,14 @@ export const handle = Effect.fnUntraced(function* (
   const large = tooLarge(
     core,
     operation,
-    context.bytes ?? new TextEncoder().encode(JSON.stringify(document)).length,
+    host.bytes ?? new TextEncoder().encode(JSON.stringify(document)).length,
   );
   if (large !== undefined) return single(large);
-  const checked = validate(catalog, operation, document, context.filled);
+  const checked = validate(catalog, operation, document, host.filled);
   if (checked instanceof ToolFailure) {
     const refused = failureEnvelope(core, id, schemaVersionOf(operation), checked);
     return single(
-      context.planDigestHidden === true && operation.document.planMemory !== undefined
+      host.planDigestHidden === true && operation.document.planMemory !== undefined
         ? unlisted(refused)
         : refused,
     );
@@ -98,17 +99,17 @@ export const handle = Effect.fnUntraced(function* (
   const asking = {
     operation: id,
     binding: catalog.binding,
-    ...(context.caller === undefined ? {} : { caller: context.caller }),
+    ...(host.caller === undefined ? {} : { caller: host.caller }),
     request: checked.echo,
   };
   // the whole identifiers, before anything decides on them, reserves a key, computes a plan or reads a cursor
-  const validated = yield* resolveArguments(core, operation, checked, asking);
+  const validated = yield* resolveArguments(core, host, operation, checked, asking);
   if (validated instanceof ToolFailure)
     return single(operationFailure(core, operation, checked, validated));
   const request_ = validated === checked ? asking : { ...asking, request: validated.echo };
   // after the input passed validation and before any code of the operation runs: the context resolver, the handler, and
   // the answers of the discovery builtins when the tool asks for them
-  const refused = yield* authorizeFailure(core, {
+  const refused = yield* authorizeFailure(core, host, {
     ...request_,
     arguments: validated.values,
   });
@@ -116,7 +117,7 @@ export const handle = Effect.fnUntraced(function* (
   if (id === "schema")
     return schemaAnswer(
       core,
-      context.planDigestHidden === true ? withoutPlanDigest(catalog) : catalog,
+      host.planDigestHidden === true ? withoutPlanDigest(catalog) : catalog,
       validated.echo,
     );
   if (id === "skills.list") return single(skillsListAnswer(core, catalog, operation, validated));
@@ -149,7 +150,7 @@ export const handle = Effect.fnUntraced(function* (
   };
   const definition = definitionOf(operation);
   // the context, before a key is reserved (ATIP-0024 1.1 step 4); every answer from here on carries it (5.7)
-  const resolved = yield* resolveContext(core, definition, validated, request_);
+  const resolved = yield* resolveContext(core, host, definition, validated, request_);
   if (resolved instanceof ToolFailure)
     return single(operationFailure(core, operation, validated, resolved));
   const lines = yield* Queue.unbounded<JsonObject, Cause.Done>();
@@ -159,8 +160,8 @@ export const handle = Effect.fnUntraced(function* (
     if (Deferred.doneUnsafe(first, Exit.succeed("stream" as const)))
       Queue.offerUnsafe(lines, startLine);
   };
-  const services = yield* Effect.context<unknown>();
-  const { progress } = context;
+  const services = yield* Effect.context<RHost>();
+  const { progress } = host;
   const handlerContext: OperationContext<unknown> = {
     ...request_,
     ...(resolved === undefined ? {} : { context: resolved }),
@@ -194,9 +195,9 @@ export const handle = Effect.fnUntraced(function* (
       });
     },
   };
-  const keyed = yield* withServerKey(core, catalog, id, validated);
+  const keyed = withServerKey(core, catalog, host, id, validated);
   const running = Effect.map(
-    executeOnce(core, catalog, operation, keyed, handlerContext),
+    executeOnce(core, catalog, host, operation, keyed, handlerContext),
     (envelope) => withContext(published(envelope), resolved),
   );
   if (streamOutput === undefined) return single(yield* running);
@@ -215,11 +216,11 @@ export const handle = Effect.fnUntraced(function* (
     Effect.catchCause((cause) =>
       Deferred.doneUnsafe(first, Exit.failCause(cause))
         ? Effect.void
-        : Effect.andThen(reportDefect(Cause.squash(cause)), Queue.failCause(lines, cause)),
+        : Effect.andThen(reportDefect(host, Cause.squash(cause)), Queue.failCause(lines, cause)),
     ),
     Effect.forkDetach({ startImmediately: true }),
   );
-  const answer = yield* context.interruptible(Deferred.await(first));
+  const answer = yield* host.interruptible(Deferred.await(first));
   if (answer !== "stream") return single(answer);
   return {
     kind: "stream",

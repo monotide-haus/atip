@@ -6,7 +6,7 @@
  * not every runtime can parse one. It imports no schema library and nothing of the server's side: an app that wants its
  * answers checked passes the generated decoders (`ClientOptions.decode`).
  */
-import { isRecord, isString, type Json } from "../json.ts";
+import { isJsonObject, isString, type Json } from "../json.ts";
 import { camel } from "./camel.ts";
 import type { Meta, WireError } from "./contract-types.ts";
 import { fromJsonText } from "./json.gen.ts";
@@ -164,7 +164,7 @@ const failed = (
   error: { code, message, refused: code === "unsent", retryable, ...more },
 });
 
-const parse = (text: string): unknown => {
+const parse = (text: string): Json | undefined => {
   try {
     return fromJsonText(text);
   } catch {
@@ -173,10 +173,95 @@ const parse = (text: string): unknown => {
   }
 };
 
-/** What an envelope of this contract holds. */
-type Received =
-  | { readonly ok: true; readonly data: Json; readonly meta?: Meta }
-  | { readonly ok: false; readonly data?: Json; readonly error: WireError; readonly meta?: Meta };
+const isStringArray = (value: Json | undefined): value is ReadonlyArray<string> =>
+  Array.isArray(value) && value.every(isString);
+
+const isStepLike = (value: Json): boolean =>
+  isJsonObject(value) &&
+  typeof value["operation"] === "string" &&
+  (value["arguments"] === undefined || isJsonObject(value["arguments"])) &&
+  (value["reason"] === undefined || typeof value["reason"] === "string");
+
+const isWarningLike = (value: Json): boolean =>
+  isJsonObject(value) &&
+  typeof value["code"] === "string" &&
+  typeof value["message"] === "string" &&
+  (value["field"] === undefined || typeof value["field"] === "string");
+
+const isWorkLike = (value: Json | undefined): boolean =>
+  value === undefined ||
+  (isJsonObject(value) &&
+    typeof value["id"] === "string" &&
+    typeof value["state"] === "string" &&
+    typeof value["createdAt"] === "string" &&
+    typeof value["updatedAt"] === "string");
+
+const isPageLike = (value: Json | undefined): boolean =>
+  value === undefined ||
+  (isJsonObject(value) &&
+    typeof value["returned"] === "number" &&
+    (value["nextCursor"] === undefined || typeof value["nextCursor"] === "string") &&
+    (value["total"] === undefined || typeof value["total"] === "number"));
+
+const isTruncatedLike = (value: Json | undefined): boolean =>
+  value === undefined ||
+  (isJsonObject(value) &&
+    typeof value["path"] === "string" &&
+    typeof value["kept"] === "number" &&
+    (value["total"] === undefined || typeof value["total"] === "number") &&
+    (value["bytes"] === undefined || typeof value["bytes"] === "number") &&
+    (value["maxBytes"] === undefined || typeof value["maxBytes"] === "number"));
+
+const isMeta = (value: Json | undefined): value is Meta =>
+  isJsonObject(value) &&
+  value["contract"] === "atip/2" &&
+  typeof value["contractVersion"] === "string" &&
+  typeof value["schemaVersion"] === "string" &&
+  typeof value["tool"] === "string" &&
+  typeof value["toolVersion"] === "string" &&
+  (value["operation"] === undefined || typeof value["operation"] === "string") &&
+  (value["output"] === undefined || typeof value["output"] === "string") &&
+  (value["context"] === undefined || isJsonObject(value["context"])) &&
+  (value["coverage"] === undefined || isJsonObject(value["coverage"])) &&
+  (value["fields"] === undefined || isStringArray(value["fields"])) &&
+  (value["next"] === undefined ||
+    (Array.isArray(value["next"]) && value["next"].every(isStepLike))) &&
+  (value["warnings"] === undefined ||
+    (Array.isArray(value["warnings"]) && value["warnings"].every(isWarningLike))) &&
+  isWorkLike(value["work"]) &&
+  isPageLike(value["page"]) &&
+  isTruncatedLike(value["truncated"]);
+
+const isHintLike = (value: Json | undefined): boolean =>
+  value === undefined ||
+  (isJsonObject(value) &&
+    (typeof value["text"] === "string" || typeof value["operation"] === "string"));
+
+const isErrorDetailLike = (value: Json): boolean =>
+  isJsonObject(value) &&
+  typeof value["code"] === "string" &&
+  typeof value["message"] === "string" &&
+  (value["reason"] === undefined || typeof value["reason"] === "string") &&
+  (value["field"] === undefined || typeof value["field"] === "string") &&
+  (value["expected"] === undefined || isStringArray(value["expected"])) &&
+  (value["suggestions"] === undefined || isStringArray(value["suggestions"])) &&
+  isHintLike(value["hint"]);
+
+const isWireError = (value: Json | undefined): value is WireError =>
+  isJsonObject(value) &&
+  typeof value["code"] === "string" &&
+  typeof value["message"] === "string" &&
+  typeof value["retryable"] === "boolean" &&
+  typeof value["refused"] === "boolean" &&
+  (value["reason"] === undefined || typeof value["reason"] === "string") &&
+  (value["retryAfter"] === undefined || typeof value["retryAfter"] === "number") &&
+  (value["field"] === undefined || typeof value["field"] === "string") &&
+  (value["expected"] === undefined || isStringArray(value["expected"])) &&
+  (value["suggestions"] === undefined || isStringArray(value["suggestions"])) &&
+  (value["received"] === undefined || value["received"] !== null) &&
+  isHintLike(value["hint"]) &&
+  (value["details"] === undefined ||
+    (Array.isArray(value["details"]) && value["details"].every(isErrorDetailLike)));
 
 /**
  * The failure of output whose `schemaVersion` has none of the `majors`, else nothing: within a major a newer minor only
@@ -201,26 +286,34 @@ const unread = (
 
 /** The answer an envelope gives. Its data is not checked here. */
 const verdict = (
-  envelope: unknown,
+  envelope: Json | undefined,
   status: number,
   listed: ReadonlyArray<number>,
   names: ReadonlyArray<string>,
   majors: ReadonlyArray<number>,
   safe: boolean,
 ): Result => {
-  // unchecked-cast: the members are what the server sent: those an answer turns on are checked below, and its data by `ClientOptions.decode`
-  const received = (envelope ?? {}) as Received;
-  const { data, meta } = received;
-  if (
-    meta?.contract !== "atip/2" ||
-    (received.ok !== true && (received.ok !== false || typeof received.error?.code !== "string"))
-  )
+  if (!isJsonObject(envelope))
+    return failed("foreign", `the answer (${status}) is no atip/2 envelope`, safe, { status });
+  const meta = envelope["meta"];
+  if (!isMeta(meta))
+    return failed("foreign", `the answer (${status}) is no atip/2 envelope`, safe, { status });
+  const data = envelope["data"];
+  if (envelope["ok"] === true) {
+    if (data === undefined)
+      return failed("foreign", `the answer (${status}) is no atip/2 envelope`, safe, { status });
+    const other = unread(meta.schemaVersion, majors, status, safe);
+    if (other) return other;
+    return { ok: true, data, meta };
+  }
+  if (envelope["ok"] !== false)
+    return failed("foreign", `the answer (${status}) is no atip/2 envelope`, safe, { status });
+  const sent = envelope["error"];
+  if (!isWireError(sent))
     return failed("foreign", `the answer (${status}) is no atip/2 envelope`, safe, { status });
   // the version is that of `data`: a failure without it is read whatever it says
   const other = data === undefined ? undefined : unread(meta.schemaVersion, majors, status, safe);
   if (other) return other;
-  if (received.ok === true) return { ok: true, data: received.data, meta };
-  const sent = received.error;
   const unlisted = { ...sent, code: "unlisted" as const, answered: sent.code };
   return {
     ok: false,
@@ -356,7 +449,7 @@ export const connect = <Client>(
         }
       );
     };
-    const answerOf = (envelope: unknown, status: number): Result => {
+    const answerOf = (envelope: Json | undefined, status: number): Result => {
       const answer = verdict(envelope, status, codes, names, majors, safe);
       return (answer.ok && misfit("data", answer.data, answer.meta)) || answer;
     };
@@ -390,7 +483,7 @@ export const connect = <Client>(
             const item = parse(data);
             // no JSON: not a stream of this contract
             if (!item) return void settle(answerOf(undefined, 200));
-            const { type, id, result, schemaVersion, data: event } = isRecord(item) ? item : {};
+            const { type, id, result, schemaVersion, data: event } = isJsonObject(item) ? item : {};
             if (type === "end") return void settle(answerOf(result, 200));
             if (type === "start") {
               // the version of every event after it (ATIP-0045 1.1)
