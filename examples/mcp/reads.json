@@ -1149,7 +1149,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":true,\"data\":{\"items\":[{\"id\":\"u1\",\"name\":\"Grace\",\"email\":\"lead@example.org\"},{\"id\":\"u2\",\"name\":\"Linus\",\"email\":\"linus@example.org\"}]},\"meta\":{\"operation\":\"users.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"page\":{\"returned\":2,\"nextCursor\":\"dXNlcjoy\",\"total\":3},\"next\":[{\"operation\":\"users.list\",\"arguments\":{\"limit\":2,\"cursor\":\"dXNlcjoy\"},\"reason\":\"the next page\"}]}}"
+              "text": "{\"ok\":true,\"data\":{\"items\":[{\"id\":\"u1\",\"name\":\"Grace\",\"email\":\"lead@example.org\"},{\"id\":\"u2\",\"name\":\"Linus\",\"email\":\"linus@example.org\"}]},\"meta\":{\"operation\":\"users.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"page\":{\"returned\":2,\"nextCursor\":\"dXNlcjoy\",\"total\":3}}}"
             }
           ],
           "structuredContent": {
@@ -1179,17 +1179,7 @@
                 "returned": 2,
                 "nextCursor": "dXNlcjoy",
                 "total": 3
-              },
-              "next": [
-                {
-                  "operation": "users.list",
-                  "arguments": {
-                    "limit": 2,
-                    "cursor": "dXNlcjoy"
-                  },
-                  "reason": "the next page"
-                }
-              ]
+              }
             }
           },
           "isError": false

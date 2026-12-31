@@ -822,6 +822,24 @@ fn a_destructive_operation_that_pages_is_asked_with_its_listed_preview() {
     );
 }
 
+/// On `2.1`, `meta.page.nextCursor` carries the next page alone (`ATIP-0028` 1.1, D78): omitting the next-page step in
+/// `meta.next` passes `L1.paging` while still exercising page 2 and cursor binding; on `2.0`, omitting it fails.
+#[test]
+fn omitting_next_page_step_passes_on_2_1_and_fails_on_2_0() {
+    let (pass_2_1, _) = check_with(&["omitPageNextStep"], |_| {}, "L1.paging");
+    assert_eq!(pass_2_1["result"], "pass", "{pass_2_1}");
+
+    let (binding_2_1, _) = check_with(
+        &["omitPageNextStep", "cursorIgnoresArgs"],
+        |_| {},
+        "L1.paging",
+    );
+    assert_eq!(binding_2_1["result"], "fail", "{binding_2_1}");
+
+    let (fail_2_0, _) = check_with(&["declares20", "omitPageNextStep"], |_| {}, "L1.paging");
+    assert_eq!(fail_2_0["result"], "fail", "{fail_2_0}");
+}
+
 /// Notes under `.git/` lie in a repository (ATIP-0041 1.6). Where the fixture makes none, nothing can be remembered and
 /// the probes of the memory are `unprovided`; where it makes one, the tool is held to what it remembers.
 #[test]

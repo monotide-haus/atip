@@ -529,8 +529,9 @@ return Effect.succeed(
 );
 ```
 
-When `page.nextCursor` is set, the core automatically appends a step `{ operation, arguments: { ...request, cursor:
-nextCursor }, reason: "the next page" }` to `meta.next` (`ATIP-0028 1`). `AnswerExtras` also accepts `work`, `truncated`,
+On a tool that declares `2.0`, when `page.nextCursor` is set the core automatically appends a step `{ operation,
+arguments: { ...request, cursor: nextCursor }, reason: "the next page" }` to `meta.next` (`ATIP-0028 1`); on `2.1`,
+`meta.page.nextCursor` carries the continuation cursor alone. `AnswerExtras` also accepts `work`, `truncated`,
 `coverage`, `output` (required when an operation declares more than one non-batch report output) and `unchanged` (marks
 a CLI batch item as `status: "unchanged"`).
 

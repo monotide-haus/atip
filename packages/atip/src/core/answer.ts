@@ -128,7 +128,7 @@ const successEnvelope = (
   const selection = selectionOf(operation, validated, output);
   if (selection instanceof ToolFailure) return selection;
   if (selection !== undefined) data = project(data, selection.records, selection.plan);
-  if (extras.page?.nextCursor !== undefined)
+  if (catalog.contractVersion === "2.0" && extras.page?.nextCursor !== undefined)
     next.push({
       operation: id,
       arguments: { ...validated.echo, cursor: extras.page.nextCursor },

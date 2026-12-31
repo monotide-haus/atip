@@ -104,7 +104,7 @@ report-acme-members.list-next-without-arguments.json	shape.envelope
 report-acme-members.list-next-wrong-type.json	input.invalid-value
 report-acme-members.list-page-cursor-step-without-next-cursor.json	page.cursor-step-without-next-cursor
 report-acme-members.list-page-next-missing.json	page.next-cursor-without-step
-report-acme-members.list-page-next-wrong-cursor.json	page.next-cursor-without-step
+report-acme-members.list-page-next-wrong-cursor.json	page.step-arguments
 report-acme-members.list-page-returned-wrong.json	page.returned-differs
 report-acme-members.prune-commit-without-committed.json	preview.committed-missing	data.schema	the report schema and the preview rule both require committed; the output schema requires the member the case removes as well
 report-acme-members.prune-preview-next-digest-differs.json	preview.commit-step-differs

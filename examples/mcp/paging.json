@@ -55,7 +55,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":true,\"data\":{\"items\":[{\"id\":\"1\",\"profile\":{\"name\":\"Ada\"},\"owners\":[{\"id\":\"u1\",\"email\":\"lead@example.org\"}]},{\"id\":\"2\",\"profile\":{\"name\":\"Grace\"},\"owners\":[]}]},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"fields\":[\"id\",\"profile.name\",\"owners[].id\",\"owners[].email\"],\"page\":{\"returned\":2,\"nextCursor\":\"bWVtYmVyOjI\",\"total\":3},\"next\":[{\"operation\":\"members.get\",\"arguments\":{\"id\":\"1\"},\"reason\":\"the first member in full\"},{\"operation\":\"members.list\",\"arguments\":{\"team\":\"core\",\"limit\":2,\"fields\":[\"profile.name\"],\"where\":{\"tags\":{\"$contains\":\"core\"}},\"sort\":[\"name\"],\"include\":{\"owners\":{\"fields\":[\"email\"]}},\"cursor\":\"bWVtYmVyOjI\"},\"reason\":\"the next page\"}]}}"
+              "text": "{\"ok\":true,\"data\":{\"items\":[{\"id\":\"1\",\"profile\":{\"name\":\"Ada\"},\"owners\":[{\"id\":\"u1\",\"email\":\"lead@example.org\"}]},{\"id\":\"2\",\"profile\":{\"name\":\"Grace\"},\"owners\":[]}]},\"meta\":{\"operation\":\"members.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"fields\":[\"id\",\"profile.name\",\"owners[].id\",\"owners[].email\"],\"page\":{\"returned\":2,\"nextCursor\":\"bWVtYmVyOjI\",\"total\":3},\"next\":[{\"operation\":\"members.get\",\"arguments\":{\"id\":\"1\"},\"reason\":\"the first member in full\"}]}}"
             }
           ],
           "structuredContent": {
@@ -108,33 +108,6 @@
                     "id": "1"
                   },
                   "reason": "the first member in full"
-                },
-                {
-                  "operation": "members.list",
-                  "arguments": {
-                    "team": "core",
-                    "limit": 2,
-                    "fields": [
-                      "profile.name"
-                    ],
-                    "where": {
-                      "tags": {
-                        "$contains": "core"
-                      }
-                    },
-                    "sort": [
-                      "name"
-                    ],
-                    "include": {
-                      "owners": {
-                        "fields": [
-                          "email"
-                        ]
-                      }
-                    },
-                    "cursor": "bWVtYmVyOjI"
-                  },
-                  "reason": "the next page"
                 }
               ]
             }
@@ -145,10 +118,6 @@
     },
     {
       "scenario": "report-acme-members.list-page-2",
-      "from": {
-        "exchange": 0,
-        "next": 1
-      },
       "request": {
         "jsonrpc": "2.0",
         "id": 2,
@@ -270,7 +239,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":true,\"data\":{\"items\":[{\"id\":\"u1\",\"name\":\"Grace\",\"email\":\"lead@example.org\"},{\"id\":\"u2\",\"name\":\"Linus\",\"email\":\"linus@example.org\"}]},\"meta\":{\"operation\":\"users.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"page\":{\"returned\":2,\"nextCursor\":\"dXNlcjoy\",\"total\":3},\"next\":[{\"operation\":\"users.list\",\"arguments\":{\"limit\":2,\"cursor\":\"dXNlcjoy\"},\"reason\":\"the next page\"}]}}"
+              "text": "{\"ok\":true,\"data\":{\"items\":[{\"id\":\"u1\",\"name\":\"Grace\",\"email\":\"lead@example.org\"},{\"id\":\"u2\",\"name\":\"Linus\",\"email\":\"linus@example.org\"}]},\"meta\":{\"operation\":\"users.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"page\":{\"returned\":2,\"nextCursor\":\"dXNlcjoy\",\"total\":3}}}"
             }
           ],
           "structuredContent": {
@@ -300,17 +269,7 @@
                 "returned": 2,
                 "nextCursor": "dXNlcjoy",
                 "total": 3
-              },
-              "next": [
-                {
-                  "operation": "users.list",
-                  "arguments": {
-                    "limit": 2,
-                    "cursor": "dXNlcjoy"
-                  },
-                  "reason": "the next page"
-                }
-              ]
+              }
             }
           },
           "isError": false
@@ -349,7 +308,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"ok\":true,\"data\":{\"items\":[{\"id\":\"acme\",\"description\":\"How to read acme's answers and find its operations\"}]},\"meta\":{\"operation\":\"skills.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"page\":{\"returned\":1,\"nextCursor\":\"c2tpbGw6MQ\",\"total\":2},\"next\":[{\"operation\":\"skills.list\",\"arguments\":{\"limit\":1,\"cursor\":\"c2tpbGw6MQ\"},\"reason\":\"the next page\"}]}}"
+              "text": "{\"ok\":true,\"data\":{\"items\":[{\"id\":\"acme\",\"description\":\"How to read acme's answers and find its operations\"}]},\"meta\":{\"operation\":\"skills.list\",\"contract\":\"atip/2\",\"contractVersion\":\"2.1\",\"schemaVersion\":\"1.0\",\"tool\":\"acme\",\"toolVersion\":\"1.0.0\",\"page\":{\"returned\":1,\"nextCursor\":\"c2tpbGw6MQ\",\"total\":2}}}"
             }
           ],
           "structuredContent": {
@@ -373,17 +332,7 @@
                 "returned": 1,
                 "nextCursor": "c2tpbGw6MQ",
                 "total": 2
-              },
-              "next": [
-                {
-                  "operation": "skills.list",
-                  "arguments": {
-                    "limit": 1,
-                    "cursor": "c2tpbGw6MQ"
-                  },
-                  "reason": "the next page"
-                }
-              ]
+              }
             }
           },
           "isError": false

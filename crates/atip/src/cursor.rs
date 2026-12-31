@@ -141,8 +141,9 @@ fn first_page(operation: &str, arguments: &Map<String, Value>) -> Step {
     Step::new(operation, rest).reason("the first page")
 }
 
-/// The step that continues a page (ATIP-0028 1.1): `operation` with the request's `arguments` (any `cursor` among them
-/// replaced) and `"cursor": cursor`. A caller follows it as it stands, changing at most `limit`, `all` and `fields`.
+/// The step that continues a page for a tool that declares `2.0` (ATIP-0028 1.1): `operation` with the request's
+/// `arguments` (any `cursor` among them replaced) and `"cursor": cursor`. A tool that declares `2.1` carries
+/// `meta.page.nextCursor` alone and need not emit this step.
 pub fn next_page(operation: &str, arguments: &Map<String, Value>, cursor: &str) -> Step {
     first_page(operation, arguments)
         .with("cursor", cursor)

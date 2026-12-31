@@ -82,7 +82,7 @@ const page = Schema.toType(
     total: Schema.optionalKey(count()),
   }).annotate({
     description:
-      "Paging. nextCursor is present exactly when more items follow, and then `meta.next` holds the same step with `cursor`.",
+      "Paging. nextCursor is present exactly when more items follow; on 2.0 `meta.next` holds the same step with `cursor`, and on 2.1 `nextCursor` carries it alone.",
   }),
 );
 

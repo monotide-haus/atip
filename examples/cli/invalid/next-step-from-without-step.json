@@ -4,7 +4,6 @@
   "title": "Two pages of a list; the second repeats the arguments and adds the cursor",
   "exchanges": [
     {
-      "scenario": "report-acme-members.list-page-1",
       "request": {
         "argv": [
           "members",

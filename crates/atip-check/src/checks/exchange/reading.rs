@@ -159,28 +159,35 @@ pub(crate) fn paging(ctx: &mut Ctx<'_>) -> Res<()> {
                 );
                 continue;
             };
-            let next = first.meta()["next"]
+            let next_step = first.meta()["next"]
                 .as_array()
                 .into_iter()
                 .flatten()
                 .filter_map(|step| serde_json::from_value::<atip::Step>(step.clone()).ok())
-                .find(|step| step.arguments.get("cursor") == Some(&Value::String(cursor.clone())));
-            let Some(next) = next else {
-                continue;
+                .find(|step| {
+                    step.operation == id
+                        && step.arguments.get("cursor") == Some(&Value::String(cursor.clone()))
+                });
+            let next_request = match next_step {
+                Some(step) => Request::step(&step),
+                None if ctx.minor() == "2.0" => continue,
+                None => request
+                    .clone()
+                    .with("cursor", Value::String(cursor.clone())),
             };
-            let second = ctx.send_after(&first, &Request::step(&next))?;
+            let second = ctx.send_after(&first, &next_request)?;
             if !second.succeeded() {
                 ctx.fail_at(
                     ID,
                     &second,
-                    format!("the next-page step answered {}", second.outcome_words()),
+                    format!("the next-page request answered {}", second.outcome_words()),
                 );
             } else if second.data() == first.data() {
                 ctx.fail_at(ID, &second, "the next page repeats the first");
             }
-            match changed(&arguments, &next.arguments) {
+            match changed(&arguments, &next_request.arguments) {
                 Some((name, value)) => {
-                    let other = ctx.send(&Request::step(&next).with(&name, value))?;
+                    let other = ctx.send(&next_request.clone().with(&name, value))?;
                     if other.code() != Some("CURSOR_INVALID") || other.field() != Some("/cursor") {
                         ctx.fail_at(
                             ID,

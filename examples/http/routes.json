@@ -172,17 +172,7 @@
               "returned": 2,
               "nextCursor": "dXNlcjoy",
               "total": 3
-            },
-            "next": [
-              {
-                "operation": "users.list",
-                "arguments": {
-                  "limit": 2,
-                  "cursor": "dXNlcjoy"
-                },
-                "reason": "the next page"
-              }
-            ]
+            }
           }
         }
       }

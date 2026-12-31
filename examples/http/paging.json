@@ -99,33 +99,6 @@
                   "id": "1"
                 },
                 "reason": "the first member in full"
-              },
-              {
-                "operation": "members.list",
-                "arguments": {
-                  "team": "core",
-                  "limit": 2,
-                  "fields": [
-                    "profile.name"
-                  ],
-                  "where": {
-                    "tags": {
-                      "$contains": "core"
-                    }
-                  },
-                  "sort": [
-                    "name"
-                  ],
-                  "include": {
-                    "owners": {
-                      "fields": [
-                        "email"
-                      ]
-                    }
-                  },
-                  "cursor": "bWVtYmVyOjI"
-                },
-                "reason": "the next page"
               }
             ]
           }
@@ -134,10 +107,6 @@
     },
     {
       "scenario": "report-acme-members.list-page-2",
-      "from": {
-        "exchange": 0,
-        "next": 1
-      },
       "request": {
         "method": "QUERY",
         "path": "/api/v1/members?limit=2&cursor=bWVtYmVyOjI&fields=profile.name",
@@ -249,17 +218,7 @@
               "returned": 2,
               "nextCursor": "dXNlcjoy",
               "total": 3
-            },
-            "next": [
-              {
-                "operation": "users.list",
-                "arguments": {
-                  "limit": 2,
-                  "cursor": "dXNlcjoy"
-                },
-                "reason": "the next page"
-              }
-            ]
+            }
           }
         }
       }
@@ -302,17 +261,7 @@
               "returned": 1,
               "nextCursor": "c2tpbGw6MQ",
               "total": 2
-            },
-            "next": [
-              {
-                "operation": "skills.list",
-                "arguments": {
-                  "limit": 1,
-                  "cursor": "c2tpbGw6MQ"
-                },
-                "reason": "the next page"
-              }
-            ]
+            }
           }
         }
       }

@@ -540,6 +540,13 @@
       "version": "2.1 (open)",
       "title": "The verbs of a collection are a closed list, and a tool declares a word of its own",
       "file": "D77-closed-verbs.md"
+    },
+    {
+      "id": "D78",
+      "date": "2027-01-01",
+      "version": "2.1 (open)",
+      "title": "In 2.1, `meta.page.nextCursor` carries the next page alone",
+      "file": "D78-paging-no-next-step.md"
     }
   ]
 }
