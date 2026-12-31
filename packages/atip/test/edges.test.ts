@@ -589,11 +589,13 @@ describe("meta.page.nextCursor carries the next page alone on 2.1, and keeps met
   test("2.0 appends the next-page step to meta.next; 2.1 omits it and keeps handler steps", async () => {
     const v20 = await pageOne("2.0");
     expect(v20.meta.contractVersion).toBe("2.0");
-    expect(v20.meta.page?.nextCursor).toBeDefined();
+    const cursor20 = v20.meta.page?.nextCursor;
+    expect(cursor20).toBeDefined();
+    if (cursor20 === undefined) throw new Error("missing nextCursor");
     expect(v20.meta.next).toEqual([
       {
         operation: "notes.list",
-        arguments: { cursor: v20.meta.page?.nextCursor },
+        arguments: { cursor: cursor20 },
         reason: "the next page",
       },
     ]);

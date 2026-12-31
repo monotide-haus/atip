@@ -255,8 +255,9 @@ mod tests {
             json!({"ok": true, "data": {"items": [{"id": "a"}]}, "meta": meta})
         };
         let req = Request {
-            operation: "items.list".into(),
+            operation: Some("items.list".into()),
             arguments: Map::from_iter([("limit".into(), json!(1))]),
+            ..Request::default()
         };
 
         // 2.0 requires the next-page step in meta.next

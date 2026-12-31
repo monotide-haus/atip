@@ -172,9 +172,7 @@ pub(crate) fn paging(ctx: &mut Ctx<'_>) -> Res<()> {
             let next_request = match next_step {
                 Some(step) => Request::step(&step),
                 None if ctx.minor() == "2.0" => continue,
-                None => request
-                    .clone()
-                    .with("cursor", Value::String(cursor.clone())),
+                None => request.clone().with("cursor", Value::String(cursor)),
             };
             let second = ctx.send_after(&first, &next_request)?;
             if !second.succeeded() {
