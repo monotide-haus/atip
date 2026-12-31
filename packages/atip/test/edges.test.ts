@@ -99,6 +99,12 @@ describe("a where nested as deep as input.maxBytes allows is refused, not a cras
 const notesTool = (
   seen: { sort?: unknown } = {},
   environment: { account: string } = { account: "main" },
+  minor: "2.0" | "2.1" = "2.0",
+  extraNext?: ReadonlyArray<{
+    readonly operation: string;
+    readonly arguments: JsonObject;
+    readonly reason?: string;
+  }>,
 ) => {
   const Note = z.object({ id: z.string(), title: z.string() });
   return defineTool({
@@ -106,6 +112,9 @@ const notesTool = (
     version: "1.0.0",
     level: "L1",
     surface: "v1",
+    ...(minor === "2.1"
+      ? { groups: [{ group: "all", summary: "All collections", collections: ["notes"] }] }
+      : {}),
     collections: [
       defineCollection({
         collection: "notes",
@@ -198,7 +207,12 @@ const notesTool = (
             input.cursor === undefined
               ? { returned: 1, nextCursor: Buffer.from(binding).toString("base64url") }
               : { returned: 1 };
-          return Effect.succeed(answer({ items: [{ id: "n1", title: "Plans" }] }, { page }));
+          return Effect.succeed(
+            answer(
+              { items: [{ id: "n1", title: "Plans" }] },
+              { page, ...(extraNext === undefined ? {} : { next: extraNext }) },
+            ),
+          );
         },
       ),
     ],
@@ -544,6 +558,57 @@ describe("a cursor is bound to the caller and the context it was issued for (ATI
     const there = await list("a", cursor);
     expect(there.error).toMatchObject({ code: "CURSOR_INVALID" });
     expect(there.meta.context).toEqual({ account: "other" });
+  });
+});
+
+describe("meta.page.nextCursor carries the next page alone on 2.1, and keeps meta.next on 2.0 (ATIP-0028 1.1)", () => {
+  const pageOne = async (
+    minor: "2.0" | "2.1",
+    extraNext?: ReadonlyArray<{
+      readonly operation: string;
+      readonly arguments: JsonObject;
+      readonly reason?: string;
+    }>,
+  ) => {
+    const http = toWebHandler(
+      fetchHandler(notesTool({}, { account: "main" }, minor, extraNext), {
+        base: "/api",
+        authenticate: plain(() => ({ caller: "a" })),
+      }),
+    );
+    const response = await http(new Request("https://notes.example/api/v1/notes"));
+    return (await response.json()) as {
+      meta: {
+        contractVersion: string;
+        page?: { nextCursor?: string };
+        next?: ReadonlyArray<{ operation: string; arguments: JsonObject; reason?: string }>;
+      };
+    };
+  };
+
+  test("2.0 appends the next-page step to meta.next; 2.1 omits it and keeps handler steps", async () => {
+    const v20 = await pageOne("2.0");
+    expect(v20.meta.contractVersion).toBe("2.0");
+    const cursor20 = v20.meta.page?.nextCursor;
+    expect(cursor20).toBeDefined();
+    if (cursor20 === undefined) throw new Error("missing nextCursor");
+    expect(v20.meta.next).toEqual([
+      {
+        operation: "notes.list",
+        arguments: { cursor: cursor20 },
+        reason: "the next page",
+      },
+    ]);
+
+    const v21 = await pageOne("2.1");
+    expect(v21.meta.contractVersion).toBe("2.1");
+    expect(v21.meta.page?.nextCursor).toBeDefined();
+    expect(v21.meta.next).toBeUndefined();
+
+    const inspect = { operation: "notes.get", arguments: { id: "n1" }, reason: "read first note" };
+    const v21WithStep = await pageOne("2.1", [inspect]);
+    expect(v21WithStep.meta.page?.nextCursor).toBeDefined();
+    expect(v21WithStep.meta.next).toEqual([inspect]);
   });
 });
 

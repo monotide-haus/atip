@@ -3139,7 +3139,7 @@ const PAG = {
   nextArguments: rule("page.step-arguments"),
   returned: rule("page.returned-differs"),
 }
-/** ATIP-0028 1: paging. `nextCursor` is present exactly when `meta.next` holds the same step with `cursor`. */
+/** ATIP-0028 1: paging. On 2.0 `nextCursor` is present exactly when `meta.next` holds the same step with `cursor`; on 2.1 `nextCursor` carries it alone. */
 function pageProblems(cat: Catalog, op: JO, env: JO, request: Request | undefined): string[] {
   const meta = env.meta as JO
   if (!isObject(meta.page)) return []
@@ -3149,9 +3149,10 @@ function pageProblems(cat: Catalog, op: JO, env: JO, request: Request | undefine
   const cursorSteps = next.filter((s) => isObject(s.arguments) && Object.hasOwn(s.arguments, "cursor") && s.arguments.commit !== true)
   const nextCursor = meta.page.nextCursor
   if (typeof nextCursor === "string") {
-    const step = cursorSteps.find((s) => s.operation === meta.operation && prop(s.arguments, "cursor") === nextCursor)
-    if (!step) out.push(bad(PAG.nextMissing, "meta.page.nextCursor is present, but meta.next holds no step of this operation with that cursor"))
-    else if (request && !same(step.arguments, { ...request.arguments, cursor: nextCursor })) out.push(bad(PAG.nextArguments, "the next-page step is the request's arguments plus cursor"))
+    const matching = cursorSteps.some((s) => s.operation === meta.operation && prop(s.arguments, "cursor") === nextCursor)
+    const wanted = request ? { ...request.arguments, cursor: nextCursor } : undefined
+    if (!matching && meta.contractVersion === "2.0") out.push(bad(PAG.nextMissing, "meta.page.nextCursor is present, but meta.next holds no step of this operation with that cursor"))
+    else if (cursorSteps.some((s) => s.operation !== meta.operation || prop(s.arguments, "cursor") !== nextCursor || (wanted !== undefined && !same(s.arguments, wanted)))) out.push(bad(PAG.nextArguments, "the next-page step is the request's arguments plus cursor"))
   } else if (cursorSteps.length) out.push(bad(PAG.cursorStep, "meta.next holds a step with cursor, but meta.page has no nextCursor"))
   const records = isObject(env.data) && Array.isArray(env.data.items) ? env.data.items : undefined
   if (records && records.length !== meta.page.returned) out.push(bad(PAG.returned, `meta.page.returned ${String(meta.page.returned)} is not the number of records, ${records.length}`))

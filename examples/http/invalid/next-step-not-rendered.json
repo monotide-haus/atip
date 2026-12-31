@@ -15,7 +15,6 @@
   },
   "exchanges": [
     {
-      "scenario": "report-acme-members.list-page-1",
       "request": {
         "method": "QUERY",
         "path": "/api/v1/members?limit=2&fields=profile.name",

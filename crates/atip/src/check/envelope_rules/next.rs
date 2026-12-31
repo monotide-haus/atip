@@ -147,7 +147,9 @@ pub(crate) fn preview_problems(
     out
 }
 
-/// ATIP-0028 1: paging. `nextCursor` is present exactly when `meta.next` holds the same step with `cursor`.
+/// ATIP-0028 1: paging. On `2.0`, `nextCursor` is present exactly when `meta.next` holds the same step with `cursor`.
+/// On `2.1`, `meta.page.nextCursor` carries the continuation cursor alone: `meta.next` need not repeat a next-page step,
+/// but any step with `cursor` it still includes must match `nextCursor` and the request's arguments.
 pub(crate) fn page_problems(envelope: &Value, request: Option<&Request>) -> Vec<String> {
     let meta = &envelope["meta"];
     let page = &meta["page"];
@@ -167,17 +169,30 @@ pub(crate) fn page_problems(envelope: &Value, request: Option<&Request>) -> Vec<
         })
         .collect();
     if let Some(next_cursor) = page["nextCursor"].as_str() {
-        match cursor_steps.iter().find(|step| step["operation"] == meta["operation"] && step["arguments"]["cursor"] == next_cursor) {
-            None => out.push(bad(PAGE_NEXT_MISSING, "meta.page.nextCursor is present, but meta.next holds no step of this operation with that cursor")),
-            Some(step) => {
-                if let Some(request) = request {
-                    let mut wanted = request.arguments.clone();
-                    wanted.insert("cursor".into(), Value::from(next_cursor));
-                    if !same(&step["arguments"], &Value::Object(wanted)) {
-                        out.push(bad(PAGE_NEXT_ARGUMENTS, "the next-page step is the request's arguments plus cursor"));
-                    }
-                }
-            }
+        let matching = cursor_steps.iter().any(|step| {
+            step["operation"] == meta["operation"] && step["arguments"]["cursor"] == next_cursor
+        });
+        let wanted = request.map(|request| {
+            let mut arguments = request.arguments.clone();
+            arguments.insert("cursor".into(), Value::from(next_cursor));
+            Value::Object(arguments)
+        });
+        if !matching && meta["contractVersion"] == "2.0" {
+            out.push(bad(
+                PAGE_NEXT_MISSING,
+                "meta.page.nextCursor is present, but meta.next holds no step of this operation with that cursor",
+            ));
+        } else if cursor_steps.iter().any(|step| {
+            step["operation"] != meta["operation"]
+                || step["arguments"]["cursor"] != next_cursor
+                || wanted
+                    .as_ref()
+                    .is_some_and(|wanted| !same(&step["arguments"], wanted))
+        }) {
+            out.push(bad(
+                PAGE_NEXT_ARGUMENTS,
+                "the next-page step is the request's arguments plus cursor",
+            ));
         }
     } else if !cursor_steps.is_empty() {
         out.push(bad(
@@ -202,15 +217,16 @@ pub(crate) fn page_problems(envelope: &Value, request: Option<&Request>) -> Vec<
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use serde_json::{Map, Value, json};
 
-    use super::{PAGE_CURSOR_STEP, page_problems};
+    use super::{PAGE_CURSOR_STEP, PAGE_NEXT_ARGUMENTS, PAGE_NEXT_MISSING, page_problems};
+    use crate::check::Request;
 
     #[test]
     fn a_last_pages_commit_step_keeps_its_cursor_and_is_no_next_page() {
         let page = |next: serde_json::Value| {
             json!({"ok": true, "data": {"items": [{"id": "a"}]},
-                "meta": {"operation": "items.prune", "page": {"returned": 1}, "next": next}})
+                "meta": {"operation": "items.prune", "contractVersion": "2.1", "page": {"returned": 1}, "next": next}})
         };
         let cursor_step = |problems: Vec<String>| {
             problems
@@ -223,5 +239,72 @@ mod tests {
         assert_eq!(cursor_step(page_problems(&page(commit), None)), 0);
         let next_page = json!([{"operation": "items.prune", "arguments": {"cursor": "c3"}}]);
         assert_eq!(cursor_step(page_problems(&page(next_page), None)), 1);
+    }
+
+    #[test]
+    fn next_page_step_is_required_on_2_0_and_optional_but_truthful_on_2_1() {
+        let page = |minor: &str, next: Option<Value>| {
+            let mut meta = json!({
+                "operation": "items.list",
+                "contractVersion": minor,
+                "page": {"returned": 1, "nextCursor": "c2"}
+            });
+            if let Some(next) = next {
+                meta["next"] = next;
+            }
+            json!({"ok": true, "data": {"items": [{"id": "a"}]}, "meta": meta})
+        };
+        let req = Request {
+            operation: Some("items.list".into()),
+            arguments: Map::from_iter([("limit".into(), json!(1))]),
+            ..Request::default()
+        };
+
+        // 2.0 requires the next-page step in meta.next
+        let missing_2_0 = page_problems(&page("2.0", None), Some(&req));
+        assert!(missing_2_0.iter().any(|p| p.contains(PAGE_NEXT_MISSING)));
+
+        // 2.1 omits it cleanly
+        assert!(page_problems(&page("2.1", None), Some(&req)).is_empty());
+
+        // 2.1 with a wrong cursor in meta.next still fails
+        let wrong_cursor =
+            json!([{"operation": "items.list", "arguments": {"limit": 1, "cursor": "other"}}]);
+        let problems = page_problems(&page("2.1", Some(wrong_cursor.clone())), Some(&req));
+        assert!(problems.iter().any(|p| p.contains(PAGE_NEXT_ARGUMENTS)));
+
+        // 2.1 with a matching cursor but wrong arguments still fails
+        let wrong_args =
+            json!([{"operation": "items.list", "arguments": {"limit": 2, "cursor": "c2"}}]);
+        let problems = page_problems(&page("2.1", Some(wrong_args)), Some(&req));
+        assert!(problems.iter().any(|p| p.contains(PAGE_NEXT_ARGUMENTS)));
+
+        // 2.1 with an exact matching step still passes
+        let matching =
+            json!([{"operation": "items.list", "arguments": {"limit": 1, "cursor": "c2"}}]);
+        assert!(page_problems(&page("2.1", Some(matching.clone())), Some(&req)).is_empty());
+
+        // 2.1 with request: None still rejects wrong cursor and accepts matching cursor
+        let wrong_no_req = page_problems(&page("2.1", Some(wrong_cursor)), None);
+        assert!(wrong_no_req.iter().any(|p| p.contains(PAGE_NEXT_ARGUMENTS)));
+        assert!(page_problems(&page("2.1", Some(matching)), None).is_empty());
+
+        // duplicate next-page step where the second has wrong arguments still fails
+        let duplicate_bad = json!([
+            {"operation": "items.list", "arguments": {"limit": 1, "cursor": "c2"}},
+            {"operation": "items.list", "arguments": {"limit": 99, "cursor": "c2"}}
+        ]);
+        let dup_problems = page_problems(&page("2.1", Some(duplicate_bad)), Some(&req));
+        assert!(dup_problems.iter().any(|p| p.contains(PAGE_NEXT_ARGUMENTS)));
+
+        // foreign-operation cursor step when nextCursor is present fails
+        let foreign =
+            json!([{"operation": "other.list", "arguments": {"limit": 1, "cursor": "c2"}}]);
+        let foreign_problems = page_problems(&page("2.1", Some(foreign)), Some(&req));
+        assert!(
+            foreign_problems
+                .iter()
+                .any(|p| p.contains(PAGE_NEXT_ARGUMENTS))
+        );
     }
 }

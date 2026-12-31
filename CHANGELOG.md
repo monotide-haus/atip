@@ -52,6 +52,21 @@ give idempotency keys or bounds the length of a list declares `"2.1"` on every b
   the tool declares in `tree.verbs` with the nearest listed verb, its meaning and why. A collection that is no singleton
   has a plural name, or declares its `singular`. A tool that declares `2.1` must keep to these words; one that declares
   `2.0` should, and changes nothing. The shapes of `search` and of a transition are a SHOULD for both.
+- **In `2.1`, `meta.page.nextCursor` carries the next page alone (ATIP-0028@3.0, D78).** A tool that declares `2.1`
+  should not repeat the continuation cursor as a next-page step in `meta.next`; if it still includes a next-page step in
+  `meta.next`, its cursor and arguments must still match `meta.page.nextCursor` and the request. A tool that declares
+  `2.0` keeps the next-page step in `meta.next`.
+
+## TypeScript 0.29.0, crate atip 0.21.0 and atip-check 0.30.0 (2027-01-01)
+
+- **`meta.page.nextCursor` carries the next page alone on `2.1` (ATIP-0028@3.0, D78).** `@monotide/atip` stops
+  auto-appending the redundant `"the next page"` step to `meta.next` for tools that declare `contractVersion` `"2.1"`,
+  keeping it unchanged for `"2.0"` tools.
+- **`atip::check` and `atip check` (`L1.paging`) follow ATIP-0028@3.0.** `page.next-cursor-without-step` applies only to
+  `2.0` answers; on `2.1`, omitting a next-page step in `meta.next` passes while any cursor step still present must
+  match `meta.page.nextCursor` and the request arguments, and a cursor step without `nextCursor` stays refused.
+  `L1.paging` constructs the next-page request directly from the first request's arguments and `meta.page.nextCursor`
+  when `meta.next` omits the step, so page 2 and `CURSOR_INVALID` argument-binding probes still run.
 
 ## TypeScript 0.28.1 (2026-12-31)
 

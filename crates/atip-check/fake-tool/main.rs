@@ -1839,7 +1839,9 @@ fn items_list(request: &atip::input::Request) -> Reply {
                 Err(error) => return failure(Some(OPERATION), error),
             }
         };
-        meta = meta.next(atip::cursor::next_page(OPERATION, &carried, &cursor));
+        if !seeded("omitPageNextStep") {
+            meta = meta.next(atip::cursor::next_page(OPERATION, &carried, &cursor));
+        }
         next_cursor = Some(cursor);
     }
     meta = meta.page(atip::Page {
@@ -2534,7 +2536,9 @@ fn tail(request: &atip::input::Request) -> Reply {
         Ok(cursor) => cursor,
         Err(error) => return failure(Some(OPERATION), error),
     };
-    if let Some(cursor) = &next_cursor {
+    if let Some(cursor) = &next_cursor
+        && !seeded("omitPageNextStep")
+    {
         meta = meta.next(atip::cursor::next_page(
             OPERATION,
             &request.carried(),

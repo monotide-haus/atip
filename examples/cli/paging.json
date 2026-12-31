@@ -73,33 +73,6 @@
                     "id": "1"
                   },
                   "reason": "the first member in full"
-                },
-                {
-                  "operation": "members.list",
-                  "arguments": {
-                    "team": "core",
-                    "limit": 2,
-                    "fields": [
-                      "profile.name"
-                    ],
-                    "where": {
-                      "tags": {
-                        "$contains": "core"
-                      }
-                    },
-                    "sort": [
-                      "name"
-                    ],
-                    "include": {
-                      "owners": {
-                        "fields": [
-                          "email"
-                        ]
-                      }
-                    },
-                    "cursor": "bWVtYmVyOjI"
-                  },
-                  "reason": "the next page"
                 }
               ]
             }
@@ -109,10 +82,6 @@
     },
     {
       "scenario": "report-acme-members.list-page-2",
-      "from": {
-        "exchange": 0,
-        "next": 1
-      },
       "request": {
         "argv": [
           "members",

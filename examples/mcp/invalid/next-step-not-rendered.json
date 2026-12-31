@@ -5,7 +5,6 @@
   "transport": "stdio",
   "exchanges": [
     {
-      "scenario": "report-acme-members.list-page-1",
       "request": {
         "jsonrpc": "2.0",
         "id": 1,
