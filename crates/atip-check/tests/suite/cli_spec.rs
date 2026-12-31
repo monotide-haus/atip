@@ -1,7 +1,7 @@
 //! `docs/atip.cli.json`, the checked-in self-description of `atip`, so a change to its surface shows in review: every
 //! `schema` answer of the tree, the collections, the operations and their `schemas`, and the registries, byte for byte the
 //! committed file and equal to what the built binary answers. `docs/atip-vocabulary.tsv` names every value name of its
-//! arguments, and every row is used. `ATIP_CHECK_BLESS_CLI_SPEC=1 cargo test -p atip-check --test cli_spec` rewrites the
+//! arguments, and every row is used. `ATIP_CHECK_BLESS_CLI_SPEC=1 cargo test -p atip-check --test suite cli_spec::` rewrites the
 //! spec.
 
 use crate::support;
@@ -47,7 +47,7 @@ fn render() -> String {
         .collect();
     let spec = json!({
         "$schema": "./atip.cli.schema.json",
-        "_generated": "Every `atip schema` answer, generated from the clap tree of crates/atip-check/src/cli.rs and the table of crates/atip-check/src/spec.rs: do not edit. Regenerate with `ATIP_CHECK_BLESS_CLI_SPEC=1 cargo test -p atip-check --test cli_spec`.",
+        "_generated": "Every `atip schema` answer, generated from the clap tree of crates/atip-check/src/cli.rs and the table of crates/atip-check/src/spec.rs: do not edit. Regenerate with `ATIP_CHECK_BLESS_CLI_SPEC=1 cargo test -p atip-check --test suite cli_spec::`.",
         "answers": answers,
         "schemaVersion": 1,
     });
@@ -63,7 +63,7 @@ fn the_checked_in_spec_is_generated() {
     let committed = std::fs::read_to_string(docs("atip.cli.json")).expect("docs/atip.cli.json");
     assert_eq!(
         committed, text,
-        "docs/atip.cli.json is out of date; run ATIP_CHECK_BLESS_CLI_SPEC=1 cargo test -p atip-check --test cli_spec and commit"
+        "docs/atip.cli.json is out of date; run ATIP_CHECK_BLESS_CLI_SPEC=1 cargo test -p atip-check --test suite cli_spec:: and commit"
     );
 }
 

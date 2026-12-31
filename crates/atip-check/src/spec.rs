@@ -4,7 +4,7 @@
 //! The table holds what clap cannot say: the effect and note of `check`, its codes, its output (the report's JSON Schema,
 //! written by schemars), its example, which arguments are required, and the bounds of `jobs` and `toolOperation`. The crate adds `schema`
 //! and the `skills` collection with their documents. `docs/atip.cli.json` holds every `schema` answer as `atip` gives
-//! it; a test keeps it equal (`tests/cli_spec.rs`).
+//! it; a test keeps it equal (`tests/suite/cli_spec.rs`).
 
 use std::sync::LazyLock;
 
@@ -144,7 +144,7 @@ fn full_set(doc: &OperationDoc, shared: &[Argument], catalog: &Catalog) -> Vec<A
 /// The described `atip`: the projection of [`crate::cli::command`] and the table.
 ///
 /// # Panics
-/// When the tree and the table do not project: a bug of this build, which `tests/cli_spec.rs` catches.
+/// When the tree and the table do not project: a bug of this build, which `tests/suite/cli_spec.rs` catches.
 pub fn described() -> &'static Described {
     static DESCRIBED: LazyLock<Described> = LazyLock::new(|| {
         let projection = table()

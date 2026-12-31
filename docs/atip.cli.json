@@ -1,6 +1,6 @@
 {
   "$schema": "./atip.cli.schema.json",
-  "_generated": "Every `atip schema` answer, generated from the clap tree of crates/atip-check/src/cli.rs and the table of crates/atip-check/src/spec.rs: do not edit. Regenerate with `ATIP_CHECK_BLESS_CLI_SPEC=1 cargo test -p atip-check --test cli_spec`.",
+  "_generated": "Every `atip schema` answer, generated from the clap tree of crates/atip-check/src/cli.rs and the table of crates/atip-check/src/spec.rs: do not edit. Regenerate with `ATIP_CHECK_BLESS_CLI_SPEC=1 cargo test -p atip-check --test suite cli_spec::`.",
   "answers": [
     {
       "arguments": {},
