@@ -60,7 +60,7 @@
     "build": "bun run generate && rm -rf dist && effect-tsgo tsc -p tsconfig.build.json",
     "typecheck": "bun run generate && effect-tsgo tsc -p tsconfig.json",
     "fmt": "oxfmt --check .",
-    "lint": "oxlint .",
+    "lint": "oxlint --deny-warnings .",
     "test": "bun run generate && bun test",
     "smoke": "node smoke.mjs && bun smoke.mjs",
     "prepack": "bun run build"

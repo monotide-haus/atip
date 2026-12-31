@@ -149,7 +149,6 @@ export const fromStandard = (
 // ---------------------------------------------------------------------------------------------------- types
 
 /** An operation's input: a zod object or an Effect Schema struct. */
-// biome-ignore lint/suspicious/noExplicitAny: any struct of fields
 export type InputSchema = z.ZodObject | Schema.Struct<any>;
 
 /** An output schema: zod, Effect Schema, or a JSON Schema as it stands. */

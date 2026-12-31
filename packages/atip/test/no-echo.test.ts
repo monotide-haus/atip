@@ -120,7 +120,9 @@ describe("HTTP", () => {
   const fetch = toWebHandler(
     fetchHandler(acme(), {
       base: "/api",
-      observe: told(({ request: _, ...event }) => {
+      observe: told((observation) => {
+        const { request, ...event } = observation;
+        void request;
         events.push(event);
       }),
     }),

@@ -2,8 +2,7 @@
 //! that a tool that starts slowly is not started once a request, and what a request to a shared server writes is still
 //! caught.
 
-#[expect(dead_code, reason = "this test uses a part of the shared helpers")]
-mod support;
+use crate::support;
 
 use std::net::TcpListener;
 use std::path::Path;

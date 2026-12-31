@@ -20,6 +20,7 @@ import {
   stream,
 } from "../src/index.ts";
 import { sharedArgument as effectShared } from "../src/effect.ts";
+import type { JsonObject } from "../src/json.ts";
 import { sharedArgument as zodShared } from "../src/zod.ts";
 import { told } from "./support.ts";
 
@@ -181,12 +182,11 @@ describe("Effect Schema arguments", () => {
       { name: "team", help: "The team to list, any when absent" },
     ]);
     // the derived `Input` follows the operation's own object: `team` is optional here and required where the shared one is named
-    const input = (id: string) =>
-      (
-        probe.operations.get(id)?.schemas["schemas"] as {
-          Input: { properties: object; required?: ReadonlyArray<string> };
-        }
-      ).Input;
+    const input = (id: string) => {
+      const schemas = probe.operations.get(id)?.schemas["schemas"];
+      if (schemas === undefined) throw new Error(`${id}: missing schemas`);
+      return (schemas as { Input: { properties: object; required?: ReadonlyArray<string> } }).Input;
+    };
     expect(input("list").properties).toMatchObject({
       team: { type: "string", description: "The team to list, any when absent" },
     });
@@ -374,9 +374,10 @@ describe("published schemas (ATIP-0022 7 rule 17)", () => {
   const input = Schema.Struct({});
 
   test("an output JSON Schema with if/then is refused", () => {
-    expect(() =>
-      tool(input, { type: "object", if: { required: ["a"] }, then: { required: ["b"] } }),
-    ).toThrow(
+    const schemaWithIfThen = JSON.parse(
+      '{"type":"object","if":{"required":["a"]},"then":{"required":["b"]}}',
+    ) as JsonObject;
+    expect(() => tool(input, schemaWithIfThen)).toThrow(
       /probe: output schema ProbeReport: its JSON Schema uses if, outside the subset a catalog publishes \(ATIP-0022 7 rule 17\)/,
     );
   });

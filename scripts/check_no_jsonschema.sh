@@ -10,15 +10,20 @@ cd "$(dirname "$0")/.."
 tree() { cargo tree --locked --prefix none --color never "$@"; }
 
 status=0
-for args in "-p atip -e normal" "-p atip-probe"; do
-  # shellcheck disable=SC2086
-  if tree $args | grep -q '^jsonschema '; then
-    echo "check_no_jsonschema: jsonschema is in the tree of 'cargo tree $args'" >&2
+check_absent() {
+  local deps
+  deps=$(tree "$@")
+  if grep -q '^jsonschema ' <<<"$deps"; then
+    echo "check_no_jsonschema: jsonschema is in the tree of 'cargo tree $*'" >&2
     status=1
   fi
-done
+}
 
-if ! tree -p atip -e normal --features validate | grep -q '^jsonschema '; then
+check_absent -p atip -e normal
+check_absent -p atip-probe
+
+validate_deps=$(tree -p atip -e normal --features validate)
+if ! grep -q '^jsonschema ' <<<"$validate_deps"; then
   echo "check_no_jsonschema: the feature validate no longer brings jsonschema in" >&2
   status=1
 fi

@@ -232,13 +232,9 @@ fn batch_problems(catalog: &Catalog, operation: &Value, document: &Value) -> Vec
                     format!("{} accepts no batch", text(&operation["operation"])),
                 )];
             }
-            #[expect(
-                clippy::cast_precision_loss,
-                reason = "a batch is far shorter than 2^53"
-            )]
             let over = input["maxItems"]
                 .as_f64()
-                .is_some_and(|max| items.len() as f64 > max);
+                .is_some_and(|max| crate::judge::exceeds_limit(items.len(), max));
             if over {
                 return vec![bad(
                     BATCH_ITEMS,

@@ -142,10 +142,638 @@ impl<'c> Meaning<'c> {
 
 /// Every rule of the registry `catalog-rules` and the binding rules over the catalog a tool serves: one line per problem, empty when the
 /// catalog is right.
-#[expect(
-    clippy::too_many_lines,
-    reason = "one pass over the rules of the registry `catalog-rules` in the order check.ts reports them"
-)]
+struct OperationCheck<'a> {
+    catalog: &'a Catalog,
+    id: &'a str,
+    collection: Option<&'a str>,
+    verb: &'a str,
+    owner: Option<&'a Value>,
+    operation: &'a Value,
+    answer: Option<&'a Value>,
+    arguments: Vec<Value>,
+    names: Vec<String>,
+    outputs: Vec<&'a Value>,
+}
+
+impl OperationCheck<'_> {
+    fn has_name(&self, name: &str) -> bool {
+        self.names.iter().any(|held| held == name)
+    }
+}
+
+fn check_operation_arguments<'a>(
+    ctx: &OperationCheck<'a>,
+    tree_arguments: &[String],
+    used: &mut BTreeSet<String>,
+    meanings: &mut Vec<Meaning<'a>>,
+    out: &mut Vec<String>,
+) {
+    let at = ctx.id;
+    let tree = &ctx.catalog.tree;
+    let cli = ctx.catalog.binding() == "cli";
+    let mut shared_and_full = false;
+    for argument in list(&ctx.operation["arguments"]) {
+        if let Some(named) = argument.as_str() {
+            used.insert(named.to_string());
+            let reserved = reserved_argument(named).is_some();
+            if !tree_arguments.iter().any(|shared| shared == named) && !reserved {
+                out.push(bad(ARG_UNKNOWN, format!("{at}: argument {named} is neither a shared argument of the tree nor a reserved one (ATIP-0022 7 rule 15)")));
+            }
+            if named == "fields"
+                && list(&ctx.operation["outputs"])
+                    .iter()
+                    .any(|output| output.is_object() && has(output, "fields"))
+            {
+                out.push(bad(ARG_FIELDS, format!("{at}: fields is implied by an output's fields and is not listed (ATIP-0022 7 rule 15)")));
+            }
+            if tree_arguments.iter().any(|shared| shared == named) && reserved {
+                out.push(bad(
+                    ARG_SHARED,
+                    format!("{at}: {named} names a shared and a reserved argument"),
+                ));
+            }
+        } else if argument.is_object() {
+            let name = text(&argument["name"]).into_owned();
+            if tree_arguments.contains(&name) {
+                // An operation may define a shared argument in full (ATIP-0019 5.1), so long as it does not also name it by a
+                // string (ATIP-0022 7 rule 15) and keeps what ATIP-0027 1.3 fixes: the value type, `repeatable`, the `domain`,
+                // `cli.valueName` and, of an enum, a subset of its values.
+                if list(&ctx.operation["arguments"])
+                    .iter()
+                    .any(|other| other.as_str() == Some(name.as_str()))
+                {
+                    shared_and_full = true;
+                    out.push(bad(
+                        ARG_SHARED,
+                        format!(
+                            "{at}: argument {name} is named by a string and given in full (ATIP-0022 7 rule 15)"
+                        ),
+                    ));
+                }
+                if let Some(shared) = list(&tree["arguments"])
+                    .iter()
+                    .find(|shared| text(&shared["name"]) == name.as_str())
+                {
+                    for difference in shared_differences(argument, shared) {
+                        out.push(bad(
+                            ARG_TYPE,
+                            format!("{at}: argument {name} {difference} (ATIP-0027 1.3)"),
+                        ));
+                    }
+                }
+            }
+            if !tree_arguments.contains(&name) {
+                let meaning = Meaning::of(argument, ctx.collection, ctx.id);
+                if let Some(previous) = meanings
+                    .iter()
+                    .find(|previous| previous.clashes(&meaning, cli))
+                {
+                    out.push(bad(
+                        ARG_TYPE,
+                        format!(
+                            "{at}: argument {name} is {} here and {} in {} (ATIP-0027 1.3)",
+                            meaning.kind, previous.kind, previous.operation
+                        ),
+                    ));
+                }
+                meanings.push(meaning);
+            }
+        }
+    }
+    let distinct_names: BTreeSet<&String> = ctx.names.iter().collect();
+    if !shared_and_full && distinct_names.len() != ctx.names.len() {
+        out.push(bad(
+            ARG_TWICE,
+            format!("{at}: an argument name is given twice (ATIP-0019 8 rule 9)"),
+        ));
+    }
+    for argument in &ctx.arguments {
+        argument_problems(
+            ctx.catalog,
+            argument,
+            &format!("{at} argument {}", text(&argument["name"])),
+            out,
+            Some(ctx.operation),
+        );
+    }
+    let positions: Vec<f64> = ctx
+        .arguments
+        .iter()
+        .filter_map(|argument| argument["cli"]["position"].as_f64())
+        .collect();
+    let mut sorted = positions.clone();
+    sorted.sort_by(f64::total_cmp);
+    if !positions.is_empty()
+        && sorted
+            .iter()
+            .enumerate()
+            .any(|(index, position)| *position != index as f64)
+    {
+        out.push(bad(
+            CLI_POSITION,
+            format!("{at}: operand positions are not 0, 1, 2, … (CLI binding)"),
+        ));
+    }
+    let shorts: Vec<&str> = ctx
+        .arguments
+        .iter()
+        .filter_map(|argument| argument["cli"]["short"].as_str())
+        .collect();
+    let distinct_shorts: BTreeSet<&&str> = shorts.iter().collect();
+    if distinct_shorts.len() != shorts.len() {
+        out.push(bad(
+            CLI_SHORT,
+            format!("{at}: a short letter is used twice"),
+        ));
+    }
+}
+
+fn check_operation_collection_rules(ctx: &OperationCheck<'_>, out: &mut Vec<String>) {
+    let at = ctx.id;
+    let verb = ctx.verb;
+    if let Some(owner) = ctx.owner {
+        let item = ctx.catalog.is_item_operation(ctx.operation);
+        let required = |name: &str| {
+            ctx.arguments
+                .iter()
+                .any(|argument| argument["name"] == name && argument["required"] == true)
+        };
+        if item && !required("id") {
+            out.push(bad(
+                VERB_ID,
+                format!("{at}: an operation on an item takes id, required"),
+            ));
+        }
+        if owner["parent"].is_string() && !required("parent") {
+            out.push(bad(
+                PARENT_ARGUMENT,
+                format!("{at}: an operation of a collection with a parent takes parent, required"),
+            ));
+        }
+        if owner["singleton"] == true && ctx.has_name("id") {
+            out.push(bad(
+                SINGLETON_VERB,
+                format!("{at}: a singleton's operations take no id"),
+            ));
+        }
+        if verb == "delete" {
+            for name in &ctx.names {
+                if !matches!(
+                    name.as_str(),
+                    "id" | "parent" | "commit" | "planDigest" | "idempotencyKey"
+                ) {
+                    out.push(bad(DELETE_ARGUMENTS, format!("{at}: delete takes only id, parent, commit, planDigest and idempotencyKey, not {name}")));
+                }
+            }
+        }
+        let query = owner["query"].is_object();
+        let relations = !list(&owner["query"]["relations"]).is_empty();
+        if verb == "list" && !ctx.has_name("cursor") {
+            out.push(bad(
+                LIST_PAGING,
+                format!("{at}: a list takes a cursor, with its limit (ATIP-0028 1.1)"),
+            ));
+        }
+        if verb == "list" && query && !(ctx.has_name("where") && ctx.has_name("sort")) {
+            out.push(bad(
+                QUERY_ARGUMENTS,
+                format!("{at}: a list of a collection with query takes where and sort"),
+            ));
+        }
+        if matches!(verb, "list" | "get") && query && relations && !ctx.has_name("include") {
+            out.push(bad(
+                QUERY_ARGUMENTS,
+                format!("{at}: {verb} of a collection with relations takes include"),
+            ));
+        }
+        if !query && (ctx.has_name("where") || ctx.has_name("sort") || ctx.has_name("include")) {
+            out.push(bad(
+                QUERY_ARGUMENTS,
+                format!("{at}: where, sort and include need a query registry on the collection"),
+            ));
+        }
+        if query && ctx.has_name("include") && !relations {
+            out.push(bad(
+                QUERY_ARGUMENTS,
+                format!("{at}: include needs query.relations"),
+            ));
+        }
+        if let (Some(item_ref), Some(answer)) = (owner["item"].as_str(), ctx.answer) {
+            let empty = Map::new();
+            let schemas = answer["schemas"].as_object().unwrap_or(&empty);
+            let refs: Vec<String> = list(&ctx.operation["outputs"])
+                .iter()
+                .filter(|output| output.is_object() && output["batch"] != true)
+                .map(|output| name_of_ref(&text(&output["schemaRef"])).to_string())
+                .collect();
+            if verb == "list"
+                && !refs
+                    .first()
+                    .is_some_and(|root| answers_items(schemas, root, item_ref))
+            {
+                out.push(bad(
+                    LIST_OUTPUT,
+                    format!(
+                        "{at}: a list output is an object requiring items, an array of {item_ref}"
+                    ),
+                ));
+            }
+            if verb == "get"
+                && !refs
+                    .iter()
+                    .any(|name| format!("#/schemas/{name}") == item_ref)
+            {
+                out.push(bad(
+                    ITEM_SCHEMA,
+                    format!("{at}: get answers the item {item_ref}"),
+                ));
+            }
+        }
+    }
+    if (verb == "dryRun" || ctx.has_name("dryRun"))
+        && (ctx.operation["effect"] != "write" || verb == "delete")
+    {
+        out.push(bad(DRY_RUN, format!("{at}: dryRun is declared only on a write operation that has a body, never on delete")));
+    }
+}
+
+fn check_operation_effect_rules(ctx: &OperationCheck<'_>, out: &mut Vec<String>) {
+    let at = ctx.id;
+    let operation = ctx.operation;
+    let effect = &operation["effect"];
+    if effect == "read" && has(operation, "idempotency") {
+        out.push(bad(
+            IDEMPOTENCY,
+            format!("{at}: a read operation has no idempotency (ATIP-0008 4 rule 6)"),
+        ));
+    }
+    if effect != "read" && !has(operation, "idempotency") {
+        out.push(bad(
+            IDEMPOTENCY,
+            format!(
+                "{at}: a {} operation declares idempotency (ATIP-0008 4 rule 6)",
+                text(effect)
+            ),
+        ));
+    }
+    if ctx.verb == "delete" && operation["idempotency"] == "appends" {
+        out.push(bad(IDEMPOTENCY, format!("{at}: a delete is never appends")));
+    }
+    if ctx.has_name("idempotencyKey")
+        && operation["idempotency"] != "replay-safe"
+        && !list(&operation["errors"]).iter().any(|code| {
+            let code = text(code);
+            core_code(&code).is_none() && condition_of(&code) == Some(Condition::Required)
+        })
+    {
+        out.push(bad(
+            IDEMPOTENCY_RECONCILE,
+            format!("{at}: an operation with idempotencyKey that is not replay-safe lists a code of its own whose condition is REQUIRED for a repeat it cannot reconcile (ATIP-0043 1 step 5)"),
+        ));
+    }
+    if let Some(asynchronous) = operation.get("async") {
+        let monitor = if asynchronous.is_object() {
+            text(&asynchronous["monitor"]).into_owned()
+        } else {
+            String::new()
+        };
+        match ctx.catalog.operations.get(&monitor) {
+            None => out.push(bad(ASYNC, format!("{at}: async.monitor {monitor} is not an operation of the catalog (ATIP-0008 4 rule 6)"))),
+            Some(target) => {
+                if target["effect"] != "read" {
+                    out.push(bad(ASYNC, format!("{at}: async.monitor {monitor} is not a read operation")));
+                }
+                let monitor_names: Vec<String> = ctx.catalog.full_arguments(target).iter().map(|argument| text(&argument["name"]).into_owned()).collect();
+                if !monitor_names.iter().any(|name| name == "wait") || !monitor_names.iter().any(|name| name == "timeout") {
+                    out.push(bad(ASYNC, format!("{at}: async.monitor {monitor} offers no wait and timeout")));
+                }
+                let demanded: Vec<String> = ctx.catalog
+                    .full_arguments(target)
+                    .iter()
+                    .filter(|argument| argument["required"] == true && argument["name"] != "id")
+                    .map(|argument| text(&argument["name"]).into_owned())
+                    .collect();
+                if !demanded.is_empty() {
+                    out.push(bad(
+                        ASYNC_ARGUMENTS,
+                        format!("{at}: async.monitor {monitor} requires {}; a monitor is called with the work's id alone (ATIP-0044 1.1)", demanded.join(", ")),
+                    ));
+                }
+            }
+        }
+        if effect == "read" {
+            out.push(bad(
+                ASYNC,
+                format!("{at}: a read operation does not start work"),
+            ));
+        }
+    }
+    // an MCP server that knows the party may leave the digest out where plans are remembered (ATIP-0041 1.7)
+    let unnamed = ctx.catalog.binding() == "mcp"
+        && operation["planMemory"].is_object()
+        && !ctx.has_name("planDigest");
+    if effect == "destructive"
+        && !(ctx.has_name("commit") && (ctx.has_name("planDigest") || unnamed))
+    {
+        out.push(bad(
+            COMMIT,
+            format!("{at}: a destructive operation takes commit and planDigest (ATIP-0041 1)"),
+        ));
+    }
+    if ctx.has_name("commit") != ctx.has_name("planDigest") && !unnamed {
+        out.push(bad(
+            COMMIT,
+            format!("{at}: commit and planDigest come together"),
+        ));
+    }
+    let memory = &operation["planMemory"];
+    if memory.is_object() {
+        if effect != "destructive" {
+            out.push(bad(
+                COMMIT,
+                format!(
+                    "{at}: planMemory is declared only by a destructive operation (ATIP-0041 1.6)"
+                ),
+            ));
+        }
+        if list(&operation["constraints"]).iter().any(|constraint| {
+            constraint["rule"] == "requires"
+                && constraint["if"]["name"] == "commit"
+                && texts(&constraint["require"])
+                    .iter()
+                    .any(|name| name == "planDigest")
+        }) {
+            out.push(bad(
+                COMMIT,
+                format!("{at}: with planMemory commit does not require planDigest (ATIP-0041 1.3)"),
+            ));
+        }
+        match (ctx.catalog.binding() == "cli", has(memory, "directory")) {
+            (true, false) => out.push(bad(
+                COMMIT,
+                format!("{at}: planMemory on the CLI names its directory (ATIP-0022 5.1)"),
+            )),
+            (false, true) => out.push(bad(
+                CLI_MEMBER,
+                format!("{at}: planMemory.directory is a CLI fact (ATIP-0025 2.1)"),
+            )),
+            _ => {}
+        }
+    }
+    if ctx.has_name("cursor") && !ctx.has_name("limit") {
+        out.push(bad(CURSOR, format!("{at}: cursor without limit")));
+    }
+}
+
+fn check_operation_io_and_errors(ctx: &OperationCheck<'_>, out: &mut Vec<String>) {
+    let at = ctx.id;
+    let operation = ctx.operation;
+    let effect = &operation["effect"];
+    let input = &operation["input"];
+    if input["batch"] == true {
+        if ctx.catalog.binding() != "cli" {
+            out.push(bad(
+                BATCH,
+                format!(
+                    "{at}: a batch is a CLI feature; a catalog served by {} has none",
+                    ctx.catalog.binding()
+                ),
+            ));
+        }
+        if !has(input, "maxItems") {
+            out.push(bad(BATCH, format!("{at}: a batch declares input.maxItems")));
+        }
+        if effect == "destructive" {
+            out.push(bad(
+                BATCH,
+                format!("{at}: a destructive operation takes no batch"),
+            ));
+        }
+    } else if has(input, "maxItems") {
+        out.push(bad(
+            BATCH,
+            format!("{at}: input.maxItems without input.batch"),
+        ));
+    }
+    if ctx.catalog.binding() != "cli"
+        && ctx
+            .outputs
+            .iter()
+            .any(|output| output["kind"] == "artifact")
+    {
+        out.push(bad(
+            CLI_MEMBER,
+            format!("{at}: an artifact output is a CLI text-mode fact (ATIP-0025 4 rule 16)"),
+        ));
+    }
+    if ctx.outputs.iter().any(|output| output["batch"] == true) != (input["batch"] == true) {
+        out.push(bad(
+            BATCH,
+            format!("{at}: an output has batch: true exactly when input.batch is true"),
+        ));
+    }
+    let refs: Vec<String> = ctx
+        .outputs
+        .iter()
+        .map(|output| text(&output["schemaRef"]).into_owned())
+        .collect();
+    let distinct_refs: BTreeSet<&String> = refs.iter().collect();
+    if distinct_refs.len() != refs.len() {
+        out.push(bad(
+            OUTPUTS,
+            format!("{at}: two outputs share a schemaRef (ATIP-0022 7 rule 2)"),
+        ));
+    }
+    if ctx
+        .outputs
+        .iter()
+        .filter(|output| !has(output, "when") && output["batch"] != true)
+        .count()
+        > 1
+    {
+        out.push(bad(
+            OUTPUTS_TOLD,
+            format!("{at}: more than one output has neither when nor batch (ATIP-0022 7 rule 7)"),
+        ));
+    }
+    let errors = texts(&operation["errors"]);
+    let implied = implied_codes(operation, &ctx.arguments);
+    let listed = |code: &str| errors.iter().any(|held| held == code) || implied.contains(&code);
+    for code in &errors {
+        if implied.contains(&code.as_str()) {
+            out.push(bad(
+                ERROR_IMPLIED,
+                format!("{at}: {code} is implied and not listed (ATIP-0023 2 rule 5)"),
+            ));
+        }
+        if !ctx
+            .catalog
+            .errors
+            .iter()
+            .any(|entry| entry["code"] == code.as_str())
+        {
+            out.push(bad(
+                ERROR_UNREGISTERED,
+                format!("{at}: {code} is not in the error registry"),
+            ));
+        }
+    }
+    for constraint in list(&operation["constraints"]) {
+        let mut members: Vec<String> = texts(&constraint["names"]);
+        members.extend(texts(&constraint["require"]));
+        members.extend(texts(&constraint["forbid"]));
+        if constraint["if"].is_object() {
+            members.push(text(&constraint["if"]["name"]).into_owned());
+        }
+        for member in &members {
+            if !ctx.has_name(member) {
+                out.push(bad(
+                    CONSTRAINT_NAME,
+                    format!(
+                        "{at}: constraint names {member}, which is no argument (ATIP-0023 2 rule 5)"
+                    ),
+                ));
+            }
+        }
+        if let Some(code) = constraint.get("code")
+            && !listed(&text(code))
+        {
+            out.push(bad(
+                CONSTRAINT_CODE,
+                format!("{at}: constraint code {} is not in errors", text(code)),
+            ));
+        }
+        if let Some(values) = constraint["if"]["in"].as_array() {
+            let target = ctx
+                .arguments
+                .iter()
+                .find(|argument| argument["name"] == constraint["if"]["name"]);
+            if let Some(target) = target {
+                if value_type_of(target) == "boolean" {
+                    out.push(bad(
+                        CONSTRAINT_IN,
+                        format!("{at}: a constraint's in is never on a boolean argument"),
+                    ));
+                } else {
+                    let element = value_schema(target);
+                    for value in values {
+                        if let Some(why) = rejection(&element, value) {
+                            out.push(bad(
+                                CONSTRAINT_IN,
+                                format!(
+                                    "{at}: in value {value} is not a value of {} ({why})",
+                                    text(&target["name"])
+                                ),
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let relations = list(&operation["constraints"]);
+    if relations
+        .iter()
+        .enumerate()
+        .any(|(index, relation)| relations[..index].iter().any(|seen| same(seen, relation)))
+    {
+        out.push(bad(
+            CONSTRAINT_TWICE,
+            format!("{at}: a relation is stated twice (ATIP-0023 2 rule 5)"),
+        ));
+    }
+    for validator in list(&operation["validators"]) {
+        for name in texts(&validator["arguments"]) {
+            if !ctx.has_name(&name) {
+                out.push(bad(
+                    VALIDATOR,
+                    format!(
+                        "{at}: validator names {name}, which is no argument (ATIP-0023 2 rule 12)"
+                    ),
+                ));
+            }
+        }
+        let code = text(&validator["code"]);
+        if !listed(&code) {
+            out.push(bad(
+                VALIDATOR,
+                format!("{at}: validator code {code} is not in errors (ATIP-0023 2 rule 12)"),
+            ));
+        }
+        if ctx
+            .catalog
+            .errors
+            .iter()
+            .any(|entry| entry["code"] == validator["code"] && entry["refused"] != true)
+        {
+            out.push(bad(
+                VALIDATOR,
+                format!("{at}: validator code {code} is not a refusal (ATIP-0023 2 rule 12)"),
+            ));
+        }
+    }
+}
+
+fn check_operation_examples_and_schemas(ctx: &OperationCheck<'_>, out: &mut Vec<String>) {
+    let at = ctx.id;
+    let scope = if ctx.owner.is_some() {
+        collection_action_verbs(ctx.catalog, ctx.collection)
+    } else {
+        Vec::new()
+    };
+    for (index, example) in list(&ctx.operation["examples"]).iter().enumerate() {
+        if !example.is_object() {
+            continue;
+        }
+        if let Some(item) = example["id"].as_str().filter(|item| scope.contains(item)) {
+            out.push(bad(R2, format!("{at}: example {index} has id {item}, the verb of an action on the collection (R2)")));
+            continue;
+        }
+        if let Some(first) = input_problems(ctx.catalog, ctx.operation, example, &[]).first() {
+            let (rule, rest) = first.split_once(": ").unwrap_or(("", first));
+            out.push(bad(
+                if rule == PARENT_VERB { R2 } else { EXAMPLE },
+                format!("{at}: example {index}: {rest} (ATIP-0022 7 rule 11)"),
+            ));
+        }
+    }
+    for argument in &ctx.arguments {
+        let name = &argument["name"];
+        if let Some(default) = argument.get("default")
+            && (name == "id" || name == "parent")
+            && scope.contains(&text(default).as_ref())
+        {
+            out.push(bad(
+                R2,
+                format!(
+                    "{at}: the default {} of {} is the verb of an action on the collection (R2)",
+                    text(default),
+                    text(name)
+                ),
+            ));
+        }
+    }
+    let Some(answer) = ctx.answer else {
+        out.push(bad(NO_SCHEMAS, format!("{at}: no schemas answer")));
+        return;
+    };
+    schemas_problems(ctx.catalog, ctx.id, ctx.operation, answer, out);
+    let empty = Map::new();
+    let schemas = answer["schemas"].as_object().unwrap_or(&empty);
+    for output in &ctx.outputs {
+        if output["fields"].is_object() {
+            fields_problems(
+                ctx.catalog,
+                ctx.operation,
+                output,
+                schemas,
+                &format!("{at} fields"),
+                out,
+            );
+        }
+    }
+}
+
 pub fn catalog_problems(catalog: &Catalog) -> Vec<String> {
     let mut out = Vec::new();
     default_problems(catalog, &mut out);
@@ -216,595 +844,37 @@ pub fn catalog_problems(catalog: &Catalog) -> Vec<String> {
     }
     let mut used: BTreeSet<String> = BTreeSet::new();
     let mut meanings: Vec<Meaning> = Vec::new();
-    let cli = catalog.binding() == "cli";
     for id in &ids {
         let Some(operation) = catalog.operations.get(id) else {
             continue;
         };
-        let answer = catalog.schemas.get(id);
-        let at = id.as_str();
         let (collection, verb) = id::split(id);
-        let owner = collection.and_then(|name| catalog.collections.get(name));
         let arguments = catalog.full_arguments(operation);
-        let names: Vec<String> = arguments
+        let names = arguments
             .iter()
             .map(|argument| text(&argument["name"]).into_owned())
             .collect();
-        let has_name = |name: &str| names.iter().any(|held| held == name);
-        let mut shared_and_full = false;
-        for argument in list(&operation["arguments"]) {
-            if let Some(named) = argument.as_str() {
-                used.insert(named.to_string());
-                let reserved = reserved_argument(named).is_some();
-                if !tree_arguments.iter().any(|shared| shared == named) && !reserved {
-                    out.push(bad(ARG_UNKNOWN, format!("{at}: argument {named} is neither a shared argument of the tree nor a reserved one (ATIP-0022 7 rule 15)")));
-                }
-                if named == "fields"
-                    && list(&operation["outputs"])
-                        .iter()
-                        .any(|output| output.is_object() && has(output, "fields"))
-                {
-                    out.push(bad(ARG_FIELDS, format!("{at}: fields is implied by an output's fields and is not listed (ATIP-0022 7 rule 15)")));
-                }
-                if tree_arguments.iter().any(|shared| shared == named) && reserved {
-                    out.push(bad(
-                        ARG_SHARED,
-                        format!("{at}: {named} names a shared and a reserved argument"),
-                    ));
-                }
-            } else if argument.is_object() {
-                let name = text(&argument["name"]).into_owned();
-                if tree_arguments.contains(&name) {
-                    // An operation may define a shared argument in full (ATIP-0019 5.1), so long as it does not also name it by a
-                    // string (ATIP-0022 7 rule 15) and keeps what ATIP-0027 1.3 fixes: the value type, `repeatable`, the `domain`,
-                    // `cli.valueName` and, of an enum, a subset of its values.
-                    if list(&operation["arguments"])
-                        .iter()
-                        .any(|other| other.as_str() == Some(name.as_str()))
-                    {
-                        shared_and_full = true;
-                        out.push(bad(
-                            ARG_SHARED,
-                            format!(
-                                "{at}: argument {name} is named by a string and given in full (ATIP-0022 7 rule 15)"
-                            ),
-                        ));
-                    }
-                    if let Some(shared) = list(&tree["arguments"])
-                        .iter()
-                        .find(|shared| text(&shared["name"]) == name.as_str())
-                    {
-                        for difference in shared_differences(argument, shared) {
-                            out.push(bad(
-                                ARG_TYPE,
-                                format!("{at}: argument {name} {difference} (ATIP-0027 1.3)"),
-                            ));
-                        }
-                    }
-                }
-                if !tree_arguments.contains(&name) {
-                    let meaning = Meaning::of(argument, collection, id);
-                    if let Some(previous) = meanings
-                        .iter()
-                        .find(|previous| previous.clashes(&meaning, cli))
-                    {
-                        out.push(bad(
-                            ARG_TYPE,
-                            format!(
-                                "{at}: argument {name} is {} here and {} in {} (ATIP-0027 1.3)",
-                                meaning.kind, previous.kind, previous.operation
-                            ),
-                        ));
-                    }
-                    meanings.push(meaning);
-                }
-            }
-        }
-        let distinct_names: BTreeSet<&String> = names.iter().collect();
-        if !shared_and_full && distinct_names.len() != names.len() {
-            out.push(bad(
-                ARG_TWICE,
-                format!("{at}: an argument name is given twice (ATIP-0019 8 rule 9)"),
-            ));
-        }
-        for argument in &arguments {
-            argument_problems(
-                catalog,
-                argument,
-                &format!("{at} argument {}", text(&argument["name"])),
-                &mut out,
-                Some(operation),
-            );
-        }
-        let positions: Vec<f64> = arguments
-            .iter()
-            .filter_map(|argument| argument["cli"]["position"].as_f64())
-            .collect();
-        let mut sorted = positions.clone();
-        sorted.sort_by(f64::total_cmp);
-        if !positions.is_empty()
-            && sorted
-                .iter()
-                .enumerate()
-                .any(|(index, position)| *position != index as f64)
-        {
-            out.push(bad(
-                CLI_POSITION,
-                format!("{at}: operand positions are not 0, 1, 2, … (CLI binding)"),
-            ));
-        }
-        let shorts: Vec<&str> = arguments
-            .iter()
-            .filter_map(|argument| argument["cli"]["short"].as_str())
-            .collect();
-        let distinct_shorts: BTreeSet<&&str> = shorts.iter().collect();
-        if distinct_shorts.len() != shorts.len() {
-            out.push(bad(
-                CLI_SHORT,
-                format!("{at}: a short letter is used twice"),
-            ));
-        }
-
-        // Collections, verbs, identifiers.
-        if let Some(owner) = owner {
-            let item = catalog.is_item_operation(operation);
-            let required = |name: &str| {
-                arguments
-                    .iter()
-                    .any(|argument| argument["name"] == name && argument["required"] == true)
-            };
-            if item && !required("id") {
-                out.push(bad(
-                    VERB_ID,
-                    format!("{at}: an operation on an item takes id, required"),
-                ));
-            }
-            if owner["parent"].is_string() && !required("parent") {
-                out.push(bad(
-                    PARENT_ARGUMENT,
-                    format!(
-                        "{at}: an operation of a collection with a parent takes parent, required"
-                    ),
-                ));
-            }
-            if owner["singleton"] == true && has_name("id") {
-                out.push(bad(
-                    SINGLETON_VERB,
-                    format!("{at}: a singleton's operations take no id"),
-                ));
-            }
-            if verb == "delete" {
-                for name in &names {
-                    if !matches!(
-                        name.as_str(),
-                        "id" | "parent" | "commit" | "planDigest" | "idempotencyKey"
-                    ) {
-                        out.push(bad(DELETE_ARGUMENTS, format!("{at}: delete takes only id, parent, commit, planDigest and idempotencyKey, not {name}")));
-                    }
-                }
-            }
-            let query = owner["query"].is_object();
-            let relations = !list(&owner["query"]["relations"]).is_empty();
-            if verb == "list" && !has_name("cursor") {
-                out.push(bad(
-                    LIST_PAGING,
-                    format!("{at}: a list takes a cursor, with its limit (ATIP-0028 1.1)"),
-                ));
-            }
-            if verb == "list" && query && !(has_name("where") && has_name("sort")) {
-                out.push(bad(
-                    QUERY_ARGUMENTS,
-                    format!("{at}: a list of a collection with query takes where and sort"),
-                ));
-            }
-            if matches!(verb, "list" | "get") && query && relations && !has_name("include") {
-                out.push(bad(
-                    QUERY_ARGUMENTS,
-                    format!("{at}: {verb} of a collection with relations takes include"),
-                ));
-            }
-            if !query && (has_name("where") || has_name("sort") || has_name("include")) {
-                out.push(bad(
-                    QUERY_ARGUMENTS,
-                    format!(
-                        "{at}: where, sort and include need a query registry on the collection"
-                    ),
-                ));
-            }
-            if query && has_name("include") && !relations {
-                out.push(bad(
-                    QUERY_ARGUMENTS,
-                    format!("{at}: include needs query.relations"),
-                ));
-            }
-            if let (Some(item_ref), Some(answer)) = (owner["item"].as_str(), answer) {
-                let empty = Map::new();
-                let schemas = answer["schemas"].as_object().unwrap_or(&empty);
-                let refs: Vec<String> = list(&operation["outputs"])
-                    .iter()
-                    .filter(|output| output.is_object() && output["batch"] != true)
-                    .map(|output| name_of_ref(&text(&output["schemaRef"])).to_string())
-                    .collect();
-                if verb == "list"
-                    && !refs
-                        .first()
-                        .is_some_and(|root| answers_items(schemas, root, item_ref))
-                {
-                    out.push(bad(LIST_OUTPUT, format!("{at}: a list output is an object requiring items, an array of {item_ref}")));
-                }
-                if verb == "get"
-                    && !refs
-                        .iter()
-                        .any(|name| format!("#/schemas/{name}") == item_ref)
-                {
-                    out.push(bad(
-                        ITEM_SCHEMA,
-                        format!("{at}: get answers the item {item_ref}"),
-                    ));
-                }
-            }
-        }
-        if (verb == "dryRun" || has_name("dryRun"))
-            && (operation["effect"] != "write" || verb == "delete")
-        {
-            out.push(bad(DRY_RUN, format!("{at}: dryRun is declared only on a write operation that has a body, never on delete")));
-        }
-
-        // Effect, idempotency, async.
-        let effect = &operation["effect"];
-        if effect == "read" && has(operation, "idempotency") {
-            out.push(bad(
-                IDEMPOTENCY,
-                format!("{at}: a read operation has no idempotency (ATIP-0008 4 rule 6)"),
-            ));
-        }
-        if effect != "read" && !has(operation, "idempotency") {
-            out.push(bad(
-                IDEMPOTENCY,
-                format!(
-                    "{at}: a {} operation declares idempotency (ATIP-0008 4 rule 6)",
-                    text(effect)
-                ),
-            ));
-        }
-        if verb == "delete" && operation["idempotency"] == "appends" {
-            out.push(bad(IDEMPOTENCY, format!("{at}: a delete is never appends")));
-        }
-        if has_name("idempotencyKey")
-            && operation["idempotency"] != "replay-safe"
-            && !list(&operation["errors"]).iter().any(|code| {
-                let code = text(code);
-                core_code(&code).is_none() && condition_of(&code) == Some(Condition::Required)
-            })
-        {
-            out.push(bad(
-                IDEMPOTENCY_RECONCILE,
-                format!("{at}: an operation with idempotencyKey that is not replay-safe lists a code of its own whose condition is REQUIRED for a repeat it cannot reconcile (ATIP-0043 1 step 5)"),
-            ));
-        }
-        if let Some(asynchronous) = operation.get("async") {
-            let monitor = if asynchronous.is_object() {
-                text(&asynchronous["monitor"]).into_owned()
-            } else {
-                String::new()
-            };
-            match catalog.operations.get(&monitor) {
-                None => out.push(bad(ASYNC, format!("{at}: async.monitor {monitor} is not an operation of the catalog (ATIP-0008 4 rule 6)"))),
-                Some(target) => {
-                    if target["effect"] != "read" {
-                        out.push(bad(ASYNC, format!("{at}: async.monitor {monitor} is not a read operation")));
-                    }
-                    let monitor_names: Vec<String> = catalog.full_arguments(target).iter().map(|argument| text(&argument["name"]).into_owned()).collect();
-                    if !monitor_names.iter().any(|name| name == "wait") || !monitor_names.iter().any(|name| name == "timeout") {
-                        out.push(bad(ASYNC, format!("{at}: async.monitor {monitor} offers no wait and timeout")));
-                    }
-                    let demanded: Vec<String> = catalog
-                        .full_arguments(target)
-                        .iter()
-                        .filter(|argument| argument["required"] == true && argument["name"] != "id")
-                        .map(|argument| text(&argument["name"]).into_owned())
-                        .collect();
-                    if !demanded.is_empty() {
-                        out.push(bad(
-                            ASYNC_ARGUMENTS,
-                            format!("{at}: async.monitor {monitor} requires {}; a monitor is called with the work's id alone (ATIP-0044 1.1)", demanded.join(", ")),
-                        ));
-                    }
-                }
-            }
-            if effect == "read" {
-                out.push(bad(
-                    ASYNC,
-                    format!("{at}: a read operation does not start work"),
-                ));
-            }
-        }
-        // an MCP server that knows the party may leave the digest out where plans are remembered (ATIP-0041 1.7)
-        let unnamed = catalog.binding() == "mcp"
-            && operation["planMemory"].is_object()
-            && !has_name("planDigest");
-        if effect == "destructive" && !(has_name("commit") && (has_name("planDigest") || unnamed)) {
-            out.push(bad(
-                COMMIT,
-                format!("{at}: a destructive operation takes commit and planDigest (ATIP-0041 1)"),
-            ));
-        }
-        if has_name("commit") != has_name("planDigest") && !unnamed {
-            out.push(bad(
-                COMMIT,
-                format!("{at}: commit and planDigest come together"),
-            ));
-        }
-        let memory = &operation["planMemory"];
-        if memory.is_object() {
-            if effect != "destructive" {
-                out.push(bad(
-                    COMMIT,
-                    format!("{at}: planMemory is declared only by a destructive operation (ATIP-0041 1.6)"),
-                ));
-            }
-            if list(&operation["constraints"]).iter().any(|constraint| {
-                constraint["rule"] == "requires"
-                    && constraint["if"]["name"] == "commit"
-                    && texts(&constraint["require"])
-                        .iter()
-                        .any(|name| name == "planDigest")
-            }) {
-                out.push(bad(
-                    COMMIT,
-                    format!(
-                        "{at}: with planMemory commit does not require planDigest (ATIP-0041 1.3)"
-                    ),
-                ));
-            }
-            match (catalog.binding() == "cli", has(memory, "directory")) {
-                (true, false) => out.push(bad(
-                    COMMIT,
-                    format!("{at}: planMemory on the CLI names its directory (ATIP-0022 5.1)"),
-                )),
-                (false, true) => out.push(bad(
-                    CLI_MEMBER,
-                    format!("{at}: planMemory.directory is a CLI fact (ATIP-0025 2.1)"),
-                )),
-                _ => {}
-            }
-        }
-        if has_name("cursor") && !has_name("limit") {
-            out.push(bad(CURSOR, format!("{at}: cursor without limit")));
-        }
-
-        // The CLI-only members.
-        let input = &operation["input"];
-        if input["batch"] == true {
-            if catalog.binding() != "cli" {
-                out.push(bad(
-                    BATCH,
-                    format!(
-                        "{at}: a batch is a CLI feature; a catalog served by {} has none",
-                        catalog.binding()
-                    ),
-                ));
-            }
-            if !has(input, "maxItems") {
-                out.push(bad(BATCH, format!("{at}: a batch declares input.maxItems")));
-            }
-            if effect == "destructive" {
-                out.push(bad(
-                    BATCH,
-                    format!("{at}: a destructive operation takes no batch"),
-                ));
-            }
-        } else if has(input, "maxItems") {
-            out.push(bad(
-                BATCH,
-                format!("{at}: input.maxItems without input.batch"),
-            ));
-        }
-        let outputs: Vec<&Value> = list(&operation["outputs"])
+        let outputs = list(&operation["outputs"])
             .iter()
             .filter(|output| output.is_object())
             .collect();
-        if catalog.binding() != "cli" && outputs.iter().any(|output| output["kind"] == "artifact") {
-            out.push(bad(
-                CLI_MEMBER,
-                format!("{at}: an artifact output is a CLI text-mode fact (ATIP-0025 4 rule 16)"),
-            ));
-        }
-        if outputs.iter().any(|output| output["batch"] == true) != (input["batch"] == true) {
-            out.push(bad(
-                BATCH,
-                format!("{at}: an output has batch: true exactly when input.batch is true"),
-            ));
-        }
-
-        // Outputs.
-        let refs: Vec<String> = outputs
-            .iter()
-            .map(|output| text(&output["schemaRef"]).into_owned())
-            .collect();
-        let distinct_refs: BTreeSet<&String> = refs.iter().collect();
-        if distinct_refs.len() != refs.len() {
-            out.push(bad(
-                OUTPUTS,
-                format!("{at}: two outputs share a schemaRef (ATIP-0022 7 rule 2)"),
-            ));
-        }
-        if outputs
-            .iter()
-            .filter(|output| !has(output, "when") && output["batch"] != true)
-            .count()
-            > 1
-        {
-            out.push(bad(
-                OUTPUTS_TOLD,
-                format!(
-                    "{at}: more than one output has neither when nor batch (ATIP-0022 7 rule 7)"
-                ),
-            ));
-        }
-
-        // Errors.
-        let errors = texts(&operation["errors"]);
-        let implied = implied_codes(operation, &arguments);
-        let listed = |code: &str| errors.iter().any(|held| held == code) || implied.contains(&code);
-        for code in &errors {
-            if implied.contains(&code.as_str()) {
-                out.push(bad(
-                    ERROR_IMPLIED,
-                    format!("{at}: {code} is implied and not listed (ATIP-0023 2 rule 5)"),
-                ));
-            }
-            if !catalog
-                .errors
-                .iter()
-                .any(|entry| entry["code"] == code.as_str())
-            {
-                out.push(bad(
-                    ERROR_UNREGISTERED,
-                    format!("{at}: {code} is not in the error registry"),
-                ));
-            }
-        }
-        for constraint in list(&operation["constraints"]) {
-            let mut members: Vec<String> = texts(&constraint["names"]);
-            members.extend(texts(&constraint["require"]));
-            members.extend(texts(&constraint["forbid"]));
-            if constraint["if"].is_object() {
-                members.push(text(&constraint["if"]["name"]).into_owned());
-            }
-            for member in &members {
-                if !has_name(member) {
-                    out.push(bad(CONSTRAINT_NAME, format!("{at}: constraint names {member}, which is no argument (ATIP-0023 2 rule 5)")));
-                }
-            }
-            if let Some(code) = constraint.get("code")
-                && !listed(&text(code))
-            {
-                out.push(bad(
-                    CONSTRAINT_CODE,
-                    format!("{at}: constraint code {} is not in errors", text(code)),
-                ));
-            }
-            if let Some(values) = constraint["if"]["in"].as_array() {
-                let target = arguments
-                    .iter()
-                    .find(|argument| argument["name"] == constraint["if"]["name"]);
-                if let Some(target) = target {
-                    if value_type_of(target) == "boolean" {
-                        out.push(bad(
-                            CONSTRAINT_IN,
-                            format!("{at}: a constraint's in is never on a boolean argument"),
-                        ));
-                    } else {
-                        let element = value_schema(target);
-                        for value in values {
-                            if let Some(why) = rejection(&element, value) {
-                                out.push(bad(
-                                    CONSTRAINT_IN,
-                                    format!(
-                                        "{at}: in value {value} is not a value of {} ({why})",
-                                        text(&target["name"])
-                                    ),
-                                ));
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        let relations = list(&operation["constraints"]);
-        if relations
-            .iter()
-            .enumerate()
-            .any(|(index, relation)| relations[..index].iter().any(|seen| same(seen, relation)))
-        {
-            out.push(bad(
-                CONSTRAINT_TWICE,
-                format!("{at}: a relation is stated twice (ATIP-0023 2 rule 5)"),
-            ));
-        }
-        for validator in list(&operation["validators"]) {
-            for name in texts(&validator["arguments"]) {
-                if !has_name(&name) {
-                    out.push(bad(
-                        VALIDATOR,
-                        format!(
-                            "{at}: validator names {name}, which is no argument (ATIP-0023 2 rule 12)"
-                        ),
-                    ));
-                }
-            }
-            let code = text(&validator["code"]);
-            if !listed(&code) {
-                out.push(bad(
-                    VALIDATOR,
-                    format!("{at}: validator code {code} is not in errors (ATIP-0023 2 rule 12)"),
-                ));
-            }
-            if catalog
-                .errors
-                .iter()
-                .any(|entry| entry["code"] == validator["code"] && entry["refused"] != true)
-            {
-                out.push(bad(
-                    VALIDATOR,
-                    format!("{at}: validator code {code} is not a refusal (ATIP-0023 2 rule 12)"),
-                ));
-            }
-        }
-
-        // Examples.
-        let scope = if owner.is_some() {
-            collection_action_verbs(catalog, collection)
-        } else {
-            Vec::new()
+        let ctx = OperationCheck {
+            catalog,
+            id,
+            collection,
+            verb,
+            owner: collection.and_then(|name| catalog.collections.get(name)),
+            operation,
+            answer: catalog.schemas.get(id),
+            arguments,
+            names,
+            outputs,
         };
-        for (index, example) in list(&operation["examples"]).iter().enumerate() {
-            if !example.is_object() {
-                continue;
-            }
-            if let Some(item) = example["id"].as_str().filter(|item| scope.contains(item)) {
-                out.push(bad(R2, format!("{at}: example {index} has id {item}, the verb of an action on the collection (R2)")));
-                continue;
-            }
-            if let Some(first) = input_problems(catalog, operation, example, &[]).first() {
-                let (rule, rest) = first.split_once(": ").unwrap_or(("", first));
-                out.push(bad(
-                    if rule == PARENT_VERB { R2 } else { EXAMPLE },
-                    format!("{at}: example {index}: {rest} (ATIP-0022 7 rule 11)"),
-                ));
-            }
-        }
-        for argument in &arguments {
-            let name = &argument["name"];
-            if let Some(default) = argument.get("default")
-                && (name == "id" || name == "parent")
-                && scope.contains(&text(default).as_ref())
-            {
-                out.push(bad(R2, format!("{at}: the default {} of {} is the verb of an action on the collection (R2)", text(default), text(name))));
-            }
-        }
-
-        // The schemas answer.
-        let Some(answer) = answer else {
-            out.push(bad(NO_SCHEMAS, format!("{at}: no schemas answer")));
-            continue;
-        };
-        schemas_problems(catalog, id, operation, answer, &mut out);
-        let empty = Map::new();
-        let schemas = answer["schemas"].as_object().unwrap_or(&empty);
-        for output in &outputs {
-            if output["fields"].is_object() {
-                fields_problems(
-                    catalog,
-                    operation,
-                    output,
-                    schemas,
-                    &format!("{at} fields"),
-                    &mut out,
-                );
-            }
-        }
+        check_operation_arguments(&ctx, &tree_arguments, &mut used, &mut meanings, &mut out);
+        check_operation_collection_rules(&ctx, &mut out);
+        check_operation_effect_rules(&ctx, &mut out);
+        check_operation_io_and_errors(&ctx, &mut out);
+        check_operation_examples_and_schemas(&ctx, &mut out);
     }
     for name in &tree_arguments {
         if !used.contains(name) {

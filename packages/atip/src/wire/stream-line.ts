@@ -27,12 +27,14 @@ const start = Schema.toType(
   }),
 );
 
+const NUL_ESCAPE = "\\u0000";
+
 const event = Schema.toType(
   extensible({
     type: Schema.Literal("event"),
     id: Schema.optionalKey(
       // the published pattern: the `u` flag and `\u0000` where the exported constant writes `\0`
-      text().check(Schema.isPattern(/^[^\r\n\u0000]+$/u)),
+      text().check(Schema.isPattern(new RegExp(`^[^\\r\\n${NUL_ESCAPE}]+$`, "u"))),
     ).annotateKey({
       description:
         "Optional single-line event identifier for resumable streams (ATIP-0045 1.1, ATIP-0045 1.4).",

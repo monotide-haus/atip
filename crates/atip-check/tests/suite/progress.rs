@@ -1,8 +1,7 @@
 //! The progress lines of a run (`atip_check::progress`): a person who waits sees which check waits on the tool, and for
 //! what.
 
-#[expect(dead_code, reason = "this test uses a part of the shared helpers")]
-mod support;
+use crate::support;
 
 use std::io::Write;
 use std::path::Path;

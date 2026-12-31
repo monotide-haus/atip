@@ -124,15 +124,8 @@ fn js_number(raw: &str) -> Option<Value> {
     serde_json::Number::from_f64(number).map(Value::Number)
 }
 
-/// The input document a CLI argv gives (ATIP-0033 2): the words of the id, flags by their kebab-case names, `-x`
-/// shorts, operands by `cli.position`, comma lists, repeated flags, inline `--input` (merged; a conflict is
-/// `INPUT_CONFLICT`). A malformed argv (ATIP-0033 2.4, [`argv_refusal`]) is read no further than its operation: its
-/// refusal is [`ParsedArgv::malformed`], and its arguments hold only the undeclared option the refusal points at.
-#[expect(
-    clippy::too_many_lines,
-    reason = "one pass over argv, as check.ts reads it"
-)]
-pub fn parse_argv(catalog: &Catalog, argv: &[String]) -> ParsedArgv {
+/// Resolves the leading command words of `argv` to `(operation_id, attempted_name, next_index)`.
+fn resolve_command(catalog: &Catalog, argv: &[String]) -> (String, String, usize) {
     // `--json` is the one tool-wide option a recording may hold before the command words
     let start = argv.iter().take_while(|word| *word == "--json").count();
     let word = |at: usize| argv.get(at).filter(|word| !word.starts_with('-'));
@@ -154,6 +147,87 @@ pub fn parse_argv(catalog: &Catalog, argv: &[String]) -> ParsedArgv {
             id.clone_from(first);
         }
     }
+    (id, attempted, index)
+}
+
+/// Parses one argument value (or switch/count) into `document`, recording any JSON syntax problems.
+fn put_argument(
+    document: &mut Map<String, Value>,
+    argument: &Value,
+    raw: Option<&str>,
+    problems: &mut Vec<String>,
+) {
+    let name = text(&argument["name"]).into_owned();
+    let value_type = value_type_of(argument);
+    let parse_one = |raw: &str, problems: &mut Vec<String>| -> Value {
+        match value_type {
+            "integer" | "number" => js_number(raw).unwrap_or_else(|| Value::from(raw)),
+            "json" => serde_json::from_str(raw).unwrap_or_else(|error| {
+                problems.push(format!("--{} is not JSON: {error}", kebab(&name)));
+                Value::from(raw)
+            }),
+            _ => Value::from(raw),
+        }
+    };
+    if value_type == "boolean" {
+        document.insert(name, Value::Bool(true));
+    } else if argument["cli"]["count"] == true {
+        let count = document.get(&name).and_then(Value::as_u64).unwrap_or(0);
+        document.insert(name, Value::from(count + 1));
+    } else if let Some(raw) = raw {
+        let values: Vec<Value> = if argument["cli"]["commaList"] == true || name == "fields" {
+            raw.split(',')
+                .map(|part| parse_one(part, problems))
+                .collect()
+        } else {
+            vec![parse_one(raw, problems)]
+        };
+        if is_repeatable(argument) {
+            let mut held: Vec<Value> = document
+                .get(&name)
+                .map_or_else(Default::default, |value| list(value).to_vec());
+            held.extend(values);
+            document.insert(name, Value::Array(held));
+        } else if let Some(first) = values.into_iter().next() {
+            document.insert(name, first);
+        }
+    }
+}
+
+/// Merges inline `--input` (batch or object) with the parsed flag/operand `document`.
+fn merge_input_document(
+    result: &mut ParsedArgv,
+    document: Map<String, Value>,
+    input: Option<Value>,
+    problems: &mut Vec<String>,
+) {
+    match input {
+        Some(Value::Array(batch)) => {
+            // The documents of a batch are the input; the argv's own arguments are no document of it.
+            result.batch = Some(batch);
+        }
+        Some(Value::Object(given)) => {
+            let mut merged = document.clone();
+            for (name, value) in given {
+                if document.get(&name).is_some_and(|held| !same(held, &value)) {
+                    problems.push(format!(
+                        "INPUT_CONFLICT: {name} is given twice with different values"
+                    ));
+                }
+                merged.insert(name, value);
+            }
+            result.arguments = merged;
+        }
+        _ => result.arguments = document,
+    }
+}
+
+/// The input document a CLI argv gives (ATIP-0033 2): the words of the id, flags by their kebab-case names, `-x`
+/// shorts, operands by `cli.position`, comma lists, repeated flags, inline `--input` (merged; a conflict is
+/// `INPUT_CONFLICT`). A malformed argv (ATIP-0033 2.4, [`argv_refusal`]) is read no further than its operation: its
+/// refusal is [`ParsedArgv::malformed`], and its arguments hold only the undeclared option the refusal points at.
+pub fn parse_argv(catalog: &Catalog, argv: &[String]) -> ParsedArgv {
+    let (id, attempted, mut index) = resolve_command(catalog, argv);
     let mut result = ParsedArgv {
         attempted,
         ..ParsedArgv::default()
@@ -211,44 +285,6 @@ pub fn parse_argv(catalog: &Catalog, argv: &[String]) -> ParsedArgv {
     let mut unread_source = false;
     let mut operand_words: Vec<String> = Vec::new();
     let mut problems: Vec<String> = Vec::new();
-    let put = |document: &mut Map<String, Value>,
-               argument: &Value,
-               raw: Option<&str>,
-               problems: &mut Vec<String>| {
-        let name = text(&argument["name"]).into_owned();
-        let value_type = value_type_of(argument);
-        let one = |raw: &str, problems: &mut Vec<String>| -> Value {
-            match value_type {
-                "integer" | "number" => js_number(raw).unwrap_or_else(|| Value::from(raw)),
-                "json" => serde_json::from_str(raw).unwrap_or_else(|error| {
-                    problems.push(format!("--{} is not JSON: {error}", kebab(&name)));
-                    Value::from(raw)
-                }),
-                _ => Value::from(raw),
-            }
-        };
-        if value_type == "boolean" {
-            document.insert(name, Value::Bool(true));
-        } else if argument["cli"]["count"] == true {
-            let count = document.get(&name).and_then(Value::as_u64).unwrap_or(0);
-            document.insert(name, Value::from(count + 1));
-        } else if let Some(raw) = raw {
-            let values: Vec<Value> = if argument["cli"]["commaList"] == true || name == "fields" {
-                raw.split(',').map(|part| one(part, problems)).collect()
-            } else {
-                vec![one(raw, problems)]
-            };
-            if is_repeatable(argument) {
-                let mut held: Vec<Value> = document
-                    .get(&name)
-                    .map_or_else(Default::default, |value| list(value).to_vec());
-                held.extend(values);
-                document.insert(name, Value::Array(held));
-            } else if let Some(first) = values.into_iter().next() {
-                document.insert(name, first);
-            }
-        }
-    };
     while let Some(current) = argv.get(index) {
         index += 1;
         if current == "--" {
@@ -292,40 +328,22 @@ pub fn parse_argv(catalog: &Catalog, argv: &[String]) -> ParsedArgv {
         };
         let switch = value_type_of(argument) == "boolean" || argument["cli"]["count"] == true;
         let raw = if switch { None } else { value() };
-        put(&mut document, argument, raw, &mut problems);
+        put_argument(&mut document, argument, raw, &mut problems);
     }
     let mut rest = operand_words.into_iter();
     for argument in operands {
         if argument["cli"]["variadic"] == true {
             for word in rest.by_ref() {
-                put(&mut document, argument, Some(&word), &mut problems);
+                put_argument(&mut document, argument, Some(&word), &mut problems);
             }
         } else if let Some(word) = rest.next() {
-            put(&mut document, argument, Some(&word), &mut problems);
+            put_argument(&mut document, argument, Some(&word), &mut problems);
         } else {
             break;
         }
     }
     result.unread = unread_source || !problems.is_empty();
-    match input {
-        Some(Value::Array(batch)) => {
-            // The documents of a batch are the input; the argv's own arguments are no document of it.
-            result.batch = Some(batch);
-        }
-        Some(Value::Object(given)) => {
-            let mut merged = document.clone();
-            for (name, value) in given {
-                if document.get(&name).is_some_and(|held| !same(held, &value)) {
-                    problems.push(format!(
-                        "INPUT_CONFLICT: {name} is given twice with different values"
-                    ));
-                }
-                merged.insert(name, value);
-            }
-            result.arguments = merged;
-        }
-        _ => result.arguments = document,
-    }
+    merge_input_document(&mut result, document, input, &mut problems);
     result.problems = problems;
     result
 }

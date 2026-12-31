@@ -131,7 +131,13 @@ export const ifThen = <T>(
         payload: null,
         schemas: [condition.ast, consequence.ast],
       },
-      toJsonSchema: ({ schemas }) => ({ if: schemas[0], then: schemas[1] }),
+      toJsonSchema: ({ schemas }) =>
+        Object.fromEntries(
+          new Map<string, unknown>([
+            ["if", schemas[0]],
+            ["then", schemas[1]],
+          ]),
+        ),
     },
   );
 };

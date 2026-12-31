@@ -16,7 +16,7 @@ export const root = Schema.toType(
       .annotateKey({ title: "Schema answers" }),
   }).annotate({
     title: "ATIP CLI self-description snapshot",
-    description: "Every `atip schema` answer emitted by `atip-check`, checked in for review and verified by `crates/atip-check/tests/cli_spec.rs`.",
+    description: "Every `atip schema` answer emitted by `atip-check`, checked in for review and verified by `crates/atip-check/tests/suite/cli_spec.rs`.",
   }),
 )
 

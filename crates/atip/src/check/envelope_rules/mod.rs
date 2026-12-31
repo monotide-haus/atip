@@ -165,59 +165,15 @@ pub(crate) fn rest_of(problem: &str) -> &str {
     problem.split_once(": ").map_or(problem, |(_, rest)| rest)
 }
 
-/// All the rules over one envelope in the context of its tool's catalog, and of the request it answers when that is
-/// known: one line per problem, empty when the envelope is right.
-#[expect(
-    clippy::too_many_lines,
-    reason = "one pass over the rules of ATIP-0001, ATIP-0002 and ATIP-0021 in the order check.ts reports them"
-)]
-pub fn envelope_problems(
+fn check_meta_operation(
     catalog: &Catalog,
-    envelope: &Value,
+    meta: &Value,
+    error: Option<&Value>,
+    operation_id: Option<&str>,
+    operation: Option<&Value>,
     request: Option<&Request>,
-) -> Vec<String> {
-    if let Some(problem) = contract_problem(Shape::Envelope, envelope) {
-        return vec![problem];
-    }
-    let meta = &envelope["meta"];
-    let mut out = Vec::new();
-    let error = envelope["error"].as_object().map(|_| &envelope["error"]);
-    if let Some(error) = error {
-        let code = text(&error["code"]);
-        if RETIRED_CODES.contains(&code.as_ref()) {
-            return vec![bad(
-                RETIRED,
-                format!(
-                    "error.code {code} is a code name of atip/1 and no atip/2 code (ATIP-0002 4)"
-                ),
-            )];
-        }
-    }
-    let operation_id = meta["operation"].as_str();
-    let operation = operation_id.and_then(|id| catalog.operations.get(id));
-    // A next-page step is the request's arguments plus the cursor (ATIP-0028 1.1).
-    let inferred: Option<Request> = if request.is_none() {
-        list(&meta["next"])
-            .iter()
-            .find(|step| {
-                step["operation"].as_str() == operation_id
-                    && step["arguments"]
-                        .as_object()
-                        .is_some_and(|arguments| arguments.contains_key("cursor"))
-            })
-            .map(|step| Request {
-                operation: operation_id.map(str::to_string),
-                attempted: operation_id.map(str::to_string),
-                arguments: omit(&step["arguments"], &["cursor"])
-                    .as_object()
-                    .cloned()
-                    .unwrap_or_default(),
-                batch: None,
-            })
-    } else {
-        None
-    };
-    let request = request.or(inferred.as_ref());
+    out: &mut Vec<String>,
+) {
     if meta["tool"] != catalog.tool.as_str() {
         out.push(bad(
             META_TOOL,
@@ -324,221 +280,309 @@ pub fn envelope_problems(
     for (index, step) in list(&meta["next"]).iter().enumerate() {
         out.extend(step_problems(catalog, step, &format!("meta.next[{index}]")));
     }
+}
 
-    if let Some(error) = error {
-        let code = text(&error["code"]).into_owned();
-        match code_entry(catalog, &code) {
+fn check_operation_lookup_error(
+    catalog: &Catalog,
+    code: &str,
+    error: &Value,
+    request: Option<&Request>,
+    out: &mut Vec<String>,
+) {
+    if let Some(attempted) = request.and_then(|request| request.attempted.as_deref()) {
+        let schema_lookup = request.and_then(|request| request.operation.as_deref())
+            == Some("schema")
+            && code == "OPERATION_NOT_FOUND";
+        if attempted != "~" && !schema_lookup {
+            let names = catalog.collections.contains_key(attempted);
+            if code == "OPERATION_NOT_FOUND" && names && catalog.binding() != "http" {
+                out.push(bad(REQUIRED_OR_NOT_FOUND, format!("{attempted} is a collection: naming it without a verb is OPERATION_REQUIRED, not OPERATION_NOT_FOUND (ATIP-0018 1.2)")));
+            }
+            if code == "OPERATION_REQUIRED" && !attempted.is_empty() && !names {
+                out.push(bad(REQUIRED_OR_NOT_FOUND, format!("{attempted} is no collection: OPERATION_REQUIRED names a collection or nothing, an unknown name is OPERATION_NOT_FOUND (ATIP-0018 1.2)")));
+            }
+        }
+    }
+    let known = known_names(catalog);
+    for expected in list(&error["expected"]) {
+        if !known.contains(text(expected).as_ref()) {
+            out.push(bad(
+                EXPECTED_UNKNOWN,
+                format!(
+                    "error.expected lists {}, which the catalog does not have",
+                    text(expected)
+                ),
+            ));
+        }
+    }
+    if code == "OPERATION_REQUIRED" && !has(error, "expected") {
+        out.push(bad(EXPECTED_MISSING, "OPERATION_REQUIRED carries expected"));
+    }
+    let named: Option<String> = request.and_then(|request| {
+        if request.operation.as_deref() == Some("schema") && code == "OPERATION_NOT_FOUND" {
+            request
+                .arguments
+                .get("operation")
+                .and_then(Value::as_str)
+                .or_else(|| request.arguments.get("collection").and_then(Value::as_str))
+                .map(str::to_string)
+        } else {
+            request.attempted.clone()
+        }
+    });
+    let all_tools = catalog.binding() == "mcp"
+        && mcp::TOOLS.iter().all(|effect| {
+            list(&error["expected"])
+                .iter()
+                .any(|name| *name == mcp::tool_name(*effect))
+        });
+    if let (Some(named), true) = (&named, has(error, "expected"))
+        && !all_tools
+    {
+        let want = expected_value(catalog, Some(named));
+        if !same(&error["expected"], &want) {
+            out.push(bad(
+                EXPECTED_WRONG,
+                format!(
+                    "error.expected {} is not what is valid at {}: {want} (ATIP-0018 1.2)",
+                    error["expected"],
+                    json!(named)
+                ),
+            ));
+        }
+    }
+    if named.is_none()
+        && has(error, "expected")
+        && catalog.binding() != "mcp"
+        && list(&error["expected"])
+            .iter()
+            .all(|name| known.contains(text(name).as_ref()))
+        && !std::iter::once(None)
+            .chain(catalog.collections.keys().map(|name| Some(name.as_str())))
+            .any(|at| same(&error["expected"], &expected_value(catalog, at)))
+    {
+        out.push(bad(
+            EXPECTED_WRONG,
+            format!(
+                "error.expected {} is valid at no point of the catalog: the root operation ids then the collection names, or the operation ids of one collection, in tree order (ATIP-0018 1.2)",
+                error["expected"]
+            ),
+        ));
+    }
+}
+
+fn check_envelope_error(
+    catalog: &Catalog,
+    envelope: &Value,
+    meta: &Value,
+    error: &Value,
+    operation_id: Option<&str>,
+    request: Option<&Request>,
+    out: &mut Vec<String>,
+) {
+    let code = text(&error["code"]).into_owned();
+    match code_entry(catalog, &code) {
+        None => out.push(bad(
+            CODE_UNREGISTERED,
+            format!("error.code {code} is not in the registry"),
+        )),
+        Some(entry) => {
+            if entry["refused"] != error["refused"] {
+                out.push(bad(
+                    REFUSED_REGISTRY,
+                    format!(
+                        "error.refused {} differs from the registry's {} for {code}",
+                        text(&error["refused"]),
+                        text(&entry["refused"])
+                    ),
+                ));
+            }
+            if entry["retryable"] != error["retryable"] {
+                out.push(bad(
+                    RETRYABLE_REGISTRY,
+                    format!(
+                        "error.retryable {} differs from the registry's {} for {code}",
+                        text(&error["retryable"]),
+                        text(&entry["retryable"])
+                    ),
+                ));
+            }
+            if has(error, "reason")
+                && !list(&entry["reasons"])
+                    .iter()
+                    .any(|reason| reason["reason"] == error["reason"])
+            {
+                out.push(bad(
+                    REASON,
+                    format!(
+                        "error.reason {} is not registered under {code}",
+                        text(&error["reason"])
+                    ),
+                ));
+            }
+        }
+    }
+    if has(error, "retryAfter") && error["retryable"] != true {
+        out.push(bad(
+            RETRY_AFTER,
+            "error.retryAfter only when retryable is true (ATIP-0002 1.1)",
+        ));
+    }
+    if error["refused"] == true && has(envelope, "data") {
+        out.push(bad(REFUSAL_DATA, "a refusal carries no data"));
+    }
+    if code == "BATCH_INCOMPLETE" && !envelope["data"]["items"].is_array() {
+        out.push(bad(
+            BATCH_DATA,
+            "BATCH_INCOMPLETE carries the batch report in data",
+        ));
+    }
+    if code == "OPERATION_NOT_FOUND" || code == "OPERATION_REQUIRED" {
+        check_operation_lookup_error(catalog, &code, error, request, out);
+    }
+    if error["refused"] == true && has(meta, "work") {
+        out.push(bad(REFUSAL_WORK, "a refusal carries no meta.work"));
+    }
+    for (index, detail) in list(&error["details"]).iter().enumerate() {
+        if !detail.is_object() {
+            continue;
+        }
+        match code_entry(catalog, &text(&detail["code"])) {
             None => out.push(bad(
-                CODE_UNREGISTERED,
-                format!("error.code {code} is not in the registry"),
+                DETAILS_CODE,
+                format!(
+                    "error.details[{index}].code {} is not in the registry",
+                    text(&detail["code"])
+                ),
             )),
             Some(entry) => {
-                if entry["refused"] != error["refused"] {
-                    out.push(bad(
-                        REFUSED_REGISTRY,
-                        format!(
-                            "error.refused {} differs from the registry's {} for {code}",
-                            text(&error["refused"]),
-                            text(&entry["refused"])
-                        ),
-                    ));
-                }
-                if entry["retryable"] != error["retryable"] {
-                    out.push(bad(
-                        RETRYABLE_REGISTRY,
-                        format!(
-                            "error.retryable {} differs from the registry's {} for {code}",
-                            text(&error["retryable"]),
-                            text(&entry["retryable"])
-                        ),
-                    ));
-                }
-                if has(error, "reason")
+                if has(detail, "reason")
                     && !list(&entry["reasons"])
                         .iter()
-                        .any(|reason| reason["reason"] == error["reason"])
+                        .any(|reason| reason["reason"] == detail["reason"])
                 {
                     out.push(bad(
-                        REASON,
+                        DETAILS_REASON,
                         format!(
-                            "error.reason {} is not registered under {code}",
-                            text(&error["reason"])
+                            "error.details[{index}].reason {} is not registered under {}",
+                            text(&detail["reason"]),
+                            text(&detail["code"])
                         ),
                     ));
                 }
             }
         }
-        if has(error, "retryAfter") && error["retryable"] != true {
-            out.push(bad(
-                RETRY_AFTER,
-                "error.retryAfter only when retryable is true (ATIP-0002 1.1)",
-            ));
-        }
-        if error["refused"] == true && has(envelope, "data") {
-            out.push(bad(REFUSAL_DATA, "a refusal carries no data"));
-        }
-        if code == "BATCH_INCOMPLETE" && !envelope["data"]["items"].is_array() {
-            out.push(bad(
-                BATCH_DATA,
-                "BATCH_INCOMPLETE carries the batch report in data",
-            ));
-        }
-        if code == "OPERATION_NOT_FOUND" || code == "OPERATION_REQUIRED" {
-            if let Some(attempted) = request.and_then(|request| request.attempted.as_deref()) {
-                let schema_lookup = request.and_then(|request| request.operation.as_deref())
-                    == Some("schema")
-                    && code == "OPERATION_NOT_FOUND";
-                if attempted != "~" && !schema_lookup {
-                    let names = catalog.collections.contains_key(attempted);
-                    if code == "OPERATION_NOT_FOUND" && names && catalog.binding() != "http" {
-                        out.push(bad(REQUIRED_OR_NOT_FOUND, format!("{attempted} is a collection: naming it without a verb is OPERATION_REQUIRED, not OPERATION_NOT_FOUND (ATIP-0018 1.2)")));
-                    }
-                    if code == "OPERATION_REQUIRED" && !attempted.is_empty() && !names {
-                        out.push(bad(REQUIRED_OR_NOT_FOUND, format!("{attempted} is no collection: OPERATION_REQUIRED names a collection or nothing, an unknown name is OPERATION_NOT_FOUND (ATIP-0018 1.2)")));
-                    }
-                }
-            }
-            let known = known_names(catalog);
-            for expected in list(&error["expected"]) {
-                if !known.contains(text(expected).as_ref()) {
-                    out.push(bad(
-                        EXPECTED_UNKNOWN,
-                        format!(
-                            "error.expected lists {}, which the catalog does not have",
-                            text(expected)
-                        ),
-                    ));
-                }
-            }
-            if code == "OPERATION_REQUIRED" && !has(error, "expected") {
-                out.push(bad(EXPECTED_MISSING, "OPERATION_REQUIRED carries expected"));
-            }
-            let named: Option<String> = request.and_then(|request| {
-                if request.operation.as_deref() == Some("schema") && code == "OPERATION_NOT_FOUND" {
-                    request
-                        .arguments
-                        .get("operation")
-                        .and_then(Value::as_str)
-                        .or_else(|| request.arguments.get("collection").and_then(Value::as_str))
-                        .map(str::to_string)
-                } else {
-                    request.attempted.clone()
-                }
-            });
-            let all_tools = catalog.binding() == "mcp"
-                && mcp::TOOLS.iter().all(|effect| {
-                    list(&error["expected"])
-                        .iter()
-                        .any(|name| *name == mcp::tool_name(*effect))
-                });
-            if let (Some(named), true) = (&named, has(error, "expected"))
-                && !all_tools
-            {
-                let want = expected_value(catalog, Some(named));
-                if !same(&error["expected"], &want) {
-                    out.push(bad(
-                        EXPECTED_WRONG,
-                        format!(
-                            "error.expected {} is not what is valid at {}: {want} (ATIP-0018 1.2)",
-                            error["expected"],
-                            json!(named)
-                        ),
-                    ));
-                }
-            }
-            if named.is_none()
-                && has(error, "expected")
-                && catalog.binding() != "mcp"
-                && list(&error["expected"])
-                    .iter()
-                    .all(|name| known.contains(text(name).as_ref()))
-                && !std::iter::once(None)
-                    .chain(catalog.collections.keys().map(|name| Some(name.as_str())))
-                    .any(|at| same(&error["expected"], &expected_value(catalog, at)))
-            {
-                out.push(bad(
-                    EXPECTED_WRONG,
-                    format!(
-                        "error.expected {} is valid at no point of the catalog: the root operation ids then the collection names, or the operation ids of one collection, in tree order (ATIP-0018 1.2)",
-                        error["expected"]
-                    ),
-                ));
-            }
-        }
-        if error["refused"] == true && has(meta, "work") {
-            out.push(bad(REFUSAL_WORK, "a refusal carries no meta.work"));
-        }
-        for (index, detail) in list(&error["details"]).iter().enumerate() {
-            if !detail.is_object() {
-                continue;
-            }
-            match code_entry(catalog, &text(&detail["code"])) {
-                None => out.push(bad(
-                    DETAILS_CODE,
-                    format!(
-                        "error.details[{index}].code {} is not in the registry",
-                        text(&detail["code"])
-                    ),
-                )),
-                Some(entry) => {
-                    if has(detail, "reason")
-                        && !list(&entry["reasons"])
-                            .iter()
-                            .any(|reason| reason["reason"] == detail["reason"])
-                    {
-                        out.push(bad(
-                            DETAILS_REASON,
-                            format!(
-                                "error.details[{index}].reason {} is not registered under {}",
-                                text(&detail["reason"]),
-                                text(&detail["code"])
-                            ),
-                        ));
-                    }
-                }
-            }
-            if detail["hint"].is_object() {
-                out.extend(hint_problems(
-                    catalog,
-                    &detail["hint"],
-                    &format!("error.details[{index}].hint"),
-                ));
-            }
-            out.extend(field_problems(
+        if detail["hint"].is_object() {
+            out.extend(hint_problems(
                 catalog,
-                detail,
-                operation_id,
-                request,
-                &format!("error.details[{index}]"),
+                &detail["hint"],
+                &format!("error.details[{index}].hint"),
             ));
-        }
-        // A WRONG_TOOL hint reroutes arguments the tool never read: only its operation is judged (ATIP-0021 2.1, ATIP-0040 1.4 and 1.5).
-        if error["hint"].is_object() && error["reason"] == "WRONG_TOOL" {
-            if has(&error["hint"], "operation")
-                && !catalog
-                    .operations
-                    .contains_key(text(&error["hint"]["operation"]).as_ref())
-            {
-                out.push(bad(
-                    HINT_OPERATION,
-                    format!(
-                        "error.hint: the hint's operation {} is not in the catalog",
-                        text(&error["hint"]["operation"])
-                    ),
-                ));
-            }
-        } else if error["hint"].is_object() {
-            out.extend(hint_problems(catalog, &error["hint"], "error.hint"));
         }
         out.extend(field_problems(
             catalog,
+            detail,
+            operation_id,
+            request,
+            &format!("error.details[{index}]"),
+        ));
+    }
+    // A WRONG_TOOL hint reroutes arguments the tool never read: only its operation is judged (ATIP-0021 2.1, ATIP-0040 1.4 and 1.5).
+    if error["hint"].is_object() && error["reason"] == "WRONG_TOOL" {
+        if has(&error["hint"], "operation")
+            && !catalog
+                .operations
+                .contains_key(text(&error["hint"]["operation"]).as_ref())
+        {
+            out.push(bad(
+                HINT_OPERATION,
+                format!(
+                    "error.hint: the hint's operation {} is not in the catalog",
+                    text(&error["hint"]["operation"])
+                ),
+            ));
+        }
+    } else if error["hint"].is_object() {
+        out.extend(hint_problems(catalog, &error["hint"], "error.hint"));
+    }
+    out.extend(field_problems(
+        catalog,
+        error,
+        operation_id,
+        request,
+        "error",
+    ));
+}
+
+/// All the rules over one envelope in the context of its tool's catalog, and of the request it answers when that is
+/// known: one line per problem, empty when the envelope is right.
+pub fn envelope_problems(
+    catalog: &Catalog,
+    envelope: &Value,
+    request: Option<&Request>,
+) -> Vec<String> {
+    if let Some(problem) = contract_problem(Shape::Envelope, envelope) {
+        return vec![problem];
+    }
+    let meta = &envelope["meta"];
+    let mut out = Vec::new();
+    let error = envelope["error"].as_object().map(|_| &envelope["error"]);
+    if let Some(error) = error {
+        let code = text(&error["code"]);
+        if RETIRED_CODES.contains(&code.as_ref()) {
+            return vec![bad(
+                RETIRED,
+                format!(
+                    "error.code {code} is a code name of atip/1 and no atip/2 code (ATIP-0002 4)"
+                ),
+            )];
+        }
+    }
+    let operation_id = meta["operation"].as_str();
+    let operation = operation_id.and_then(|id| catalog.operations.get(id));
+    // A next-page step is the request's arguments plus the cursor (ATIP-0028 1.1).
+    let inferred: Option<Request> = if request.is_none() {
+        list(&meta["next"])
+            .iter()
+            .find(|step| {
+                step["operation"].as_str() == operation_id
+                    && step["arguments"]
+                        .as_object()
+                        .is_some_and(|arguments| arguments.contains_key("cursor"))
+            })
+            .map(|step| Request {
+                operation: operation_id.map(str::to_string),
+                attempted: operation_id.map(str::to_string),
+                arguments: omit(&step["arguments"], &["cursor"])
+                    .as_object()
+                    .cloned()
+                    .unwrap_or_default(),
+                batch: None,
+            })
+    } else {
+        None
+    };
+    let request = request.or(inferred.as_ref());
+    check_meta_operation(
+        catalog,
+        meta,
+        error,
+        operation_id,
+        operation,
+        request,
+        &mut out,
+    );
+    if let Some(error) = error {
+        check_envelope_error(
+            catalog,
+            envelope,
+            meta,
             error,
             operation_id,
             request,
-            "error",
-        ));
+            &mut out,
+        );
     }
-
     for warning in list(&meta["warnings"]) {
         if warning.is_object()
             && !catalog
@@ -555,7 +599,6 @@ pub fn envelope_problems(
             ));
         }
     }
-
     if let Some(operation) = operation {
         out.extend(preview_problems(
             catalog.binding(),
