@@ -16,6 +16,7 @@ revisions:
   - {rev: "2.1", date: "2026-12-05", class: minor, author: atip-COL, reviewer: Pr86Review, summary: "the arguments a cursor does not bind are the six control arguments, `commit` and `planDigest` included, as ATIP-0019 4.2 already says (issue #90)"}
   - {rev: "2.2", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
   - {rev: "3.0", date: "2027-01-01", class: major, author: atip-COL, reviewer: PageCursorReview, status: candidate, decision: decisions/D78-paging-no-next-step.md, migration: "A tool that declares `2.1` carries the continuation cursor in `meta.page.nextCursor` alone and need not repeat a next-page step in `meta.next`; a tool that declares `2.0` keeps the next-page step in `meta.next`; a caller pages from `meta.page.nextCursor` with the request's arguments (or follows a next-page step in `meta.next` when present).", summary: "1.1 and 1.2: on `2.1`, `meta.page.nextCursor` carries the continuation cursor alone and `meta.next` need not repeat a next-page step"}
+  - {rev: "3.1", date: "2027-01-01", class: minor, author: atip-COL, reviewer: IncludedRelationsReview, status: candidate, decision: decisions/D79-included-many-relations.md, summary: "1.3: clarify that cut `many: true` included relation arrays use `meta.included` (ATIP-0032 2.2), not `meta.truncated`"}
 ---
 
 # ATIP-0028: Paging
@@ -54,4 +55,5 @@ caller repeats the request's arguments with `"cursor": "<meta.page.nextCursor>"`
 
 1.3. **Truncation.** An answer whose list or value in `data` was cut by a size bound carries `meta.truncated`:
 `{path, kept, total?, bytes?, maxBytes?}`, where `path` is an RFC 6901 JSON Pointer into `data` and `kept` is the
-number of items or bytes retained, together with a step in `meta.next` that reaches the remainder.
+number of items or bytes retained, together with a step in `meta.next` that reaches the remainder. On `2.1`, a cut
+`many: true` included relation array is reported in `meta.included` (ATIP-0032 2.2), not in `meta.truncated`.

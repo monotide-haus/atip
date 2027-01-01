@@ -56,6 +56,25 @@ give idempotency keys or bounds the length of a list declares `"2.1"` on every b
   should not repeat the continuation cursor as a next-page step in `meta.next`; if it still includes a next-page step in
   `meta.next`, its cursor and arguments must still match `meta.page.nextCursor` and the request. A tool that declares
   `2.0` keeps the next-page step in `meta.next`.
+- **Included `many: true` relations get `defaultLimit`, deterministic order, and `meta.included` (ATIP-0032@2.0, D79).**
+  On `2.1`, a `many: true` relation in `query.relations` may declare `defaultLimit` (`1 <= defaultLimit <= maxLimit`),
+  its target collection must offer `<target>.list`, embedded arrays follow the target's `query.defaultSort` plus `"id"`
+  ascending with no per-relation `sort` or cursor, and every cut array is reported in `meta.included` as
+  `{path, total?, next}` where `next` is a runnable `<target>.list` step without `cursor` or `limit`.
+
+## TypeScript 0.30.0, crate atip 0.22.0 and atip-check 0.31.0 (2027-01-01)
+
+- **Included `many: true` relations (`defaultLimit`, deterministic order, `meta.included`) on `2.1` (ATIP-0032@2.0, D79).**
+  - `@monotide/atip` adds optional `defaultLimit` on `many: true` relations (promoting `contractVersion` to `"2.1"` and
+    emitting `default` on `Include.<relation>.limit`), enforces `<target>.list` on `2.1`, exports `Included`, and lets
+    handlers pass `{ included }` to `answer(...)` on `2.1` while refusing it on `2.0`.
+  - `atip` adds `Relation.default_limit`, `Included`, and `Meta.included`, promotes `Catalog::contract_version()` to
+    `"2.1"` on `defaultLimit`, validates `cat.query-relation-default-limit`, `cat.query-relation-target-list`, and all
+    eight `included.*` envelope rules (`included.on-2-0`, `included.path-duplicate`, `included.path-invalid`,
+    `included.order`, `included.total`, `included.limit`, `included.next-operation`, `included.next-arguments`).
+  - `atip-check` adds `L1.included` (advisory on `2.0`, required on `2.1`) probing cut `many: true` relations, verifying
+    `meta.included` emission and following each `meta.included[].next` step in a fresh process, and inspects
+    `meta.included[].next` in `L0.step-secrets`.
 
 ## TypeScript 0.29.0, crate atip 0.21.0 and atip-check 0.30.0 (2027-01-01)
 

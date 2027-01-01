@@ -277,8 +277,8 @@ impl Catalog {
             .any(|argument| bounds_a_list(&argument["domain"]))
     }
 
-    /// Whether the tree declares `groups` or `verbs`, or a collection `guides` or `singular`, in its summary of the tree
-    /// or in its document, which only a tool of the minor `2.1` may.
+    /// Whether the tree declares `groups` or `verbs`, or a collection `guides`, `singular`, or a relation `defaultLimit`,
+    /// in its summary of the tree or in its document, which only a tool of the minor `2.1` may.
     pub fn declares_members_of_2_1(&self) -> bool {
         let summaries = self.tree["collections"].as_array().into_iter().flatten();
         self.tree.get("groups").is_some()
@@ -286,7 +286,11 @@ impl Catalog {
             || summaries
                 .chain(self.collections.values())
                 .any(|collection| {
-                    collection.get("guides").is_some() || collection.get("singular").is_some()
+                    collection.get("guides").is_some()
+                        || collection.get("singular").is_some()
+                        || list(&collection["query"]["relations"])
+                            .iter()
+                            .any(|relation| relation.get("defaultLimit").is_some())
                 })
     }
 

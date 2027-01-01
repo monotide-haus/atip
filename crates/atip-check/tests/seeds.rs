@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use support::{check_deep_on, check_deep_with, fixture, scratch, seeded_fake};
 
 /// Each seed of the fake tool and the one check it fails.
-const SEEDS: [(&str, &str); 96] = [
+const SEEDS: [(&str, &str); 97] = [
     ("extraMember", "L0.envelope"),
     ("nullHint", "L0.no-null"),
     ("indented", "L0.compact"),
@@ -61,6 +61,7 @@ const SEEDS: [(&str, &str); 96] = [
     ("nextStepBroken", "L1.steps"),
     ("cursorIgnoresArgs", "L1.paging"),
     ("fieldsLeaveUnselected", "L1.fields"),
+    ("includedOmitted", "L1.included"),
     ("serveEnds", "L1.not-run"),
     ("helpLine", "L1.help-line"),
     ("helpTooLong", "L1.help-length"),

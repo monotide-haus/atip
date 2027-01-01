@@ -547,6 +547,13 @@
       "version": "2.1 (open)",
       "title": "In 2.1, `meta.page.nextCursor` carries the next page alone",
       "file": "D78-paging-no-next-step.md"
+    },
+    {
+      "id": "D79",
+      "date": "2027-01-01",
+      "version": "2.1 (open)",
+      "title": "In 2.1, included `many: true` relations declare `defaultLimit`, sort deterministically, and report cuts in `meta.included`",
+      "file": "D79-included-many-relations.md"
     }
   ]
 }

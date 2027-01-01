@@ -5,19 +5,20 @@ status: candidate
 requirement: optional
 binds: [tool, caller]
 wire: atip/2
-depends: [ATIP-0031@1.1, ATIP-0030@2.2]
-registers: [reasons, reserved-arguments]
+depends: [ATIP-0031@1.2, ATIP-0030@2.2, ATIP-0021@1.3, ATIP-0001@3.2]
+registers: [meta-members, reasons, reserved-arguments]
 conformance: spec/coverage.json
 implemented-in: [packages/atip, crates/atip]
 x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how a caller asks for related items inside each item, moved from the core and Annex Q without a change of rule"}
   - {rev: "1.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
+  - {rev: "2.0", date: "2027-01-01", class: major, author: atip-COL, reviewer: IncludedRelationsReview, status: candidate, decision: decisions/D79-included-many-relations.md, migration: "A tool that declares `2.1` MAY declare `defaultLimit` on a `many: true` relation (defaulting to `maxLimit` when omitted), MUST order every included `many: true` relation deterministically by the target collection's `query.defaultSort` plus `id` ascending (or `id` ascending when the target declares no `query`), MUST offer `<target>.list` for every `many: true` relation's target collection, and MUST report every cut included relation array in `meta.included` with `{path, total?, next}`. A tool that declares `2.0` changes nothing and MUST NOT declare `defaultLimit` or emit `meta.included`.", summary: "2, 2.1, 2.2, 2.3 and 3: on `2.1`, optional `defaultLimit`, deterministic target-defaultSort order, target `<collection>.list`, and `meta.included` (`{path, total?, next}`) for cut `many: true` relations"}
 ---
 
 # ATIP-0032: Included relations
 
-This specification defines, in the `atip/2` contract, how a caller asks for related items inside each item: `include`, the relations a collection declares, and their projection.
+This specification defines, in the `atip/2` contract, how a caller asks for related items inside each item: `include`, the relations a collection declares, their projection, and (on `2.1`) bounded `many: true` previews with `defaultLimit`, deterministic order, and `meta.included`.
 
 The key words MUST, MUST NOT, REQUIRED, SHOULD, SHOULD NOT, RECOMMENDED, MAY and OPTIONAL are to be read as in BCP 14 (RFC 2119, RFC 8174) when, and only when, they appear in all capitals.
 
@@ -30,11 +31,13 @@ relations declared in `query.relations`.
 
 ## 2. `include` and field selection
 
-Each entry in `query.relations` declares `{name, collection, many?, maxLimit?, fields?}`: `name` is the member of the
-collection's item that holds the related item(s); `collection` is the target collection in the catalog; `many` (boolean,
-default `false`) states whether the member is an array of target items (`true`) or a single nullable target item
-(`false`); `maxLimit` (positive integer, REQUIRED when `many: true` and forbidden when `many` is `false` or omitted,
-with no default) bounds `include.<relation>.limit`; and `fields` (optional array of ATIP-0029 1 paths into the target
+Each entry in `query.relations` declares `{name, collection, many?, maxLimit?, defaultLimit?, fields?}`: `name` is the
+member of the collection's item that holds the related item(s); `collection` is the target collection in the catalog;
+`many` (boolean, default `false`) states whether the member is an array of target items (`true`) or a single nullable
+target item (`false`); `maxLimit` (positive integer, REQUIRED when `many: true` and forbidden when `many` is `false` or
+omitted) bounds `include.<relation>.limit`; `defaultLimit` (OPTIONAL, contract `2.1`, positive integer, allowed only
+when `many: true` and at most `maxLimit`) sets the limit applied when `include.<relation>.limit` is omitted (defaulting
+to `maxLimit` when `defaultLimit` is omitted); and `fields` (optional array of ATIP-0029 1 paths into the target
 collection's item) narrows the selectable paths on that relation and serves as the default selection when
 `include.<relation>.fields` is omitted. In the item's JSON Schema, each relation member is optional (not in `required`).
 
@@ -88,11 +91,53 @@ collection's item) narrows the selectable paths on that relation and serves as t
    relation is declared with `many: true` (and `where` only when the target collection declares `query`). Passing
    `where` or `limit` on a relation where `many` is `false` (or `where` when the target collection has no `query`) is
    refused with `INPUT_INVALID`, reason `INVALID_VALUE`, `field` `"/include/<relation>/where"` or
-   `"/include/<relation>/limit"`, `expected` `["fields"]`. There is no pagination cursor inside an included relation.
+   `"/include/<relation>/limit"`, `expected` `["fields"]`. On `2.1`, the effective limit of an included `many: true`
+   relation is `include.<relation>.limit` when given, else `defaultLimit` when declared, else `maxLimit`. Following
+   Google AIP-158's single-level pagination and departing from OData v4.01 `$expand` (`$orderby`, `@odata.nextLink`),
+   there is no `sort` option and no pagination cursor inside an included relation.
 8. **Undeclared relations, rights and depth.** A key in `include` that is not in `query.relations` is refused with
    `INPUT_INVALID`, reason `RELATION_NOT_ALLOWED`, `field` `"/include/<key>"`, `expected` listing the declared relation
    names. Caller authorisation filters apply to included items just as to top-level items (ATIP-0031 3 rule 9). `include` is one
    level deep: a related item's options object takes only `fields`, `where` and `limit`, never a nested `include`.
+
+2.1. **Deterministic order and target `list` (contract `2.1`).** On a tool that declares `2.1`, an included `many: true`
+relation MUST be ordered deterministically without a per-relation `sort` option: by the target collection's
+`query.defaultSort` followed by `"id"` ascending when `defaultSort` does not end with `"id"` or `"-id"` (ATIP-0031 5
+rules 3 and 4), or by `"id"` ascending when the target collection declares no `query` or omits `defaultSort`. On a tool
+that declares `2.1`, the target collection of every `many: true` relation MUST offer `<target>.list` in the catalog.
+
+2.2. **Cut included relations and `meta.included` (contract `2.1`).** Following JSON:API 1.1's separation of bounded
+embedded previews from full collection reads, on a tool that declares `2.1`, whenever an included `many: true` relation
+array on a returned record has more matching items than its effective limit (after applying `include.<relation>.where`
+and caller authorisation, ATIP-0031 3 rule 9), the embedded array MUST hold exactly the effective limit of items in the
+order of section 2.1 and `meta.included` MUST carry an entry for that array. When no included `many: true` relation
+array in `data` is cut, `meta.included` MUST be omitted (an empty `meta.included` array is invalid). A tool that
+declares `2.0` MUST NOT emit `meta.included`. Cut included relation arrays are reported in `meta.included`, never in
+`meta.truncated` (ATIP-0028 1.3).
+
+Each entry of `meta.included` is `{path, total?, next}`:
+
+- `path` (REQUIRED): an RFC 6901 JSON Pointer into `data` resolving to the cut `many: true` relation array (for example,
+  `"/owners"` on a `get` answer or `"/items/0/owners"` on a `list` answer). Every `path` in `meta.included` MUST be
+  unique and MUST resolve to a `many: true` relation array of a record in `data`.
+- `total` (OPTIONAL): positive integer giving the exact total count of matching related items for that parent record
+  when known. When present, `total` MUST be strictly greater than the length of the embedded array at `path`. There is
+  no `returned` member because the array's length in `data` already gives it.
+- `next` (REQUIRED): a runnable `ATIP-0021` step (`schema/step.schema.json`) that lists the parent record's matching
+  related items (section 2.3).
+
+Entries in `meta.included` MUST appear in record order within `data` and, within each record, in `query.relations`
+order.
+
+2.3. **The `next` step of `meta.included` (contract `2.1`).** For each entry of `meta.included`:
+
+- `next.operation` MUST be `<target>.list`, where `<target>` is the relation's declared target `collection`.
+- `next.arguments` MUST scope the listing to the parent record's matching items, MUST preserve any filter given in
+  `include.<relation>.where`, and MUST NOT contain `cursor` or `limit`.
+- `next` MUST satisfy every step rule of ATIP-0021 1.1 and 3.1.
+- Executing `next` MUST succeed and return `data.items` whose leading items match the embedded array at `path` in the
+  same order, with more items following (`data.items` longer than the embedded array, or `meta.page.nextCursor`
+  present), and agreeing with `total` when both `meta.included[].total` and `meta.page.total` are present.
 
 ## 3. The layered `Include` schema in `schemas`
 
@@ -113,8 +158,9 @@ this section.
      and `WhereRelation<m>Level<d>` (for `d` from `0` to the target collection's `limits.depth`), built by ATIP-0031 6 rule 1
      (with `minProperties: 1` on `WhereRelation<m>Level<d>` for `d` from `0` to `target.limits.depth - 1`, and omitted
      on `WhereRelation<m>Level<target.limits.depth>`).
-   - `limit`: `{type: "integer", minimum: 1, maximum: <the relation's maxLimit>}`, present only when relation `m` has
-     `many: true`.
+   - `limit`: `{type: "integer", minimum: 1, maximum: <the relation's maxLimit>}`, with
+     `default: <the relation's defaultLimit>` when the relation declares `defaultLimit`, present only when relation `m`
+     has `many: true`.
 
 ## 4. Relations in the projected schema
 

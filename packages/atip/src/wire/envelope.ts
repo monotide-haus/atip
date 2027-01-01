@@ -1,7 +1,7 @@
 /** envelope.schema.json: the document every operation answers on every binding. */
 import { Schema } from "effect";
 import type { Json } from "../json.ts";
-import { count, extensible, json, matching, not, text } from "./checks.ts";
+import { count, extensible, json, matching, not, positive, text } from "./checks.ts";
 import * as error from "./error.ts";
 import * as step from "./step.ts";
 
@@ -98,6 +98,29 @@ const truncated = Schema.toType(
   }).annotate({ description: "An answer cut by size." }),
 );
 
+const included = Schema.toType(
+  Schema.Struct({
+    path: Schema.String.check(
+      Schema.isMinLength(1),
+      Schema.isPattern(/^(\/([^~/]|~[01])*)*$/u),
+    ).annotateKey({
+      description:
+        "RFC 6901 JSON pointer into `data` resolving to the cut `many: true` included relation array.",
+    }),
+    total: Schema.optionalKey(positive).annotateKey({
+      description:
+        "Exact total count of matching related items for the parent record when known; strictly greater than the embedded array length.",
+    }),
+    next: step.root.annotateKey({
+      description:
+        "Runnable step calling `<target>.list` for the parent record's matching related items, without `cursor` or `limit`.",
+    }),
+  }).annotate({
+    description:
+      "One cut `many: true` included relation array on a `2.1` answer (ATIP-0032 2.2, 2.3).",
+  }),
+);
+
 const isNotNull = (value: Json): value is Exclude<Json, null> => value !== null;
 
 /** A value of `meta.context`: any JSON value but null. */
@@ -143,6 +166,10 @@ const meta = Schema.toType(
         "The field paths `data` was projected to with `fields`, the always-kept ones included.",
     }),
     truncated: Schema.optionalKey(truncated),
+    included: Schema.optionalKey(Schema.Array(included).check(Schema.isMinLength(1))).annotateKey({
+      description:
+        "Cut `many: true` included relation arrays on a `2.1` answer, in record then `query.relations` order (ATIP-0032 2.2).",
+    }),
   }),
 );
 
@@ -193,4 +220,5 @@ export const defs = {
   warning,
   page,
   truncated,
+  included,
 };

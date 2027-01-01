@@ -158,6 +158,7 @@ export const querySchemas = (
           type: "integer",
           minimum: 1,
           ...(relation.maxLimit === undefined ? {} : { maximum: relation.maxLimit }),
+          ...(relation.defaultLimit === undefined ? {} : { default: relation.defaultLimit }),
         };
         const target = scope.target(relation).query;
         if (target !== undefined) {

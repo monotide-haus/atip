@@ -27,6 +27,7 @@ export const Wire = {
   work: envelope.defs.work,
   page: envelope.defs.page,
   truncated: envelope.defs.truncated,
+  included: envelope.defs.included,
   warning: envelope.defs.warning,
   error: error.root,
   detail: error.defs.detail,
@@ -72,6 +73,8 @@ export type Work = (typeof Wire.work)["Type"];
 export type Page = (typeof Wire.page)["Type"];
 /** envelope.schema.json `truncated`. */
 export type Truncated = (typeof Wire.truncated)["Type"];
+/** envelope.schema.json `included`. */
+export type Included = (typeof Wire.included)["Type"];
 /** envelope.schema.json `warning`. */
 export type Warning = (typeof Wire.warning)["Type"];
 /** error.schema.json: the `error` member of a failure envelope. */

@@ -29,6 +29,8 @@ export type Relation = {
   readonly many?: true;
   /** Required with `many`, the largest `include.<relation>.limit`. */
   readonly maxLimit?: number;
+  /** Optional on `2.1` with `many`, at most `maxLimit`: the limit applied when `include.<relation>.limit` is omitted. */
+  readonly defaultLimit?: number;
   /** The selectable paths of the target's item on this relation, and the default selection. */
   readonly fields?: ReadonlyArray<string>;
 };
@@ -181,6 +183,18 @@ export const defineCollection = (spec: CollectionSpec): Collection => {
         );
       if (relation.maxLimit !== undefined && !positive(relation.maxLimit))
         throw new Error(`${label}: maxLimit is a positive integer`);
+      if (relation.defaultLimit !== undefined) {
+        if (relation.many !== true)
+          throw new Error(
+            `${label}: defaultLimit is declared only on a relation with many (ATIP-0032 2)`,
+          );
+        if (!positive(relation.defaultLimit))
+          throw new Error(`${label}: defaultLimit is a positive integer (ATIP-0032 2)`);
+        if (relation.maxLimit !== undefined && relation.defaultLimit > relation.maxLimit)
+          throw new Error(
+            `${label}: defaultLimit (${relation.defaultLimit}) exceeds maxLimit (${relation.maxLimit}) (ATIP-0032 2)`,
+          );
+      }
     }
   }
   return { kind: "collection", spec };

@@ -41,6 +41,8 @@ const QUERY_SORTABLE: &str = "cat.query-sortable-repeatable";
 const QUERY_DEFAULT_SORT: &str = "cat.query-default-sort";
 const QUERY_RELATION: &str = "cat.query-relation";
 const QUERY_RELATION_MAX: &str = "cat.query-relation-max-limit";
+const QUERY_RELATION_DEFAULT_LIMIT: &str = "cat.query-relation-default-limit";
+const QUERY_RELATION_TARGET_LIST: &str = "cat.query-relation-target-list";
 
 const GROUP_UNKNOWN: &str = "tree.group-collection-unknown";
 const GROUP_COLLECTION_TWICE: &str = "tree.group-collection-twice";
@@ -475,6 +477,37 @@ pub(crate) fn query_registry_problems(
             out.push(bad(
                 QUERY_RELATION_MAX,
                 format!("{label}: maxLimit only with many"),
+            ));
+        }
+        if has(relation, "defaultLimit") {
+            if relation["many"] != true {
+                out.push(bad(
+                    QUERY_RELATION_DEFAULT_LIMIT,
+                    format!("{label}: defaultLimit only with many (ATIP-0032 2)"),
+                ));
+            } else if let (Some(default_limit), Some(max_limit)) = (
+                relation["defaultLimit"].as_u64(),
+                relation["maxLimit"].as_u64(),
+            ) && default_limit > max_limit
+            {
+                out.push(bad(
+                    QUERY_RELATION_DEFAULT_LIMIT,
+                    format!(
+                        "{label}: defaultLimit ({default_limit}) exceeds maxLimit ({max_limit}) (ATIP-0032 2)"
+                    ),
+                ));
+            }
+        }
+        if relation["many"] == true
+            && catalog.contract_version() == "2.1"
+            && catalog.collections.contains_key(target.as_ref())
+            && !catalog.operations.contains_key(&format!("{target}.list"))
+        {
+            out.push(bad(
+                QUERY_RELATION_TARGET_LIST,
+                format!(
+                    "{label}: target collection {target} offers no {target}.list (ATIP-0032 2.1)"
+                ),
             ));
         }
         if relation["fields"].is_array()

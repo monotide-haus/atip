@@ -5,12 +5,14 @@
 mod batch;
 mod data;
 mod errors;
+mod included;
 mod next;
 mod stream;
 mod work;
 
 use data::data_problems;
 use errors::{expected_value, field_problems, hint_problems, known_names, step_problems};
+use included::included_problems;
 use next::{page_problems, preview_problems};
 use serde_json::{Value, json};
 use work::work_problems;
@@ -610,6 +612,7 @@ pub fn envelope_problems(
         out.extend(work_problems(catalog, operation, envelope, request));
         out.extend(data_problems(catalog, operation, envelope, request));
     }
+    out.extend(included_problems(catalog, operation, envelope, request));
     out
 }
 
