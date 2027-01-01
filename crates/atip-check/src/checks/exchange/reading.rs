@@ -518,7 +518,12 @@ fn verify_included_entry(
         };
         let matches = match (embedded_item.get("id"), full_item.get("id")) {
             (Some(a), Some(b)) => a == b,
-            _ => embedded_item == full_item,
+            _ => match (embedded_item.as_object(), full_item.as_object()) {
+                (Some(emb_obj), Some(full_obj)) => emb_obj
+                    .iter()
+                    .all(|(k, v)| full_obj.get(k).is_some_and(|fv| fv == v)),
+                _ => embedded_item == full_item,
+            },
         };
         if !matches {
             ctx.fail_at(
@@ -553,7 +558,7 @@ fn verify_included_entry(
 /// same leading order (ATIP-0032 2, 2.1, 2.2, 2.3).
 pub(crate) fn included(ctx: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L1.included";
-    let many_relations: Vec<(String, String, u64, bool)> =
+    let many_relations: Vec<(String, String, u64, Option<u64>)> =
         ctx.catalog.as_ref().map_or_default(|catalog| {
             catalog
                 .collections
@@ -567,8 +572,8 @@ pub(crate) fn included(ctx: &mut Ctx<'_>) -> Res<()> {
                         .filter_map(move |rel| {
                             let name = rel["name"].as_str()?.to_string();
                             let max = rel["maxLimit"].as_u64().unwrap_or(1);
-                            let has_default = rel["defaultLimit"].is_u64();
-                            Some((coll.clone(), name, max, has_default))
+                            let default_limit = rel["defaultLimit"].as_u64();
+                            Some((coll.clone(), name, max, default_limit))
                         })
                 })
                 .collect()
@@ -580,7 +585,7 @@ pub(crate) fn included(ctx: &mut Ctx<'_>) -> Res<()> {
     let covered = ctx.covered();
     let mut seen_steps: BTreeSet<String> = BTreeSet::new();
     let mut probed = false;
-    for (coll, rel_name, max_limit, has_default) in many_relations {
+    for (coll, rel_name, max_limit, default_limit) in many_relations {
         for verb in ["list", "get"] {
             let op_id = format!("{coll}.{verb}");
             if ctx.op(&op_id).is_none() || !takes(&ctx.arguments(&op_id), "include") {
@@ -645,9 +650,9 @@ pub(crate) fn included(ctx: &mut Ctx<'_>) -> Res<()> {
                     }
                 }
             }
-            if has_default {
-                let default_req =
-                    Request::new(op_id, base_args).with("include", json!({&rel_name: {}}));
+            if let Some(def_limit) = default_limit {
+                let default_req = Request::new(op_id.clone(), base_args.clone())
+                    .with("include", json!({&rel_name: {}}));
                 let def_answer = ctx.send(&default_req)?;
                 if def_answer.succeeded() {
                     ctx.judged(ID);
@@ -655,8 +660,45 @@ pub(crate) fn included(ctx: &mut Ctx<'_>) -> Res<()> {
                         .as_array()
                         .cloned()
                         .unwrap_or_default();
+                    let listed: BTreeSet<String> = entries
+                        .iter()
+                        .filter_map(|entry| entry["path"].as_str().map(str::to_string))
+                        .collect();
                     for entry in &entries {
                         verify_included_entry(ctx, &def_answer, entry, &mut seen_steps)?;
+                    }
+                    let escaped = escape_pointer_token(&rel_name);
+                    let def_usize = usize::try_from(def_limit).unwrap_or(usize::MAX);
+                    let unlisted_at_default: Vec<String> = record_entries(ctx, &op_id, &def_answer)
+                        .into_iter()
+                        .filter_map(|(prefix, record)| {
+                            let items = record.get(&rel_name)?.as_array()?;
+                            (items.len() == def_usize).then(|| format!("{prefix}/{escaped}"))
+                        })
+                        .filter(|path| !listed.contains(path))
+                        .collect();
+                    if !unlisted_at_default.is_empty() && def_limit < max_limit {
+                        let more_req = Request::new(op_id, base_args)
+                            .with("include", json!({&rel_name: {"limit": def_limit + 1}}));
+                        let more = ctx.send(&more_req)?;
+                        if more.succeeded() {
+                            for path in unlisted_at_default {
+                                if more
+                                    .data()
+                                    .and_then(|data| data.pointer(&path))
+                                    .and_then(Value::as_array)
+                                    .is_some_and(|items| items.len() > def_usize)
+                                {
+                                    ctx.fail_at(
+                                        ID,
+                                        &def_answer,
+                                        format!(
+                                            "cut included relation at {path} (defaultLimit {def_limit}) was omitted from meta.included (ATIP-0032 2.2)"
+                                        ),
+                                    );
+                                }
+                            }
+                        }
                     }
                 }
             }

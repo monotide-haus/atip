@@ -689,6 +689,8 @@ fn route(line: &str) -> Option<&'static str> {
         | "error.retryable-differs-from-registry"
         | "error.refusal-with-data"
         | "meta.warning-unregistered" => return None,
+        // `included.on-2-0` and `included.limit` are MUST on 2.0 as well as 2.1, whereas `L1.included` is advisory on 2.0
+        "included.on-2-0" | "included.limit" => return Some("L1.answers"),
         _ => {}
     }
     Some(match family {
