@@ -35,9 +35,9 @@ const MCP_REVISION = "2026-07-28";
 const VERSION_KEY = "io.modelcontextprotocol/protocolVersion";
 const CAPABILITIES_KEY = "io.modelcontextprotocol/clientCapabilities";
 /** How long a client may keep `tools/list` and the `server/discover` result by default: as long as HTTP discovery. */
-const DEFAULT_DISCOVERY_TTL_MS = Duration.toMillis(Duration.minutes(1));
+const DEFAULT_DISCOVERY_TTL = Duration.minutes(1);
 /** How long a client may keep the guides of the Skills extension and their resources. */
-const SKILLS_TTL_MS = Duration.toMillis(Duration.hours(1));
+const SKILLS_TTL = Duration.hours(1);
 /** The Skills extension (ATIP-0053 1). */
 const SKILLS = "io.modelcontextprotocol/skills";
 
@@ -146,7 +146,7 @@ export const mcpHandler = <R = never>(
   const stdio = options.stdio ?? false;
   const ttlMs = options.tasks?.ttlMs ?? null;
   const pollIntervalMs = options.tasks?.pollIntervalMs;
-  const discoveryTtlMs = options.discoveryTtlMs ?? DEFAULT_DISCOVERY_TTL_MS;
+  const discoveryTtlMs = options.discoveryTtlMs ?? Duration.toMillis(DEFAULT_DISCOVERY_TTL);
   const cacheScope = options.perCaller === true ? "private" : "public";
   if (!(Number.isInteger(discoveryTtlMs) && discoveryTtlMs >= 0))
     throw new Error(`discoveryTtlMs ${discoveryTtlMs} is an integer of at least 0`);
@@ -213,7 +213,7 @@ export const mcpHandler = <R = never>(
         return { uri: file.uri, digest: `sha256:${sha256Hex(bytes)}`, size: bytes.length };
       }),
   })) satisfies ReadonlyArray<typeof McpSchema.Skill.Encoded>;
-  const cached = { ttlMs: SKILLS_TTL_MS, cacheScope };
+  const cached = { ttlMs: Duration.toMillis(SKILLS_TTL), cacheScope };
   /** A method of the Skills extension or of resources (ATIP-0053 1.1 steps 4 and 5). */
   const skillMethod = (id: Json, method: string, params: JsonObject): JsonRpcMessage => {
     switch (method) {
