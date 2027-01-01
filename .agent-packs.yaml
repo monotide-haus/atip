@@ -56,7 +56,7 @@ packs:
           # shipped, that sits outside a `tests/` directory, so the pack would count it as product code.
           - crates/atip-check/fake-tool/main.rs
   effect-ts:
-    version: 34.2.2
+    version: 40.0.0
     config:
       scopes:
         # Not the default `apps/*`, which a library does not have: these are where the package runs an Effect for a
@@ -78,3 +78,11 @@ packs:
       tsconfigs:
         - packages/atip/tsconfig.json
         - packages/atip/tsconfig.build.json
+      sqlRowType: {}
+      numericDuration: {}
+      handRetry: {}
+      sleepLoop: {}
+      listenerSet: {}
+      joseCall: {}
+      nodeFsCall: {}
+      nodeCryptoCall: {}
