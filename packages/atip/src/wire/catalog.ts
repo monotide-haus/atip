@@ -463,6 +463,10 @@ const queryRelation = Schema.toType(
       description:
         "Bounds `include.<relation>.limit`; required with `many: true` and absent otherwise (a pairing scripts/check.ts judges).",
     }),
+    defaultLimit: Schema.optionalKey(positive).annotateKey({
+      description:
+        "Default limit applied when `include.<relation>.limit` is omitted; allowed only with `many: true` and at most `maxLimit`. Contract 2.1.",
+    }),
     fields: Schema.optionalKey(
       Schema.Array(envelope.defs.fieldPath).check(Schema.isMinLength(1), Schema.isUnique()),
     ).annotateKey({

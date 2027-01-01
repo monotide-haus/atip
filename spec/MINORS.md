@@ -8,7 +8,7 @@ The working list of each wire contract's open minor, generated from the headers 
 
 | Specification | Revision | Status | Title |
 | --- | --- | --- | --- |
-| `ATIP-0001` | 3.1 | candidate | Response envelope |
+| `ATIP-0001` | 3.2 | candidate | Response envelope |
 | `ATIP-0002` | 4.2 | candidate | Errors |
 | `ATIP-0003` | 1.1 | candidate | Warnings |
 | `ATIP-0004` | 3.2 | candidate | Versions |
@@ -28,18 +28,18 @@ The working list of each wire contract's open minor, generated from the headers 
 | `ATIP-0018` | 3.2 | candidate | Operations |
 | `ATIP-0019` | 4.1 | candidate | Input document |
 | `ATIP-0020` | 1.2 | candidate | Argument domains |
-| `ATIP-0021` | 1.2 | candidate | Steps |
-| `ATIP-0022` | 2.3 | candidate | Catalog |
+| `ATIP-0021` | 1.3 | candidate | Steps |
+| `ATIP-0022` | 2.4 | candidate | Catalog |
 | `ATIP-0023` | 1.2 | candidate | Argument constraints |
 | `ATIP-0024` | 2.1 | candidate | Request processing |
 | `ATIP-0025` | 1.6 | candidate | Binding projection |
 | `ATIP-0026` | 1.2 | candidate | Catalog search |
 | `ATIP-0027` | 2.2 | candidate | Operation design |
-| `ATIP-0028` | 3.0 | candidate | Paging |
+| `ATIP-0028` | 3.1 | candidate | Paging |
 | `ATIP-0029` | 1.1 | candidate | Field paths |
 | `ATIP-0030` | 2.2 | candidate | Field selection |
-| `ATIP-0031` | 1.1 | candidate | Query profile |
-| `ATIP-0032` | 1.1 | candidate | Included relations |
+| `ATIP-0031` | 1.2 | candidate | Query profile |
+| `ATIP-0032` | 2.0 | candidate | Included relations |
 | `ATIP-0033` | 3.1 | candidate | CLI command line |
 | `ATIP-0034` | 3.1 | candidate | CLI input document |
 | `ATIP-0035` | 3.3 | candidate | CLI help and discovery |

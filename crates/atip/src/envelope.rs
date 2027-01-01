@@ -67,6 +67,19 @@ pub struct Truncated {
     pub max_bytes: Option<u64>,
 }
 
+/// One cut included `many: true` relation array in `meta.included` (`2.1`, ATIP-0032 2.2).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Included {
+    /// Non-empty RFC 6901 JSON Pointer into `data` resolving to the cut relation array.
+    pub path: String,
+    /// Exact total count of matching related items when known (strictly greater than the embedded array length).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub total: Option<u64>,
+    /// Runnable step calling `<target>.list` for the parent record's matching items (ATIP-0032 2.3).
+    pub next: Step,
+}
+
 /// One item of `meta.warnings` (ATIP-0003 1.1): a registered warning code.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Warning {
@@ -106,6 +119,8 @@ pub struct Meta {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub truncated: Option<Truncated>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub included: Vec<Included>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub fields: Vec<String>,
     /// The tool's own members (`x-<tool>`, ATIP-0004 3.1).
     #[serde(flatten)]
@@ -135,6 +150,7 @@ impl Meta {
             coverage: None,
             page: None,
             truncated: None,
+            included: Vec::new(),
             fields: Vec::new(),
             extensions: BTreeMap::new(),
         }
@@ -191,6 +207,12 @@ impl Meta {
     /// What a size bound cut.
     pub fn truncated(mut self, truncated: Truncated) -> Meta {
         self.truncated = Some(truncated);
+        self
+    }
+
+    /// Adds an entry for a cut included `many: true` relation array (`2.1`, ATIP-0032 2.2).
+    pub fn included(mut self, included: Included) -> Meta {
+        self.included.push(included);
         self
     }
 
@@ -522,6 +544,7 @@ mod tests {
             coverage: Some(json!({"pages": 1})),
             page: Some(full_page()),
             truncated: Some(full_truncated()),
+            included: vec![full_included()],
             fields: vec!["id".to_string()],
             extensions: BTreeMap::from([("x-acme".to_string(), json!(1))]),
         }
@@ -545,6 +568,7 @@ mod tests {
             coverage: None,
             page: None,
             truncated: None,
+            included: Vec::new(),
             fields: Vec::new(),
             extensions: BTreeMap::new(),
         }
@@ -586,6 +610,15 @@ mod tests {
             total: Some(2),
             bytes: Some(10),
             max_bytes: Some(10),
+        }
+    }
+
+    #[cfg(feature = "validate")]
+    fn full_included() -> Included {
+        Included {
+            path: "/owners".to_string(),
+            total: Some(3),
+            next: Step::new("users.list", Map::new()),
         }
     }
 
@@ -638,6 +671,17 @@ mod tests {
                 total: None,
                 bytes: None,
                 max_bytes: None,
+            },
+            &[],
+        );
+        holds(
+            "Included",
+            (Shape::Envelope, "/$defs/included"),
+            &full_included(),
+            &Included {
+                path: String::new(),
+                total: None,
+                next: Step::new("", Map::new()),
             },
             &[],
         );

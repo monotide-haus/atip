@@ -546,7 +546,28 @@ fn catalog(ctx: &mut Ctx<'_>) {
         return;
     };
     let later = catalog.needs_2_1();
-    for problem in atip::check::catalog_problems(catalog) {
+    let mut problems = atip::check::catalog_problems(catalog);
+    if ctx.minor() == "2.1" && catalog.contract_version() != "2.1" {
+        for (name, collection) in &catalog.collections {
+            for relation in collection["query"]["relations"]
+                .as_array()
+                .into_iter()
+                .flatten()
+            {
+                if relation["many"] == true
+                    && let Some(target) = relation["collection"].as_str()
+                    && catalog.collections.contains_key(target)
+                    && !catalog.operations.contains_key(&format!("{target}.list"))
+                {
+                    let rel = relation["name"].as_str().unwrap_or_default();
+                    problems.push(format!(
+                        "[cat.query-relation-target-list] collection {name} query relation {rel}: target collection {target} offers no {target}.list (ATIP-0032 2.1)"
+                    ));
+                }
+            }
+        }
+    }
+    for problem in problems {
         ctx.fail(ID, Detail::new("catalog", problem));
     }
     if later && ctx.minor() == atip::CONTRACT_VERSION {
@@ -554,7 +575,7 @@ fn catalog(ctx: &mut Ctx<'_>) {
             ID,
             Detail::new(
                 "catalog",
-                "the catalog declares planMemory, tree.groups, tree.verbs, guides, singular or a domain that bounds a list, of the minor 2.1, and the tool declares 2.0 (ATIP-0004 2.4)",
+                "the catalog declares planMemory, tree.groups, tree.verbs, guides, singular, query.relations[].defaultLimit or a domain that bounds a list, of the minor 2.1, and the tool declares 2.0 (ATIP-0004 2.4)",
             ),
         );
     }

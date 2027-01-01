@@ -84,3 +84,4 @@
 | <a id="decisions-D76"></a>D76 | 2026-12-29 | 2.1 (open) | The text of the root `--help` is at most 10,000 characters | D76-root-help-length.md |
 | <a id="decisions-D77"></a>D77 | 2026-12-29 | 2.1 (open) | The verbs of a collection are a closed list, and a tool declares a word of its own | D77-closed-verbs.md |
 | <a id="decisions-D78"></a>D78 | 2027-01-01 | 2.1 (open) | In 2.1, `meta.page.nextCursor` carries the next page alone | D78-paging-no-next-step.md |
+| <a id="decisions-D79"></a>D79 | 2027-01-01 | 2.1 (open) | In 2.1, included `many: true` relations declare `defaultLimit`, sort deterministically, and report cuts in `meta.included` | D79-included-many-relations.md |

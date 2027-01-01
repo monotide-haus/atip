@@ -546,6 +546,11 @@
           "type": "integer",
           "minimum": 1
         },
+        "defaultLimit": {
+          "description": "Default limit applied when `include.<relation>.limit` is omitted; allowed only with `many: true` and at most `maxLimit`. Contract 2.1.",
+          "type": "integer",
+          "minimum": 1
+        },
         "fields": {
           "description": "Paths into the target item that narrow the selectable paths and are the default selection.",
           "type": "array",

@@ -7998,6 +7998,11 @@
                   "collection": {
                     "$ref": "#/components/schemas/atip.catalog.word"
                   },
+                  "defaultLimit": {
+                    "description": "Default limit applied when `include.<relation>.limit` is omitted; allowed only with `many: true` and at most `maxLimit`. Contract 2.1.",
+                    "minimum": 1,
+                    "type": "integer"
+                  },
                   "fields": {
                     "description": "Paths into the target item that narrow the selectable paths and are the default selection.",
                     "items": {

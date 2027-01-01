@@ -296,6 +296,7 @@ fn relation(value: &Value) -> Read<Relation> {
         collection: required(relation, "collection", owned)?,
         many: flag(relation, "many")?,
         max_limit: optional(relation, "maxLimit", positive)?,
+        default_limit: optional(relation, "defaultLimit", positive)?,
         fields: optional(relation, "fields", |value| each(value, owned))?,
     })
 }

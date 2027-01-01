@@ -341,6 +341,27 @@
         "present": "On a field-projected answer",
         "meaning": "The kept field paths, including `keep` and `include` paths (ATIP-0030 1.1)"
       }
+    },
+    {
+      "key": "included",
+      "spec": "ATIP-0032",
+      "anchor": "ATIP-0001 1.5",
+      "state": "active",
+      "stability": "beta",
+      "levels": {
+        "alpha": {
+          "date": "2027-01-01",
+          "rev": "2.0"
+        },
+        "beta": {
+          "date": "2027-01-01",
+          "rev": "2.0"
+        }
+      },
+      "data": {
+        "present": "On a `2.1` answer with a cut `many: true` included relation",
+        "meaning": "Non-empty array of `{path, total?, next}` for cut included relation arrays (ATIP-0032 2.2)"
+      }
     }
   ]
 }

@@ -13,6 +13,7 @@ x-level: L1
 revisions:
   - {rev: "1.0", date: "2026-12-03", class: major, author: atip-COL, reviewer: Spec2Review, summary: "first numbered draft: how a caller filters and sorts a collection, moved from the core and Annexes Q and S without a change of rule"}
   - {rev: "1.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
+  - {rev: "1.2", date: "2027-01-01", class: minor, author: atip-COL, reviewer: IncludedRelationsReview, status: candidate, decision: decisions/D79-included-many-relations.md, summary: "7 rule 4: `defaultLimit` and target `<collection>.list` on `many: true` relations in `2.1`"}
 ---
 
 # ATIP-0031: Query profile
@@ -183,5 +184,7 @@ truncated or clamped:
    a `repeatable: true` field is not `sortable: true`, each entry of `defaultSort` names a `sortable: true` field (or
    `id`) with an optional `-` and no duplicate field, each relation in `relations` names a target `collection` in the
    catalog and an optional member of the collection's item schema, `maxLimit` on a relation is required when
-   `many: true` and forbidden otherwise, and `limits` declares positive integers for `depth`, `conditions`, `listItems`
+   `many: true` and forbidden otherwise, `defaultLimit` (contract `2.1`) is allowed only when `many: true` and is a
+   positive integer at most `maxLimit`, on `2.1` the target collection of every `many: true` relation offers
+   `<target>.list`, and `limits` declares positive integers for `depth`, `conditions`, `listItems`
    and `maxLimit`.

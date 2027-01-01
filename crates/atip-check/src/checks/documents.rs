@@ -619,8 +619,8 @@ fn undeclared_constraint(ctx: &mut Ctx<'_>, answer: &Answer) {
     }
 }
 
-/// `L0.step-secrets`: no step a caller can follow, an `error.hint` or a detail's `hint` that names an operation, or one
-/// of `meta.next`, carries a secret in an argument (ATIP-0006 1.1). A reserved argument (ATIP-0019 4.1) holds none but
+/// `L0.step-secrets`: no step a caller can follow, an `error.hint` or a detail's `hint` that names an operation, one of
+/// `meta.next`, or one of `meta.included[].next`, carries a secret in an argument (ATIP-0006 1.1). A reserved argument (ATIP-0019 4.1) holds none but
 /// `id` and `parent`, which travel in a URL (ATIP-0037 5.1); nor does a value of a closed set. A finding names the argument, never its value, and not the request, which may have
 /// been such a step.
 fn step_secrets(ctx: &mut Ctx<'_>, answer: &Answer, seen: &mut BTreeSet<String>) {
@@ -632,7 +632,15 @@ fn step_secrets(ctx: &mut Ctx<'_>, answer: &Answer, seen: &mut BTreeSet<String>)
     let hints = std::iter::once(error)
         .chain(error["details"].as_array().into_iter().flatten())
         .map(|error| &error["hint"]);
-    for step in hints.chain(envelope["meta"]["next"].as_array().into_iter().flatten()) {
+    let included = envelope["meta"]["included"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|entry| &entry["next"]);
+    for step in hints
+        .chain(envelope["meta"]["next"].as_array().into_iter().flatten())
+        .chain(included)
+    {
         let (Some(operation), Some(arguments)) =
             (step["operation"].as_str(), step["arguments"].as_object())
         else {
@@ -686,6 +694,7 @@ fn route(line: &str) -> Option<&'static str> {
     Some(match family {
         "batch" => "L2.batch",
         "hint" | "step" => "L1.steps",
+        "included" => "L1.included",
         "fields" => "L1.fields",
         "data" => "L1.output-data",
         "preview" => "L2.destructive-preview",

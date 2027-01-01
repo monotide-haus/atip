@@ -128,6 +128,14 @@ const successEnvelope = (
   const selection = selectionOf(operation, validated, output);
   if (selection instanceof ToolFailure) return selection;
   if (selection !== undefined) data = project(data, selection.records, selection.plan);
+  if (
+    catalog.contractVersion === "2.0" &&
+    extras.included !== undefined &&
+    extras.included.length > 0
+  )
+    return failureOf("INTERNAL", {
+      message: `${id} emitted meta.included on contract 2.0 (ATIP-0032 2.2)`,
+    });
   if (catalog.contractVersion === "2.0" && extras.page?.nextCursor !== undefined)
     next.push({
       operation: id,
@@ -149,6 +157,9 @@ const successEnvelope = (
       ...(selection?.plan.meta === undefined ? {} : { fields: [...selection.plan.meta] }),
       ...(extras.page === undefined ? {} : { page: extras.page }),
       ...(extras.truncated === undefined ? {} : { truncated: extras.truncated }),
+      ...(extras.included === undefined || extras.included.length === 0
+        ? {}
+        : { included: extras.included }),
       ...(next.length === 0 ? {} : { next: next }),
     },
   };

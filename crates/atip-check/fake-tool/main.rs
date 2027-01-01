@@ -30,7 +30,8 @@ use clap::{Arg, ArgAction, Command, value_parser};
 use serde_json::{Map, Value, json};
 
 use atip::doc::{
-    Argument, Constraint, Fields, Idempotency, InputDoc, Level, On, OperationDoc, Output, Validator,
+    Argument, Constraint, Fields, Idempotency, InputDoc, Level, Limits, On, OperationDoc, Output,
+    Query, QueryField, Relation, Validator, ValueType,
 };
 use atip::help::{self, Resolved};
 use atip::idempotency::{self, Attempt, Finish};
@@ -145,7 +146,7 @@ fn count_running() {
 
 // ------------------------------------------------------------------------------------------------- registry
 
-const INPUT_INVALID_REASONS: [ReasonInfo; 13] = [
+const INPUT_INVALID_REASONS: [ReasonInfo; 17] = [
     ReasonInfo {
         reason: "BATCH_UNSUPPORTED",
         meaning: "an array or NDJSON for an operation without a batch",
@@ -187,6 +188,16 @@ const INPUT_INVALID_REASONS: [ReasonInfo; 13] = [
         fix: "Give one object.",
     },
     ReasonInfo {
+        reason: "OPERATOR_NOT_ALLOWED",
+        meaning: "a filter operator is not declared for that field",
+        fix: "Use an operator declared in query.fields.",
+    },
+    ReasonInfo {
+        reason: "SORT_NOT_ALLOWED",
+        meaning: "a sort path is not sortable",
+        fix: "Use a sortable field from query.fields.",
+    },
+    ReasonInfo {
         reason: "STDIN_TTY",
         meaning: "--input - on a terminal",
         fix: "Pipe the document.",
@@ -200,6 +211,16 @@ const INPUT_INVALID_REASONS: [ReasonInfo; 13] = [
         reason: "UNKNOWN_ARGUMENT",
         meaning: "no such argument",
         fix: "Use the arguments schema lists.",
+    },
+    ReasonInfo {
+        reason: "UNKNOWN_FIELD",
+        meaning: "no such query field",
+        fix: "Use a field declared in query.fields.",
+    },
+    ReasonInfo {
+        reason: "UNKNOWN_RELATION",
+        meaning: "no such query relation",
+        fix: "Use a relation declared in query.relations.",
     },
     ReasonInfo {
         reason: "UNREADABLE",
@@ -279,6 +300,11 @@ static ERRORS: [CodeInfo; 21] = [
         "the input is too long",
         "Send less.",
         &[
+            ReasonInfo {
+                reason: "TOO_COMPLEX",
+                meaning: "over query.limits",
+                fix: "Send a simpler filter.",
+            },
             ReasonInfo {
                 reason: "TOO_MANY_BYTES",
                 meaning: "over input.maxBytes",
@@ -415,6 +441,7 @@ fn reserved(name: &'static str) -> Arg {
         .action(ArgAction::SetTrue),
         "limit" => flag("limit").value_parser(value_parser!(u64).range(1..)),
         "fields" => flag("fields").action(ArgAction::Append),
+        "sort" => flag("sort").action(ArgAction::Append).value_delimiter(','),
         "plan_digest" => flag("plan-digest"),
         "idempotency_key" => flag("idempotency-key"),
         other => flag(other),
@@ -489,15 +516,19 @@ fn command() -> Command {
                         .action(ArgAction::Append)
                         .value_delimiter(','),
                 )
-                .arg(reserved("limit"))
+                .arg(reserved("limit").help("Return at most this many items"))
                 .arg(reserved("cursor"))
                 .arg(reserved("all"))
-                .arg(reserved("fields")),
+                .arg(reserved("fields"))
+                .arg(reserved("where"))
+                .arg(reserved("sort"))
+                .arg(reserved("include")),
         )
         .subcommand(
             Command::new("get")
                 .about("Show one item")
-                .arg(reserved("id")),
+                .arg(reserved("id"))
+                .arg(reserved("include")),
         )
         .subcommand(
             Command::new("create")
@@ -637,10 +668,45 @@ fn item_fields() -> Fields {
     }
 }
 
+/// The `query` registry of `items`: filterable/sortable on `name`, with a `many: true` self-relation `related`.
+fn item_query() -> Query {
+    Query {
+        default_sort: Vec::new(),
+        fields: vec![QueryField {
+            name: "name".into(),
+            value_type: ValueType::String,
+            possible_values: Vec::new(),
+            domain: None,
+            repeatable: false,
+            operators: vec!["$eq".into()],
+            sortable: true,
+            help: "Item name".into(),
+        }],
+        relations: vec![Relation {
+            name: "related".into(),
+            collection: "items".into(),
+            many: true,
+            max_limit: Some(10),
+            default_limit: (!seeded("declares20")).then_some(1),
+            fields: None,
+        }],
+        limits: Limits {
+            depth: 1,
+            conditions: 4,
+            list_items: 5,
+            max_limit: 100,
+        },
+    }
+}
+
 fn table() -> Table {
-    let mut item = object(
+    let related_item = object(
         &["id", "name", "size", "tags"],
         json!({"id": {"type": "string"}, "name": {"type": "string"}, "size": {"type": "integer"}, "tags": {"type": "array", "items": {"type": "string"}}}),
+    );
+    let mut item = object(
+        &["id", "name", "size", "tags"],
+        json!({"id": {"type": "string"}, "name": {"type": "string"}, "size": {"type": "integer"}, "tags": {"type": "array", "items": {"type": "string"}}, "related": {"type": "array", "items": {"$ref": "#/schemas/RelatedItem"}}}),
     );
     // `generatorNot`: an optional member whose schema uses `not`, which no generator types (ATIP-0052 1.1 item 5).
     if seeded("generatorNot") {
@@ -675,7 +741,7 @@ fn table() -> Table {
         .schema_example("items.list")
         .guides(["fake"])
         .collection("items", {
-            let items = Collection::new().item("Item");
+            let items = Collection::new().item("Item").query(item_query());
             if seeded("declares20") {
                 items
             } else {
@@ -684,6 +750,9 @@ fn table() -> Table {
         })
         .collection("backups", Collection::new().item("JobStatus"))
         .collection("jobs", Collection::new().item("JobStatus"))
+        .argument("where", ArgRow::new().value_type(ValueType::Json))
+        .argument("include", ArgRow::new().value_type(ValueType::Json))
+        .schema("RelatedItem", related_item)
         .schema("Item", item)
         // shared by the jobs and the backups
         .schema("JobAccepted", object(&["id", "name"], json!({"id": {"type": "string"}, "name": {"type": "string"}, "dryRun": {"type": "boolean"}})))
@@ -701,6 +770,7 @@ fn table() -> Table {
             let list = Op::read()
                 .report_with_fields("ItemList", item_fields())
                 .schema("ItemList", object(&["items"], json!({"items": {"type": "array", "items": {"$ref": "#/schemas/Item"}}})))
+                .argument("limit", ArgRow::new().domain(json!({"maximum": 100})))
                 .argument("tag", ArgRow::new().domain(tag_domain.clone()).required(required));
             let list = if required { list } else { list.example(json!({})) };
             list.example(list_example)
@@ -1489,7 +1559,7 @@ fn run(operation: &str, request: &atip::input::Request, flags_only: bool) -> Rep
         "skills.get" => skills_get(args),
         "status" => return status(),
         "items.list" => return items_list(request),
-        "items.get" => items_get(args),
+        "items.get" => return items_get(args),
         "items.create" => create(args, flags_only),
         "items.check" => items_check(args),
         "items.prune" => return items_prune(request),
@@ -1766,6 +1836,98 @@ fn small(item: &Value) -> bool {
     item["size"].as_u64().unwrap_or(0) < 10
 }
 
+fn matches_where(item: &Value, filter: &Value) -> bool {
+    let Some(map) = filter.as_object() else {
+        return true;
+    };
+    for (key, cond) in map {
+        match key.as_str() {
+            "$and" => {
+                if let Some(parts) = cond.as_array()
+                    && !parts.iter().all(|part| matches_where(item, part))
+                {
+                    return false;
+                }
+            }
+            "$or" => {
+                if let Some(parts) = cond.as_array()
+                    && !parts.iter().any(|part| matches_where(item, part))
+                {
+                    return false;
+                }
+            }
+            "$not" => {
+                if matches_where(item, cond) {
+                    return false;
+                }
+            }
+            field => {
+                let value = item.get(field);
+                if let Some(ops) = cond.as_object() {
+                    for (op, expected) in ops {
+                        if op == "$eq" && value != Some(expected) {
+                            return false;
+                        }
+                    }
+                } else if value != Some(cond) {
+                    return false;
+                }
+            }
+        }
+    }
+    true
+}
+
+fn attach_related(record: &mut Value, path_prefix: &str, include: Option<&Value>, meta: &mut Meta) {
+    let Some(options) = include
+        .and_then(Value::as_object)
+        .and_then(|map| map.get("related"))
+        .and_then(Value::as_object)
+    else {
+        return;
+    };
+    let mut related = items();
+    if let Some(filter) = options.get("where") {
+        related.retain(|item| matches_where(item, filter));
+    }
+    let total = related.len();
+    let default_limit = if seeded("declares20") { 10 } else { 1 };
+    let limit = options
+        .get("limit")
+        .and_then(Value::as_u64)
+        .map_or(default_limit, |n| {
+            usize::try_from(n).unwrap_or(default_limit)
+        });
+    let mut embedded: Vec<Value> = related.into_iter().take(limit).collect();
+    if let Some(selected) = options.get("fields").and_then(Value::as_array) {
+        let keep: BTreeSet<&str> = selected
+            .iter()
+            .filter_map(Value::as_str)
+            .chain(std::iter::once("id"))
+            .collect();
+        for item in &mut embedded {
+            if let Some(obj) = item.as_object_mut() {
+                obj.retain(|key, _| keep.contains(key.as_str()));
+            }
+        }
+    }
+    if let Some(obj) = record.as_object_mut() {
+        obj.insert("related".into(), Value::Array(embedded));
+    }
+    if total > limit && !seeded("declares20") && !seeded("includedOmitted") {
+        let mut next_args = Map::new();
+        if let Some(filter) = options.get("where") {
+            next_args.insert("where".into(), filter.clone());
+        }
+        let next = Step::new("items.list", next_args);
+        *meta = meta.clone().included(atip::Included {
+            path: format!("{path_prefix}/related"),
+            total: Some(total as u64),
+            next,
+        });
+    }
+}
+
 fn items_list(request: &atip::input::Request) -> Reply {
     const OPERATION: &str = "items.list";
     let args = &request.arguments;
@@ -1800,6 +1962,24 @@ fn items_list(request: &atip::input::Request) -> Reply {
             })
         });
     }
+    if let Some(filter) = args.get("where") {
+        all.retain(|item| matches_where(item, filter));
+    }
+    if let Some(Value::Array(sort)) = args.get("sort") {
+        all.sort_by(|a, b| {
+            for key in sort.iter().filter_map(Value::as_str) {
+                let (desc, field) = key
+                    .strip_prefix('-')
+                    .map_or((false, key), |field| (true, field));
+                let ord = a[field].as_str().cmp(&b[field].as_str());
+                let ord = if desc { ord.reverse() } else { ord };
+                if ord != std::cmp::Ordering::Equal {
+                    return ord;
+                }
+            }
+            a["id"].as_str().cmp(&b["id"].as_str())
+        });
+    }
     let carried = request.carried();
     let context = Map::new();
     let offset = match args.get("cursor").and_then(Value::as_str) {
@@ -1823,10 +2003,18 @@ fn items_list(request: &atip::input::Request) -> Reply {
             })
     };
     let total = all.len();
-    let page: Vec<Value> = all.into_iter().skip(offset).take(limit).collect();
+    let mut page: Vec<Value> = all.into_iter().skip(offset).take(limit).collect();
     let returned = page.len() as u64;
-    let mut data = json!({"items": page});
     let mut meta = meta(Some(OPERATION));
+    for (index, record) in page.iter_mut().enumerate() {
+        attach_related(
+            record,
+            &format!("/items/{index}"),
+            args.get("include"),
+            &mut meta,
+        );
+    }
+    let mut data = json!({"items": page});
     let mut next_cursor = None;
     // `noNextCursor`: a page that is not the last says nothing of the next one
     if offset + page_len(&data) < total && !seeded("noNextCursor") {
@@ -1879,17 +2067,23 @@ fn page_len(data: &Value) -> usize {
     data["items"].as_array().map_or(0, Vec::len)
 }
 
-fn items_get(args: &Map<String, Value>) -> Result<Value, Error> {
+fn items_get(args: &Map<String, Value>) -> Reply {
+    const OPERATION: &str = "items.get";
     let id = args.get("id").and_then(Value::as_str).unwrap_or_default();
-    let found = read_item(id).ok_or_else(|| {
-        own("ITEM_NOT_FOUND", format!("no item {id}"))
-            .field("/id")
-            .received(id)
-    })?;
+    let Some(mut found) = read_item(id) else {
+        return failure(
+            Some(OPERATION),
+            own("ITEM_NOT_FOUND", format!("no item {id}"))
+                .field("/id")
+                .received(id),
+        );
+    };
     if seeded("readWrites") {
         let _written = std::fs::write("access.log", "shown\n");
     }
-    Ok(found)
+    let mut meta = meta(Some(OPERATION));
+    attach_related(&mut found, "", args.get("include"), &mut meta);
+    Reply::one(Envelope::success(found, meta))
 }
 
 /// `items.check`: every item of its scope is read; a scope that holds none is `UNVERIFIABLE` (ATIP-0002 3.3).

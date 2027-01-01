@@ -452,6 +452,7 @@ function deriveQuerySchemas(cat: Catalog, query: JO, want: { where: boolean; inc
       if (rel.many === true) {
         const limit: JO = { type: "integer", minimum: 1 }
         if (rel.maxLimit !== undefined) limit.maximum = rel.maxLimit
+        if (rel.defaultLimit !== undefined) limit.default = rel.defaultLimit
         options.limit = limit
         const tq = target?.query
         if (isObject(tq)) {
@@ -519,11 +520,13 @@ const LIST_BOUNDS = ["minItems", "maxItems"]
 const boundsAList = (domain: J | undefined): boolean =>
   isObject(domain) &&
   (LIST_BOUNDS.some((keyword) => domain[keyword] !== undefined) || (isObject(domain.properties) && Object.values(domain.properties).some(boundsAList)) || boundsAList(domain.items) || boundsAList(domain.additionalProperties))
-/** What only a tool of the minor `2.1` may declare: a remembered plan, `tree.groups`, the `guides` of a collection or a domain that bounds a list. */
+/** What only a tool of the minor `2.1` may declare: a remembered plan, `tree.groups`, the `guides` of a collection, a domain that bounds a list, or `defaultLimit` on a relation. */
 const declares21 = (cat: Catalog): boolean =>
   remembersPlans(cat) ||
   cat.tree.groups !== undefined ||
-  [...cat.collections.values()].some((c) => c.guides !== undefined) ||
+  [...cat.collections.values()].some(
+    (c) => c.guides !== undefined || (isObject(c.query) && asList(c.query.relations).some((r) => isObject(r) && r.defaultLimit !== undefined)),
+  ) ||
   [cat.tree, ...cat.ops.values()].some((document) => objects(document.arguments).some((argument) => boundsAList(argument.domain)))
 /** The contract minor a catalog's tool declares (ATIP-0004 2.4): `2.1` where it declares what only that minor may (`declares21`) or the registry holds a `TIMEOUT` code (ATIP-0014 3). */
 const minorOf = (cat: Catalog): string => (declares21(cat) || cat.errors.some((e) => conditionOf(String(e.code)) === "TIMEOUT") ? "2.1" : "2.0")
@@ -1969,6 +1972,8 @@ const CAT = {
   queryDefaultSort: rule("cat.query-default-sort"),
   queryRelation: rule("cat.query-relation"),
   queryRelationMax: rule("cat.query-relation-max-limit"),
+  queryRelationDefaultLimit: rule("cat.query-relation-default-limit"),
+  queryRelationTargetList: rule("cat.query-relation-target-list"),
   groupCollectionUnknown: rule("tree.group-collection-unknown"),
   groupCollectionTwice: rule("tree.group-collection-twice"),
   groupTwice: rule("tree.group-twice"),
@@ -2406,6 +2411,13 @@ function queryRegistryProblems(cat: Catalog, name: string, c: JO, out: string[])
     if (item && asList(item.required).includes(String(r.name))) out.push(bad(CAT.queryRelation, `${label}: a relation member is optional in the item schema`))
     if (r.many === true && r.maxLimit === undefined) out.push(bad(CAT.queryRelationMaxMissing, `${label}: a relation with many declares maxLimit (ATIP-0032 2)`))
     if (r.many !== true && r.maxLimit !== undefined) out.push(bad(CAT.queryRelationMax, `${label}: maxLimit only with many`))
+    if (r.defaultLimit !== undefined) {
+      if (r.many !== true) out.push(bad(CAT.queryRelationDefaultLimit, `${label}: defaultLimit only with many (ATIP-0032 2)`))
+      else if (typeof r.defaultLimit === "number" && typeof r.maxLimit === "number" && r.defaultLimit > r.maxLimit)
+        out.push(bad(CAT.queryRelationDefaultLimit, `${label}: defaultLimit (${r.defaultLimit}) exceeds maxLimit (${r.maxLimit}) (ATIP-0032 2)`))
+    }
+    if (r.many === true && minorOf(cat) === "2.1" && cat.collections.has(String(r.collection)) && !cat.ops.has(`${String(r.collection)}.list`))
+      out.push(bad(CAT.queryRelationTargetList, `${label}: target collection ${String(r.collection)} offers no ${String(r.collection)}.list (ATIP-0032 2.1)`))
     if (Array.isArray(r.fields)) {
       const t = targetFields(cat, String(r.collection))
       for (const p of r.fields.map(String)) if (t && ![...t.paths, ...t.keep].includes(p)) out.push(bad(CAT.queryRelation, `${label}: field ${p} is not selectable on ${String(r.collection)}`))
@@ -2938,6 +2950,113 @@ function envelopeProblems(env: JO, ctx: Ctx): string[] {
     out.push(...pageProblems(cat, op, env, request))
     out.push(...workProblems(cat, op, env, request))
     out.push(...dataProblems(cat, op, env, request))
+  }
+  out.push(...includedProblems(cat, op, env, request))
+  return out
+}
+
+const INC = {
+  on20: rule("included.on-2-0"),
+  pathDuplicate: rule("included.path-duplicate"),
+  pathInvalid: rule("included.path-invalid"),
+  order: rule("included.order"),
+  total: rule("included.total"),
+  limit: rule("included.limit"),
+  nextOperation: rule("included.next-operation"),
+  nextArguments: rule("included.next-arguments"),
+}
+/** ATIP-0032 2.2 & 2.3: `meta.included` and embedded `many: true` relation limits. */
+function includedProblems(cat: Catalog, op: JO | undefined, env: JO, request: Request | undefined): string[] {
+  const meta = env.meta as JO
+  const out: string[] = []
+  if (meta.included !== undefined && meta.contractVersion === "2.0") {
+    out.push(bad(INC.on20, "meta.included is not allowed on contract 2.0 (ATIP-0032 2.2)"))
+    return out
+  }
+  type Candidate = { path: string; len: number; relation: JO }
+  const candidates: Candidate[] = []
+  if (env.ok === true && op) {
+    const query = queryOf(cat, op)
+    const manyRelations = query ? asList(query.relations).filter((r): r is JO => isObject(r) && r.many === true) : []
+    if (manyRelations.length > 0) {
+      const data = env.data as J
+      const output = outputOf(op, meta)
+      const recordsPtr = isObject(output?.fields) && typeof output.fields.records === "string" ? output.fields.records : undefined
+      const records: [string, JO][] = []
+      if (recordsPtr !== undefined) {
+        const hit = pointerGet(data, recordsPtr)
+        if (hit.found) {
+          if (Array.isArray(hit.value)) hit.value.forEach((item, i) => { if (isObject(item)) records.push([`${recordsPtr}/${i}`, item]) })
+          else if (isObject(hit.value)) records.push([recordsPtr, hit.value])
+        }
+      } else if (splitId(String(op.operation)).verb === "list" && isObject(data) && Array.isArray(data.items)) {
+        data.items.forEach((item, i) => { if (isObject(item)) records.push([`/items/${i}`, item]) })
+      } else if (isObject(data)) {
+        records.push(["", data])
+      }
+      for (const [prefix, record] of records) {
+        for (const relation of manyRelations) {
+          const name = String(relation.name)
+          const value = record[name]
+          if (Array.isArray(value)) candidates.push({ path: `${prefix}/${escapePointer(name)}`, len: value.length, relation })
+        }
+      }
+    }
+  }
+  const effectiveLimit = (relation: JO): number | undefined => {
+    const name = String(relation.name)
+    if (request) {
+      const opts = isObject(request.arguments.include) ? request.arguments.include[name] : undefined
+      if (isObject(opts) && typeof opts.limit === "number") return opts.limit
+      if (typeof relation.defaultLimit === "number") return relation.defaultLimit
+      return typeof relation.maxLimit === "number" ? relation.maxLimit : undefined
+    }
+    return typeof relation.maxLimit === "number" ? relation.maxLimit : undefined
+  }
+  for (const cand of candidates) {
+    const name = String(cand.relation.name)
+    if (request && !(isObject(request.arguments.include) && Object.hasOwn(request.arguments.include, name))) continue
+    const lim = effectiveLimit(cand.relation)
+    if (lim !== undefined && cand.len > lim) out.push(bad(INC.limit, `${cand.path}: embedded many-relation array has ${cand.len} items, over effective limit ${lim} (ATIP-0032 2.2)`))
+  }
+  const included = objects(meta.included)
+  if (included.length === 0) return out
+  const seen = new Set<string>()
+  let lastIdx = -1
+  for (const [i, entry] of included.entries()) {
+    const path = String(entry.path)
+    if (seen.has(path)) {
+      out.push(bad(INC.pathDuplicate, `meta.included[${i}]: path ${path} appears twice (ATIP-0032 2.2)`))
+      continue
+    }
+    seen.add(path)
+    const candIdx = candidates.findIndex((c) => c.path === path)
+    if (candIdx < 0) {
+      out.push(bad(INC.pathInvalid, `meta.included[${i}]: path ${path} does not resolve to an included many-relation array in data (ATIP-0032 2.2)`))
+      continue
+    }
+    const cand = candidates[candIdx]
+    const relName = String(cand.relation.name)
+    if (request && !(isObject(request.arguments.include) && Object.hasOwn(request.arguments.include, relName))) {
+      out.push(bad(INC.pathInvalid, `meta.included[${i}]: relation ${relName} was not requested in include (ATIP-0032 2.2)`))
+      continue
+    }
+    if (candIdx < lastIdx) out.push(bad(INC.order, `meta.included[${i}]: path ${path} is out of record and query.relations order (ATIP-0032 2.2)`))
+    lastIdx = candIdx
+    if (typeof entry.total === "number" && entry.total <= cand.len) out.push(bad(INC.total, `meta.included[${i}]: total ${entry.total} must be strictly greater than embedded array length ${cand.len} (ATIP-0032 2.2)`))
+    if (request) {
+      const lim = effectiveLimit(cand.relation)
+      if (lim !== undefined && cand.len !== lim) out.push(bad(INC.limit, `meta.included[${i}]: cut array at ${path} has ${cand.len} items, expected effective limit ${lim} (ATIP-0032 2.2)`))
+    } else if (cand.len === 0) {
+      out.push(bad(INC.limit, `meta.included[${i}]: cut array at ${path} is empty (ATIP-0032 2.2)`))
+    }
+    const next = isObject(entry.next) ? entry.next : {}
+    out.push(...stepProblems(cat, next, `meta.included[${i}].next`))
+    const expectedOp = `${String(cand.relation.collection)}.list`
+    const nextOp = String(next.operation)
+    if (cat.ops.has(nextOp) && nextOp !== expectedOp) out.push(bad(INC.nextOperation, `meta.included[${i}].next: operation is ${nextOp}, expected ${expectedOp} (ATIP-0032 2.3)`))
+    const nextArgs = isObject(next.arguments) ? next.arguments : {}
+    if (Object.hasOwn(nextArgs, "cursor") || Object.hasOwn(nextArgs, "limit")) out.push(bad(INC.nextArguments, `meta.included[${i}].next: arguments must not carry cursor or limit (ATIP-0032 2.3)`))
   }
   return out
 }

@@ -340,6 +340,9 @@ pub struct Relation {
     pub many: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_limit: Option<u64>,
+    /// Optional on `2.1` when `many` is true (at most `max_limit`): limit applied when `include.<relation>.limit` is omitted.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub default_limit: Option<u64>,
     /// ATIP-0029 1 paths into the target's item: the selectable paths and the default selection of the relation.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fields: Option<Vec<String>>,
@@ -1227,6 +1230,7 @@ mod tests {
                 collection: "members".to_string(),
                 many: true,
                 max_limit: Some(10),
+                default_limit: Some(5),
                 fields: Some(vec!["name".to_string()]),
             }],
             limits: Limits {
@@ -1449,6 +1453,7 @@ mod tests {
                 collection: String::new(),
                 many: false,
                 max_limit: None,
+                default_limit: None,
                 fields: None,
             },
             &[],

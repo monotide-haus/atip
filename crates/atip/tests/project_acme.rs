@@ -541,6 +541,7 @@ fn members_query() -> Query {
             collection: "users".to_string(),
             many: true,
             max_limit: Some(20),
+            default_limit: None,
             fields: None,
         }],
         limits: Limits {

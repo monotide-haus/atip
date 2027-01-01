@@ -92,7 +92,8 @@ pub use condition::{
 };
 pub use doc::Binding;
 pub use envelope::{
-    Envelope, Meta, Page, StreamLine, Truncated, Warning, Work, WorkState, line, print_line,
+    Envelope, Included, Meta, Page, StreamLine, Truncated, Warning, Work, WorkState, line,
+    print_line,
 };
 pub use error::{
     CodeInfo, Error, Hint, ReasonInfo, WarningInfo, count_refusals, find_code, find_warning,

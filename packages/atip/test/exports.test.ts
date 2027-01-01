@@ -63,6 +63,7 @@ import type {
   Idempotency,
   IdempotencyRow,
   IdempotencyStore,
+  Included,
   InputSchema,
   Json,
   JsonObject,
@@ -184,6 +185,7 @@ type PublicTypeSurface = {
   Idempotency: Idempotency;
   IdempotencyRow: IdempotencyRow;
   IdempotencyStore: IdempotencyStore;
+  Included: Included;
   InputSchema: InputSchema;
   Json: Json;
   JsonObject: JsonObject;

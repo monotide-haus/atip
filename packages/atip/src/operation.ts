@@ -17,6 +17,7 @@ import {
 } from "./codes.ts";
 import type { FieldsDeclaration } from "./fields.ts";
 import type { Json, JsonObject, JsonSchema } from "./json.ts";
+import type { Included } from "./wire/index.ts";
 import {
   type ArgumentsOf,
   type DataOf,
@@ -311,6 +312,8 @@ export interface AnswerExtras {
     readonly bytes?: number;
     readonly maxBytes?: number;
   };
+  /** Cut included `many: true` relation arrays (`2.1`, ATIP-0032 2.2), in record then `query.relations` order. */
+  readonly included?: ReadonlyArray<Included>;
   readonly coverage?: Json;
   /** The output `data` follows when the operation declares several (ATIP-0001 1.5 `output`). */
   readonly output?: string;

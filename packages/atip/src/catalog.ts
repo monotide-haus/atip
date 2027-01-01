@@ -278,14 +278,18 @@ export const buildCatalog = <R = unknown>(spec: ToolSpec<R>): Catalog<R> => {
   const exampleId = spec.schemaExample ?? defined[0]?.spec.operation ?? "schema";
   const exampleCollection = splitId(exampleId).collection ?? collectionOrder[0]?.collection;
   // 2.1: a plan remembered, keys the MCP server gives, a TIMEOUT code, which is answered 503 (ATIP-0014 3), groups of
-  // collections or the guides of one, declared verbs or a declared singular, a domain that bounds a list (ATIP-0020 2)
+  // collections or the guides of one, declared verbs or a declared singular, a domain that bounds a list (ATIP-0020 2),
+  // or a many-relation that declares defaultLimit (ATIP-0032 2)
   const contractVersion =
     boundedList ||
     spec.mcpFillsKeys === true ||
     spec.groups !== undefined ||
     spec.verbs !== undefined ||
     collectionOrder.some(
-      (collection) => collection.guides !== undefined || collection.singular !== undefined,
+      (collection) =>
+        collection.guides !== undefined ||
+        collection.singular !== undefined ||
+        (collection.query?.relations ?? []).some((relation) => relation.defaultLimit !== undefined),
     ) ||
     defined.some((entry) => entry.spec.planMemory !== undefined) ||
     [...defined.flatMap(raisedBy), ...(spec.errors ?? [])].some(
@@ -326,6 +330,13 @@ export const buildCatalog = <R = unknown>(spec: ToolSpec<R>): Catalog<R> => {
   }
   for (const name of ["schema", ...(l2 ? ["skills.list", "skills.get"] : [])])
     if (!operations.has(name)) placeBuiltin(name);
+  if (contractVersion === "2.1")
+    for (const collection of collectionOrder)
+      for (const relation of collection.query?.relations ?? [])
+        if (relation.many === true && !operations.has(`${relation.collection}.list`))
+          throw new Error(
+            `collection ${collection.collection}: relation ${relation.name} targets ${relation.collection}, which offers no ${relation.collection}.list (ATIP-0032 2.1)`,
+          );
   // the collision and reservation rules (ATIP-0018 1.3) over the whole catalog
   for (const [id, operation] of operations) {
     const { collection, verb } = splitId(id);

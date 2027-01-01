@@ -443,3 +443,14 @@ schema-tree-acme.group-collection-twice.json	tree.group-collection-twice
 schema-tree-acme.group-collection-unknown.json	tree.group-collection-unknown
 schema-tree-acme.group-twice.json	tree.group-twice
 schema-collection-acme.deploys.guide-unknown.json	collection.guide-unknown
+schema-collection-acme.members.relation-default-limit-over-max.json	cat.query-relation-default-limit
+schema-collection-acme.members.relation-single-with-default-limit.json	cat.query-relation-default-limit
+schema-collection-acme.members.relation-target-no-list.json	cat.query-relation-target-list
+report-acme-members.get-include-on-2-0.json	included.on-2-0
+report-acme-members.get-include-path-duplicate.json	included.path-duplicate
+report-acme-members.get-include-path-invalid.json	included.path-invalid
+report-acme-members.list-include-order.json	included.order
+report-acme-members.get-include-total-not-greater.json	included.total
+report-acme-members.get-include-empty-cut.json	included.limit
+report-acme-members.get-include-next-operation.json	included.next-operation
+report-acme-members.get-include-next-cursor.json	included.next-arguments

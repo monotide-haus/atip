@@ -383,6 +383,300 @@ pub(crate) fn fields(ctx: &mut Ctx<'_>) -> Res<()> {
     Ok(())
 }
 
+/// Record prefixes and records in `data` of `op_id` (matching `atip::check::envelope_rules::included`).
+fn record_entries<'a>(ctx: &Ctx<'_>, op_id: &str, answer: &'a Answer) -> Vec<(String, &'a Value)> {
+    let Some(data) = answer.data() else {
+        return Vec::new();
+    };
+    let output_name = answer.meta()["output"].as_str();
+    let outputs: Vec<&Value> = ctx
+        .op(op_id)
+        .and_then(|op| op["outputs"].as_array())
+        .into_iter()
+        .flatten()
+        .filter(|output| output.is_object() && output["batch"] != true)
+        .collect();
+    let chosen = match output_name {
+        Some(name) => outputs.into_iter().find(|output| {
+            output["schemaRef"].as_str().map(atip::catalog::name_of_ref) == Some(name)
+        }),
+        None if outputs.len() == 1 => outputs.into_iter().next(),
+        None => None,
+    };
+    if let Some(records_ptr) = chosen.and_then(|output| output["fields"]["records"].as_str()) {
+        return match data.pointer(records_ptr) {
+            Some(Value::Array(items)) => items
+                .iter()
+                .enumerate()
+                .filter(|(_, item)| item.is_object())
+                .map(|(index, item)| (format!("{records_ptr}/{index}"), item))
+                .collect(),
+            Some(obj @ Value::Object(_)) => vec![(records_ptr.to_string(), obj)],
+            _ => Vec::new(),
+        };
+    }
+    if atip::id::split(op_id).1 == "list"
+        && let Some(items) = data["items"].as_array()
+    {
+        return items
+            .iter()
+            .enumerate()
+            .filter(|(_, item)| item.is_object())
+            .map(|(index, item)| (format!("/items/{index}"), item))
+            .collect();
+    }
+    if data.is_object() {
+        vec![(String::new(), data)]
+    } else {
+        Vec::new()
+    }
+}
+
+fn escape_pointer_token(token: &str) -> String {
+    token.replace('~', "~0").replace('/', "~1")
+}
+
+/// Follows one `meta.included` entry's `next` step in a fresh process and verifies that it returns the full set in the
+/// same leading order as the embedded array at `path`, with more items than embedded, and with an agreeing `total`
+/// when both sides report one (ATIP-0032 2.1, 2.2, 2.3).
+fn verify_included_entry(
+    ctx: &mut Ctx<'_>,
+    answer: &Answer,
+    entry: &Value,
+    seen_steps: &mut BTreeSet<String>,
+) -> Res<()> {
+    const ID: &str = "L1.included";
+    let Some(path) = entry["path"].as_str() else {
+        return Ok(());
+    };
+    let Ok(step) = serde_json::from_value::<atip::Step>(entry["next"].clone()) else {
+        return Ok(());
+    };
+    if ctx.op(&step.operation).is_none() || ctx.fixture.is_not_run(&step.operation) {
+        return Ok(());
+    }
+    let embedded = answer
+        .data()
+        .and_then(|data| data.pointer(path))
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let key = format!(
+        "{path}:{}",
+        serde_json::to_string(&json!([step.operation, step.arguments])).unwrap_or_default()
+    );
+    if !seen_steps.insert(key) {
+        return Ok(());
+    }
+    ctx.driver.restart();
+    let followed = ctx.send(&Request::step(&step))?;
+    if !followed.succeeded() {
+        ctx.fail_at(
+            ID,
+            &followed,
+            format!(
+                "meta.included next step {} for {path} answered {}",
+                followed.describe(),
+                followed.outcome_words()
+            ),
+        );
+        return Ok(());
+    }
+    let Some(full_items) = followed.data().and_then(|data| data["items"].as_array()) else {
+        ctx.fail_at(
+            ID,
+            &followed,
+            format!("meta.included next step for {path} answered no data.items array"),
+        );
+        return Ok(());
+    };
+    let has_more =
+        full_items.len() > embedded.len() || followed.meta()["page"]["nextCursor"].is_string();
+    if !has_more {
+        ctx.fail_at(
+            ID,
+            &followed,
+            format!(
+                "meta.included next step for {path} returned {} item(s) with no nextCursor, not more than the {} embedded item(s) (ATIP-0032 2.2)",
+                full_items.len(),
+                embedded.len()
+            ),
+        );
+    }
+    for (index, embedded_item) in embedded.iter().enumerate() {
+        let Some(full_item) = full_items.get(index) else {
+            ctx.fail_at(
+                ID,
+                &followed,
+                format!(
+                    "meta.included next step for {path} returned fewer items ({}) than embedded ({})",
+                    full_items.len(),
+                    embedded.len()
+                ),
+            );
+            break;
+        };
+        let matches = match (embedded_item.get("id"), full_item.get("id")) {
+            (Some(a), Some(b)) => a == b,
+            _ => embedded_item == full_item,
+        };
+        if !matches {
+            ctx.fail_at(
+                ID,
+                &followed,
+                format!(
+                    "meta.included next step for {path} item {index} does not match the embedded item in order (ATIP-0032 2.1, 2.3)"
+                ),
+            );
+            break;
+        }
+    }
+    if let (Some(included_total), Some(page_total)) = (
+        entry["total"].as_u64(),
+        followed.meta()["page"]["total"].as_u64(),
+    ) && included_total != page_total
+    {
+        ctx.fail_at(
+            ID,
+            &followed,
+            format!(
+                "meta.included total ({included_total}) for {path} differs from next step meta.page.total ({page_total}) (ATIP-0032 2.2)"
+            ),
+        );
+    }
+    ctx.judged(ID);
+    Ok(())
+}
+
+/// `L1.included`: cut `many: true` included relation arrays obey `defaultLimit`/`limit`, emit `meta.included` in record
+/// and `query.relations` order, and every `meta.included[].next` runs in a fresh process to return the full set in the
+/// same leading order (ATIP-0032 2, 2.1, 2.2, 2.3).
+pub(crate) fn included(ctx: &mut Ctx<'_>) -> Res<()> {
+    const ID: &str = "L1.included";
+    let many_relations: Vec<(String, String, u64, bool)> =
+        ctx.catalog.as_ref().map_or_default(|catalog| {
+            catalog
+                .collections
+                .iter()
+                .flat_map(|(coll, doc)| {
+                    doc["query"]["relations"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter(|rel| rel["many"] == true)
+                        .filter_map(move |rel| {
+                            let name = rel["name"].as_str()?.to_string();
+                            let max = rel["maxLimit"].as_u64().unwrap_or(1);
+                            let has_default = rel["defaultLimit"].is_u64();
+                            Some((coll.clone(), name, max, has_default))
+                        })
+                })
+                .collect()
+        });
+    if many_relations.is_empty() || ctx.minor() == atip::CONTRACT_VERSION {
+        ctx.set(ID, CheckResult::Unsupported);
+        return Ok(());
+    }
+    let covered = ctx.covered();
+    let mut seen_steps: BTreeSet<String> = BTreeSet::new();
+    let mut probed = false;
+    for (coll, rel_name, max_limit, has_default) in many_relations {
+        for verb in ["list", "get"] {
+            let op_id = format!("{coll}.{verb}");
+            if ctx.op(&op_id).is_none() || !takes(&ctx.arguments(&op_id), "include") {
+                continue;
+            }
+            if ctx.fixture.is_not_run(&op_id) {
+                ctx.skip(ID, format!("{op_id}: included: notRun"));
+                continue;
+            }
+            let Some((_, base)) = covered.iter().find(|(id, _)| id == &op_id).cloned() else {
+                continue;
+            };
+            probed = true;
+            let mut base_args = base;
+            base_args.remove("include");
+            let one_req = Request::new(op_id.clone(), base_args.clone())
+                .with("include", json!({&rel_name: {"limit": 1}}));
+            let one = ctx.send(&one_req)?;
+            if one.succeeded() {
+                ctx.judged(ID);
+                let entries: Vec<Value> = one.meta()["included"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default();
+                let listed: BTreeSet<String> = entries
+                    .iter()
+                    .filter_map(|entry| entry["path"].as_str().map(str::to_string))
+                    .collect();
+                for entry in &entries {
+                    verify_included_entry(ctx, &one, entry, &mut seen_steps)?;
+                }
+                let escaped = escape_pointer_token(&rel_name);
+                let unlisted_full: Vec<String> = record_entries(ctx, &op_id, &one)
+                    .into_iter()
+                    .filter_map(|(prefix, record)| {
+                        let items = record.get(&rel_name)?.as_array()?;
+                        (items.len() == 1).then(|| format!("{prefix}/{escaped}"))
+                    })
+                    .filter(|path| !listed.contains(path))
+                    .collect();
+                if !unlisted_full.is_empty() && max_limit >= 2 {
+                    let two_req = Request::new(op_id.clone(), base_args.clone())
+                        .with("include", json!({&rel_name: {"limit": 2}}));
+                    let two = ctx.send(&two_req)?;
+                    if two.succeeded() {
+                        for path in unlisted_full {
+                            if two
+                                .data()
+                                .and_then(|data| data.pointer(&path))
+                                .and_then(Value::as_array)
+                                .is_some_and(|items| items.len() > 1)
+                            {
+                                ctx.fail_at(
+                                    ID,
+                                    &one,
+                                    format!(
+                                        "cut included relation at {path} was omitted from meta.included (ATIP-0032 2.2)"
+                                    ),
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+            if has_default {
+                let default_req =
+                    Request::new(op_id, base_args).with("include", json!({&rel_name: {}}));
+                let def_answer = ctx.send(&default_req)?;
+                if def_answer.succeeded() {
+                    ctx.judged(ID);
+                    let entries: Vec<Value> = def_answer.meta()["included"]
+                        .as_array()
+                        .cloned()
+                        .unwrap_or_default();
+                    for entry in &entries {
+                        verify_included_entry(ctx, &def_answer, entry, &mut seen_steps)?;
+                    }
+                }
+            }
+        }
+    }
+    for answer in ctx.answers.clone() {
+        let entries: Vec<Value> = answer.meta()["included"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        for entry in &entries {
+            verify_included_entry(ctx, &answer, entry, &mut seen_steps)?;
+        }
+    }
+    if !probed && !ctx.was_judged(ID) {
+        ctx.set(ID, CheckResult::Unsupported);
+    }
+    Ok(())
+}
+
 /// `L1.search`: each fixture query answers a tree with `query` whose first five operations hold the expected one (ATIP-0026 1.1).
 pub(crate) fn search(ctx: &mut Ctx<'_>) -> Res<()> {
     const ID: &str = "L1.search";

@@ -15,6 +15,7 @@ revisions:
   - {rev: "2.0", date: "2026-12-05", class: major, author: atip-COL, reviewer: Spec2Review, decision: decisions/D63-level-is-per-sentence.md, summary: "the rule that `meta.operation` on `OPERATION_REQUIRED` is the collection name the request named says \"At L1\": a collection is part of the operation ids"}
   - {rev: "3.0", date: "2026-12-23", class: major, author: atip-COL, reviewer: BriefReview, summary: "1.7: a failure without `data` carries the version of the first output declared unless another specification selects one; the sentence on a batch moved to `ATIP-0047` 2.4"}
   - {rev: "3.1", date: "2026-12-23", class: minor, author: atip-COL, reviewer: CloseReview, status: candidate, summary: "candidate: every MUST names its check in `spec/coverage.json`, or the reason why no program can judge it"}
+  - {rev: "3.2", date: "2027-01-01", class: minor, author: atip-COL, reviewer: IncludedRelationsReview, status: candidate, decision: decisions/D79-included-many-relations.md, summary: "1.5: register `meta.included` for cut `many: true` included relations on `2.1` (ATIP-0032 2.2)"}
 ---
 
 # ATIP-0001: Response envelope
@@ -58,6 +59,7 @@ as its output schema declares.
 | `page` | On a paged answer | `{returned, nextCursor?, total?}` (ATIP-0028 1) |
 | `truncated` | On an answer cut by size | `{path, kept, total?, bytes?, maxBytes?}` (ATIP-0028 1.3) |
 | `fields` | On a field-projected answer | The kept field paths, including `keep` and `include` paths (ATIP-0030 1.1) |
+| `included` | On a `2.1` answer with a cut `many: true` included relation | Non-empty array of `{path, total?, next}` for cut included relation arrays (ATIP-0032 2.2) |
 
 1.6. **Context.** `meta.context` holds, under each context argument's camelCase name, the value the operation used
 (explicitly given or resolved from the environment or workspace), so a caller can repeat the request in the same

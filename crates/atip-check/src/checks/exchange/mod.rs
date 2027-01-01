@@ -9,7 +9,7 @@ mod work;
 
 use destructive::{destructive, destructive_key};
 use idempotency::{dry_run, dry_run_key, idempotency, idempotency_key};
-use reading::{effects, fields, paging, search, steps};
+use reading::{effects, fields, included, paging, search, steps};
 use serde_json::Value;
 use skills::skills;
 use work::{stream, stream_resume, work};
@@ -41,6 +41,9 @@ pub fn run(ctx: &mut Ctx<'_>) -> Res<()> {
     }
     if ctx.begins("L1.fields") {
         fields(ctx)?;
+    }
+    if ctx.begins("L1.included") {
+        included(ctx)?;
     }
     if ctx.begins_any(&[
         "L2.destructive-preview",

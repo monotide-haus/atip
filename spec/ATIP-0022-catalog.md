@@ -19,6 +19,7 @@ revisions:
   - {rev: "2.1", date: "2026-12-29", class: minor, author: atip-COL, reviewer: GroupsReview, status: candidate, summary: "2.1: the OPTIONAL `tree.groups` (3.1) and `guides` of a collection document (4.1); 2.1: a deployment MAY omit the operations of a feature that is off for the caller"}
   - {rev: "2.2", date: "2026-12-29", class: minor, author: atip-COL, reviewer: ShortFirstReview, status: candidate, summary: "3.1: an answer to `schema` without arguments whose tree carries `groups` MAY leave out the entries of the operations of collections on every binding, as MCP already may"}
   - {rev: "2.3", date: "2026-12-29", class: minor, author: atip-COL, reviewer: VerbsReview, status: candidate, decision: decisions/D77-closed-verbs.md, summary: "3.1 and 4.1: the OPTIONAL `tree.verbs`, the words of a tool that no listed verb names, and `singular` on a collection whose plural does not end in `s`; `search` declares `on`; contract 2.1"}
+  - {rev: "2.4", date: "2027-01-01", class: minor, author: atip-COL, reviewer: IncludedRelationsReview, status: candidate, decision: decisions/D79-included-many-relations.md, summary: "4.1: optional `defaultLimit` on `many: true` relations in `query.relations`; contract 2.1"}
 ---
 
 # ATIP-0022: Catalog
@@ -138,8 +139,9 @@ and collection documents are as this section and section 4 give them. Where this
   collection's operations (6.1 and ATIP-0018 1.5; omitted on `skills`, ATIP-0046 1).
 - `query` (OPTIONAL): `{defaultSort?, fields, relations?, limits}` declaring the collection's queryable fields, allowed
   comparison operators, sortability, includable relations (where each relation in `relations` is `{name, collection,
-  many?, maxLimit?, fields?}`, with `maxLimit` REQUIRED when `many: true` and forbidden when `many` is `false` or
-  omitted) and query complexity limits (ATIP-0031 2 to 5, ATIP-0032 2).
+  many?, maxLimit?, defaultLimit?, fields?}`, with `maxLimit` REQUIRED when `many: true` and forbidden when `many` is
+  `false` or omitted, and `defaultLimit` OPTIONAL on contract `2.1` when `many: true` and at most `maxLimit`) and query
+  complexity limits (ATIP-0031 2 to 5, ATIP-0032 2).
 - `guides` (OPTIONAL, contract 2.1): non-empty array of unique guide ids that apply to the collection. Each id MUST be
   one that `skills.list` lists (ATIP-0046 1). The collection document alone carries it: a summary in `tree.collections`
   does not.

@@ -320,10 +320,13 @@ impl Catalog {
                 options.insert("fields".into(), fields_option.clone());
                 if relation["many"] == json!(true) {
                     let mut limit = json!({"type": "integer", "minimum": 1});
-                    if let (Some(object), Some(max)) =
-                        (limit.as_object_mut(), relation.get("maxLimit"))
-                    {
-                        object.insert("maximum".into(), max.clone());
+                    if let Some(object) = limit.as_object_mut() {
+                        if let Some(max) = relation.get("maxLimit") {
+                            object.insert("maximum".into(), max.clone());
+                        }
+                        if let Some(default) = relation.get("defaultLimit") {
+                            object.insert("default".into(), default.clone());
+                        }
                     }
                     options.insert("limit".into(), limit);
                     let target = relation["collection"]
