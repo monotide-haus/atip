@@ -2973,9 +2973,10 @@ function includedProblems(cat: Catalog, op: JO | undefined, env: JO, request: Re
     out.push(bad(INC.on20, "meta.included is not allowed on contract 2.0 (ATIP-0032 2.2)"))
     return out
   }
+  if (!op) return out
   type Candidate = { path: string; len: number; relation: JO }
   const candidates: Candidate[] = []
-  if (env.ok === true && op) {
+  if (env.ok === true) {
     const query = queryOf(cat, op)
     const manyRelations = query ? asList(query.relations).filter((r): r is JO => isObject(r) && r.many === true) : []
     if (manyRelations.length > 0) {

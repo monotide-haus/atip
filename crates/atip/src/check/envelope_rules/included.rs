@@ -140,8 +140,10 @@ pub(crate) fn included_problems(
         return out;
     }
 
-    let candidates =
-        operation.map_or_default(|operation| collect_candidates(catalog, operation, envelope));
+    let Some(operation) = operation else {
+        return out;
+    };
+    let candidates = collect_candidates(catalog, operation, envelope);
 
     for candidate in &candidates {
         let name = text(&candidate.relation["name"]);
@@ -439,5 +441,29 @@ mod tests {
         let problems = included_problems(&catalog, op, &short_cut, Some(&req_without));
         assert_eq!(problems.len(), 1);
         assert_eq!(rule_of(&problems[0]), INCLUDED_PATH_INVALID);
+    }
+
+    #[test]
+    fn missing_operation_skips_path_resolution_on_2_1_but_flags_2_0() {
+        let catalog = catalog_with_default_limit(Some(1));
+        let on_2_1 = json!({
+            "ok": true,
+            "data": {"id": "m1", "owners": [{"id": "u1"}]},
+            "meta": {
+                "contract": "atip/2",
+                "contractVersion": "2.1",
+                "schemaVersion": "1.0",
+                "tool": "acme",
+                "toolVersion": "1.0.0",
+                "included": [{"path": "/owners", "next": {"operation": "users.list", "arguments": {}}}]
+            }
+        });
+        assert!(included_problems(&catalog, None, &on_2_1, None).is_empty());
+
+        let mut on_2_0 = on_2_1;
+        on_2_0["meta"]["contractVersion"] = json!("2.0");
+        let problems = included_problems(&catalog, None, &on_2_0, None);
+        assert_eq!(problems.len(), 1);
+        assert_eq!(rule_of(&problems[0]), INCLUDED_ON_2_0);
     }
 }
