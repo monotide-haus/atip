@@ -1,9 +1,9 @@
 schema: agent-packs/1
 packs:
   stack-standard:
-    version: 9.1.2
+    version: 11.0.0
   docs:
-    version: 14.1.0
+    version: 14.5.2
     config:
       include:
         - docs/**/*.json
@@ -21,7 +21,7 @@ packs:
         - decisions/D12-revision-2-questions.md
         - decisions/D16-revision-3-questions.md
   writing:
-    version: 3.0.2
+    version: 3.2.0
     config:
       exclude:
         # One changelog for three products (the TypeScript package, the crate and the checker), each with its own version
@@ -37,7 +37,7 @@ packs:
         - target
         - .canon
   rust:
-    version: 9.0.2
+    version: 11.0.0
     # The reasons of the lints the workspace leaves below the guide's level.
     decisions: docs/010-rust-coding-rules.md
     config:
@@ -56,7 +56,7 @@ packs:
           # shipped, that sits outside a `tests/` directory, so the pack would count it as product code.
           - crates/atip-check/fake-tool/main.rs
   effect-ts:
-    version: 40.0.0
+    version: 39.0.0
     config:
       scopes:
         # Not the default `apps/*`, which a library does not have: these are where the package runs an Effect for a
