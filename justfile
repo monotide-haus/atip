@@ -24,6 +24,8 @@ test:
 lint:
     cargo clippy --workspace --all-targets --locked -- -D warnings
     cargo clippy -p atip --lib --locked -- -D warnings
+    git ls-files -z '*.sh' | xargs -0 shellcheck
+    bun run lint
     scripts/check_visibility.sh
 
 # Advisories, licenses, bans and sources of the dependency graph (deny.toml); needs cargo-deny.

@@ -14,7 +14,7 @@
     "zod": "^4.6.7"
   },
   "scripts": {
-    "lint": "oxlint --deny-warnings .",
+    "lint": "oxlint --deny-warnings . packages/atip/src/client/contract-types.ts",
     "prepare": "bun run --cwd packages/atip generate"
   },
   "overrides": {

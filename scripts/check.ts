@@ -4052,7 +4052,8 @@ function requestAnswerProblems(cat: Catalog, op: JO, args: JO, env: JO): string[
 
 const HEADER = (h: J | undefined): Record<string, string> => Object.fromEntries(Object.entries(isObject(h) ? h : {}).map(([k, v]) => [k.toLowerCase(), String(v)]))
 const bodyBytes = (v: J | undefined): number => (typeof v === "string" ? new TextEncoder().encode(v).length : v === undefined ? 0 : new TextEncoder().encode(JSON.stringify(v)).length)
-const SF_STRING = /^"(?:[ !#-[\]-~]|\\["\\])*"$/
+/** An RFC 9651 String: %x20-21, %x23-5B and %x5D-7E as they are, `"` and `\` escaped. */
+const SF_STRING = /^"(?:[\x20\x21\x23-\x5B\x5D-\x7E]|\\["\\])*"$/
 const parseSfString = (s: string): string => s.slice(1, -1).replace(/\\(["\\])/g, "$1")
 const CACHE_PUBLIC = /^(public|private), max-age=[0-9]+$/
 

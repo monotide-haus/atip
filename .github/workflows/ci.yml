@@ -362,7 +362,7 @@ jobs:
       - name: format (oxfmt --check)
         run: bun run fmt
 
-      # the whole repository: the package, scripts/, npm/ and site/
+      # the whole repository: the package, scripts/, npm/, site/ and the generated file that .gitignore hides
       - name: lint (oxlint)
         working-directory: .
         run: bun run lint
