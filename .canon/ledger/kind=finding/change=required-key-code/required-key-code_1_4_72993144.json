@@ -1,0 +1,27 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "required-key-review",
+    "role": "reviewer"
+  },
+  "at": "2027-01-02T05:26:04.235539219Z",
+  "authority": "policy:sha256:60e6e1de0647e6bb15592b16198c1182bb0390657b214a7a6b66e99a76b664c5",
+  "change_id": "required-key-code",
+  "code_tree": "3cb3bced5e7c02b384b6d6bec84a2584977c8a74",
+  "digest": "sha256:59ccb444c206d241788d1b2ca2bf2381339a2b847cf0552a11e1ac705e0a589c",
+  "disposition": "open",
+  "file_ref": "spec/ATIP-0043-idempotency-keys.md",
+  "kind": "finding",
+  "reviewed_sha": "2564c2b95e69486372a8b1155797b5757f1f226d",
+  "reviewer": "required-key-review",
+  "round": 1,
+  "scenario_ids": [
+    "idempotency.required-key.01"
+  ],
+  "schema": 3,
+  "seq": 4,
+  "severity": "note",
+  "stage": "code",
+  "summary": "Step 7 says a dry run or preview with a key is answered as if it gave none, which read with step 10 refuses it; say step 7 concerns reservation and comparison, not required",
+  "worktree_dirty": false
+}
