@@ -186,7 +186,8 @@ schema of an output with `fields` must be projectable (ATIP-0030 5): `Option<T>`
 returns `Received::One(request)` or `Received::Batch(items)`; `request.given` is what the constraints were judged on and
 `request.carried()` what a step repeats. clap parses first, so a requirement clap enforced would refuse a complete
 `--input` with an empty argv: declare `required` in the table (`ArgRow::required(true)`) and the relations as
-constraints, and leave the clap argument optional; `input::read` checks both after the merge.
+constraints, and leave the clap argument optional; `input::read` checks both after the merge. A missing `idempotencyKey` is
+refused with the tool's `IDEMPOTENCY_KEY_REQUIRED` where the operation's `errors` lists that code (ATIP-0043 1 step 10).
 
 The command words resolve with `help::resolve` and `help::require_operation` (`OPERATION_NOT_FOUND` with the ids at that
 position, `OPERATION_REQUIRED` with a group's children); `--help` and `--version` with `--json` are refused after the words

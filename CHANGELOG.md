@@ -25,6 +25,9 @@ give idempotency keys or bounds the length of a list declares `"2.1"` on every b
   (ATIP-0043 1 step 9). Its operation documents say nothing of the key: not in `constraints`, which it judges as it
   shows them, nor in an `IDEMPOTENCY_` code of `errors` other than the reconciliation's. A call that a constraint would
   refuse with a key runs without one.
+- **An operation that needs a key says so (ATIP-0043 1 step 10).** It should declare `idempotencyKey` with
+  `required: true`, and the tool may register `IDEMPOTENCY_KEY_REQUIRED` for a request without the key. A tool that does
+  so declares no other contract version for it.
 - **A domain says how many entries a list takes (ATIP-0020 2).** A `json` domain may hold `minItems` and `maxItems`,
   at any depth. A list outside them is refused like any value outside its domain.
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
@@ -61,6 +64,18 @@ give idempotency keys or bounds the length of a list declares `"2.1"` on every b
   its target collection must offer `<target>.list`, embedded arrays follow the target's `query.defaultSort` plus `"id"`
   ascending with no per-relation `sort` or cursor, and every cut array is reported in `meta.included` as
   `{path, total?, next}` where `next` is a runnable `<target>.list` step without `cursor` or `limit`.
+
+## TypeScript 0.31.0, crate atip 0.23.0 and atip-check 0.31.1 (2027-01-02)
+
+- **A missing `idempotencyKey` may have the tool's own code (ATIP-0043 1 step 10).** Where an operation requires the key
+  and lists the registered code `IDEMPOTENCY_KEY_REQUIRED` in its `errors`, `@monotide/atip` and the crate answer a
+  request without the key with that code at `/idempotencyKey`: `400` on HTTP, exit `2` on the CLI. The answer was
+  `INPUT_INVALID`, reason `MISSING_ARGUMENT` (`422`), so a tool with such a code had to declare the key optional. An
+  operation that does not list the code answers as before.
+- **Each item of `details` has its own code.** With several problems the first one still gives the refusal its code,
+  reason and `field`. The reason of an item is now looked up under the code of that item (TypeScript).
+- **`atip check` accepts a finer code for a missing argument.** `L1.error-field` failed an answer whose finer input code
+  (ATIP-0002 4.2) pointed at the required argument the request lacked. The crate's `check` module has the same rule.
 
 ## TypeScript 0.30.1 (2027-01-02)
 
