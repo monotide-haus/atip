@@ -50,7 +50,7 @@ The working list of each wire contract's open minor, generated from the headers 
 | `ATIP-0040` | 4.1 | candidate | MCP tools |
 | `ATIP-0041` | 3.4 | candidate | Preview and commit |
 | `ATIP-0042` | 1.1 | candidate | Dry run |
-| `ATIP-0043` | 5.4 | candidate | Idempotency keys |
+| `ATIP-0043` | 5.5 | candidate | Idempotency keys |
 | `ATIP-0044` | 1.1 | candidate | Accepted work |
 | `ATIP-0045` | 1.3 | candidate | Streams |
 | `ATIP-0046` | 1.1 | candidate | Guides |
