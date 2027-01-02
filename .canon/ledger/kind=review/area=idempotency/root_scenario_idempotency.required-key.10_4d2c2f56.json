@@ -1,0 +1,41 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "required-key-review",
+    "role": "reviewer",
+    "session_id": "01a2d4bc-7da6-7330-87a0-2eb1764abe85",
+    "session_origin": "harness"
+  },
+  "at": "2027-01-02T06:04:13.966868251Z",
+  "authority": "policy:sha256:60e6e1de0647e6bb15592b16198c1182bb0390657b214a7a6b66e99a76b664c5",
+  "clean_pass": true,
+  "code_tree": "8881c71a07cab97c5d0adc255f05c7713c9981f4",
+  "digest": "sha256:bea86b79a258390f29dce57803e4b78dc452dc8fa960d81ed8427cbfe76aa230",
+  "kind": "review",
+  "pin": "a1dc35f638088b7009ffecfb2ce25eb1e157c641",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:idempotency.required-key.10: an MCP server that does not give the key answers the code",
+          "junit:idempotency_required_key_10_an_mcp_server_that_does_not_give_the_key_answers_the_code"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "663add5fd3a3e67ac7b2bf09d2512f8e6b3f00ebfe0a0649f2567c37b6a3f1c8",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "root",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/required-key-code/brief.md"
+  },
+  "review_id": "01MBAFZ9RF56QZGP04GDEWXFDC",
+  "reviewer": "required-key-review",
+  "reviewer_harness": "omp",
+  "reviewer_provider": "anthropic",
+  "scenario_id": "idempotency.required-key.10",
+  "schema": 3,
+  "worktree_dirty": false
+}
