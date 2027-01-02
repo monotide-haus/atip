@@ -61,6 +61,11 @@ const everyRecordedRefusal = async (env: Env) => {
       const operation: string | undefined =
         sent.meta.operation ?? ROUTED[`${request.method} ${request.path}`];
       if (operation === undefined) continue;
+      // the client is made from acme's own catalog, not from an operation document the session puts in its place
+      const replaced = session.catalog?.operations?.find(
+        (document: { readonly operation: string }) => document.operation === operation,
+      );
+      if (replaced?.errors?.includes(sent.error.code)) continue;
       const seen: Array<[string, unknown]> = [];
       const client = clientOf(env, {
         fetch: recorder(() => reply(sent, response.status)).fetch,
