@@ -386,6 +386,15 @@ impl Error {
         }
     }
 
+    /// An error with the code of this one, and what the code's row fixes, that says `message` and nothing else.
+    pub(crate) fn same_code(&self, message: impl Into<String>) -> Error {
+        Error {
+            message: message.into(),
+            detail: None,
+            ..*self
+        }
+    }
+
     fn detail_mut(&mut self) -> &mut Detail {
         self.detail.get_or_insert_with(Box::default)
     }
@@ -507,6 +516,14 @@ impl Error {
     /// How the caller recovers (ATIP-0021 2.1).
     pub fn hint(mut self, hint: Hint) -> Error {
         self.detail_mut().hint = Some(hint);
+        self
+    }
+
+    /// The same error without its hint.
+    pub(crate) fn without_hint(mut self) -> Error {
+        if let Some(detail) = self.detail.as_deref_mut() {
+            detail.hint = None;
+        }
         self
     }
 

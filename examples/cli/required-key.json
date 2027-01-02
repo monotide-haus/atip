@@ -1,0 +1,151 @@
+{
+  "binding": "cli",
+  "tool": "acme",
+  "title": "An operation that requires idempotencyKey and lists IDEMPOTENCY_KEY_REQUIRED: a request without the key has that code",
+  "catalog": {
+    "operations": [
+      {
+        "kind": "operation",
+        "operation": "deploys.create",
+        "summary": "Start deploying the project to an environment; the deployment runs on a worker and is followed with deploys.get",
+        "effect": "write",
+        "idempotency": "appends",
+        "effectNote": "records one deployment, then queues it on the deploy worker; a repeat with the same idempotencyKey and arguments returns the deployment it started",
+        "async": {
+          "monitor": "deploys.get"
+        },
+        "arguments": [
+          {
+            "name": "environment",
+            "required": true,
+            "domain": {
+              "pattern": "^[a-z][a-z0-9-]*$"
+            },
+            "help": "The environment to deploy to (staging, production)",
+            "cli": {
+              "position": 0
+            }
+          },
+          {
+            "name": "idempotencyKey",
+            "required": true,
+            "domain": {
+              "pattern": "^[!-~]{1,255}$"
+            },
+            "help": "The key that makes a repeat of the request safe"
+          }
+        ],
+        "errors": [
+          "DEPLOYMENT_DENIED",
+          "DEPLOYMENT_INCOMPLETE",
+          "ENVIRONMENT_NOT_FOUND",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "RATE_LIMITED",
+          "RECONCILIATION_REQUIRED"
+        ],
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/DeployAccepted"
+          }
+        ],
+        "input": {
+          "maxBytes": 4096
+        },
+        "examples": [
+          {
+            "environment": "staging",
+            "idempotencyKey": "release-42"
+          }
+        ]
+      }
+    ]
+  },
+  "exchanges": [
+    {
+      "request": {
+        "argv": [
+          "deploys",
+          "create",
+          "staging",
+          "--json"
+        ]
+      },
+      "response": {
+        "exit": 2,
+        "stdout": [
+          {
+            "ok": false,
+            "error": {
+              "code": "IDEMPOTENCY_KEY_REQUIRED",
+              "message": "idempotencyKey is required",
+              "field": "/idempotencyKey",
+              "hint": {
+                "text": "give the idempotencyKey"
+              },
+              "retryable": false,
+              "refused": true
+            },
+            "meta": {
+              "operation": "deploys.create",
+              "contract": "atip/2",
+              "contractVersion": "2.1",
+              "schemaVersion": "1.0",
+              "tool": "acme",
+              "toolVersion": "1.0.0"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "argv": [
+          "deploys",
+          "create",
+          "--json"
+        ]
+      },
+      "response": {
+        "exit": 2,
+        "stdout": [
+          {
+            "ok": false,
+            "error": {
+              "code": "INPUT_INVALID",
+              "reason": "MISSING_ARGUMENT",
+              "message": "the request has 2 problems",
+              "field": "/environment",
+              "expected": [
+                "environment",
+                "idempotencyKey"
+              ],
+              "details": [
+                {
+                  "code": "INPUT_INVALID",
+                  "reason": "MISSING_ARGUMENT",
+                  "message": "environment is required",
+                  "field": "/environment"
+                },
+                {
+                  "code": "IDEMPOTENCY_KEY_REQUIRED",
+                  "message": "idempotencyKey is required",
+                  "field": "/idempotencyKey"
+                }
+              ],
+              "retryable": false,
+              "refused": true
+            },
+            "meta": {
+              "operation": "deploys.create",
+              "contract": "atip/2",
+              "contractVersion": "2.1",
+              "schemaVersion": "1.0",
+              "tool": "acme",
+              "toolVersion": "1.0.0"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

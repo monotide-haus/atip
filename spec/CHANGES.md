@@ -119,6 +119,7 @@
 
 ## Minor changes
 
+- 2027-01-02 · ATIP-0043@5.5 · 1 step 10: an operation that refuses every call without a key SHOULD declare `idempotencyKey` with `required: true`, and the tool MAY register `IDEMPOTENCY_KEY_REQUIRED` as the finer code of a missing key (ATIP-0002 4.2), listed by every operation that requires the key; 1 step 7: a dry run or a preview is as if without a key for reserving and comparing it only (author atip-COL; reviewer RequiredKeyReview)
 - 2027-01-01 · ATIP-0001@3.2 · 1.5: register `meta.included` for cut `many: true` included relations on `2.1` (ATIP-0032 2.2) (author atip-COL; reviewer IncludedRelationsReview; status candidate; decision decisions/D79-included-many-relations.md)
 - 2027-01-01 · ATIP-0021@1.3 · 1.1 and 3.1: `meta.included[].next` (ATIP-0032 2.3) uses the same runnable step shape and transport-neutrality rules (author atip-COL; reviewer IncludedRelationsReview; status candidate; decision decisions/D79-included-many-relations.md)
 - 2027-01-01 · ATIP-0022@2.4 · 4.1: optional `defaultLimit` on `many: true` relations in `query.relations`; contract 2.1 (author atip-COL; reviewer IncludedRelationsReview; status candidate; decision decisions/D79-included-many-relations.md)

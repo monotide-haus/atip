@@ -1,0 +1,41 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "required-key-review",
+    "role": "reviewer",
+    "session_id": "01a2d4bc-7da6-7330-87a0-2eb1764abe85",
+    "session_origin": "harness"
+  },
+  "at": "2027-01-02T06:04:13.966868251Z",
+  "authority": "policy:sha256:60e6e1de0647e6bb15592b16198c1182bb0390657b214a7a6b66e99a76b664c5",
+  "clean_pass": true,
+  "code_tree": "8881c71a07cab97c5d0adc255f05c7713c9981f4",
+  "digest": "sha256:fbf25e39fe79b871874006a563c63ef412498375d1f9a306c9e1d0e358334f43",
+  "kind": "review",
+  "pin": "a1dc35f638088b7009ffecfb2ce25eb1e157c641",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:idempotency.required-key.02: an operation that does not list the code answers a missing argument as before",
+          "junit:idempotency_required_key_02_an_operation_that_does_not_list_the_code_answers_as_before"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "95c857f0e4f7433c7cc7d5cb3aca7c12f7ca5000fba351f84ea7592798520e10",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "root",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/required-key-code/brief.md"
+  },
+  "review_id": "01MBAFZ9RF56QZGP04GDEWXFDC",
+  "reviewer": "required-key-review",
+  "reviewer_harness": "omp",
+  "reviewer_provider": "anthropic",
+  "scenario_id": "idempotency.required-key.02",
+  "schema": 3,
+  "worktree_dirty": false
+}

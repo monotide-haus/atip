@@ -1,0 +1,41 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "required-key-review",
+    "role": "reviewer",
+    "session_id": "01a2d4bc-7da6-7330-87a0-2eb1764abe85",
+    "session_origin": "harness"
+  },
+  "at": "2027-01-02T06:04:13.966868251Z",
+  "authority": "policy:sha256:60e6e1de0647e6bb15592b16198c1182bb0390657b214a7a6b66e99a76b664c5",
+  "clean_pass": true,
+  "code_tree": "8881c71a07cab97c5d0adc255f05c7713c9981f4",
+  "digest": "sha256:3df041ebb9df093c73f82c12258d3edbbf20fa3d374dcf886c236be4dd62a73d",
+  "kind": "review",
+  "pin": "a1dc35f638088b7009ffecfb2ce25eb1e157c641",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:check::envelope_rules::tests::idempotency_required_key_11_12_the_own_code_points_at_the_required_key_alone",
+          "junit:every_example_gets_the_verdict_its_directory_says"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "8c4bf337a167a3df8bc1ca1199ba9a5d76c30258b2bf76dc4b022b3d412e1b99",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "root",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/required-key-code/brief.md"
+  },
+  "review_id": "01MBAFZ9RF56QZGP04GDEWXFDC",
+  "reviewer": "required-key-review",
+  "reviewer_harness": "omp",
+  "reviewer_provider": "anthropic",
+  "scenario_id": "idempotency.required-key.12",
+  "schema": 3,
+  "worktree_dirty": false
+}

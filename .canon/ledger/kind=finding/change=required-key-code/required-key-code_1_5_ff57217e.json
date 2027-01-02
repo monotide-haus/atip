@@ -1,0 +1,42 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "atip-required-key",
+    "role": "implementer",
+    "session_id": "01a2d49b-aff8-751c-ab0c-38d44ddab501"
+  },
+  "at": "2027-01-02T05:42:20.683471266Z",
+  "authority": "policy:sha256:60e6e1de0647e6bb15592b16198c1182bb0390657b214a7a6b66e99a76b664c5",
+  "change_id": "required-key-code",
+  "code_tree": "3cb3bced5e7c02b384b6d6bec84a2584977c8a74",
+  "digest": "sha256:68659a8f8e7b219e062d974089cffd374fef236322d37ea26a7b7bc5fc569192",
+  "disposition": "fixed",
+  "file_ref": "crates/atip/tests/required_key.rs",
+  "first_fixed": {
+    "at": "2027-01-02T05:42:20.683471266Z",
+    "by": {
+      "agent_id": "atip-required-key",
+      "role": "implementer",
+      "session_id": "01a2d49b-aff8-751c-ab0c-38d44ddab501"
+    }
+  },
+  "kind": "finding",
+  "reason": "crate test 07 reads schema and Input on every binding; 09 says in its name what it proves, since the crate has no key-giving projection; failing examples for 12",
+  "resolution_code_tree": "8881c71a07cab97c5d0adc255f05c7713c9981f4",
+  "resolution_sha": "0c068b53a9570a18caddc9ef7797e5855658540d",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "2564c2b95e69486372a8b1155797b5757f1f226d",
+  "reviewer": "required-key-review",
+  "round": 1,
+  "scenario_ids": [
+    "idempotency.required-key.07",
+    "idempotency.required-key.09",
+    "idempotency.required-key.12"
+  ],
+  "schema": 3,
+  "seq": 5,
+  "severity": "note",
+  "stage": "code",
+  "summary": "Crate test 07 reads only the OpenAPI header and 09 removes the argument itself and lists no code; scripts/check.ts has no negative case for 12",
+  "worktree_dirty": false
+}

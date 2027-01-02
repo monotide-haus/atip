@@ -1,0 +1,33 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "required-key-review",
+    "role": "reviewer"
+  },
+  "at": "2027-01-02T05:26:00.207737409Z",
+  "authority": "policy:sha256:60e6e1de0647e6bb15592b16198c1182bb0390657b214a7a6b66e99a76b664c5",
+  "change_id": "required-key-code",
+  "code_tree": "3cb3bced5e7c02b384b6d6bec84a2584977c8a74",
+  "digest": "sha256:013699bcdbe8618ac21a13559109d48df57e11021de751571a6996009cb20862",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "}\n\n/// The refusal of a document without the required argument `name`.\nfn missing_argument(spec: &Spec<'_>, name: &str) -> Error {\n    let message = format!(\"{name} is required\");\n    if name == \"idempotencyKey\"\n        && let Some(row) = key_required(spec)\n    {\n        return Error::new(row, message).argument(name);\n    }\n    invalid(\"MISSING_ARGUMENT\", message)\n        .argument(name)\n        .expected(spec.arguments.iter().map(|argument| argument.name.clone()))",
+    "prefix": "Y_REQUIRED))\n        .flatten()\n",
+    "suffix": "\n}\n\n/// Validates an input docum"
+  },
+  "file_ref": "crates/atip/src/input.rs:914-926",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reviewed_sha": "2564c2b95e69486372a8b1155797b5757f1f226d",
+  "reviewer": "required-key-review",
+  "round": 1,
+  "scenario_ids": [
+    "idempotency.required-key.01"
+  ],
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "stage": "code",
+  "summary": "Same missing-key request: TypeScript answers hint 'give the idempotencyKey', the crate answers no hint, against the brief's 'same refusal'; add the hint in missing_argument and strip item hints in combine",
+  "worktree_dirty": false
+}

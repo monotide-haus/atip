@@ -1,0 +1,40 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "required-key-review",
+    "role": "reviewer",
+    "session_id": "01a2d4bc-7da6-7330-87a0-2eb1764abe85",
+    "session_origin": "harness"
+  },
+  "at": "2027-01-02T06:04:13.966868251Z",
+  "authority": "policy:sha256:60e6e1de0647e6bb15592b16198c1182bb0390657b214a7a6b66e99a76b664c5",
+  "clean_pass": true,
+  "code_tree": "8881c71a07cab97c5d0adc255f05c7713c9981f4",
+  "digest": "sha256:090de05e0181823b7ae9b2fa05d7e7e92d4fbf3e098a1b4c5a52be298242e493",
+  "kind": "review",
+  "pin": "a1dc35f638088b7009ffecfb2ce25eb1e157c641",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:idempotency.required-key.08: a client of an operation that requires the key does not compile without it"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "e0defb9f7e9043020811b001c86e77f2fd7bdc8a216aa105343b4cc0ffb48a61",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "root",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/required-key-code/brief.md"
+  },
+  "review_id": "01MBAFZ9RF56QZGP04GDEWXFDC",
+  "reviewer": "required-key-review",
+  "reviewer_harness": "omp",
+  "reviewer_provider": "anthropic",
+  "scenario_id": "idempotency.required-key.08",
+  "schema": 3,
+  "worktree_dirty": false
+}

@@ -1,0 +1,29 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "required-key-review",
+    "role": "reviewer"
+  },
+  "at": "2027-01-02T05:26:07.414843832Z",
+  "authority": "policy:sha256:60e6e1de0647e6bb15592b16198c1182bb0390657b214a7a6b66e99a76b664c5",
+  "change_id": "required-key-code",
+  "code_tree": "3cb3bced5e7c02b384b6d6bec84a2584977c8a74",
+  "digest": "sha256:8f22b8d4553b8d7129d158080147670841715a4fc597681335d4945e5e65d1ba",
+  "disposition": "open",
+  "file_ref": "crates/atip/tests/required_key.rs",
+  "kind": "finding",
+  "reviewed_sha": "2564c2b95e69486372a8b1155797b5757f1f226d",
+  "reviewer": "required-key-review",
+  "round": 1,
+  "scenario_ids": [
+    "idempotency.required-key.07",
+    "idempotency.required-key.09",
+    "idempotency.required-key.12"
+  ],
+  "schema": 3,
+  "seq": 5,
+  "severity": "note",
+  "stage": "code",
+  "summary": "Crate test 07 reads only the OpenAPI header and 09 removes the argument itself and lists no code; scripts/check.ts has no negative case for 12",
+  "worktree_dirty": false
+}

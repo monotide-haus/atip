@@ -165,3 +165,4 @@ openapi-async-preview-lists-202-alone.json	oas.responses
 relation-limit-answered-in-request-order.json	input.refusal-field-differs
 build-answer-changes-after-unrelated-write.json	exchange.same-arguments-other-answer
 create-with-undeclared-id-created.json	input.accepted-though-invalid
+required-key-field-other-required.json	error.field-unresolved

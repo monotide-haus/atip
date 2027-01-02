@@ -1,0 +1,119 @@
+{
+  "binding": "http",
+  "tool": "acme",
+  "title": "IDEMPOTENCY_KEY_REQUIRED at another required argument the request lacks",
+  "base": "/api",
+  "authentication": {
+    "credentials": [
+      "Bearer example-token"
+    ],
+    "open": [
+      "schema",
+      "skills.list",
+      "skills.get"
+    ]
+  },
+  "catalog": {
+    "operations": [
+      {
+        "kind": "operation",
+        "operation": "deploys.create",
+        "summary": "Start deploying the project to an environment; the deployment runs on a worker and is followed with deploys.get",
+        "effect": "write",
+        "idempotency": "appends",
+        "effectNote": "records one deployment, then queues it on the deploy worker; a repeat with the same idempotencyKey and arguments returns the deployment it started",
+        "async": {
+          "monitor": "deploys.get"
+        },
+        "arguments": [
+          {
+            "name": "environment",
+            "required": true,
+            "domain": {
+              "pattern": "^[a-z][a-z0-9-]*$"
+            },
+            "help": "The environment to deploy to (staging, production)",
+            "cli": {
+              "position": 0
+            }
+          },
+          {
+            "name": "idempotencyKey",
+            "required": true,
+            "domain": {
+              "pattern": "^[!-~]{1,255}$"
+            },
+            "help": "The key that makes a repeat of the request safe"
+          }
+        ],
+        "errors": [
+          "DEPLOYMENT_DENIED",
+          "DEPLOYMENT_INCOMPLETE",
+          "ENVIRONMENT_NOT_FOUND",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "RATE_LIMITED",
+          "RECONCILIATION_REQUIRED"
+        ],
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/DeployAccepted"
+          }
+        ],
+        "input": {
+          "maxBytes": 4096
+        },
+        "examples": [
+          {
+            "environment": "staging",
+            "idempotencyKey": "release-42"
+          }
+        ]
+      }
+    ]
+  },
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/deploys",
+        "headers": {
+          "authorization": "Bearer example-token",
+          "content-type": "application/json"
+        },
+        "body": {}
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/problem+json",
+          "cache-control": "no-store"
+        },
+        "body": {
+          "type": "/api/v1/schema/errors/IDEMPOTENCY_KEY_REQUIRED",
+          "title": "The operation takes no request without an idempotency key",
+          "status": 400,
+          "detail": "environment is required",
+          "ok": false,
+          "error": {
+            "code": "IDEMPOTENCY_KEY_REQUIRED",
+            "message": "environment is required",
+            "field": "/environment",
+            "hint": {
+              "text": "give the environment"
+            },
+            "retryable": false,
+            "refused": true
+          },
+          "meta": {
+            "operation": "deploys.create",
+            "contract": "atip/2",
+            "contractVersion": "2.1",
+            "schemaVersion": "1.0",
+            "tool": "acme",
+            "toolVersion": "1.0.0"
+          }
+        }
+      }
+    }
+  ]
+}

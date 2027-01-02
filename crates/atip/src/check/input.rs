@@ -9,7 +9,8 @@ use serde_json::{Map, Value, json};
 use super::bad;
 use super::json::{escape_pointer, given, list, same, text, texts};
 use super::validator::{Class, input_issue, named_rejection, rejection};
-use crate::catalog::{Catalog, ID_PATTERN, derive_input, value_schema};
+use crate::catalog::{Catalog, ID_PATTERN, derive_input, is_required, name_of, value_schema};
+use crate::condition::KEY_REQUIRED;
 use crate::id;
 
 pub(crate) const CONSTRAINT: &str = "input.constraint";
@@ -137,7 +138,8 @@ pub(crate) fn condition_holds(condition: &Value, document: &Value, arguments: &[
 }
 
 /// The arguments a caller can add to `document` to satisfy a constraint of `operation` that it breaks and that refuses
-/// with `error`'s code (ATIP-0023 1.1).
+/// with `error`'s code (ATIP-0023 1.1), or the required key it lacks where the code is the tool's own for that
+/// (ATIP-0043 1 step 10).
 pub(crate) fn addable_arguments(
     operation: &Value,
     arguments: &[Value],
@@ -193,6 +195,14 @@ pub(crate) fn addable_arguments(
                     .filter(|target| !given(arguments, document, target)),
             );
         }
+    }
+    if error["code"] == KEY_REQUIRED
+        && document.get("idempotencyKey").is_none()
+        && arguments
+            .iter()
+            .any(|argument| name_of(argument) == "idempotencyKey" && is_required(argument))
+    {
+        out.push("idempotencyKey".to_string());
     }
     out
 }

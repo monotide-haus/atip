@@ -190,6 +190,12 @@ const ReconciliationRequired = defineError({
     "The first request with this idempotencyKey may have started the deployment, and acme cannot tell whether it did",
   fix: "Look for the deployment in deploys.history (meta.next); deploy with a new key only if it is not there",
 });
+/** The refusal of a request without the key, which a session's `deploys.create` requires (`examples/http/required-key.json`). */
+export const IdempotencyKeyRequired = defineError({
+  code: "IDEMPOTENCY_KEY_REQUIRED",
+  meaning: "The operation takes no request without an idempotency key",
+  fix: "Make a new key and send it with the request",
+});
 
 const MemberArchived = defineWarning({
   code: "MEMBER_ARCHIVED",
@@ -1363,6 +1369,7 @@ export const acmeTool = (
       builtin.skillsList,
       at("users.list"),
     ],
+    errors: [IdempotencyKeyRequired],
     warnings: [MemberArchived, TeamSizeEstimated],
     guides: [
       {

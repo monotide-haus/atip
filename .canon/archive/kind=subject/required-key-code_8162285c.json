@@ -1,0 +1,20 @@
+{
+  "actor": {
+    "agent_id": "atip-required-key",
+    "role": "planner"
+  },
+  "at": "2027-01-02T06:01:12.820937428Z",
+  "authority": "policy:sha256:60e6e1de0647e6bb15592b16198c1182bb0390657b214a7a6b66e99a76b664c5",
+  "change_ids": [
+    "required-key-code"
+  ],
+  "digest": "sha256:3b41c1c75cb1fd970f293f7ab1519b96d29accd78bb2dccac4466df3c9dd7dd5",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "specced",
+  "subject_id": "required-key-code",
+  "summary": "",
+  "title": "The code of a missing idempotency key"
+}

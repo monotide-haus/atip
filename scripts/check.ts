@@ -1622,7 +1622,7 @@ function constraintProblems(op: JO, args: JO[], doc: JO): string[] {
 const conditionHolds = (cond: JO, doc: JO, args?: JO[]): boolean =>
   given(doc, String(cond.name), args) && (cond.in === undefined || [doc[String(cond.name)]].flat().some((v) => asList(cond.in).includes(v)))
 
-/** The arguments a caller can add to `doc` to satisfy a constraint of `op` that it breaks and that refuses with `error`'s code (ATIP-0023 1.1). */
+/** The arguments a caller can add to `doc` to satisfy a constraint of `op` that it breaks and that refuses with `error`'s code (ATIP-0023 1.1), or the required key it lacks where the code is the tool's own for that (ATIP-0043 1 step 10). */
 function addableArguments(op: JO, args: JO[], doc: JO, error: JO): string[] {
   const names = args.map((a) => String(a.name))
   const unnamed = error.code === "INPUT_INVALID" && error.reason === "CONSTRAINT"
@@ -1634,6 +1634,7 @@ function addableArguments(op: JO, args: JO[], doc: JO, error: JO): string[] {
     if ((c.rule === "atLeastOne" || c.rule === "exactlyOne") && !listed.some((x) => given(doc, x, args))) out.push(...listed)
     if (c.rule === "requires" && isObject(c.if) && conditionHolds(c.if, doc, args)) out.push(...asList(c.require).map(String).filter((t) => !given(doc, t, args)))
   }
+  if (error.code === "IDEMPOTENCY_KEY_REQUIRED" && !Object.hasOwn(doc, "idempotencyKey") && args.some((a) => a.name === "idempotencyKey" && a.required === true)) out.push("idempotencyKey")
   return out
 }
 

@@ -1753,6 +1753,13 @@
                 "fix": "Use a new key, or repeat the first request's arguments"
               },
               {
+                "code": "IDEMPOTENCY_KEY_REQUIRED",
+                "refused": true,
+                "retryable": false,
+                "meaning": "The operation takes no request without an idempotency key",
+                "fix": "Make a new key and send it with the request"
+              },
+              {
                 "code": "INPUT_CONFLICT",
                 "refused": true,
                 "retryable": false,

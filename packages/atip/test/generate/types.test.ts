@@ -7,8 +7,10 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { clientSource, decoderSource } from "../../src/generate/index.ts";
+import { clientSource, decoderSource, readCatalog } from "../../src/generate/index.ts";
 import type { JsonObject } from "../../src/json.ts";
+import { fetchHandler, toWebHandler } from "../../src/index.ts";
+import { till } from "../till.ts";
 import { catalogOf, readAcme } from "./support.ts";
 
 const PACKAGE = join(import.meta.dir, "../..");
@@ -188,6 +190,27 @@ test("a caller of the reference tool's client is typed by operation", async () =
   const barred = /\/node_modules\/(effect|zod)\/|lib\.dom/;
   expect(checked.read.filter((file) => barred.test(file))).toEqual([]);
   expect(checked.read.some((file) => file.endsWith("src/client/index.ts"))).toBe(true);
+}, 60_000);
+
+test("idempotency.required-key.08: a client of an operation that requires the key does not compile without it", async () => {
+  const catalog = await readCatalog({
+    url: "http://till.test/api/v1",
+    fetch: toWebHandler(fetchHandler(till().tool, { base: "/api" })),
+  });
+  const caller = `
+import type { Client } from "./client.ts";
+declare const client: Client;
+
+export const charges = async () => {
+  await client.charge({ amount: 5, idempotencyKey: "k-1" });
+  // @ts-expect-error the key is required
+  const answer = await client.charge({ amount: 5 });
+  return !answer.ok && answer.error.code === "IDEMPOTENCY_KEY_REQUIRED";
+};
+`;
+  const checked = typeCheck({ "client.ts": clientSource(catalog), "caller.ts": caller });
+  expect(checked.errors).toEqual([]);
+  expect(checked.exit).toBe(0);
 }, 60_000);
 
 const node = { $ref: "#/components/schemas/shapes.read.Node" };

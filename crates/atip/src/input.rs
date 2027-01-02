@@ -17,16 +17,17 @@
 //! 4. **Fill** the absent arguments from `cli.env`, then from `default`; what is filled is not given for constraints.
 //! 5. **Validate** ([`validate`]) the document against the `Input` the operation's arguments derive (ATIP-0019 3.1) without a
 //!    JSON Schema validator: `UNKNOWN_ARGUMENT`, `MISSING_ARGUMENT`, `INVALID_VALUE` (type, `possibleValues`, and the
-//!    domain, by [`domain::admits`]); several errors are listed in `details`. Then the `constraints`
+//!    domain, by [`domain::admits`]), or the tool's `IDEMPOTENCY_KEY_REQUIRED` for a missing key (ATIP-0043 1 step 10);
+//!    several errors are listed in `details`, each with its own code. Then the `constraints`
 //!    ([`check_constraints`]) with their `code` or `INPUT_INVALID` (reason `CONSTRAINT`), `field` an argument the caller
 //!    can add or remove, and the pairing of `commit` and `planDigest` ([`crate::plan::mode`]).
 //!
 //! A batch runs steps 2–5 on every item before anything executes, and refuses with `field` `/<index>/…`.
 //!
 //! The operation is described by [`Spec`]: its full argument set (ATIP-0019 5.1) as [`doc::Argument`]s, its constraints,
-//! its `input` bound, and the tool's error registry, which resolves the `code` of a constraint. [`reserved`] is a
-//! reserved argument as an `Argument`, for the set a tool assembles. HTTP and MCP read the request body with
-//! [`document`]: steps 4 and 5 without argv and without `cli.env`.
+//! its `input` bound, and the tool's error registry, which resolves the `code` of a constraint and of a missing key.
+//! [`reserved`] is a reserved argument as an `Argument`, for the set a tool assembles. HTTP and MCP read the request
+//! body with [`document`]: steps 4 and 5 without argv and without `cli.env`.
 
 use std::collections::BTreeSet;
 use std::io::{IsTerminal, Read as _};
@@ -35,7 +36,7 @@ use clap::{ArgAction, ArgMatches, Command, parser::ValueSource};
 use serde_json::{Map, Number, Value};
 
 use crate::catalog::{self, Catalog, SAFE_INTEGER};
-use crate::condition::core_code;
+use crate::condition::{KEY_REQUIRED, core_code};
 use crate::doc::{Argument, ArgumentItem, Cli, Constraint, InputDoc, Output, Rule, ValueType};
 use crate::domain;
 use crate::error::{CodeInfo, Error, Hint, ReasonInfo, find_code, pointer};
@@ -59,7 +60,8 @@ pub struct Spec<'a> {
     pub arguments: &'a [Argument],
     pub constraints: &'a [Constraint],
     pub input: InputDoc,
-    /// The tool's error registry, sorted by code ([`find_code`]): what a constraint's `code` resolves in.
+    /// The tool's error registry, sorted by code ([`find_code`]): what the `code` of a constraint and of a missing key
+    /// resolves in.
     pub errors: &'a [CodeInfo],
     /// The catalog of the binding: the operation's collection, its `query` registry, the registries of its relations'
     /// targets and the actions an `id` or `parent` never equals (ATIP-0018 1.3 R2, ATIP-0031 and ATIP-0032).
@@ -572,18 +574,15 @@ fn words_value(argument: &Argument, words: &[String]) -> Result<Value, Vec<Error
 }
 
 /// Several errors of one class as one (ATIP-0002 1.1, ATIP-0024 1.1 step 2): the one error when there is one, else the first one's
-/// code, reason, field, `expected` and `suggestions` with every error in `details`. The declared arguments, which
-/// `expected` of a missing and of an unknown argument lists, stand on the error alone and not again on each item. `None`
-/// for none.
+/// code, reason, field, `expected` and `suggestions` with every error in `details`, each with its own code. The declared
+/// arguments, which `expected` of a missing and of an unknown argument lists, stand on the error alone and not again on
+/// each item. A hint is for the one error alone: neither several as one nor an item has it. `None` for none.
 fn combine(mut errors: Vec<Error>) -> Option<Error> {
     match errors.len() {
         0 => None,
         1 => errors.pop(),
         count => {
-            let mut top = Error::core(
-                errors[0].code(),
-                format!("the request has {count} problems"),
-            );
+            let mut top = errors[0].same_code(format!("the request has {count} problems"));
             if let Some(reason) = errors[0].reason_name() {
                 top = top.reason(reason);
             }
@@ -596,6 +595,7 @@ fn combine(mut errors: Vec<Error>) -> Option<Error> {
             let details = errors
                 .into_iter()
                 .map(|error| {
+                    let error = error.without_hint();
                     let lists_arguments = matches!(
                         error.reason_name(),
                         Some("MISSING_ARGUMENT" | "UNKNOWN_ARGUMENT")
@@ -899,14 +899,42 @@ fn element(argument: &Argument, value: &Value) -> Result<Value, (String, Vec<Str
     Ok(value)
 }
 
+/// The row of [`KEY_REQUIRED`] when the tool registers the code and the operation's `errors` lists it.
+fn key_required<'a>(spec: &Spec<'a>) -> Option<&'a CodeInfo> {
+    let listed = spec.catalog.operation(spec.operation)?["errors"]
+        .as_array()?
+        .iter()
+        .any(|code| code == KEY_REQUIRED);
+    listed
+        .then(|| find_code(spec.errors, KEY_REQUIRED))
+        .flatten()
+}
+
+/// The refusal of a document without the required argument `name`.
+fn missing_argument(spec: &Spec<'_>, name: &str) -> Error {
+    let message = format!("{name} is required");
+    let own = (name == "idempotencyKey")
+        .then(|| key_required(spec))
+        .flatten();
+    let error = match own {
+        Some(row) => Error::new(row, message),
+        None => invalid("MISSING_ARGUMENT", message)
+            .expected(spec.arguments.iter().map(|argument| argument.name.clone())),
+    };
+    error
+        .argument(name)
+        .hint(Hint::text(format!("give the {name}")))
+}
+
 /// Validates an input document against the `Input` the operation's arguments derive (step 2 of ATIP-0024 1.1, step 5 of ATIP-0034 3.2), without a JSON Schema validator: no unknown key, every required argument present, every value of its
 /// type, in `possibleValues` and inside its domain; `null` is refused. Returns the document normalised: a whole number as an
 /// integer, and a `false` boolean left out unless its default is `true`.
 ///
 /// # Errors
 /// `INPUT_INVALID` with reason `UNKNOWN_ARGUMENT`, `MISSING_ARGUMENT` or `INVALID_VALUE`, `field` the pointer of the
-/// argument or element (`/tags/0`), `expected` and `suggestions` where a closed set applies; several errors of one class
-/// are the first's code, reason and field with all of them in `details`.
+/// argument or element (`/tags/0`), `expected` and `suggestions` where a closed set applies; for a missing
+/// `idempotencyKey` the code `IDEMPOTENCY_KEY_REQUIRED` where the operation's `errors` lists it (ATIP-0043 1 step 10);
+/// several errors of one class are the first's code, reason and field with all of them in `details`.
 ///
 /// The checks run in the classes of ATIP-0024 1.1 step 2, and the first class that fails is the answer: (a) `query.limits` on
 /// `where` and `include` ([`query::limits`], `INPUT_TOO_LARGE`); (b) `id`, then `parent` ([`query::identifiers`]); (c)
@@ -950,11 +978,7 @@ pub fn validate(
         let name = argument.name.as_str();
         let Some(value) = document.get(name) else {
             if argument.required {
-                missing.push(
-                    invalid("MISSING_ARGUMENT", format!("{name} is required"))
-                        .argument(name)
-                        .expected(spec.arguments.iter().map(|argument| argument.name.clone())),
-                );
+                missing.push(missing_argument(spec, name));
             }
             continue;
         };

@@ -332,8 +332,8 @@ const input = Schema.Struct({
   operation document: `reserved.id`, `reserved.parent`, `reserved.where`, `reserved.sort`, `reserved.include`,
   `reserved.commit`, `reserved.planDigest`, `reserved.limit`, `reserved.cursor`, `reserved.all`, `reserved.dryRun`,
   `reserved.idempotencyKey`, `reserved.wait` and `reserved.timeout`. An operation that gives a reserved argument its
-  own default or help text (such as `limit` with a default of 50 or `timeout` with `"10m"`) declares a normal field
-  under that name with the reserved value type instead. The `fields` argument is never declared in `input`; it is
+  own default or help text (such as `limit` with a default of 50 or `timeout` with `"10m"`), or requires it (such as
+  `idempotencyKey`, see Idempotency keys), declares a normal field under that name with the reserved value type instead. The `fields` argument is never declared in `input`; it is
   added automatically when an output declares `fields` (`ATIP-0019 5.1`).
 - **Constraints and validators.** Pass stateless relations in `constraints` (`atLeastOne`, `exactlyOne`, `atMostOne`,
   `requires(name, require, values?)`, `forbids(name, forbid, values?)`) and custom stateless checks in `validators`
@@ -772,6 +772,30 @@ The caller then gets `INTERNAL` without the text of the store, and the `cause` g
 HTTP). A defect of a store, and a method that interrupts itself, are answered and reported the same way. When the key could not be looked up, the message says that the request started nothing. When the
 answer could not be settled, it says that nobody knows whether the work was applied, since a store may keep its row in the
 transaction of the work; the key is marked unknown. A refusal is answered as it is.
+
+An operation that takes no request without a key declares the key as a required field (`ATIP-0043 1` step 10). Its
+document, the `Idempotency-Key` header of `openapi.json` and the input type of a generated client then require it:
+
+```ts
+const KeyRequired = defineError({
+  code: "IDEMPOTENCY_KEY_REQUIRED",
+  meaning: "A charge is made only under a key",
+  fix: "Make a new key and send it with the charge",
+});
+
+// in defineOperation({ ... }) of charge
+input: z.object({
+  amount: z.int().describe("Cents"),
+  idempotencyKey: z.string().regex(/^[!-~]{1,255}$/u).describe("The key of the charge"),
+}),
+errors: [KeyRequired],
+```
+
+A request without the key is refused with `IDEMPOTENCY_KEY_REQUIRED` (HTTP `400`) when the operation lists that code in
+`errors`, otherwise with `INPUT_INVALID`, reason `MISSING_ARGUMENT` (HTTP `422`). Beside other problems of the input, the
+first one gives the refusal its code and each item of `details` has its own. List the code in every operation of the tool
+that requires the key, so that a missing key has one code throughout. With `mcpFillsKeys` the MCP server shows
+neither the argument nor the code and gives the key itself.
 
 A key is 1 to 255 printable ASCII characters (no space, no control character; `^[!-~]{1,255}$`); any other is refused with
 `INPUT_INVALID`, reason `INVALID_VALUE`, at `/idempotencyKey`.
