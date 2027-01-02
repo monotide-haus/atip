@@ -1,0 +1,46 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "atip-required-key",
+    "role": "implementer",
+    "session_id": "01a2d49b-aff8-751c-ab0c-38d44ddab501"
+  },
+  "at": "2027-01-02T05:42:13.408014990Z",
+  "authority": "policy:sha256:60e6e1de0647e6bb15592b16198c1182bb0390657b214a7a6b66e99a76b664c5",
+  "change_id": "required-key-code",
+  "code_tree": "3cb3bced5e7c02b384b6d6bec84a2584977c8a74",
+  "digest": "sha256:e23bb629fe892067b6e5f2b1feb590e0a3cd556af2db6a9fa2c9a0f1d6af1615",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "10. **An operation that needs a key.** An operation that refuses every call without a key, a dry run or a preview among\n   them, SHOULD declare `idempotencyKey` in full with `required: true` (ATIP-0019 5.1), so that its documents and the\n   clients made from them ask for it. The tool MAY register `IDEMPOTENCY_KEY_REQUIRED` as the finer code of ATIP-0002 4.2\n   for the missing key and list it in the `errors` of such an operation. A missing key is then that code, with `field`\n   `\"/idempotencyKey\"`, in place of `INPUT_INVALID` with reason `MISSING_ARGUMENT`, alone or as an item of `details`.\n   Other missing arguments, and the order in which problems are reported (ATIP-0024 1.1 step 2), are unchanged.",
+    "prefix": " version `2.1` (ATIP-0004 2.4).\n",
+    "suffix": "\n"
+  },
+  "file_ref": "spec/ATIP-0043-idempotency-keys.md:88-93",
+  "first_fixed": {
+    "at": "2027-01-02T05:42:13.408014990Z",
+    "by": {
+      "agent_id": "atip-required-key",
+      "role": "implementer",
+      "session_id": "01a2d49b-aff8-751c-ab0c-38d44ddab501"
+    }
+  },
+  "introduced_by": "a054ac6625bdd13b2862c9d10eeb8aeea004422e",
+  "kind": "finding",
+  "reason": "step 10: a tool that answers a missing key with the code lists it in every operation that requires the key",
+  "resolution_code_tree": "3cb3bced5e7c02b384b6d6bec84a2584977c8a74",
+  "resolution_sha": "b3c6cb7a6ba433f105c406fe07baf6b2102907ee",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "2564c2b95e69486372a8b1155797b5757f1f226d",
+  "reviewer": "required-key-review",
+  "round": 1,
+  "scenario_ids": [
+    "idempotency.required-key.02"
+  ],
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "stage": "code",
+  "summary": "Step 10 lists the code per operation, but ATIP-0002 4.2 allows a finer code only for a situation the tool never reports as INPUT_INVALID; require a registering tool to list it on every operation that requires the key",
+  "worktree_dirty": false
+}
