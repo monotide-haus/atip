@@ -54,12 +54,14 @@ function inputWordAsJson(word: string): string {
   }
 }
 import { type AcmeWorld, newWorld, operations as zodOperations } from "./acme.ts";
-import { ACME_COLLECTIONS, acmeTool } from "./acme-common.ts";
+import { ACME_COLLECTIONS, acmeTool, IdempotencyKeyRequired } from "./acme-common.ts";
 import { operations as effectOperations } from "./acme-effect.ts";
 import { acmeSchemas } from "./acme-schemas.ts";
 import { noFile, plain, told } from "./support.ts";
 
 const EXAMPLES = new URL("../../../examples/", import.meta.url);
+/** The domain of `idempotencyKey` (ATIP-0019 4.1). */
+const KEY_PATTERN = /^[!-~]{1,255}$/u;
 
 interface Exchange {
   readonly request: JsonObject;
@@ -112,13 +114,16 @@ const SETUPS: Readonly<Record<string, (world: AcmeWorld) => void>> = {
   },
 };
 
-/** How each library's acme adds a reserved argument to an operation's input. */
+/**
+ * How each library's acme adds a reserved argument to an operation's input; `key` is the help of an `idempotencyKey`
+ * the operation requires, declared in full.
+ */
 const LIBRARIES = {
   zod: {
     operations: zodOperations,
-    extend: (input: unknown, names: ReadonlyArray<string>) =>
-      (input as z.ZodObject).extend(
-        Object.fromEntries(
+    extend: (input: unknown, names: ReadonlyArray<string>, key: string | undefined) =>
+      (input as z.ZodObject).extend({
+        ...Object.fromEntries(
           names.map((name) => [
             name,
             name === "id"
@@ -126,11 +131,14 @@ const LIBRARIES = {
               : zodReserved[name as keyof typeof zodReserved],
           ]),
         ),
-      ),
+        ...(key === undefined
+          ? {}
+          : { idempotencyKey: z.string().regex(KEY_PATTERN).meta({ description: key }) }),
+      }),
   },
   "Effect Schema": {
     operations: effectOperations,
-    extend: (input: unknown, names: ReadonlyArray<string>) =>
+    extend: (input: unknown, names: ReadonlyArray<string>, key: string | undefined) =>
       Schema.Struct({
         ...(input as Schema.Struct<Schema.Struct.Fields>).fields,
         ...Object.fromEntries(
@@ -141,6 +149,13 @@ const LIBRARIES = {
               : effectReserved[name as keyof typeof effectReserved],
           ]),
         ),
+        ...(key === undefined
+          ? {}
+          : {
+              idempotencyKey: Schema.String.check(Schema.isPattern(KEY_PATTERN)).annotate({
+                description: key,
+              }),
+            }),
       }),
   },
 } as const;
@@ -149,9 +164,9 @@ const refName = (ref: string): string => ref.replace("#/schemas/", "");
 
 /**
  * acme with a session's documents in place of its own (examples/README.md): an operation document gives the
- * operation's `async`, `idempotency`, `errors` (acme's codes) and the reserved arguments it adds; a `schemas` document
- * gives its output schemas as JSON Schema; a collection document gives the collection. What no document can say, how
- * a replaced operation behaves, is acme's world (`SETUPS`).
+ * operation's `async`, `idempotency`, `examples`, `errors` (acme's codes), the reserved arguments it adds and whether
+ * it requires its `idempotencyKey`; a `schemas` document gives its output schemas as JSON Schema; a collection document gives the
+ * collection. What no document can say, how a replaced operation behaves, is acme's world (`SETUPS`).
  */
 const substituted = (
   library: keyof typeof LIBRARIES,
@@ -162,14 +177,15 @@ const substituted = (
   const own = operations(world) as unknown as ReadonlyArray<AnyOperation>;
   if (catalog === undefined) return acmeTool(own);
   const codes = new Map(
-    own
-      .flatMap((operation) => [
+    [
+      IdempotencyKeyRequired,
+      ...own.flatMap((operation) => [
         ...(operation.spec.errors ?? []),
         ...(operation.spec.reconciliation === undefined
           ? []
           : [operation.spec.reconciliation.error]),
-      ])
-      .map((error) => [error.code, error]),
+      ]),
+    ].map((error) => [error.code, error]),
   );
   const replaced = own.map((operation) => {
     const id = operation.spec.operation;
@@ -180,21 +196,30 @@ const substituted = (
     if (document === undefined && schemas === undefined) return operation;
     let spec: Record<string, unknown> = { ...operation.spec };
     if (document !== undefined) {
-      const names = (
-        (document["arguments"] as ReadonlyArray<JsonObject | string> | undefined) ?? []
-      ).map((argument) => (typeof argument === "string" ? argument : (argument["name"] as string)));
+      const listed =
+        (document["arguments"] as ReadonlyArray<JsonObject | string> | undefined) ?? [];
+      const names = listed.map((argument) =>
+        typeof argument === "string" ? argument : (argument["name"] as string),
+      );
       const added = names.filter((name) => !inputNames(operation.spec.input).includes(name));
+      const key = listed
+        .filter((argument) => typeof argument !== "string")
+        .find((argument) => argument["name"] === "idempotencyKey" && argument["required"] === true);
       const { async: _async, ...rest } = spec;
       spec = {
         ...rest,
         ...(document["async"] === undefined ? {} : { async: document["async"] }),
         idempotency: document["idempotency"],
+        examples: document["examples"],
         errors: ((document["errors"] as ReadonlyArray<string> | undefined) ?? []).map((code) => {
           const error = codes.get(code);
           if (error === undefined) throw new Error(`acme defines no error ${code}`);
           return error;
         }),
-        input: added.length === 0 ? operation.spec.input : extend(operation.spec.input, added),
+        input:
+          added.length === 0 && key === undefined
+            ? operation.spec.input
+            : extend(operation.spec.input, added, key?.["help"] as string | undefined),
       };
     }
     if (schemas !== undefined) {

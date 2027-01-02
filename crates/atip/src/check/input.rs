@@ -9,7 +9,8 @@ use serde_json::{Map, Value, json};
 use super::bad;
 use super::json::{escape_pointer, given, list, same, text, texts};
 use super::validator::{Class, input_issue, named_rejection, rejection};
-use crate::catalog::{Catalog, ID_PATTERN, derive_input, value_schema};
+use crate::catalog::{Catalog, ID_PATTERN, derive_input, is_required, name_of, value_schema};
+use crate::condition::is_finer_input_code;
 use crate::id;
 
 pub(crate) const CONSTRAINT: &str = "input.constraint";
@@ -137,7 +138,8 @@ pub(crate) fn condition_holds(condition: &Value, document: &Value, arguments: &[
 }
 
 /// The arguments a caller can add to `document` to satisfy a constraint of `operation` that it breaks and that refuses
-/// with `error`'s code (ATIP-0023 1.1).
+/// with `error`'s code (ATIP-0023 1.1), or, where a finer input code takes the place of `MISSING_ARGUMENT` (ATIP-0002
+/// 4.2), the required arguments it lacks.
 pub(crate) fn addable_arguments(
     operation: &Value,
     arguments: &[Value],
@@ -193,6 +195,16 @@ pub(crate) fn addable_arguments(
                     .filter(|target| !given(arguments, document, target)),
             );
         }
+    }
+    if is_finer_input_code(&text(&error["code"])) {
+        out.extend(
+            arguments
+                .iter()
+                .filter(|argument| {
+                    is_required(argument) && document.get(name_of(argument)).is_none()
+                })
+                .map(|argument| name_of(argument).to_string()),
+        );
     }
     out
 }

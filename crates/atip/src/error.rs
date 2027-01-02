@@ -386,6 +386,15 @@ impl Error {
         }
     }
 
+    /// An error with the code of this one, and what the code's row fixes, that says `message` and nothing else.
+    pub(crate) fn same_code(&self, message: impl Into<String>) -> Error {
+        Error {
+            message: message.into(),
+            detail: None,
+            ..*self
+        }
+    }
+
     fn detail_mut(&mut self) -> &mut Detail {
         self.detail.get_or_insert_with(Box::default)
     }

@@ -79,7 +79,7 @@ A file in `cli/`, `http/` or `mcp/` is one session: `{binding, tool, title, base
 `catalog` is `{operations?, collections?, schemas?}`, each a list of documents: the session talks to the reference catalog of `acme`
 with those documents replaced (`http/openapi-async-preview.json`: an async `deploys.create` that can dry-run, an async destructive
 `members.prune`; `mcp/tasks-lookup.json`: a `deploys.get` that can answer `STORE_UNAVAILABLE`, `DEPLOYMENT_DENIED` and
-`INPUT_INVALID` on `/id`; `http/relations-limits.json`: `users` with two `many` relations; `http/create-with-id.json`: a `create` that declares a client-chosen `id`, a member of the body). The replaced catalog is
+`INPUT_INVALID` on `/id`; `http/relations-limits.json`: `users` with two `many` relations; `http/create-with-id.json`: a `create` that declares a client-chosen `id`, a member of the body; `http/required-key.json` and `cli/required-key.json`: a `deploys.create` that requires `idempotencyKey` and lists `IDEMPOTENCY_KEY_REQUIRED`). The replaced catalog is
 judged like any other. Each exchange has a `request` and a `response`, and optionally `scenario` (a document of `core/` the recorded envelope
 must equal), `from` (`{exchange, next}`: the request is the rendering, ATIP-0034 Table T9, ATIP-0037 Table T9, ATIP-0040 Table T9, of that `meta.next` step) and, on MCP,
 `notifications`.

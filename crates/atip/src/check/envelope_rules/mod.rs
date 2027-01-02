@@ -846,6 +846,33 @@ mod tests {
         assert_eq!(stale(json!({"cursor": "c2"})), 1);
     }
 
+    /// Scenarios idempotency.required-key.11 (the required argument) and .12 (an optional one).
+    #[test]
+    fn idempotency_required_key_11_12_a_finer_code_names_a_required_argument_the_request_lacks() {
+        let mut catalog = Catalog::new("fake", "1.0.0");
+        catalog.insert(
+            json!({"kind": "operation", "operation": "charge", "summary": "s", "effect": "write",
+            "arguments": [{"name": "idempotencyKey", "required": true, "help": "h"}, {"name": "note", "help": "h"}],
+            "errors": ["IDEMPOTENCY_KEY_REQUIRED"]}),
+        );
+        let request = Request {
+            operation: Some("charge".to_string()),
+            attempted: Some("charge".to_string()),
+            arguments: serde_json::Map::new(),
+            batch: None,
+        };
+        let unresolved = |field: &str| {
+            let mut answer = failure("IDEMPOTENCY_KEY_REQUIRED", json!({"field": field}));
+            answer["meta"]["operation"] = json!("charge");
+            super::envelope_problems(&catalog, &answer, Some(&request))
+                .iter()
+                .filter(|line| rule_of(line) == "error.field-unresolved")
+                .count()
+        };
+        assert_eq!(unresolved("/idempotencyKey"), 0);
+        assert_eq!(unresolved("/note"), 1);
+    }
+
     #[test]
     fn a_pointer_the_request_lacks_is_not_judged_without_the_declared_arguments() {
         let request = Request {

@@ -306,17 +306,17 @@ export const failureOf = <Code extends string>(
 
 /**
  * The `error` object of a failure (ATIP-0002 1): `refused` and `retryable` from the registry, `reason` only when
- * registered, `retryAfter` only on a retryable code.
+ * registered under its code, an item of `details` by its own, `retryAfter` only on a retryable code.
  */
 export const errorObject = (core: Core, failure: ToolFailure): ErrorObject => {
   const entry = core.registry.get(failure.code) ?? core.registry.get("INTERNAL");
   if (entry === undefined) throw new Error("the registry has no INTERNAL code");
   const details = failure.details;
-  const registered = (reason: string | undefined) =>
-    reason !== undefined && (entry.reasons ?? []).some((row) => row.reason === reason)
+  const registered = (under: RegistryEntry | undefined, reason: string | undefined) =>
+    reason !== undefined && (under?.reasons ?? []).some((row) => row.reason === reason)
       ? reason
       : undefined;
-  const reason = registered(details.reason);
+  const reason = registered(entry, details.reason);
   return {
     code: entry.code,
     ...(reason === undefined ? {} : { reason }),
@@ -341,7 +341,7 @@ export const errorObject = (core: Core, failure: ToolFailure): ErrorObject => {
       ? {}
       : {
           details: details.details.map((detail) => {
-            const own = registered(detail.reason);
+            const own = registered(core.registry.get(detail.code), detail.reason);
             return {
               code: detail.code,
               ...(own === undefined ? {} : { reason: own }),

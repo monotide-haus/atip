@@ -224,21 +224,28 @@ export const relationsOf = (
 /** The reasons whose `expected` is every declared argument of the operation (ATIP-0002 1.1). */
 const LISTS_ARGUMENTS: ReadonlySet<string> = new Set(["MISSING_ARGUMENT", "UNKNOWN_ARGUMENT"]);
 
+/** The tool's own code for a request without the key its operation requires, where the operation lists it (ATIP-0043 1 step 10). */
+const KEY_REQUIRED = "IDEMPOTENCY_KEY_REQUIRED";
+
+/** One problem of an input document: `INPUT_INVALID`, or the finer `code` that takes its place (ATIP-0002 4.2). */
+type Problem = FailureDetails & { readonly code?: string };
+
 /**
  * The problems of one class of ATIP-0024 1.1 step 2 as one refusal (ATIP-0002 1.1): a problem that is alone as it is,
- * else the first one's reason, field, `expected` and `suggestions` with every problem in `details`. The declared
- * arguments are listed once, on the refusal, and not again on each item.
+ * else the first one's code, reason, field, `expected` and `suggestions` with every problem in `details`, each with its
+ * own code. The declared arguments are listed once, on the refusal, and not again on each item.
  */
-const refusalOf = (problems: ReadonlyArray<FailureDetails>): ToolFailure | undefined => {
+const refusalOf = (problems: ReadonlyArray<Problem>): ToolFailure | undefined => {
   const [first] = problems;
   if (first === undefined) return undefined;
-  if (problems.length === 1) return failureOf("INPUT_INVALID", first);
-  const { hint: _hint, ...top } = first;
-  return failureOf("INPUT_INVALID", {
+  const { code = "INPUT_INVALID", ...alone } = first;
+  if (problems.length === 1) return failureOf(code, alone);
+  const { hint: _hint, ...top } = alone;
+  return failureOf(code, {
     ...top,
     message: `the request has ${problems.length} problems`,
-    details: problems.map(({ hint: _own, expected, ...detail }) => ({
-      code: "INPUT_INVALID",
+    details: problems.map(({ hint: _own, code: own = "INPUT_INVALID", expected, ...detail }) => ({
+      code: own,
       ...detail,
       ...(expected === undefined ||
       (expected === top.expected && LISTS_ARGUMENTS.has(detail.reason ?? ""))
@@ -280,16 +287,21 @@ export const validate = (
   if (early !== undefined) return early;
   const args = operation.arguments;
   const names = args.map((argument) => argument.name);
-  const problems: Array<FailureDetails> = [];
-  for (const argument of args)
-    if (argument.required && !Object.hasOwn(document, argument.name))
-      problems.push({
-        reason: "MISSING_ARGUMENT",
-        message: `${argument.name} is required`,
-        field: `/${argument.name}`,
-        expected: names,
-        hint: { text: `give the ${argument.name}` },
-      });
+  const problems: Array<Problem> = [];
+  const keyHasCode = operation.document.errors?.includes(KEY_REQUIRED) === true;
+  for (const argument of args) {
+    if (!argument.required || Object.hasOwn(document, argument.name)) continue;
+    const missing = {
+      message: `${argument.name} is required`,
+      field: `/${argument.name}`,
+      hint: { text: `give the ${argument.name}` },
+    };
+    problems.push(
+      argument.name === "idempotencyKey" && keyHasCode
+        ? { ...missing, code: KEY_REQUIRED }
+        : { ...missing, reason: "MISSING_ARGUMENT", expected: names },
+    );
+  }
   for (const key of Object.keys(document))
     if (!names.includes(key)) problems.push(unknownArgument(id, names, key));
   for (const argument of args) {
