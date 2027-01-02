@@ -93,6 +93,13 @@ give idempotency keys or bounds the length of a list declares `"2.1"` on every b
   match `meta.page.nextCursor` and the request arguments, and a cursor step without `nextCursor` stays refused.
   `L1.paging` constructs the next-page request directly from the first request's arguments and `meta.page.nextCursor`
   when `meta.next` omits the step, so page 2 and `CURSOR_INVALID` argument-binding probes still run.
+- **The generated client takes only a whole envelope** (added to this entry on 2027-01-02). Up to 0.28.1 it read an answer
+  whose `meta` held `contract` alone. Now an answer that lacks a member `schema/envelope.schema.json` requires, in `meta`
+  (`contract`, `contractVersion`, `schemaVersion`, `tool`, `toolVersion`), in `error` or in a part of them, is the failure
+  `foreign`. A server of this contract sends them all; a stub in a test often does not.
+- **`Catalog`, `Core` and `Authorization` name the services they need, `Catalog<R>`** (added on 2027-01-02). A function
+  from `Catalog` to `Catalog` written without `R` gives `Catalog<unknown>`, and a handler made of it no longer
+  typechecks: write `<R>(catalog: Catalog<R>): Catalog<R>`.
 
 ## TypeScript 0.28.1 (2026-12-31)
 
