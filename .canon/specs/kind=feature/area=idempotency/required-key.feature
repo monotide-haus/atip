@@ -133,7 +133,7 @@ Feature: An operation that requires an idempotency key
   @proof:package
   @flow:required-key-code.F5
   @idempotency.required-key.12
-  Scenario: The checker refuses the own code at an optional argument the request lacks
-    Given a recorded refusal with the own code at an optional argument the request lacks
+  Scenario: The checker refuses the own code at any other argument the request lacks
+    Given a recorded refusal with the own code at a required or optional argument the request lacks, which is not the key
     When the checker judges it
     Then it reports that the pointer does not resolve

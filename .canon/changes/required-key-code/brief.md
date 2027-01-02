@@ -59,8 +59,8 @@ User names: `idempotencyKey`, `IDEMPOTENCY_KEY_REQUIRED`, `INPUT_INVALID`, `MISS
 
 ### F5
 
-- The checker accepts a finer input code that points at a required argument the request lacks.
-- It still refuses one that points at an optional argument the request lacks.
+- The checker accepts the own code at the required key the request lacks.
+- It still refuses that code at any other argument the request lacks, required or optional.
 
 ## Acceptance
 
@@ -70,7 +70,7 @@ User names: `idempotencyKey`, `IDEMPOTENCY_KEY_REQUIRED`, `INPUT_INVALID`, `MISS
 - F2: behind another problem the key is an item with its own code; ahead of others it gives the code and the others keep theirs. Failure path: a batch item without the key stops the batch before any item runs, and a secret sent in a wrong value is nowhere in the answer.
 - F3: the documents of every binding mark the key required. Failure path: a call without the key does not compile.
 - F4: a server that gives the key names it nowhere and runs the request. Failure path: a server that does not give it answers the own code.
-- F5: a recorded refusal with the own code passes the checker. Failure path: the same code at an optional argument fails it.
+- F5: a recorded refusal with the own code passes the checker. Failure path: the same code at any other argument the request lacks fails it.
 
 ## Questions and assumptions
 
