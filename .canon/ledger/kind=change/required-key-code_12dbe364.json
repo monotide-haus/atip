@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon-plan-import-canon"
+  },
+  "at": "2027-01-02T04:24:16.448092030Z",
+  "authority": "policy:sha256:60e6e1de0647e6bb15592b16198c1182bb0390657b214a7a6b66e99a76b664c5",
+  "change_id": "required-key-code",
+  "digest": "sha256:515d8380227bf8fa329f738b5a065eed351197facbe4bb0057e41388b5d0aea8",
+  "kind": "change",
+  "schema": 3,
+  "status": "proposed",
+  "subject_ids": [
+    "required-key-code"
+  ],
+  "summary": "An operation that needs an idempotency key says so, and answers a missing one with its own code",
+  "title": "required-key-code"
+}
