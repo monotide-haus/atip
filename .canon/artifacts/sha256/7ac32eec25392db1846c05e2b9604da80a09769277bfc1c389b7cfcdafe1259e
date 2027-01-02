@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="13" skipped="0" failures="0" errors="0" uuid="85d0f8f3-49f0-4e75-8b42-c4040fa70fd3" timestamp="2027-01-02T05:54:31.215+00:00" time="11.793">
+    <testsuite name="atip::required_key" tests="9" skipped="0" errors="0" failures="0">
+        <testcase name="idempotency_required_key_04_behind_another_problem_the_first_gives_the_code" classname="atip::required_key" timestamp="2027-01-02T05:54:31.236+00:00" time="0.198"/>
+        <testcase name="idempotency_required_key_01_a_request_without_the_key_has_the_tools_code" classname="atip::required_key" timestamp="2027-01-02T05:54:31.236+00:00" time="0.203"/>
+        <testcase name="idempotency_required_key_02_an_operation_that_does_not_list_the_code_answers_as_before" classname="atip::required_key" timestamp="2027-01-02T05:54:31.236+00:00" time="0.203"/>
+        <testcase name="idempotency_required_key_03_a_request_with_the_key_is_admitted" classname="atip::required_key" timestamp="2027-01-02T05:54:31.236+00:00" time="0.207"/>
+        <testcase name="idempotency_required_key_09_arguments_without_the_key_ask_for_none_though_the_code_is_listed" classname="atip::required_key" timestamp="2027-01-02T05:54:31.455+00:00" time="0.228"/>
+        <testcase name="idempotency_required_key_10_an_mcp_server_that_does_not_give_the_key_answers_the_code" classname="atip::required_key" timestamp="2027-01-02T05:54:31.455+00:00" time="0.235"/>
+        <testcase name="idempotency_required_key_05_ahead_of_other_problems_the_key_gives_the_code" classname="atip::required_key" timestamp="2027-01-02T05:54:31.455+00:00" time="0.236"/>
+        <testcase name="idempotency_required_key_07_schema_its_input_and_the_openapi_header_say_the_key_is_required" classname="atip::required_key" timestamp="2027-01-02T05:54:31.456+00:00" time="0.238"/>
+        <testcase name="idempotency_required_key_06_an_item_of_a_batch_is_refused_at_its_index" classname="atip::required_key" timestamp="2027-01-02T05:54:31.456+00:00" time="0.243"/>
+    </testsuite>
+    <testsuite name="atip::examples_verdict" tests="3" skipped="0" errors="0" failures="0">
+        <testcase name="sse_event_matches_recorded_resumable_http_example" classname="atip::examples_verdict" timestamp="2027-01-02T05:54:31.236+00:00" time="0.203"/>
+        <testcase name="an_operation_may_define_a_shared_argument_in_full" classname="atip::examples_verdict" timestamp="2027-01-02T05:54:31.236+00:00" time="0.635"/>
+        <testcase name="every_example_gets_the_verdict_its_directory_says" classname="atip::examples_verdict" timestamp="2027-01-02T05:54:31.237+00:00" time="11.769"/>
+    </testsuite>
+    <testsuite name="atip" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="check::envelope_rules::tests::idempotency_required_key_11_12_the_own_code_points_at_the_required_key_alone" classname="atip" timestamp="2027-01-02T05:54:31.236+00:00" time="0.410"/>
+    </testsuite>
+</testsuites>
