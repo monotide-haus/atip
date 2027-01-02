@@ -132,6 +132,10 @@ jobs:
           SPECS_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: scripts/validate.sh
 
+      - name: shellcheck
+        if: runner.os == 'Linux'
+        run: git ls-files -z '*.sh' | xargs -0 shellcheck
+
       - name: scripts/check_visibility.sh
         if: runner.os == 'Linux'
         run: scripts/check_visibility.sh
@@ -358,7 +362,9 @@ jobs:
       - name: format (oxfmt --check)
         run: bun run fmt
 
+      # the whole repository: the package, scripts/, npm/, site/ and the generated file that .gitignore hides
       - name: lint (oxlint)
+        working-directory: .
         run: bun run lint
 
       - name: typecheck (tsc --noEmit, the type tests included)

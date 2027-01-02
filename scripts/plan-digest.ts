@@ -46,7 +46,8 @@ const repo = process.argv[2]
 let passed = 0
 let failed = 0
 const report = (ok: boolean, what: string, problem?: string) => {
-  ok ? passed++ : failed++
+  if (ok) passed++
+  else failed++
   console.log(`${ok ? "ok  " : "FAIL"}  ${what}${ok || !problem ? "" : `\n      ${problem}`}`)
 }
 
