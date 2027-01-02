@@ -50,6 +50,20 @@ const ROUTED: Readonly<Record<string, string>> = {
   "GET /api/v1/members/7": "members.get",
 };
 
+/** The codes that acme's own document of `operation` lists, of the catalog the client is made from. */
+const codesOf = async (env: Env, operation: string): Promise<ReadonlyArray<string>> => {
+  const answer = await fetch(`${env.baseUrl}/v1/schema`, {
+    method: "QUERY",
+    headers: { authorization: TOKEN, "content-type": "application/json" },
+    body: JSON.stringify({ operation }),
+  });
+  const { data } = (await answer.json()) as {
+    readonly data: { readonly operation: string; readonly errors?: ReadonlyArray<string> };
+  };
+  assert.equal(data.operation, operation);
+  return data.errors ?? [];
+};
+
 const everyRecordedRefusal = async (env: Env) => {
   let replayed = 0;
   for (const file of readdirSync(HTTP)) {
@@ -61,11 +75,15 @@ const everyRecordedRefusal = async (env: Env) => {
       const operation: string | undefined =
         sent.meta.operation ?? ROUTED[`${request.method} ${request.path}`];
       if (operation === undefined) continue;
-      // the client is made from acme's own catalog, not from an operation document the session puts in its place
+      // a code only the operation document lists that the session puts in the place of acme's own
       const replaced = session.catalog?.operations?.find(
         (document: { readonly operation: string }) => document.operation === operation,
       );
-      if (replaced?.errors?.includes(sent.error.code)) continue;
+      const { code } = sent.error;
+      const unlisted =
+        replaced?.errors?.includes(code) === true &&
+        !(await codesOf(env, operation)).includes(code);
+      const expected = unlisted ? { ...sent.error, code: "unlisted", answered: code } : sent.error;
       const seen: Array<[string, unknown]> = [];
       const client = clientOf(env, {
         fetch: recorder(() => reply(sent, response.status)).fetch,
@@ -75,13 +93,13 @@ const everyRecordedRefusal = async (env: Env) => {
       // an operation the HTTP catalog does not have
       if (member === undefined) continue;
       const answer = await member({ id: "x", parent: "x" });
-      const where = `${file}: ${operation} ${sent.error.code}`;
+      const where = `${file}: ${operation} ${code}`;
       assert.equal(answer.ok, false, where);
-      // as sent: the code, the reason, the field and all the rest, none of them `unlisted`
-      assert.deepEqual(answer.error, sent.error, where);
+      // as sent: the code, the reason, the field and all the rest
+      assert.deepEqual(answer.error, expected, where);
       assert.deepEqual(answer.meta, sent.meta, where);
       assert.deepEqual(answer.data, sent.data, where);
-      assert.deepEqual(seen, [[operation, sent.error]], where);
+      assert.deepEqual(seen, [[operation, expected]], where);
       replayed++;
     }
   }
