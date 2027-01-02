@@ -20,7 +20,7 @@ revisions:
   - {rev: "5.2", date: "2026-12-24", class: minor, author: atip-COL, reviewer: SpecTextReview, summary: "2.1: an MCP server MAY give the key itself: a fresh one for each request, or one made from the payload and a call identity its embedder knows (1 step 9); a commit of a later remembered plan needs a new key (1 step 1, issue #262)"}
   - {rev: "5.3", date: "2026-12-25", class: minor, author: atip-COL, reviewer: ReplayTextReview, summary: "1 step 3: a repeat may leave out a secret that the tool shows once and does not keep: an OPTIONAL member of `data` whose schema has a string of `format: \"password\"`"}
   - {rev: "5.4", date: "2026-12-30", class: minor, author: atip-COL, reviewer: NeonReview, summary: "2.1: an MCP server that gives the key shows no `idempotencyKey` in `constraints` and no `IDEMPOTENCY_` code about it but the reconciliation code, and gives no key where a constraint would then refuse the call (1 step 9)"}
-  - {rev: "5.5", date: "2027-01-02", class: minor, author: atip-COL, reviewer: RequiredKeyReview, summary: "1 step 10: an operation that refuses every call without a key SHOULD declare `idempotencyKey` with `required: true`, and MAY register `IDEMPOTENCY_KEY_REQUIRED` as the finer code of a missing key (ATIP-0002 4.2)"}
+  - {rev: "5.5", date: "2027-01-02", class: minor, author: atip-COL, reviewer: RequiredKeyReview, summary: "1 step 10: an operation that refuses every call without a key SHOULD declare `idempotencyKey` with `required: true`, and the tool MAY register `IDEMPOTENCY_KEY_REQUIRED` as the finer code of a missing key (ATIP-0002 4.2), listed by every operation that requires the key; 1 step 7: a dry run or a preview is as if without a key for reserving and comparing it only"}
 ---
 
 # ATIP-0043: Idempotency keys
@@ -61,8 +61,9 @@ reserved argument `idempotencyKey` (ATIP-0019 4.1); when `idempotencyKey` is giv
 6. **Retention.** Keys are retained at least until their work finishes; callers MUST NOT reuse a key for new work after
    its documented retention window.
 7. **No effect, no key.** A request that changes nothing by its arguments, a dry run (ATIP-0042 1) or a preview
-   (ATIP-0041 1.1), neither reserves its key nor is compared with one: it is answered as if it gave none. The same key
-   then starts the work the caller tried out.
+   (ATIP-0041 1.1), neither reserves its key nor is compared with one: for these two it is as if it gave none. An
+   operation that requires a key (step 10) requires it of such a request too, and the one it gives is then that key. The
+   same key then starts the work the caller tried out.
 8. **Refusal.** A request that is refused (`error.refused: true`) leaves its key as it found it, since nothing happened:
    a key it reserved is free again and bound to no payload, and a key whose outcome is unknown stays reserved (step 5).
 9. **A key the MCP server gives.** An MCP server MAY give the key itself. It then leaves `idempotencyKey` out of what
@@ -88,6 +89,8 @@ reserved argument `idempotencyKey` (ATIP-0019 4.1); when `idempotencyKey` is giv
 10. **An operation that needs a key.** An operation that refuses every call without a key, a dry run or a preview among
    them, SHOULD declare `idempotencyKey` in full with `required: true` (ATIP-0019 5.1), so that its documents and the
    clients made from them ask for it. The tool MAY register `IDEMPOTENCY_KEY_REQUIRED` as the finer code of ATIP-0002 4.2
-   for the missing key and list it in the `errors` of such an operation. A missing key is then that code, with `field`
-   `"/idempotencyKey"`, in place of `INPUT_INVALID` with reason `MISSING_ARGUMENT`, alone or as an item of `details`.
-   Other missing arguments, and the order in which problems are reported (ATIP-0024 1.1 step 2), are unchanged.
+   for the missing key. A tool that answers a missing key with that code lists it in the `errors` of every operation
+   that requires the key, because ATIP-0002 4.2 allows a finer code only for a situation the tool never reports as
+   `INPUT_INVALID`. A missing key is then that code, with `field` `"/idempotencyKey"`, in place of `INPUT_INVALID` with
+   reason `MISSING_ARGUMENT`, alone or as an item of `details`. Other missing arguments, and the order in which problems
+   are reported (ATIP-0024 1.1 step 2), are unchanged.
