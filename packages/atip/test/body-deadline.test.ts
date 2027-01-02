@@ -5,6 +5,7 @@
  */
 import { describe, expect, spyOn, test } from "bun:test";
 import { Cause, Effect, Exit } from "effect";
+import { ClientAbort } from "effect/http/HttpServerError";
 import { z } from "zod";
 import {
   defineOperation,
@@ -147,7 +148,13 @@ const brokenOff = async (chunks: ReadonlyArray<string>, callerLeaves: boolean) =
 test("a body its caller broke off by leaving is observed as 499 and no defect, also where the host interrupts nothing", async () => {
   for (const chunks of [[], ['{"te']]) {
     const { exit, calls, seen } = await brokenOff(chunks, true);
-    expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true);
+    // what Effect's servers answer 499 for; an interruption without it is theirs, a 503
+    const reasons = Exit.isFailure(exit) ? exit.cause.reasons : [];
+    expect(
+      reasons.map(
+        (reason) => Cause.isInterruptReason(reason) && reason.annotations.has(ClientAbort.key),
+      ),
+    ).toEqual([true]);
     expect(seen).toEqual([{ status: 499, error: undefined }]);
     expect(calls).toEqual([]);
   }
