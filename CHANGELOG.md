@@ -26,8 +26,8 @@ give idempotency keys or bounds the length of a list declares `"2.1"` on every b
   shows them, nor in an `IDEMPOTENCY_` code of `errors` other than the reconciliation's. A call that a constraint would
   refuse with a key runs without one.
 - **An operation that needs a key says so (ATIP-0043 1 step 10).** It should declare `idempotencyKey` with
-  `required: true`, and the tool may register `IDEMPOTENCY_KEY_REQUIRED` for a request without the key. A tool that does
-  so declares no other contract version for it.
+  `required: true`, and the tool may register `IDEMPOTENCY_KEY_REQUIRED` for a request without the key. Every operation of
+  the tool that requires the key then lists the code. A tool that does so declares no other contract version for it.
 - **A domain says how many entries a list takes (ATIP-0020 2).** A `json` domain may hold `minItems` and `maxItems`,
   at any depth. A list outside them is refused like any value outside its domain.
 - **One short form of a long identifier (ATIP-0056, new):** eight hexadecimal digits that text shows, and that an
@@ -74,8 +74,11 @@ give idempotency keys or bounds the length of a list declares `"2.1"` on every b
   operation that does not list the code answers as before.
 - **Each item of `details` has its own code.** With several problems the first one still gives the refusal its code,
   reason and `field`. The reason of an item is now looked up under the code of that item (TypeScript).
-- **`atip check` accepts a finer code for a missing argument.** `L1.error-field` failed an answer whose finer input code
-  (ATIP-0002 4.2) pointed at the required argument the request lacked. The crate's `check` module has the same rule.
+- **The crate hints at a missing argument as the package does.** A refusal for one missing argument has the hint
+  `give the <name>`. With several problems neither the refusal nor an item of `details` has a hint.
+- **`atip check` accepts `IDEMPOTENCY_KEY_REQUIRED` for a missing key.** `L1.error-field` failed an answer with that code
+  at the required `idempotencyKey` the request lacked. At any other argument the request lacks it still fails. The crate's
+  `check` module has the same rule.
 
 ## TypeScript 0.30.1 (2027-01-02)
 

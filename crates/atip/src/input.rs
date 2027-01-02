@@ -36,7 +36,7 @@ use clap::{ArgAction, ArgMatches, Command, parser::ValueSource};
 use serde_json::{Map, Number, Value};
 
 use crate::catalog::{self, Catalog, SAFE_INTEGER};
-use crate::condition::core_code;
+use crate::condition::{KEY_REQUIRED, core_code};
 use crate::doc::{Argument, ArgumentItem, Cli, Constraint, InputDoc, Output, Rule, ValueType};
 use crate::domain;
 use crate::error::{CodeInfo, Error, Hint, ReasonInfo, find_code, pointer};
@@ -576,7 +576,7 @@ fn words_value(argument: &Argument, words: &[String]) -> Result<Value, Vec<Error
 /// Several errors of one class as one (ATIP-0002 1.1, ATIP-0024 1.1 step 2): the one error when there is one, else the first one's
 /// code, reason, field, `expected` and `suggestions` with every error in `details`, each with its own code. The declared
 /// arguments, which `expected` of a missing and of an unknown argument lists, stand on the error alone and not again on
-/// each item. `None` for none.
+/// each item. A hint is for the one error alone: neither several as one nor an item has it. `None` for none.
 fn combine(mut errors: Vec<Error>) -> Option<Error> {
     match errors.len() {
         0 => None,
@@ -595,6 +595,7 @@ fn combine(mut errors: Vec<Error>) -> Option<Error> {
             let details = errors
                 .into_iter()
                 .map(|error| {
+                    let error = error.without_hint();
                     let lists_arguments = matches!(
                         error.reason_name(),
                         Some("MISSING_ARGUMENT" | "UNKNOWN_ARGUMENT")
@@ -898,10 +899,6 @@ fn element(argument: &Argument, value: &Value) -> Result<Value, (String, Vec<Str
     Ok(value)
 }
 
-/// The tool's own code for a request without the key its operation requires, where the operation lists it (ATIP-0043 1
-/// step 10).
-const KEY_REQUIRED: &str = "IDEMPOTENCY_KEY_REQUIRED";
-
 /// The row of [`KEY_REQUIRED`] when the tool registers the code and the operation's `errors` lists it.
 fn key_required<'a>(spec: &Spec<'a>) -> Option<&'a CodeInfo> {
     let listed = spec.catalog.operation(spec.operation)?["errors"]
@@ -916,14 +913,17 @@ fn key_required<'a>(spec: &Spec<'a>) -> Option<&'a CodeInfo> {
 /// The refusal of a document without the required argument `name`.
 fn missing_argument(spec: &Spec<'_>, name: &str) -> Error {
     let message = format!("{name} is required");
-    if name == "idempotencyKey"
-        && let Some(row) = key_required(spec)
-    {
-        return Error::new(row, message).argument(name);
-    }
-    invalid("MISSING_ARGUMENT", message)
+    let own = (name == "idempotencyKey")
+        .then(|| key_required(spec))
+        .flatten();
+    let error = match own {
+        Some(row) => Error::new(row, message),
+        None => invalid("MISSING_ARGUMENT", message)
+            .expected(spec.arguments.iter().map(|argument| argument.name.clone())),
+    };
+    error
         .argument(name)
-        .expected(spec.arguments.iter().map(|argument| argument.name.clone()))
+        .hint(Hint::text(format!("give the {name}")))
 }
 
 /// Validates an input document against the `Input` the operation's arguments derive (step 2 of ATIP-0024 1.1, step 5 of ATIP-0034 3.2), without a JSON Schema validator: no unknown key, every required argument present, every value of its

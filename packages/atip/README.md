@@ -793,7 +793,8 @@ errors: [KeyRequired],
 
 A request without the key is refused with `IDEMPOTENCY_KEY_REQUIRED` (HTTP `400`) when the operation lists that code in
 `errors`, otherwise with `INPUT_INVALID`, reason `MISSING_ARGUMENT` (HTTP `422`). Beside other problems of the input, the
-first one gives the refusal its code and each item of `details` has its own. With `mcpFillsKeys` the MCP server shows
+first one gives the refusal its code and each item of `details` has its own. List the code in every operation of the tool
+that requires the key, so that a missing key has one code throughout. With `mcpFillsKeys` the MCP server shows
 neither the argument nor the code and gives the key itself.
 
 A key is 1 to 255 printable ASCII characters (no space, no control character; `^[!-~]{1,255}$`); any other is refused with

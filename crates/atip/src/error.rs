@@ -519,6 +519,14 @@ impl Error {
         self
     }
 
+    /// The same error without its hint.
+    pub(crate) fn without_hint(mut self) -> Error {
+        if let Some(detail) = self.detail.as_deref_mut() {
+            detail.hint = None;
+        }
+        self
+    }
+
     /// Lists the values the refused argument accepts, when a closed set applies.
     pub fn expected<I, S>(mut self, expected: I) -> Error
     where

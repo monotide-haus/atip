@@ -8,6 +8,10 @@
 
 use crate::error::{CodeInfo, ReasonInfo};
 
+/// The tool's own code for a request without the key its operation requires, where the operation lists it (ATIP-0043 1
+/// step 10).
+pub(crate) const KEY_REQUIRED: &str = "IDEMPOTENCY_KEY_REQUIRED";
+
 /// One of the sixteen conditions of ATIP-0002 2.2.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Condition {

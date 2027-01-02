@@ -846,13 +846,14 @@ mod tests {
         assert_eq!(stale(json!({"cursor": "c2"})), 1);
     }
 
-    /// Scenarios idempotency.required-key.11 (the required argument) and .12 (an optional one).
+    /// Scenarios idempotency.required-key.11 (the required key) and .12 (any other argument).
     #[test]
-    fn idempotency_required_key_11_12_a_finer_code_names_a_required_argument_the_request_lacks() {
+    fn idempotency_required_key_11_12_the_own_code_points_at_the_required_key_alone() {
         let mut catalog = Catalog::new("fake", "1.0.0");
         catalog.insert(
             json!({"kind": "operation", "operation": "charge", "summary": "s", "effect": "write",
-            "arguments": [{"name": "idempotencyKey", "required": true, "help": "h"}, {"name": "note", "help": "h"}],
+            "arguments": [{"name": "environment", "required": true, "help": "h"},
+                {"name": "idempotencyKey", "required": true, "help": "h"}, {"name": "note", "help": "h"}],
             "errors": ["IDEMPOTENCY_KEY_REQUIRED"]}),
         );
         let request = Request {
@@ -870,6 +871,7 @@ mod tests {
                 .count()
         };
         assert_eq!(unresolved("/idempotencyKey"), 0);
+        assert_eq!(unresolved("/environment"), 1);
         assert_eq!(unresolved("/note"), 1);
     }
 

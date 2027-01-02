@@ -86,7 +86,7 @@ fn idempotency_required_key_01_a_request_without_the_key_has_the_tools_code() {
     assert_eq!(
         serde_json::to_value(&error).expect("JSON"),
         json!({"code": "IDEMPOTENCY_KEY_REQUIRED", "message": "idempotencyKey is required", "retryable": false,
-            "refused": true, "field": "/idempotencyKey"})
+            "refused": true, "field": "/idempotencyKey", "hint": {"text": "give the idempotencyKey"}})
     );
     assert_eq!((failure_status(&error), error.outcome().exit()), (400, 2));
 }
@@ -105,6 +105,10 @@ fn idempotency_required_key_02_an_operation_that_does_not_list_the_code_answers_
     assert_eq!(
         error.expected_values(),
         ["amount", "idempotencyKey", "note"]
+    );
+    assert_eq!(
+        error.hint_value().and_then(|hint| hint.text.as_deref()),
+        Some("give the idempotencyKey")
     );
     assert_eq!(failure_status(&error), 422);
 }
@@ -197,18 +201,43 @@ fn idempotency_required_key_06_an_item_of_a_batch_is_refused_at_its_index() {
 }
 
 #[test]
-fn idempotency_required_key_07_the_openapi_header_is_required() {
-    let http = catalog(LISTED).project(Binding::Http, false);
-    let post = &http.openapi()["paths"]["/v1/charge"]["post"];
+fn idempotency_required_key_07_schema_its_input_and_the_openapi_header_say_the_key_is_required() {
+    let catalog = catalog(LISTED);
+    for binding in [Binding::Cli, Binding::Http, Binding::Mcp] {
+        let served = catalog.project(binding, false);
+        let answer = |arguments: Value| {
+            served
+                .schema_answer(&object(arguments))
+                .expect("an operation of the tool")
+        };
+        let document = answer(json!({"operation": "charge"}));
+        let key = document["arguments"]
+            .as_array()
+            .and_then(|all| {
+                all.iter()
+                    .find(|argument| argument["name"] == "idempotencyKey")
+            })
+            .expect("the key is declared");
+        assert_eq!(key["required"], true, "{binding:?}");
+        assert_eq!(document["errors"], json!(LISTED), "{binding:?}");
+        let schemas = answer(json!({"operation": "charge", "schemas": true}));
+        assert_eq!(
+            schemas["schemas"]["Input"]["required"],
+            json!(["amount", "idempotencyKey"]),
+            "{binding:?}"
+        );
+    }
+    let post = &catalog.project(Binding::Http, false).openapi()["paths"]["/v1/charge"]["post"];
     assert_eq!(post["parameters"][0]["name"], "Idempotency-Key");
     assert_eq!(post["parameters"][0]["required"], true);
     assert!(post["responses"]["400"].is_object());
 }
 
+/// The crate has no projection that gives the key: the tool's server leaves the argument out itself
+/// (`Catalog::mcp_fills_keys` declares only). This is what the crate does with the arguments such a server passes.
 #[test]
-fn idempotency_required_key_09_a_server_that_gives_the_key_leaves_the_argument_out_and_asks_for_none()
- {
-    let (mut arguments, catalog) = (arguments(), catalog(&[]));
+fn idempotency_required_key_09_arguments_without_the_key_ask_for_none_though_the_code_is_listed() {
+    let (mut arguments, catalog) = (arguments(), catalog(LISTED));
     arguments.retain(|argument| argument.name != "idempotencyKey");
     let document = object(json!({"amount": 5}));
     let request = input::document(&spec(&arguments, &catalog), &document).expect("admitted");

@@ -97,3 +97,4 @@ malformed-argv-value-on-switch.json	cli.malformed-argv
 malformed-argv-option-repeated.json	cli.malformed-argv
 malformed-argv-not-an-option.json	cli.malformed-argv
 malformed-argv-option-undeclared.json	cli.malformed-argv
+required-key-field-optional.json	error.field-unresolved
