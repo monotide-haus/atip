@@ -162,12 +162,10 @@ const RESERVED: Record<string, Reserved> = {
   wait: { valueType: "boolean", control: false },
   timeout: { valueType: "string", control: false },
 }
-const CONTROL = Object.keys(RESERVED).filter((n) => RESERVED[n].control)
 const FORBIDDEN_NAMES = ["json", "input", "help", "version"]
 /** Core codes every `errors` answer holds; the codes of a feature an operation offers are added by `requiredCodes`. */
 const ALWAYS_CODES = ["INPUT_INVALID", "INPUT_TOO_LARGE", "OPERATION_NOT_FOUND", "OPERATION_REQUIRED", "AUTHENTICATION_REQUIRED", "INTERNAL"]
 const STANDARD_VERBS = ["list", "get", "create", "update", "delete"]
-const QUERY_OPERATORS = ["$eq", "$ne", "$lt", "$lte", "$gt", "$gte", "$in", "$nin", "$exists", "$contains", "$startsWith"]
 const LOGICAL_OPERATORS = ["$and", "$or", "$not"]
 /** The operation id grammar (ATIP-0018 1.1): `[collection "."] verb`, at most 64 characters. */
 const WORD = "[a-z][a-z0-9]*(?:-[a-z0-9]+)*"
@@ -213,8 +211,8 @@ function parsePath(path: string): Segment[] | undefined {
     let key: string
     let bracket = false
     if (path[i] === "[") {
-      const m = /^\["((?:[^"\\\u0000]|\\["\\])*)"\]/.exec(path.slice(i))
-      if (!m) return undefined
+      const m = /^\["((?:[^"\\]|\\["\\])*)"\]/.exec(path.slice(i))
+      if (!m || m[1].includes("\0")) return undefined
       key = m[1].replace(/\\(["\\])/g, "$1")
       bracket = true
       i += m[0].length
@@ -230,9 +228,6 @@ function parsePath(path: string): Segment[] | undefined {
   }
   return out
 }
-/** A path as text: the inverse of `parsePath`. */
-const spell = (segs: Segment[]): string =>
-  segs.map((s, i) => `${s.bracket ? `["${s.key.replace(/(["\\])/g, "\\$1")}"]` : `${i === 0 ? "" : "."}${s.key}`}${s.array ? "[]" : ""}`).join("")
 
 // ---- the catalog ----
 type Catalog = {
@@ -2062,7 +2057,7 @@ function allowedOperators(f: JO): string[] {
 function argumentProblems(cat: Catalog, a: JO, where: string, out: string[], op?: JO): void {
   const name = String(a.name)
   const type = argType(a)
-  if (/Id$/.test(name)) out.push(bad(CAT.argId, `${where}: argument ${name} ends in Id (ATIP-0018 1.4)`))
+  if (name.endsWith("Id")) out.push(bad(CAT.argId, `${where}: argument ${name} ends in Id (ATIP-0018 1.4)`))
   if (FORBIDDEN_NAMES.includes(name)) out.push(bad(CAT.argForbidden, `${where}: no operation defines an argument named ${name}`))
   const r = RESERVED[name]
   if (r) {
@@ -2386,7 +2381,7 @@ function queryRegistryProblems(cat: Catalog, name: string, c: JO, out: string[])
   const where = `collection ${name} query`
   const itemName = typeof c.item === "string" ? nameOfRef(c.item) : undefined
   let itemSchemas: JO | undefined
-  for (const [id, op] of cat.ops) if (splitId(id).collection === name && cat.schemas.get(id) && itemName && Object.hasOwn(cat.schemas.get(id)?.schemas as JO, itemName)) itemSchemas = cat.schemas.get(id)?.schemas as JO
+  for (const id of cat.ops.keys()) if (splitId(id).collection === name && cat.schemas.get(id) && itemName && Object.hasOwn(cat.schemas.get(id)?.schemas as JO, itemName)) itemSchemas = cat.schemas.get(id)?.schemas as JO
   const item = itemSchemas && itemName ? cutNode(itemSchemas, itemSchemas[itemName] as J) : undefined
   const fields = asList(query.fields) as JO[]
   for (const f of fields) {
@@ -3745,7 +3740,7 @@ function exchangeProblems(file: ExchangeFile, ref: Reference): string[] {
     if (ex.scenario) out.push(...scenarioProblems(file, ex, ref, where))
     if (file.binding === "http" && isObject(ex.response.body) && isObject(ex.response.body.error) && ex.response.status === 401 && ex.response.body.error.code === "AUTHENTICATION_REQUIRED" && ex.response.body.error.reason === "MISSING") {
       const body = clone(ex.response.body) as JO
-      if (isObject(body.meta)) for (const k of Object.keys(body.meta)) if (/^x-/.test(k)) delete body.meta[k]
+      if (isObject(body.meta)) for (const k of Object.keys(body.meta)) if (k.startsWith("x-")) delete body.meta[k]
       const key = canonical([ex.response.status, ex.response.headers ?? {}, body])
       if (missing401 !== undefined && missing401 !== key) out.push(bad(HTP.enumeration, `${where}: the 401 MISSING answer differs from an earlier one of the session; a caller without a credential could tell which routes exist (ATIP-0017 2.1)`))
       missing401 ??= key
@@ -4057,7 +4052,7 @@ function requestAnswerProblems(cat: Catalog, op: JO, args: JO, env: JO): string[
 
 const HEADER = (h: J | undefined): Record<string, string> => Object.fromEntries(Object.entries(isObject(h) ? h : {}).map(([k, v]) => [k.toLowerCase(), String(v)]))
 const bodyBytes = (v: J | undefined): number => (typeof v === "string" ? new TextEncoder().encode(v).length : v === undefined ? 0 : new TextEncoder().encode(JSON.stringify(v)).length)
-const SF_STRING = /^"(?:[ !#-\[\]-~]|\\["\\])*"$/
+const SF_STRING = /^"(?:[ !#-[\]-~]|\\["\\])*"$/
 const parseSfString = (s: string): string => s.slice(1, -1).replace(/\\(["\\])/g, "$1")
 const CACHE_PUBLIC = /^(public|private), max-age=[0-9]+$/
 
@@ -4118,7 +4113,6 @@ function httpExchange(ex: Exchange, cat: Catalog, base: string, auth: Authentica
   let args: JO = {}
   const paramsFound: JO = resolved.kind === "operation" ? resolved.params : {}
   if (!expect && op) {
-    const opId = String(op.operation)
     const names = fullArguments(op, cat).map((a) => String(a.name))
     const parsedQuery: JO = {}
     let queryProblem: string | undefined
@@ -4165,7 +4159,6 @@ function httpExchange(ex: Exchange, cat: Catalog, base: string, auth: Authentica
     void bodyOk
     if (!expect) {
       const rawBody: JO = isObject(req.body) ? req.body : {}
-      const own = bodyArguments(cat, op).map((a) => String(a.name))
       const misplaced = Object.keys(rawBody).filter((k) => bodyless(cat, op).includes(k))
       args = { ...paramsFound, ...parsedQuery, ...rawBody }
       if (rh["idempotency-key"] !== undefined) args.idempotencyKey = parseSfString(rh["idempotency-key"])
@@ -4234,7 +4227,7 @@ function httpExchange(ex: Exchange, cat: Catalog, base: string, auth: Authentica
   if (!isObject(recorded) || (typeof recorded.ok !== "boolean" && !(typeof recorded.type === "string" && isObject(recorded.error)))) return [...out, bad(HTP.body, "the response body is one envelope")]
   const env = recordedEnvelope({ binding: "http" }, ex) as JO
   const failure = typeof res.status === "number" && res.status >= 400
-  if (env.ok === true === failure) out.push(bad(HTP.status, `status ${String(res.status)} does not fit ok ${String(env.ok)} (T3)`))
+  if ((env.ok === true) === failure) out.push(bad(HTP.status, `status ${String(res.status)} does not fit ok ${String(env.ok)} (T3)`))
   if (failure) {
     const code = String(prop(env.error, "code"))
     // the problem details members (ATIP-0015 1.1)
@@ -4281,7 +4274,7 @@ function httpExchange(ex: Exchange, cat: Catalog, base: string, auth: Authentica
     out.push(...envelopeProblems(env, { cat, request }))
     out.push(...requestAnswerProblems(cat, op, args, env))
   }
-  if (env.ok === true !== failure) out.push(...statusProblems(cat, op, env, res, sh, recorded, request, method, path, base))
+  if ((env.ok === true) !== failure) out.push(...statusProblems(cat, op, env, res, sh, recorded, request, method, path, base))
   return out
 }
 /** The failure a framing step expects, against the response. */
@@ -4663,7 +4656,6 @@ function mcpExchange(ex: Exchange, cat: Catalog, ref: Reference, state: McpState
     return out
   }
   if (notObject) {
-    const given = toolArguments.arguments
     if (!err || err.code !== "INPUT_INVALID" || err.reason !== "NOT_OBJECT" || err.refused !== true) out.push(bad(MCP.notObject, "an `arguments` that is not an object is INPUT_INVALID, reason NOT_OBJECT, refused"))
     else if (err.received !== undefined) out.push(bad(MCP.notObjectEcho, "NOT_OBJECT carries no received: the value given is not repeated (ATIP-0006 1.1)"))
     out.push(...envelopeProblems(sc, { cat, request: { operation: String(operation), arguments: {} } }))
