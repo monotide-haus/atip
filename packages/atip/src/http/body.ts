@@ -1,7 +1,8 @@
 /**
  * A request body read under two bounds: its deadline (ATIP-0038 2.1) and `input.maxBytes` (4.4).
  */
-import { Bytes, Clock, Data, Duration, Effect } from "effect";
+import { Bytes, Cause, Clock, Data, Duration, Effect } from "effect";
+import { ClientAbort } from "effect/http/HttpServerError";
 import { orDefect } from "../thrown.ts";
 
 /** The body was not complete when its time was over. */
@@ -21,15 +22,28 @@ export interface Body {
   ) => Effect.Effect<Uint8Array, BodyExpired | BodyTooLarge>;
 }
 
-/** The body `stream`, which has `time` from `started`, in nanoseconds of the clock, to its last byte. */
+/** How a request ends whose caller left, as Effect's own HTTP servers end it. */
+const callerLeft = Cause.annotate(Cause.interrupt(), ClientAbort.annotation);
+
+/**
+ * The body `stream`, which has `time` from `started`, in nanoseconds of the clock, to its last byte; `signal` is the
+ * request's.
+ */
 export const bodyOf = (
   stream: NonNullable<Request["body"]>,
+  signal: AbortSignal,
   started: bigint,
   time: Duration.Duration,
 ): Body => {
   const reader = stream.getReader();
   // a source that errors is a defect of the request: it is answered `INTERNAL`, and `observe` is told what it threw
-  const read = orDefect(() => reader.read());
+  const read = orDefect(() => reader.read()).pipe(
+    // failure-policy: a caller that leaves breaks its own body off, which is no defect. A server may reject the read
+    // with another error than the reason of `signal`, so what was thrown is not compared with it
+    Effect.catchDefect((thrown) =>
+      signal.aborted ? Effect.failCause(callerLeft) : Effect.die(thrown),
+    ),
+  );
   // nobody waits for the cancel: a source that never ends it must not hold the answer
   const cancel = Effect.forkDetach(
     // failure-policy: a source that will not cancel changes no answer: the request is refused either way
