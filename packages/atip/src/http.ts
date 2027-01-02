@@ -435,7 +435,7 @@ export const fetchHandler = <
     const sentBody: Body | undefined =
       request.body === null
         ? undefined
-        : bodyOf(request.body, started, Duration.millis(bodyTimeout));
+        : bodyOf(request.body, request.signal, started, Duration.millis(bodyTimeout));
     const timedOut = () =>
       fail(
         failureOf("INPUT_INVALID", {

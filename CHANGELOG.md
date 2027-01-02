@@ -62,6 +62,13 @@ give idempotency keys or bounds the length of a list declares `"2.1"` on every b
   ascending with no per-relation `sort` or cursor, and every cut array is reported in `meta.included` as
   `{path, total?, next}` where `next` is a runnable `<target>.list` step without `cursor` or `limit`.
 
+## TypeScript 0.30.1 (2027-01-02)
+
+- **A request whose caller left while it sent its body is observed as `499`, not as a defect.** Where the host did not
+  interrupt the request itself, the broken read was answered `INTERNAL` and `observe` was given the `AbortError` of the
+  server as `error`. The handler now ends such a request as an interruption with Effect's `ClientAbort`, as
+  `toWebHandler` does. A body that breaks off while its caller is still there stays a defect.
+
 ## TypeScript 0.30.0, crate atip 0.22.0 and atip-check 0.31.0 (2027-01-01)
 
 - **Included `many: true` relations (`defaultLimit`, deterministic order, `meta.included`) on `2.1` (ATIP-0032@2.0, D79).**

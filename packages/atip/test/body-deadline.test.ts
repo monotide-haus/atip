@@ -4,7 +4,7 @@
  * timers on purpose: the deadline is a timer of the runtime, and a fake clock would not show that a stalled read ends.
  */
 import { describe, expect, spyOn, test } from "bun:test";
-import { Effect } from "effect";
+import { Cause, Effect, Exit } from "effect";
 import { z } from "zod";
 import {
   defineOperation,
@@ -102,6 +102,62 @@ test("a caller that leaves while its body is read: the reader is cancelled and n
     expect((await left).status).toBe(499);
     await settled();
     expect(cancelled()).toBe(true);
+    expect(calls).toEqual([]);
+  }
+});
+
+/** What `observe` is told of a request whose body breaks off after `chunks`, its caller gone or still there. */
+const brokenOff = async (chunks: ReadonlyArray<string>, callerLeaves: boolean) => {
+  const { tool, calls } = build();
+  const events: Array<Observation> = [];
+  const handle = fetchHandler(tool, {
+    base: "/api",
+    observe: told((event) => events.push(event)),
+  });
+  const client = new AbortController();
+  const thrown = new DOMException("The connection was closed.", "AbortError");
+  const waiting = [...chunks];
+  const body = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        const chunk = waiting.shift();
+        if (chunk !== undefined) return controller.enqueue(new TextEncoder().encode(chunk));
+        // as Bun does: the signal first, and then the read, with an error of its own
+        if (callerLeaves) client.abort();
+        controller.error(thrown);
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  // a host that runs each request on a fiber its caller's leaving does not interrupt
+  const exit = await Effect.runPromiseExit(
+    handle(
+      new Request("https://slow.example/api/v1/record", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body,
+        duplex: "half",
+        signal: client.signal,
+      } as RequestInit),
+    ),
+  );
+  return { exit, calls, thrown, seen: events.map(({ status, error }) => ({ status, error })) };
+};
+
+test("a body its caller broke off by leaving is observed as 499 and no defect, also where the host interrupts nothing", async () => {
+  for (const chunks of [[], ['{"te']]) {
+    const { exit, calls, seen } = await brokenOff(chunks, true);
+    expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true);
+    expect(seen).toEqual([{ status: 499, error: undefined }]);
+    expect(calls).toEqual([]);
+  }
+});
+
+test("a body that breaks off while its caller is there stays a defect", async () => {
+  for (const chunks of [[], ['{"te']]) {
+    const { exit, calls, thrown, seen } = await brokenOff(chunks, false);
+    expect(Exit.isSuccess(exit) && exit.value.status).toBe(500);
+    expect(seen).toEqual([{ status: 500, error: thrown }]);
     expect(calls).toEqual([]);
   }
 });
